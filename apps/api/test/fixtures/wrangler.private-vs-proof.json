@@ -1,0 +1,21 @@
+{
+  "name": "vmms-private-vs-local-proof",
+  "main": "private-vs-worker.mts",
+  "compatibility_date": "2026-12-23",
+  "compatibility_flags": [
+    "nodejs_compat",
+    "enable_nodejs_http_server_modules"
+  ],
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": {
+    "VMMS_PRIVATE_VS_LOCAL_PROOF": "false",
+    "CLOUDFLARE_PRODUCTION_ENABLED": "false"
+  },
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "00000000000000000000000000000000"
+    }
+  ]
+}

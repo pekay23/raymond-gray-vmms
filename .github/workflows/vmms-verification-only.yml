@@ -93,6 +93,9 @@ jobs:
           node --import tsx --test --test-concurrency=1 test/*.test.ts
           bun run typecheck
           bun run build
+      - name: Private named Vehicle Services Workerd binding proof (local only)
+        working-directory: apps/api
+        run: VMMS_PRIVATE_VS_PROOF_RUN=1 node --import tsx test/fixtures/run-private-vs-proof.mts
       - name: Web tests, assets, typecheck and local builds
         working-directory: apps/web
         run: |
