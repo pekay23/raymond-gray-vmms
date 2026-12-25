@@ -47,13 +47,16 @@ try{
  ]});
  const base=await mf.ready;assert.equal(base.hostname,'127.0.0.1');
  const booking=(id:string)=>({sourceSystem:'raymond-gray-vehicle-services',bookingId:id,revision:1,serviceKind:'repair',concern:'Synthetic requested repair',reportedContactName:'Synthetic name',reportedContactPhone:null,reportedVehicle:'Synthetic vehicle',reportedServicePackage:'A1'});
- const b=booking('synthetic-private-one'),foreignB=booking('synthetic-foreign-one');
+ const email='Vmms-Email-Leak-Probe+Named@EXAMPLE.invalid';
+ const changedEmail='Vmms-Email-Leak-Probe+Named-Changed@EXAMPLE.invalid';
+ const b={...booking('synthetic-private-one'),reportedContactEmail:'  '+email+'  '},foreignB=booking('synthetic-foreign-one');
  const sign=(body:unknown,path:string,who=s,deliveryId=randomUUID(),time=new Date().toISOString())=>{
   const bytes=Buffer.from(JSON.stringify(body));const detail={keyId:who.key,timestamp:time,deliveryId,bodyDigest:digestBookingBody(bytes)};
   return {body:JSON.stringify({payloadBase64:bytes.toString('base64')}),headers:{'Content-Type':'application/json','x-vehicle-services-key-id':detail.keyId,'x-vehicle-services-timestamp':detail.timestamp,'x-vehicle-services-delivery-id':detail.deliveryId,'x-vehicle-services-body-sha256':detail.bodyDigest,'x-vehicle-services-signature':bookingSignature(Buffer.from(who.secret),'POST',path,detail)}};};
  const request=async(kind:string,path:string,init:any,status:number)=>{
   const r=await fetch(new URL('/'+kind+path,base),{method:'POST',...init,redirect:'manual',signal:AbortSignal.timeout(20000)});
   const body=await r.text();
+  assert.ok(!body.toLowerCase().includes('vmms-email-leak-probe'),'response contains private email');
   assert.equal(r.status,status,kind+' '+path+' expected '+status+' got '+r.status+' '+body.slice(0,200));
   assert.equal(r.headers.get('cache-control'),'no-store');
   return JSON.parse(body);
@@ -77,13 +80,20 @@ try{
  await request('private',paths.intake,sign({...b,sourceSystem:'raymond-gray-platform'},paths.intake),400);
  await request('private',paths.intake,sign({...b,siteId:f.site},paths.intake),400);
  await request('private',paths.intake,sign({...b,bookingReference:'RGVS-000000000001'},paths.intake),400);
+ for(const invalidEmail of ['', '   ', 'Vmms-Email-Leak-Probe-invalid', 'a'.repeat(250)+'@example.invalid'])await request('private',paths.intake,sign({...b,reportedContactEmail:invalidEmail},paths.intake),400);
  assert.equal((await owner.query('SELECT count(*)::int n FROM vehicle_services_booking_links')).rows[0].n,0);
  const [first,retry]=await Promise.all([request('private',paths.intake,signed,201),request('private',paths.intake,signed,201)]);
  assert.deepEqual(retry,first);assert.match(first.bookingReference,/^RGVS-[0-9]{12}$/);
  assert.deepEqual(await request('private',paths.intake,signed,201),first);
+ const facts=async()=> (await owner.query('SELECT reported_facts FROM vehicle_services_booking_links WHERE request_id=$1',[first.requestId])).rows[0].reported_facts;
+ assert.equal((await facts()).reportedContactEmail,email);
+ await request('private',paths.intake,sign({...b,reportedContactEmail:changedEmail},paths.intake,s,signed.headers['x-vehicle-services-delivery-id']),409);
+ await request('private',paths.intake,sign({...b,reportedContactEmail:changedEmail},paths.intake),409);
+ assert.equal((await facts()).reportedContactEmail,email);
  await request('private',paths.intake,sign({...b,concern:'conflicting payload'},paths.intake),409);
  const foreignResult=await request('foreign',paths.intake,sign(foreignB,paths.intake,f),201);
  assert.notEqual(first.requestId,foreignResult.requestId);assert.notEqual(first.bookingReference,foreignResult.bookingReference);
+ assert.equal(Object.hasOwn((await owner.query('SELECT reported_facts FROM vehicle_services_booking_links WHERE request_id=$1',[foreignResult.requestId])).rows[0].reported_facts,'reportedContactEmail'),false);
  const tracking={bookingId:b.bookingId,bookingReference:first.bookingReference};
  await request('private',paths.tracking,sign(tracking,paths.tracking),403);
  for(const who of [s,f]) await owner.query("INSERT INTO staff_authority_grants(id,organisation_id,site_id,staff_user_id,capability,grant_revision,granted_by,basis_reference,valid_from) VALUES($1,$2,$3,$4,'vehicle-services.booking.tracking',1,$4,'Synthetic grant',now()-interval '1 minute')",[randomUUID(),who.org,who.site,who.actor]);
@@ -91,12 +101,15 @@ try{
  await request('private',paths.tracking,sign({bookingId:b.bookingId,bookingReference:'RGVS-99999'},paths.tracking),404);
  await request('private',paths.tracking,sign({bookingId:foreignB.bookingId,bookingReference:foreignResult.bookingReference},paths.tracking),404);
  await request('foreign',paths.tracking,sign(tracking,paths.tracking,f),404);
- const sameForeign=await request('foreign',paths.intake,sign(b,paths.intake,f),201);
+ const sameForeign=await request('foreign',paths.intake,sign({...b,reportedContactEmail:null},paths.intake,f),201);
  assert.equal(sameForeign.bookingReference,first.bookingReference);assert.notEqual(sameForeign.requestId,first.requestId);
+ assert.equal((await owner.query('SELECT reported_facts FROM vehicle_services_booking_links WHERE request_id=$1',[sameForeign.requestId])).rows[0].reported_facts.reportedContactEmail,null);
+ assert.equal((await facts()).reportedContactEmail,email);
  assert.deepEqual(await request('foreign',paths.tracking,sign(tracking,paths.tracking,f),200),{bookingReference:first.bookingReference,status:'open',version:1,pricing:{state:'unavailable'}});
  const tenantLinks=(await owner.query('SELECT organisation_id,request_id FROM vehicle_services_booking_links WHERE external_booking_id=$1',[b.bookingId])).rows;
  assert.equal(tenantLinks.length,2);assert.ok(tenantLinks.some(x=>x.organisation_id===s.org&&x.request_id===first.requestId));assert.ok(tenantLinks.some(x=>x.organisation_id===f.org&&x.request_id===sameForeign.requestId));
  await request('private',paths.tracking,sign({...tracking,requestId:first.requestId},paths.tracking),400);
+ await request('private',paths.tracking,sign({...tracking,reportedContactEmail:email},paths.tracking),400);
  const colliding=[booking('synthetic-collision-577348'),booking('synthetic-collision-2073543')];
  const collisionRequests=colliding.map(item=>sign(item,paths.intake));
  const collisionResponses=await Promise.all(collisionRequests.map(item=>fetch(new URL('/private'+paths.intake,base),{method:'POST',...item,signal:AbortSignal.timeout(20000)})));
@@ -109,5 +122,8 @@ try{
  assert.equal((await owner.query('SELECT count(*)::int n FROM vehicle_services_booking_links')).rows[0].n,4);
  assert.equal((await owner.query('SELECT count(*)::int n FROM vehicle_services_booking_deliveries')).rows[0].n,4);
  assert.equal((await owner.query('SELECT count(*)::int n FROM domain_events')).rows[0].n,4);
+ const eventPrivacy=await owner.query('SELECT new_state FROM domain_events');const outboxPrivacy=await owner.query('SELECT payload FROM outbox');
+ assert.ok(!JSON.stringify([eventPrivacy.rows,outboxPrivacy.rows]).toLowerCase().includes('vmms-email-leak-probe'));
+ console.log('Optional email: omitted/null/valid accepted, invalid denied, changed retry rejected, normalized private fact and tenant isolation verified; absent from responses, events and outbox.');
  console.log('Actual named Workerd service-binding entrypoint + restricted PG18: allowed signed intake/retry, private tracking redaction, cross-tenant two identities, default API & browser ingress denied, non-route/query/method/disabled/wrong-origin rejected, wrong/expired/missing/invalid/path/body signature and source/scope rejected, four tenant-scoped requests/receipts/events, including independently identical booking ID/reference and a real concurrent reference collision (one winner, one 409).');
 }finally{if(mf)await mf.dispose();await runtime.end();await owner.end();}

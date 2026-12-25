@@ -34,8 +34,9 @@ try{
  console.log('Disabled synthetic named-entrypoint bundle dry-run passed (no deployment).');
  const result=spawnSync(process.execPath,['--import','tsx',resolve(fixtureDir,'private-vs-proof.mts')],{cwd:appRoot,env:{...env,VMMS_FIXTURE_OWNER_URL:owned.toString(),VMMS_CF_FIXTURE_RUNTIME_URL:rt.toString(),VMMS_LOCAL_VS_BUNDLE:resolve(scratch,'private-vs-worker.js')},encoding:'utf8',timeout:180000,maxBuffer:20*1024*1024});
  const output=clean((result.stdout??'')+'\n'+(result.stderr??''));
+ assert.ok(!output.toLowerCase().includes('vmms-email-leak-probe'),'Private email appeared in local Workerd output; suppressed.');
  if(result.status!==0)throw new Error(output.slice(-4500));
- for(const line of output.split('\n').filter(line=>line.startsWith('Actual restricted ')||line.startsWith('Actual named Workerd '))) console.log(line);
+ for(const line of output.split('\n').filter(line=>line.startsWith('Actual restricted ')||line.startsWith('Actual named Workerd ')||line.startsWith('Optional email:'))) console.log(line);
  assert.ok(output.includes('Actual named Workerd service-binding entrypoint + restricted PG18'));
 }finally{
  // Only this random local child DB, role and scratch created here.

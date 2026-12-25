@@ -59,6 +59,7 @@ export async function acceptVehicleServicesBooking(pool:Database, configuredScop
     const requestId=randomUUID();
     const linkId=randomUUID();
     const mappedKind=booking.serviceKind==='routine-service'?'routine-maintenance':['ev-hybrid','insurer-assessment'].includes(booking.serviceKind)?'ev-assessment':'repair-maintenance';
+    // Optional email remains only in tenant-scoped immutable reported_facts; never in service request events, outbox, or responses.
     const {sourceSystem,bookingId,revision,serviceKind,concern,reportedContactName,reportedContactPhone,reportedVehicle,...reportedFacts}=booking;
     await client.query("INSERT INTO aggregate_roots(id,organisation_id,site_id,aggregate_type) VALUES($1,$2,$3,'service-request')",[requestId,organisationId,siteId]);
     await client.query('INSERT INTO service_requests(id,organisation_id,site_id,version,request_kind,source_channel,concern,reported_contact_name,reported_contact_phone,reported_vehicle,created_by) VALUES($1,$2,$3,1,$4,$5,$6,$7,$8,$9,$10)',

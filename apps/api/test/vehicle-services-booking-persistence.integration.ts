@@ -118,7 +118,9 @@ test('direct intake migration, grants, isolation and durable retry',async()=>{
         'x-vehicle-services-delivery-id':details.deliveryId,'x-vehicle-services-body-sha256':details.bodyDigest,
         'x-vehicle-services-signature':bookingSignature(Buffer.from(signSecret),'POST',signPath,details)}};
     };
-    const httpBooking={...b,bookingId:'synthetic-http-request'};
+    const email='Vmms-Email-Leak-Probe+Direct@EXAMPLE.invalid';
+    const changedEmail='Vmms-Email-Leak-Probe+Changed@EXAMPLE.invalid';
+    const httpBooking={...b,bookingId:'synthetic-http-request',reportedContactEmail:'  '+email+'  '};
     const tracking={bookingId:httpBooking.bookingId,bookingReference:vehicleServicesBookingReference(httpBooking.bookingId)};
     const request=signed(httpBooking,paths.intake);
     const withApp=async(config:Config,run:(app:Awaited<ReturnType<typeof createApp>>)=>Promise<void>)=>{
@@ -149,6 +151,9 @@ test('direct intake migration, grants, isolation and durable retry',async()=>{
       assert.equal((await app.inject(signed({...httpBooking,sourceSystem:'raymond-gray-platform'},paths.intake))).statusCode,400);
       assert.equal((await app.inject(signed({...httpBooking,siteId:otherSite},paths.intake))).statusCode,400);
       assert.equal((await app.inject(signed({...httpBooking,bookingReference:'RGVS-000000000001'},paths.intake))).statusCode,400);
+      for(const invalidEmail of ['', '   ', 'Vmms-Email-Leak-Probe-invalid', 'a'.repeat(250)+'@example.invalid']){
+        const denied=await app.inject(signed({...httpBooking,reportedContactEmail:invalidEmail},paths.intake));assert.equal(denied.statusCode,400);assert.ok(!denied.body.toLowerCase().includes('vmms-email-leak-probe'));
+      }
       const responses=await Promise.all([app.inject(request),app.inject(request)]);
       assert.equal(responses[0].statusCode,201);
       assert.equal(responses[1].statusCode,201);
@@ -157,6 +162,14 @@ test('direct intake migration, grants, isolation and durable retry',async()=>{
       assert.equal(result.bookingReference,vehicleServicesBookingReference(httpBooking.bookingId));
       assert.equal(result.outcome,'created');
       assert.ok(result.requestId);
+      assert.ok(!responses[0].body.toLowerCase().includes('vmms-email-leak-probe'));
+      assert.equal((await owner.query('SELECT reported_facts FROM vehicle_services_booking_links WHERE request_id=$1',[result.requestId])).rows[0].reported_facts.reportedContactEmail,email);
+      assert.equal((await app.inject(signed({...httpBooking,reportedContactEmail:changedEmail},paths.intake,request.headers['x-vehicle-services-delivery-id']))).statusCode,409);
+      assert.equal((await app.inject(signed({...httpBooking,reportedContactEmail:changedEmail},paths.intake))).statusCode,409);
+      assert.equal((await owner.query('SELECT reported_facts FROM vehicle_services_booking_links WHERE request_id=$1',[result.requestId])).rows[0].reported_facts.reportedContactEmail,email);
+      const eventPrivacy=await owner.query('SELECT new_state FROM domain_events WHERE aggregate_id=$1',[result.requestId]);assert.ok(!JSON.stringify(eventPrivacy.rows).toLowerCase().includes('vmms-email-leak-probe'));
+      const outboxPrivacy=await owner.query('SELECT o.payload FROM outbox o JOIN domain_events d ON d.id=o.event_id WHERE d.aggregate_id=$1',[result.requestId]);assert.ok(!JSON.stringify(outboxPrivacy.rows).toLowerCase().includes('vmms-email-leak-probe'));
+      assert.equal(await scoped(runtime,{...scope,siteId:otherSite},async c=>(await c.query('SELECT reported_facts FROM vehicle_services_booking_links WHERE request_id=$1',[result.requestId])).rowCount),0);
       assert.equal((await app.inject(signed({...httpBooking,concern:'Conflicting HTTP request'},paths.intake,request.headers['x-vehicle-services-delivery-id']))).statusCode,409);
       assert.equal((await app.inject(signed({...httpBooking,concern:'Conflicting HTTP request'},paths.intake))).statusCode,409);
       assert.equal((await app.inject(signed(tracking,paths.tracking))).statusCode,403);
@@ -169,6 +182,9 @@ test('direct intake migration, grants, isolation and durable retry',async()=>{
       assert.equal((await app.inject(signed({...tracking,bookingReference:'RGVS-99999'},paths.tracking))).statusCode,404);
       assert.equal((await app.inject(signed({...tracking,bookingReference:'RGV-00001'},paths.tracking))).statusCode,400);
       assert.equal((await app.inject(signed({...tracking,requestId:result.requestId},paths.tracking))).statusCode,400);
+      assert.equal((await app.inject(signed({...tracking,reportedContactEmail:email},paths.tracking))).statusCode,400);
+      assert.ok(!trackingResponse.body.toLowerCase().includes('vmms-email-leak-probe'));
+      console.log('Optional email valid/omitted, malformed denied, immutable retry conflict, private fact persistence, tenant scope, and no email in response/events/outbox passed.');
       assert.equal((await app.inject(signed({},paths.pricing))).statusCode,404);
     });
     await owner.query("INSERT INTO staff_authority_grants(id,organisation_id,site_id,staff_user_id,capability,grant_revision,granted_by,basis_reference,valid_from) VALUES($1,$2,$3,$4,'vehicle-services.booking.tracking',1,$4,'Synthetic grant',now()-interval '1 minute')",[randomUUID(),org,otherSite,actor]);

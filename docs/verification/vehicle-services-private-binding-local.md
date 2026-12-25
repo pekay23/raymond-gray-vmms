@@ -21,3 +21,5 @@ Run only after the guarded direct synthetic fixture in the verification workflow
 ## Remaining release decisions
 
 No deployment approval is implied: exact current stage/web artifact provenance, PostgreSQL17 parity, approved isolated stage schema/least-privilege and rollback rehearsal, existing 107 gate reconciliation, actual private binding/identity provisioning and customer entitlement/queue acceptance, and separately approved stage and production cutover remain outstanding. Evidence, payroll/tax activation, public intake and pricing remain closed. No production flags changed.
+
+Optional email contract: reportedContactEmail (flat, optional/nullable, trimmed, standard email validation, max 254 characters, case preserved; blank strings invalid). Synthetic direct and named Workerd proofs exercise omitted, valid, null, invalid/overlength and changed-email retry; existing tenant-RLS reported_facts holds it without schema/ACL expansion and it is absent from intake/tracking responses, events, outbox and fixture log output. No email send or actual customer data.

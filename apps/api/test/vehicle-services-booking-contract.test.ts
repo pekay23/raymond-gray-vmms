@@ -31,6 +31,18 @@ test('direct request contract isolates source and reference from the legacy cont
   assert.equal(platformBookingSchema.safeParse({...booking,sourceSystem:'raymond-gray-platform',bookingReference:'RGV-00001'}).success,true);
 });
 
+test('optional reported contact email is trimmed, validated, case-preserving and source-specific', () => {
+  const email='Vmms-Email-Leak-Probe+Unit@EXAMPLE.invalid';
+  assert.equal(vehicleServicesBookingSchema.parse({...booking,reportedContactEmail:'  '+email+'  '}).reportedContactEmail,email);
+  assert.equal(vehicleServicesBookingSchema.parse({...booking,reportedContactEmail:null}).reportedContactEmail,null);
+  assert.equal(Object.hasOwn(vehicleServicesBookingSchema.parse(booking),'reportedContactEmail'),false);
+  for(const value of ['', '   ', 'not-an-email', 'a'.repeat(250)+'@example.invalid', 42, {email}]) {
+    assert.equal(vehicleServicesBookingSchema.safeParse({...booking,reportedContactEmail:value}).success,false);
+  }
+  assert.equal(platformBookingSchema.safeParse({...booking,sourceSystem:'raymond-gray-platform',bookingReference:'RGV-00001',reportedContactEmail:email}).success,false);
+  assert.equal(vehicleServicesTrackingSchema.safeParse({bookingId:booking.bookingId,bookingReference:'RGVS-00001',reportedContactEmail:email}).success,false);
+});
+
 test('VMMS generates a stable RGVS reference from booking identity', () => {
   const reference=vehicleServicesBookingReference(booking.bookingId);
   assert.match(reference,/^RGVS-[0-9]{12}$/);

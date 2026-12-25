@@ -12,6 +12,8 @@ export const vehicleServicesBookingSchema = platformBookingSchema
   .omit({ sourceSystem: true, bookingReference: true })
   .extend({
     sourceSystem: z.literal('raymond-gray-vehicle-services'),
+    // Optional reported contact fact, never an account identity or tracking credential.
+    reportedContactEmail: z.string().trim().max(254).pipe(z.email()).nullable().optional(),
   })
   .strict();
 
