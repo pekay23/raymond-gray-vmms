@@ -1,5 +1,6 @@
 // LOCAL SYNTHETIC FIXTURE ONLY; not deployed default source.
 import { httpServerHandler } from 'cloudflare:node';
+import { createHash } from 'node:crypto';
 import Fastify, {type FastifyInstance} from 'fastify';
 import { createApp, fastifyServerOptions } from './routes.js';
 import type { Config } from './config.js';
@@ -7,7 +8,7 @@ import { makePool } from './db.js';
 import type { EvidenceServices } from './evidence.js';
 import type { OidcProvider } from './oidc-client.js';
 
-type Env={HYPERDRIVE:{connectionString:string};SESSION_SECRET:string};
+type Env={HYPERDRIVE:{connectionString:string};SESSION_SECRET:string;STAGE_DEFAULT_SCOPE_PROBE_ID?:string;STAGE_DEFAULT_SCOPE_PROBE_SHA256?:string};
 const frontOrigin='https://raymond-gray-vmms-staging.mazisiparkes.workers.dev';
 const internalOrigin='https://vmms-staging-api.internal';
 const off=async():Promise<never>=>{throw new Error('OIDC is not configured for this read-only staging validation.');};
@@ -20,6 +21,10 @@ export default {
   if(u.origin!==internalOrigin||u.search||request.method!=='GET'||!['/api/v1/session','/api/v1/owner/session','/api/v1/stage-health'].includes(u.pathname)||request.headers.has('cookie')||request.headers.has('authorization'))
    return new Response('Not Found',{status:404,headers});
   if(!env.SESSION_SECRET||env.SESSION_SECRET.length<48||!env.HYPERDRIVE?.connectionString)
+   return Response.json({error:{code:'STAGE_CONFIG_UNAVAILABLE'}},{status:503,headers});
+  const scopeProbe=env.STAGE_DEFAULT_SCOPE_PROBE_ID;
+  const expectedProbe=env.STAGE_DEFAULT_SCOPE_PROBE_SHA256;
+  if(!scopeProbe||!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(scopeProbe)||!expectedProbe||!/^[0-9a-f]{64}$/.test(expectedProbe)||createHash('sha256').update(scopeProbe,'utf8').digest('hex')!==expectedProbe)
    return Response.json({error:{code:'STAGE_CONFIG_UNAVAILABLE'}},{status:503,headers});
   const connection=new URL(env.HYPERDRIVE.connectionString);
   // Hosted Hyperdrive issues a proxy connection string; its URL username/path may be synthetic.
@@ -39,8 +44,8 @@ export default {
       NOT EXISTS (SELECT 1 FROM public.work_orders) as unscoped_orders_empty,
       current_setting('transaction_read_only')='on' as read_only`);
     if(Object.values(result.rows[0]??{}).length!==8||Object.values(result.rows[0]).some(v=>v!==true))throw Error('Restricted DB scope check failed');
-    phase='set-local-scope'; await client.query("SELECT set_config('app.site_id','00000000-0000-4000-8000-000000000002',true)");
-    const check=await client.query("SELECT current_setting('app.site_id',true)='00000000-0000-4000-8000-000000000002' AS scoped");
+    phase='set-local-scope'; await client.query("SELECT set_config('app.site_id',$1,true)",[scopeProbe]);
+    const check=await client.query("SELECT current_setting('app.site_id',true)=$1 AS scoped",[scopeProbe]);
     if(check.rows[0]?.scoped!==true)throw Error('Transaction local scope failed');
     phase='rollback'; await client.query('ROLLBACK');
    }catch(e){await client.query('ROLLBACK').catch(()=>undefined);throw e;}
