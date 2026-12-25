@@ -1,0 +1,61 @@
+name: VMMS isolated stage direct verification only
+on:
+  push:
+    branches: ["codex/vmms-stage-direct-review"]
+permissions:
+  contents: read
+jobs:
+  stage-direct-proof:
+    name: Local Workerd and isolated PostgreSQL 17 stage contract (no deployment)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: fixture_owner
+          POSTGRES_PASSWORD: ci_stage_fixture_owner_only
+          POSTGRES_DB: raymond_gray_vmms
+        ports:
+          - 127.0.0.1:15434:5432
+        options: >-
+          --health-cmd "pg_isready -U fixture_owner -d raymond_gray_vmms"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      NODE_ENV: test
+      CI: "true"
+      WRANGLER_SEND_METRICS: "false"
+      TSX_DISABLE_CACHE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.5.0"
+      - name: Frozen dependencies and existing typechecks/build
+        run: |
+          bun install --frozen-lockfile --ignore-scripts
+          (cd apps/api && bun run typecheck && bun run build)
+          (cd apps/web && bun run assets:generate && bun run typecheck && bun run test)
+      - name: Prepare synthetic local stage fixtures only
+        run: |
+          cp apps/api/test/fixtures/stage-review-default-api.ts.fixture apps/api/src/cloudflare-staging-archived.ts
+          cp apps/api/test/fixtures/stage-review-web.ts.fixture apps/web/src/cloudflare-staging-synthetic.ts
+      - name: Disabled bundle dry-run (local only)
+        working-directory: apps/api
+        run: node node_modules/wrangler/bin/wrangler.js deploy --dry-run --config wrangler.stage-local-api.json --outdir stage-local-bundle
+      - name: Actual isolated PostgreSQL 17 and Workerd named binding proof
+        working-directory: apps/api
+        env:
+          FIXTURE_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          runtime_pw="$(python3 -c 'import secrets; print(secrets.token_hex(24))')"
+          printf "CREATE ROLE vmms_runtime LOGIN PASSWORD '%s' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS;\n" "$runtime_pw" | docker exec -i "$FIXTURE_CONTAINER" psql -v ON_ERROR_STOP=1 -U fixture_owner -d raymond_gray_vmms >/dev/null
+          test "$(docker exec "$FIXTURE_CONTAINER" psql -At -U fixture_owner -d raymond_gray_vmms -c "SELECT current_setting('server_version_num')::int/10000")" = 17
+          export VMMS_FIXTURE_OWNER_URL="postgresql://fixture_owner:ci_stage_fixture_owner_only@127.0.0.1:15434/raymond_gray_vmms"
+          export VMMS_STAGE_FIXTURE_RUNTIME_URL="postgresql://vmms_runtime:$runtime_pw@127.0.0.1:15434/raymond_gray_vmms"
+          export VMMS_STAGE_LOCAL_API_BUNDLE="$PWD/stage-local-bundle/stage-private-worker.js"
+          node --import tsx test/fixtures/stage-private-proof.mts

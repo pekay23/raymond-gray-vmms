@@ -1,0 +1,24 @@
+{
+  "name": "vmms-stage-private-disabled-local-candidate",
+  "main": "test/fixtures/stage-private-worker.mts",
+  "compatibility_date": "2026-12-23",
+  "compatibility_flags": [
+    "nodejs_compat",
+    "enable_nodejs_http_server_modules"
+  ],
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": {
+    "VMMS_STAGE_VEHICLE_SERVICES_ENABLED": "false"
+  },
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "00000000000000000000000000000000"
+    },
+    {
+      "binding": "HYPERDRIVE_VEHICLE_SERVICES_STAGE",
+      "id": "00000000000000000000000000000001"
+    }
+  ]
+}

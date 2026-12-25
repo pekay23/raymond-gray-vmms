@@ -1,0 +1,52 @@
+import { createLocalJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
+
+type StageEnv = {
+  ASSETS: { fetch(request: Request): Promise<Response> };
+  VMMS_STAGE_API?: { fetch(request: Request): Promise<Response> };
+  STAGE_TOKEN?: string;
+  STAGE_ACCESS_AUD?: string;
+  STAGE_TEST_CLIENT_ID?: string;
+};
+const expectedHost = 'vmms-stage-fixture.invalid';
+const issuer = 'https://access-stage-fixture.invalid';
+const email = 'synthetic-stage-owner@example.invalid';
+const keys = createLocalJWKSet(__SYNTHETIC_PUBLIC_JWKS__);
+const noStore = {'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow'};
+const deny = () => new Response('Not Found', {status:404, headers:noStore});
+async function matchSecret(a: string|null, b: string|undefined) {
+  if (!a || !b || b.length < 48) return false;
+  const [x, y] = await Promise.all([crypto.subtle.digest('SHA-256',new TextEncoder().encode(a)),crypto.subtle.digest('SHA-256',new TextEncoder().encode(b))]);
+  const ax=new Uint8Array(x), by=new Uint8Array(y); let mismatch=0;
+  for(let i=0;i<ax.length;i++) mismatch |= (ax[i]??0)^(by[i]??0);
+  return mismatch===0;
+}
+export async function authorized(request:Request,env:StageEnv,keyResolver:JWTVerifyGetKey=keys) {
+  const token=request.headers.get('cf-access-jwt-assertion');
+  if (!token || !env.STAGE_ACCESS_AUD || !/^[0-9a-f]{64}$/.test(env.STAGE_ACCESS_AUD)) return false;
+  try {
+    const {payload}=await jwtVerify(token,keyResolver,{issuer,audience:env.STAGE_ACCESS_AUD,algorithms:['RS256'],requiredClaims:['exp','iat'],clockTolerance:10});
+    if (typeof payload.nbf==='number'&&payload.nbf>Date.now()/1000+10)return false;
+    if (payload.email===email&&typeof payload.sub==='string'&&payload.sub.length>0) return true;
+    return typeof env.STAGE_TEST_CLIENT_ID==='string'&&env.STAGE_TEST_CLIENT_ID.length>10&&payload.common_name===env.STAGE_TEST_CLIENT_ID&&(!payload.sub||payload.sub==='')&&await matchSecret(request.headers.get('x-vmms-stage-token'),env.STAGE_TOKEN);
+  } catch { return false; }
+}
+function privateResponse(res:Response) {
+  const headers=new Headers(res.headers);
+  for(const [key,value] of Object.entries(noStore))headers.set(key,value);
+  return new Response(res.body,{status:res.status,headers});
+}
+export default {
+  async fetch(request:Request,env:StageEnv):Promise<Response> {
+    const url=new URL(request.url);
+    if(url.hostname!==expectedHost || url.protocol!=='https:' || !await authorized(request,env))return deny();
+    if(request.method!=='GET' && request.method!=='HEAD') return Response.json({error:{code:'STAGE_READ_ONLY',message:'Preview is read-only.'}},{status:405,headers:{...noStore,Allow:'GET, HEAD'}});
+    if(url.pathname==='/api' || url.pathname.startsWith('/api/')){
+      if(request.method==='GET' && (url.pathname==='/api/v1/session'||url.pathname==='/api/v1/owner/session'||url.pathname==='/api/v1/stage-health') && env.VMMS_STAGE_API){
+        // Never forward cookies, credentials, query or Access identity to fixture API.
+        return privateResponse(await env.VMMS_STAGE_API.fetch(new Request('https://vmms-staging-api.internal'+url.pathname)));
+      }
+      return Response.json({error:{code:'STAGE_API_UNAVAILABLE',message:'Protected preview only; product sign-in and evidence uploads are not enabled.'}},{status:503,headers:noStore});
+    }
+    return privateResponse(await env.ASSETS.fetch(request));
+  }
+};
