@@ -109,3 +109,38 @@ jobs:
         run: node --import ./apps/api/node_modules/tsx/dist/loader.mjs --test scripts/cloudflare-production-candidate.test.ts
       - name: Real local two-Worker private binding proof
         run: node scripts/cloudflare-private-binding-local.mjs
+
+  postgres17-parity:
+    name: PostgreSQL 17 synthetic upgrade, rollback and restricted-role checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: fixture_owner
+          POSTGRES_PASSWORD: ci_pg17_fixture_owner_only
+          POSTGRES_DB: raymond_gray_vmms
+        ports:
+          - 127.0.0.1:15433:5432
+        options: >-
+          --health-cmd "pg_isready -U fixture_owner -d raymond_gray_vmms"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.5.0"
+      - name: Fresh frozen dependencies
+        run: bun install --frozen-lockfile --ignore-scripts
+      - name: Exact PG17 upgrade and restore (synthetic service only)
+        working-directory: apps/api
+        env:
+          VMMS_PG_PARITY_RUN: "1"
+          VMMS_PG_PARITY_EXPECTED_MAJOR: "17"
+          VMMS_FIXTURE_CONTAINER: ${{ job.services.postgres.id }}
+          VMMS_PG_PARITY_OWNER_URL: postgresql://fixture_owner:ci_pg17_fixture_owner_only@127.0.0.1:15433/raymond_gray_vmms
+        run: node --import tsx test/fixtures/run-postgres-parity.mts
