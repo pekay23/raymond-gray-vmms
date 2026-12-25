@@ -185,3 +185,6 @@ temp/
 tmp/
 .vercel
 .env*
+
+# Ephemeral explicitly generated stage config; never publish actual deployment identifiers.
+/apps/api/wrangler.stage-inactive-candidate.generated.json

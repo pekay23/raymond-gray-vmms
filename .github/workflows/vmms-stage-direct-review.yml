@@ -37,15 +37,15 @@ jobs:
       - name: Frozen dependencies and existing typechecks/build
         run: |
           bun install --frozen-lockfile --ignore-scripts
+          node --test scripts/vmms-stage-inactive-guard.test.mjs
           (cd apps/api && bun run typecheck && bun run build)
           (cd apps/web && bun run assets:generate && bun run typecheck && bun run test)
       - name: Prepare synthetic local stage fixtures only
         run: |
-          cp apps/api/test/fixtures/stage-review-default-api.ts.fixture apps/api/src/cloudflare-staging-archived.ts
           cp apps/api/test/fixtures/stage-review-web.ts.fixture apps/web/src/cloudflare-staging-synthetic.ts
       - name: Disabled bundle dry-run (local only)
         working-directory: apps/api
-        run: node node_modules/wrangler/bin/wrangler.js deploy --dry-run --config wrangler.stage-local-api.json --outdir stage-local-bundle
+        run: node node_modules/wrangler/bin/wrangler.js versions upload --dry-run --config wrangler.stage-inactive-template.json --outdir stage-local-bundle
       - name: Actual isolated PostgreSQL 17 and Workerd named binding proof
         working-directory: apps/api
         env:
@@ -57,5 +57,5 @@ jobs:
           test "$(docker exec "$FIXTURE_CONTAINER" psql -At -U fixture_owner -d raymond_gray_vmms -c "SELECT current_setting('server_version_num')::int/10000")" = 17
           export VMMS_FIXTURE_OWNER_URL="postgresql://fixture_owner:ci_stage_fixture_owner_only@127.0.0.1:15434/raymond_gray_vmms"
           export VMMS_STAGE_FIXTURE_RUNTIME_URL="postgresql://vmms_runtime:$runtime_pw@127.0.0.1:15434/raymond_gray_vmms"
-          export VMMS_STAGE_LOCAL_API_BUNDLE="$PWD/stage-local-bundle/stage-private-worker.js"
+          export VMMS_STAGE_LOCAL_API_BUNDLE="$PWD/stage-local-bundle/cloudflare-staging-private.js"
           node --import tsx test/fixtures/stage-private-proof.mts

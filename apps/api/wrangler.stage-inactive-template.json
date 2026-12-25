@@ -1,0 +1,40 @@
+{
+  "name": "raymond-gray-vmms-api-staging",
+  "main": "src/cloudflare-staging-private.mts",
+  "compatibility_date": "2026-12-23",
+  "compatibility_flags": [
+    "nodejs_compat",
+    "enable_nodejs_http_server_modules"
+  ],
+  "workers_dev": false,
+  "preview_urls": false,
+  "keep_vars": true,
+  "vars": {
+    "VMMS_STAGE_VEHICLE_SERVICES_ENABLED": "false"
+  },
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "00000000000000000000000000000000"
+    },
+    {
+      "binding": "HYPERDRIVE_VEHICLE_SERVICES_STAGE",
+      "id": "00000000000000000000000000000001"
+    }
+  ],
+  "secrets": {
+    "required": [
+      "SESSION_SECRET",
+      "OIDC_AUTH_STAGE_GATE_TOKEN",
+      "OIDC_CLIENT_SECRET",
+      "OIDC_EXPECTED_SUBJECT",
+      "STAGE_DEFAULT_SCOPE_PROBE_ID",
+      "STAGE_DEFAULT_SCOPE_PROBE_SHA256",
+      "VEHICLE_SERVICES_INTAKE_KEY_ID",
+      "VEHICLE_SERVICES_INTAKE_HMAC_SECRET",
+      "VEHICLE_SERVICES_INTAKE_ORGANISATION_ID",
+      "VEHICLE_SERVICES_INTAKE_SITE_ID",
+      "VEHICLE_SERVICES_INTAKE_ACTOR_ID"
+    ]
+  }
+}

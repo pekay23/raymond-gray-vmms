@@ -1,0 +1,18 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {readFile} from 'node:fs/promises';
+import {validateConfig,validateDeployment,validateVersion,validateSeedProvenance} from './vmms-stage-inactive-guard.mjs';
+import {metadataHash,validateMetadata,generateConfig} from './vmms-stage-release-metadata.mjs';
+const metadata={account:'a'.repeat(32),oldHyperdrive:'b'.repeat(32),dedicatedHyperdrive:'c'.repeat(32),rollbackVersion:'00000000-0000-4000-8000-000000000003'};
+const expected=metadataHash(metadata);
+const c=generateConfig(JSON.parse(await readFile(new URL('../apps/api/wrangler.stage-inactive-template.json',import.meta.url),'utf8')),validateMetadata(metadata,expected));
+const clone=x=>structuredClone(x);
+const seed={resources:{script_runtime:{compatibility_date:c.compatibility_date,compatibility_flags:c.compatibility_flags},bindings:[{type:'hyperdrive',name:'HYPERDRIVE',id:c.hyperdrive[0].id},...c.secrets.required.map(name=>({type:'secret_text',name}))]}};
+const candidate=clone(seed);candidate.resources.bindings.push({type:'hyperdrive',name:'HYPERDRIVE_VEHICLE_SERVICES_STAGE',id:c.hyperdrive[1].id},{type:'plain_text',name:'VMMS_STAGE_VEHICLE_SERVICES_ENABLED',text:'false'});
+test('exact disabled candidate configuration',()=>{validateConfig(c,metadata);for(const change of [x=>x.name='raymond-gray-vmms-api',x=>x.preview_urls=true,x=>x.vars.VMMS_STAGE_VEHICLE_SERVICES_ENABLED='true',x=>x.hyperdrive[1].id=x.hyperdrive[0].id,x=>x.services=[{}]]){const x=clone(c);change(x);assert.throws(()=>validateConfig(x,metadata));}});
+test('preserve current active stage and disabled public routes',()=>{const d={deployments:[{versions:[{version_id:metadata.rollbackVersion,percentage:100}]}]},s={enabled:false,previews_enabled:false};validateDeployment(d,s,metadata);assert.throws(()=>validateDeployment(d,{...s,previews_enabled:true},metadata));const changed=clone(d);changed.deployments[0].versions[0].percentage=99;assert.throws(()=>validateDeployment(changed,s,metadata));});
+test('exact secret-only seed and disabled candidate metadata',()=>{validateVersion(seed,'seed',metadata);validateVersion(candidate,'candidate',metadata);assert.throws(()=>validateVersion(seed,'candidate',metadata));assert.throws(()=>validateVersion(candidate,'seed',metadata));for(const change of [x=>x.resources.bindings.pop(),x=>x.resources.bindings[0].id=c.hyperdrive[1].id,x=>x.resources.bindings.find(y=>y.name==='VMMS_STAGE_VEHICLE_SERVICES_ENABLED').text='true',x=>x.resources.bindings.push({name:'AUTH_PRODUCTION',type:'service'})]){const x=clone(candidate);change(x);assert.throws(()=>validateVersion(x,'candidate',metadata));}});
+
+test('secret-only seed must preserve exact old script etag and binding names',()=>{const old=clone(seed),v=clone(seed);old.resources.bindings=old.resources.bindings.filter(b=>b.type==='hyperdrive'||['SESSION_SECRET','OIDC_AUTH_STAGE_GATE_TOKEN','OIDC_CLIENT_SECRET','OIDC_EXPECTED_SUBJECT'].includes(b.name));old.resources.script={etag:'synthetic-code-digest'};v.resources.script={etag:'synthetic-code-digest'};validateSeedProvenance(old,v,metadata);v.resources.script.etag='wrong';assert.throws(()=>validateSeedProvenance(old,v,metadata));delete v.resources.script;assert.throws(()=>validateSeedProvenance(old,v,metadata));});
+
+test('public-safe metadata checksum rejects altered infrastructure selectors',()=>{assert.deepEqual(validateMetadata(metadata,expected),metadata);assert.throws(()=>validateMetadata({...metadata,oldHyperdrive:'d'.repeat(32)},expected));assert.throws(()=>validateMetadata({...metadata,dedicatedHyperdrive:metadata.oldHyperdrive},expected));assert.throws(()=>validateMetadata({...metadata,other:'unexpected'},expected));});
