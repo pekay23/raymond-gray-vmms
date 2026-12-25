@@ -89,7 +89,7 @@ jobs:
       - name: Direct private booking and full API synthetic tests
         working-directory: apps/api
         run: |
-          node --import tsx --test test/vehicle-services-booking-persistence.integration.ts
+          VMMS_LOCAL_ROUTER_FIXTURE_TEST=1 node --import tsx --test test/vehicle-services-booking-persistence.integration.ts
           node --import tsx --test --test-concurrency=1 test/*.test.ts
           bun run typecheck
           bun run build
@@ -99,7 +99,10 @@ jobs:
           bun run assets:generate
           bun run typecheck
           bun run test
+          node --import ../api/node_modules/tsx/dist/loader.mjs --test src/cloudflare-production-ingress.test.ts
           node node_modules/vite/bin/vite.js build
           node node_modules/vite/bin/vite.js build --config vite.cloudflare.config.ts
+      - name: Recovered production ingress/config tests (no deployment)
+        run: node --import ./apps/api/node_modules/tsx/dist/loader.mjs --test scripts/cloudflare-production-candidate.test.ts
       - name: Real local two-Worker private binding proof
         run: node scripts/cloudflare-private-binding-local.mjs

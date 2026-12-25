@@ -1,0 +1,11 @@
+{
+ "name":"raymond-gray-vmms-web",
+ "main":"src/cloudflare-production-candidate.ts",
+ "compatibility_date":"2026-12-23",
+ "compatibility_flags":["nodejs_compat"],
+ "workers_dev":false,
+ "preview_urls":false,
+ "vars":{"CLOUDFLARE_PRODUCTION_ENABLED":"false"},
+ "assets":{"directory":"dist/client","binding":"ASSETS","not_found_handling":"single-page-application","run_worker_first":true},
+ "services":[{"binding":"VMMS_API","service":"raymond-gray-vmms-api"}]
+}

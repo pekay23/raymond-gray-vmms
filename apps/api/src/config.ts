@@ -53,7 +53,8 @@ const configSchema = z.object({
   STAFF_MESSAGES_ENABLED: z.enum(['true','false']).default('false').transform(value=>value==='true'),
 });
 
-export type Config = z.infer<typeof configSchema>;
+// Set only by the explicitly isolated synthetic fixture adapter, never parsed from public deployment env.
+export type Config = z.infer<typeof configSchema> & { isolatedFixture?: true; cloudflareVerifiedIngress?: true };
 
 export function readConfig(): Config {
   const parsed = configSchema.parse(process.env);

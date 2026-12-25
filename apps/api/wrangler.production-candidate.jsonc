@@ -1,0 +1,22 @@
+{
+ "name":"raymond-gray-vmms-api",
+ "main":"src/cloudflare-production-candidate.ts",
+ "compatibility_date":"2026-12-23",
+ "compatibility_flags":["nodejs_compat","enable_nodejs_http_server_modules"],
+ "workers_dev":false,
+ "preview_urls":false,
+ "vars":{
+  "CLOUDFLARE_PRODUCTION_ENABLED":"false",
+  "WEB_ORIGIN":"https://vmms.raymond-gray.org",
+  "OIDC_ISSUER":"https://auth.raymond-gray.org/api/auth",
+  "OIDC_CLIENT_ID":"iWhmINEHowvMTCbzcFLfjUPkLgLeDFDr",
+  "OIDC_CALLBACK_URL":"https://vmms.raymond-gray.org/api/v1/auth/oidc/callback",
+  "OIDC_LOGOUT_CALLBACK_URL":"https://vmms.raymond-gray.org/api/v1/auth/oidc/logout/callback",
+  "OIDC_REQUIRE_MFA_ASSURANCE":"true",
+  "STAFF_MESSAGES_ENABLED":"false",
+  "EVIDENCE_MODE":"disabled"
+ },
+ "hyperdrive":[{"binding":"HYPERDRIVE","id":"7786e1e6bd8f49ffa966902cbe610a4d"}],
+ "services":[{"binding":"AUTH_PRODUCTION","service":"raymond-gray-auth"}],
+ "limits":{"cpu_ms":10000}
+}

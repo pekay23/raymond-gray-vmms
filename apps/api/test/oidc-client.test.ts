@@ -305,3 +305,13 @@ test('back-channel logout requires a signed, fresh, targeted logout token', asyn
   await assert.rejects(verifyBackchannelLogout(signedToken(claims,signingKeys.privateKey,'logout+jwt','HS256'),testConfig));
   await assert.rejects(verifyBackchannelLogout(signedToken(claims,generateKeyPairSync('rsa',{modulusLength:2048}).privateKey,'logout+jwt'),testConfig));
 });
+
+test('back-channel logout honors injected issuer fetch covering discovery and JWKS',async()=>{
+ const issuedAt=Math.floor(Date.now()/1000);
+ const claims={iss:issuer,aud:testConfig.OIDC_CLIENT_ID,iat:issuedAt,exp:issuedAt+240,jti:'synthetic-bound-logout',sid:'synthetic-session',events:{'http://schemas.openid.net/event/backchannel-logout':{}}};
+ const visited:string[]=[];
+ const injected=async(input:string|URL,init?:RequestInit)=>{const u=new URL(input);assert.equal(u.origin,new URL(issuer).origin);visited.push(u.pathname);return fetch(u,init);};
+ const verified=await verifyBackchannelLogout(signedToken(claims,signingKeys.privateKey,'logout+jwt'),testConfig,injected);
+ assert.equal(verified.sessionId,'synthetic-session');assert.ok(visited.some(p=>p.includes('.well-known')));assert.ok(visited.some(p=>p.includes('jwks')));
+ await assert.rejects(verifyBackchannelLogout(signedToken({...claims,aud:'wrong'},signingKeys.privateKey,'logout+jwt'),testConfig,injected));
+});

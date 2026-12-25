@@ -1,0 +1,174 @@
+--- a/lib/node.js
++++ b/lib/node.js
+@@ -28,12 +28,14 @@
+     }
+   }
+ 
+-  const lines = []
+-  for (let i = 1; i < prefix.length; i++) {
+-    const charCode = prefix.charCodeAt(i)
+-    lines.push(`path.charCodeAt(i + ${i}) === ${charCode}`)
+-  }
+-  return new Function('path', 'i', `'use strict'\nreturn ${lines.join(' && ')}`) // eslint-disable-line
++  // The first character is already tested by findStaticMatchingChild.
++  // Keep the same charCode comparisons without request-time code generation.
++  return function matchShortPrefix (path, i) {
++    for (let j = 1; j < prefix.length; j++) {
++      if (path.charCodeAt(i + j) !== prefix.charCodeAt(j)) return false
++    }
++    return true
++  }
+ }
+ 
+ // Every node kind is an instance of this one class so that all nodes share a
+--- a/lib/handler-storage.js
++++ b/lib/handler-storage.js
+@@ -62,24 +62,15 @@
+   }
+ 
+   _compileCreateParamsObject (params) {
+-    const fnBody = ["'use strict'"]
+-
+-    // Parameter values arrive by position: the first four as arguments and
+-    // any further ones in the extraParams array. This mirrors how the
+-    // router's find() collects them without allocating an array.
+-    fnBody.push('const fn = function _createParamsObject (param0, param1, param2, param3, extraParams) {')
+-
+-    fnBody.push('const params = new NullObject()')
+-    for (let i = 0; i < params.length; i++) {
+-      const value = i < 4 ? `param${i}` : `extraParams[${i - 4}]`
+-      fnBody.push(`params[${JSON.stringify(params[i])}] = ${value}`)
++    // Preserve positional params and the null-prototype result without eval.
++    return function _createParamsObject (param0, param1, param2, param3, extraParams) {
++      const values = [param0, param1, param2, param3]
++      const result = new NullObject()
++      for (let i = 0; i < params.length; i++) {
++        result[params[i]] = i < 4 ? values[i] : extraParams[i - 4]
++      }
++      return result
+     }
+-    fnBody.push('return params')
+-    fnBody.push('}')
+-
+-    fnBody.push('return fn')
+-
+-    return new Function('NullObject', fnBody.join('\n'))(NullObject)  // eslint-disable-line
+   }
+ 
+   _getHandlerMatchingConstraints () {
+@@ -130,49 +121,35 @@
+       this._buildConstraintStore(store, constraint)
+     }
+ 
+-    const lines = ["'use strict'"]
+-    lines.push(`
+-    let candidates = ${(1 << this.handlers.length) - 1}
+-    let mask, matches, value
+-    `)
+-    for (const constraint of this.constraints) {
+-      // Setup the mask for indexes this constraint applies to. The mask bits are set to 1 for each position if the constraint applies.
+-      lines.push(`
+-      mask = ${this._constrainedIndexBitmask(constraint)}
+-      value = derivedConstraints.${constraint}
+-      `)
++    // Precompute the same candidate mask and per-constraint matching policy.
++    // Use a closure rather than generating source code on route registration.
++    const initialCandidates = (1 << this.handlers.length) - 1
++    const specs = this.constraints.map(constraint => ({
++      constraint,
++      mask: this._constrainedIndexBitmask(constraint),
++      mustMatchWhenDerived: constrainer.strategies[constraint].mustMatchWhenDerived
++    }))
++    const requiredButAbsent = Object.keys(constrainer.strategies).filter(constraint =>
++      constrainer.strategies[constraint].mustMatchWhenDerived && !this.constraints.includes(constraint)
++    )
+ 
+-      // If there's no constraint value, none of the handlers constrained by this constraint can match. Remove them from the candidates.
+-      // If there is a constraint value, get the matching indexes bitmap from the store, and mask it down to only the indexes this constraint applies to, and then bitwise and with the candidates list to leave only matching candidates left.
+-      const strategy = constrainer.strategies[constraint]
+-      const matchMask = strategy.mustMatchWhenDerived ? 'matches' : '(matches | mask)'
+-
+-      lines.push(`
+-      if (value === undefined) {
+-        candidates &= mask
+-      } else {
+-        matches = this.constrainedHandlerStores.${constraint}.get(value) || 0
+-        candidates &= ${matchMask}
++    this._getHandlerMatchingConstraints = function (derivedConstraints) {
++      let candidates = initialCandidates
++      for (const spec of specs) {
++        const value = derivedConstraints[spec.constraint]
++        if (value === undefined) {
++          candidates &= spec.mask
++        } else {
++          const matches = this.constrainedHandlerStores[spec.constraint].get(value) || 0
++          candidates &= spec.mustMatchWhenDerived ? matches : (matches | spec.mask)
++        }
++        if (candidates === 0) return null
+       }
+-      if (candidates === 0) return null;
+-      `)
++      for (const constraint of requiredButAbsent) {
++        if (derivedConstraints[constraint] !== undefined) return null
++      }
++      return this.handlers[31 - Math.clz32(candidates)]
+     }
+-
+-    // There are some constraints that can be derived and marked as "must match", where if they are derived, they only match routes that actually have a constraint on the value, like the SemVer version constraint.
+-    // An example: a request comes in for version 1.x, and this node has a handler that matches the path, but there's no version constraint. For SemVer, the find-my-way semantics do not match this handler to that request.
+-    // This function is used by Nodes with handlers to match when they don't have any constrained routes to exclude request that do have must match derived constraints present.
+-    for (const constraint in constrainer.strategies) {
+-      if (!Object.hasOwn(constrainer.strategies, constraint)) continue
+-      const strategy = constrainer.strategies[constraint]
+-      if (strategy.mustMatchWhenDerived && !this.constraints.includes(constraint)) {
+-        lines.push(`if (derivedConstraints.${constraint} !== undefined) return null`)
+-      }
+-    }
+-
+-    // Return the highest set bit index in the candidates bitmask.
+-    lines.push('return this.handlers[31 - Math.clz32(candidates)]')
+-
+-    this._getHandlerMatchingConstraints = new Function('derivedConstraints', lines.join('\n')) // eslint-disable-line
+   }
+ }
+ 
+--- a/lib/constrainer.js
++++ b/lib/constrainer.js
+@@ -152,25 +152,20 @@
+   _buildDeriveConstraints () {
+     if (this.strategiesInUse.size === 0) return
+ 
+-    const lines = ["'use strict'", 'return {']
+-
+-    for (const key of this.strategiesInUse) {
+-      const strategy = this.strategies[key]
+-      // Optimization: inline the derivation for the common built in constraints
+-      if (!strategy.isCustom) {
+-        if (key === 'version') {
+-          lines.push('   version: req.headers[\'accept-version\'],')
+-        } else {
+-          lines.push('   host: req.headers.host || req.headers[\':authority\'],')
+-        }
+-      } else {
+-        lines.push(`  ${strategy.name}: this.strategies.${key}.deriveConstraint(req, ctx),`)
++    const strategies = [...this.strategiesInUse].map(key => [key, this.strategies[key]])
++    this.deriveSyncConstraints = function (req, ctx) {
++      const derived = {}
++      for (const [key, strategy] of strategies) {
++        const name = strategy.isCustom ? strategy.name : key
++        const value = strategy.isCustom
++          ? strategy.deriveConstraint(req, ctx)
++          : key === 'version'
++            ? req.headers['accept-version']
++            : req.headers.host || req.headers[':authority']
++        Object.defineProperty(derived, name, { value, enumerable: true, configurable: true, writable: true })
+       }
++      return derived
+     }
+-
+-    lines.push('}')
+-
+-    this.deriveSyncConstraints = new Function('req', 'ctx', lines.join('\n')).bind(this) // eslint-disable-line
+   }
+ }
+ 

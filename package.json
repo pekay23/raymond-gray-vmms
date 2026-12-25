@@ -55,5 +55,8 @@
     "verify:checklist-review-browser": "node scripts/checklist-review-browser.mjs",
     "verify:checklist-preparation-browser": "node scripts/checklist-preparation-browser.mjs",
     "verify:greenfield-browser": "node scripts/greenfield-payroll-browser.mjs"
+  },
+  "patchedDependencies": {
+    "find-my-way@9.10.2": "patches/find-my-way@9.10.2.patch"
   }
 }

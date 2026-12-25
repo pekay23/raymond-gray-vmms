@@ -172,6 +172,51 @@ test('direct intake migration, grants, isolation and durable retry',async()=>{
     await withApp({...directConfig,VEHICLE_SERVICES_INTAKE_SITE_ID:otherSite},async app=>{
       assert.equal((await app.inject(signed(tracking,paths.tracking))).statusCode,404);
     });
+
+    if(process.env.VMMS_LOCAL_ROUTER_FIXTURE_TEST==='1'){
+    // Actual Workerd, only disposable synthetic config and restricted PG.
+    const {spawn}=await import('node:child_process');
+    const {createServer}=await import('node:net');
+    const {writeFile,unlink}=await import('node:fs/promises');
+    const server=createServer();
+    await new Promise<void>(r=>server.listen(0,'127.0.0.1',r));
+    const address=server.address(); assert.ok(address&&typeof address==='object');
+    const localPort=address.port; await new Promise<void>(r=>server.close(()=>r()));
+    const origin='http://127.0.0.1:'+localPort;
+    const localConfig={...directConfig,DATABASE_URL:''};
+    const configFile='wrangler.router-fixture-'+randomUUID()+'.json';
+    await writeFile(configFile,JSON.stringify({name:'vmms-router-fixture',main:'test/fixtures/cloudflare-router-fixture.ts',compatibility_date:'2026-12-23',compatibility_flags:['nodejs_compat','enable_nodejs_http_server_modules'],workers_dev:false,preview_urls:false,vars:{VMMS_LOCAL_ROUTER_FIXTURE:JSON.stringify(localConfig)},hyperdrive:[{binding:'HYPERDRIVE',id:'00000000000000000000000000000000'}]}));
+    const child=spawn(process.execPath,['node_modules/wrangler/bin/wrangler.js','dev','--config',configFile,'--ip','127.0.0.1','--port',String(localPort),'--inspector-port','0'],{env:{PATH:process.env.PATH,HOME:process.env.HOME,TMPDIR:process.env.TMPDIR,WRANGLER_SEND_METRICS:'false',CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE:runtimeUrl.toString()},stdio:['ignore','pipe','pipe']});
+    let logs=''; child.stdout?.on('data',s=>{logs=(logs+s).slice(-12000)});child.stderr?.on('data',s=>{logs=(logs+s).slice(-12000)});
+    try {
+      let init:Response|undefined;
+      for(let attempt=0;attempt<80;attempt++){
+        if(child.exitCode!==null)break;
+        try{init=await fetch(origin+'/api/v1/session',{signal:AbortSignal.timeout(2500)}); if(init)break;}catch{}
+        await new Promise(r=>setTimeout(r,500));
+      }
+      assert.ok(init,'Workerd HTTP readiness'); assert.equal(init.status,200);
+      assert.deepEqual(await init.json(),{authenticated:false});
+      const send=async(r:ReturnType<typeof signed>)=>fetch(origin+r.url,{method:r.method,headers:{...r.headers,'content-type':'application/json'},body:JSON.stringify(r.payload),signal:AbortSignal.timeout(15000)});
+      const newBooking={...httpBooking,bookingId:'synthetic-workerd-request',bookingReference:'RGVS-00003'};
+      const req=signed(newBooking,paths.intake);
+      const invalid=await send({...req,headers:{...req.headers,'x-vehicle-services-signature':'0'.repeat(64)}}); assert.equal(invalid.status,401); await invalid.text();
+      const a=await send(req);assert.equal(a.status,201); const result=await a.json();
+      const again=await send(req);assert.equal(again.status,201);assert.deepEqual(await again.json(),result);
+      const conflict=await send(signed({...newBooking,concern:'Synthetic conflict'},paths.intake));assert.equal(conflict.status,409);await conflict.text();
+      const tr=await send(signed({bookingId:newBooking.bookingId,bookingReference:newBooking.bookingReference},paths.tracking));assert.equal(tr.status,200);assert.deepEqual(await tr.json(),{bookingReference:newBooking.bookingReference,status:'open',version:1,pricing:{state:'unavailable'}});
+      const denied=await send(signed({bookingId:newBooking.bookingId,bookingReference:'RGVS-99999'},paths.tracking));assert.equal(denied.status,404);await denied.text();
+      console.log('Actual Workerd/API startup, anonymous session, bad signature denial, direct signed create/retry/conflict and redacted scoped tracking passed.');
+    }catch(error){
+      // Output only fixture error lines, never credentials or config.
+      for(const line of logs.split('\n').filter(x=>x.includes('fixture error')))console.log(line.replace(/postgres(?:ql)?:\/\/[^\s"']+/g,'[database redacted]').slice(0,500));
+      throw error;
+    }finally{
+      child.kill('SIGTERM');await new Promise<void>(r=>{if(child.exitCode!==null)r(); else{child.once('exit',()=>r());setTimeout(()=>{child.kill('SIGKILL');r()},5000).unref();}});
+      await unlink(configFile);
+    }
+    }
+
     const httpLinks=await owner.query('SELECT count(*)::int AS n FROM vehicle_services_booking_links WHERE external_booking_id=$1',[httpBooking.bookingId]);
     assert.equal(httpLinks.rows[0].n,1);
     console.log('Actual registered HTTP routes: config/key/grant/isolation denial, signed concurrent intake, conflict, scoped redacted tracking and disabled pricing passed.');

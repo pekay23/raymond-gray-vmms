@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { createRemoteJWKSet, jwtVerify } from 'jose';
+import { createRemoteJWKSet, jwtVerify, customFetch as joseCustomFetch } from 'jose';
 import { z } from 'zod';
 import type { Config } from './config.js';
 
@@ -30,12 +30,13 @@ export type VerifiedLogout = {
 const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
 const discoveryCache = new Map<string, { expiresAt: number; keys: Promise<ReturnType<typeof createRemoteJWKSet>> }>();
 
-async function remoteKeys(config: Config) {
-  const cached=discoveryCache.get(config.OIDC_ISSUER);
+type IssuerFetch=(input:string|URL,init?:RequestInit)=>Promise<Response>;
+async function remoteKeys(config: Config, issuerFetch?:IssuerFetch) {
+  const cached=issuerFetch?undefined:discoveryCache.get(config.OIDC_ISSUER);
   if(cached&&cached.expiresAt>Date.now()) return cached.keys;
   const issuer = new URL(config.OIDC_ISSUER);
   const discoveryUrl = new URL(`${issuer.pathname.replace(/\/$/, '')}/.well-known/openid-configuration`, issuer.origin);
-  const keys=fetch(discoveryUrl, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(5000) })
+  const keys=(issuerFetch??fetch)(discoveryUrl, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(5000) })
     .then(async response=>{
       if (!response.ok) throw new Error('OIDC discovery is unavailable.');
       const metadata = discoverySchema.parse(await response.json());
@@ -43,16 +44,18 @@ async function remoteKeys(config: Config) {
       const jwksUrl=new URL(metadata.jwks_uri);
       const developmentHttp=config.NODE_ENV!=='production'&&new Set(['localhost','127.0.0.1']).has(issuer.hostname)&&jwksUrl.protocol==='http:'&&new Set(['localhost','127.0.0.1']).has(jwksUrl.hostname);
       if ((jwksUrl.protocol!=='https:'&&!developmentHttp)||jwksUrl.username||jwksUrl.password||jwksUrl.search||jwksUrl.hash) throw new Error('OIDC signing keys must use an exact secure URL.');
-      return createRemoteJWKSet(jwksUrl, { timeoutDuration: 5000, cooldownDuration: 30000, cacheMaxAge: 300000 });
+      if(issuerFetch&&jwksUrl.origin!==issuer.origin)throw new Error('Worker signing keys must be on the exact issuer origin.');
+      return createRemoteJWKSet(jwksUrl, { timeoutDuration: 5000, cooldownDuration: 30000, cacheMaxAge: 300000,...(issuerFetch?{[joseCustomFetch]:(url,options)=>issuerFetch(url,{...options,redirect:'error'})}:{}) });
     });
+  if(issuerFetch) return keys; // No cross-request Worker I/O promise caching.
   const entry={expiresAt:Date.now()+10*60*1000,keys};
   discoveryCache.set(config.OIDC_ISSUER,entry);
   try { return await keys; }
   catch(error) { if(discoveryCache.get(config.OIDC_ISSUER)===entry) discoveryCache.delete(config.OIDC_ISSUER); throw error; }
 }
 
-export async function verifyBackchannelLogout(token: string, config: Config): Promise<VerifiedLogout> {
-  const keys = await remoteKeys(config);
+export async function verifyBackchannelLogout(token: string, config: Config, issuerFetch?:IssuerFetch): Promise<VerifiedLogout> {
+  const keys = await remoteKeys(config,issuerFetch);
   const { protectedHeader, payload } = await jwtVerify(token, keys, {
     issuer: config.OIDC_ISSUER,
     audience: config.OIDC_CLIENT_ID,

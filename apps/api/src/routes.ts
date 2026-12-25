@@ -55,6 +55,7 @@ import { listPlatformBookingTransfers } from './platform-booking-transfers.js';
 import { proposeVehicleRecovery } from './vehicle-recovery.js';
 import { recordVerifiedExternalPayment } from './external-payment.js';
 import { recordG5CommercialHandover } from './vehicle-g5-handover.js';
+import { clientNetworkKey } from './cloudflare-ingress.js';
 import { verifyBackchannelLogout, type VerifiedLogout } from './oidc-logout.js';
 import { completeRpLogout, rpLogoutCookieName, startRpLogout } from './oidc-rp-logout.js';
 import { createHash, randomUUID } from 'node:crypto';
@@ -614,7 +615,7 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
     if (contentType !== 'application/x-www-form-urlencoded' && contentType !== 'application/json') {
       return reply.code(415).send({error: {code: 'UNSUPPORTED_MEDIA_TYPE', message: 'Send a form-encoded or JSON logout token.'}});
     }
-    await consumeAttempt(pool, config, `oidc-logout-network:${request.ip}`, 300, 60);
+    await consumeAttempt(pool, config, `oidc-logout-network:${clientNetworkKey(request,config)}`, 300, 60);
     const bodySchema = z.object({logout_token: z.string().min(1).max(16384)}).strict();
     const body = bodySchema.safeParse(request.body);
     if (!body.success) return reply.code(400).send({error: {code: 'INVALID_LOGOUT_TOKEN', message: 'The logout request could not be accepted.'}});
@@ -639,13 +640,13 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
       reply.header('Cache-Control','no-store');
       requireCsrf(request,config);
       const input=z.object({destination:z.enum(['signed-out','staff','owner']).default('signed-out')}).strict().parse(request.body??{});
-      await consumeAttempt(pool,config,`oidc-rp-logout-network:${request.ip}`,30,15*60);
+      await consumeAttempt(pool,config,`oidc-rp-logout-network:${clientNetworkKey(request,config)}`,30,15*60);
       const [staff,owner]=await Promise.all([currentUser(pool,request),currentOwnerAccount(pool,request)]);
       if(!staff&&!owner) throw new ApiError(401,'SESSION_REQUIRED','Sign in before ending the shared account session.');
       await clearBrowserSessions(pool,request,reply,config);
       try {
         const flow=await startRpLogout({pool,config,provider:oidcProvider,destination:input.destination});
-        reply.setCookie(flow.cookieName,flow.browserBinding,{path:flow.cookiePath,signed:true,httpOnly:true,secure:config.NODE_ENV==='production',sameSite:'lax',maxAge:5*60});
+        reply.setCookie(flow.cookieName,flow.browserBinding,{path:flow.cookiePath,signed:true,httpOnly:true,secure:config.NODE_ENV==='production'||config.NODE_ENV==='staging',sameSite:'lax',maxAge:5*60});
         return {localSignedOut:true as const,centralLogout:'started' as const,logoutUrl:flow.logoutUrl.href};
       } catch {
         return {localSignedOut:true as const,centralLogout:'unavailable' as const,logoutUrl:null};
@@ -660,7 +661,7 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
       try {
         if(state) destination=await completeRpLogout({pool,request,state});
       } finally {
-        if(cookieName) reply.clearCookie(cookieName,{path:new URL(config.OIDC_LOGOUT_CALLBACK_URL).pathname,secure:config.NODE_ENV==='production',sameSite:'lax'});
+        if(cookieName) reply.clearCookie(cookieName,{path:new URL(config.OIDC_LOGOUT_CALLBACK_URL).pathname,secure:config.NODE_ENV==='production'||config.NODE_ENV==='staging',sameSite:'lax'});
       }
       if(destination==='staff'||destination==='owner') {
         const target=new URL('/',config.WEB_ORIGIN);
@@ -672,9 +673,9 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
       return reply.code(303).redirect(target.href);
     });
     app.get('/api/v1/auth/oidc/start',async(request,reply)=>{
-      await consumeAttempt(pool,config,`staff-oidc-network:${request.ip}`,60,15*60);
+      await consumeAttempt(pool,config,`staff-oidc-network:${clientNetworkKey(request,config)}`,60,15*60);
       const flow=await startOidcLogin({pool,config,provider:oidcProvider});
-      reply.setCookie(flow.cookie.name,flow.cookie.value,{path:flow.cookie.path,signed:true,httpOnly:true,secure:config.NODE_ENV==='production',sameSite:'lax',maxAge:5*60});
+      reply.setCookie(flow.cookie.name,flow.cookie.value,{path:flow.cookie.path,signed:true,httpOnly:true,secure:config.NODE_ENV==='production'||config.NODE_ENV==='staging',sameSite:'lax',maxAge:5*60});
       return reply.redirect(flow.authorizationUrl.href);
     });
     app.get('/api/v1/auth/oidc/callback',{logLevel:'silent'},async(request,reply)=>{
@@ -695,7 +696,7 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
         }
         throw error;
       } finally {
-        if (cookieName) reply.clearCookie(cookieName,{path:new URL(config.OIDC_CALLBACK_URL).pathname,secure:config.NODE_ENV==='production',sameSite:'lax'});
+        if (cookieName) reply.clearCookie(cookieName,{path:new URL(config.OIDC_CALLBACK_URL).pathname,secure:config.NODE_ENV==='production'||config.NODE_ENV==='staging',sameSite:'lax'});
       }
     });
   }
@@ -712,10 +713,10 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
     app.post('/api/v1/owner/auth/oidc/start',async(request,reply)=>{
       requireCsrf(request,config);
       const input=ownerOidcStartSchema.parse(request.body??{});
-      await consumeAttempt(pool,config,`owner-oidc-network:${request.ip}`,60,15*60);
+      await consumeAttempt(pool,config,`owner-oidc-network:${clientNetworkKey(request,config)}`,60,15*60);
       if (input.claimToken) await consumeAttempt(pool,config,`owner-oidc-claim:${input.claimToken}`,5,15*60);
       const flow=await startOwnerOidcLogin({pool,config,provider:oidcProvider,claimToken:input.claimToken});
-      reply.setCookie(flow.cookie.name,flow.cookie.value,{path:flow.cookie.path,signed:true,httpOnly:true,secure:config.NODE_ENV==='production',sameSite:'lax',maxAge:5*60});
+      reply.setCookie(flow.cookie.name,flow.cookie.value,{path:flow.cookie.path,signed:true,httpOnly:true,secure:config.NODE_ENV==='production'||config.NODE_ENV==='staging',sameSite:'lax',maxAge:5*60});
       return {authorizationUrl:flow.authorizationUrl.href};
     });
   }
