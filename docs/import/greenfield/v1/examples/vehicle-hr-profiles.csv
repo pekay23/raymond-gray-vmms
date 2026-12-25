@@ -1,0 +1,2 @@
+external_id,staff_id,employment_class,employment_start,employment_end,payroll_start,job_title,reason
+DEMO-H001,00000000-0000-4000-8000-000000000002,permanent,2026-01-01,,2026-01-01,Fixture Technician,Fictional example only; replace with reviewed staff UUID before import.

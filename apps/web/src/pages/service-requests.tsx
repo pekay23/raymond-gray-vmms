@@ -7,13 +7,15 @@ import { Button, Empty, Failure, FormError, Loading, PageHeading, dateTime, useO
 import { useStaff } from '../workspace';
 import { loadPendingContactAttempt, loadPendingContactCorrection, loadRequestDraft, removePendingContactAttempt, removePendingContactCorrection, removeRequestDraft, savePendingContactAttempt, savePendingContactCorrection, saveRequestDraft, type PendingContactAttempt, type PendingContactCorrection, type RequestDraft } from '../drafts';
 import { siteDateTimeInputToInstant } from '../formatting';
+import { PlatformFailedTransfers } from '../platform-failed-transfers';
+import { PlatformBookingTransfers } from '../platform-booking-transfers';
 
 const id=z.string().uuid();
 const receipt=z.object({id,version:z.number()});
 const relationship=z.enum(['vehicle-owner','driver','client-contact','sales-contact','other','unknown']);
-const requestKind=z.enum(['repair-maintenance','routine-maintenance','psai','service-centre-pdi']);
+const requestKind=z.enum(['repair-maintenance','routine-maintenance','psai','service-centre-pdi','ev-assessment']);
 const vehicleSourceSchema=z.enum(['showroom-stock','partner-garage','other','unknown']);
-const requestKindLabels:Record<z.infer<typeof requestKind>,string>={'repair-maintenance':'Repair or maintenance','routine-maintenance':'Routine maintenance','psai':'Post-shipping acceptance inspection','service-centre-pdi':'Service Centre pre-delivery inspection'};
+const requestKindLabels:Record<z.infer<typeof requestKind>,string>={'repair-maintenance':'Repair or maintenance','routine-maintenance':'Routine maintenance','psai':'Post-shipping acceptance inspection','service-centre-pdi':'Service Centre pre-delivery inspection','ev-assessment':'EV assessment'};
 const vehicleSourceLabels:Record<z.infer<typeof vehicleSourceSchema>,string>={'showroom-stock':'Showroom stock','partner-garage':'Partner garage','other':'Other source','unknown':'Not known yet'};
 const relationshipLabels:Record<z.infer<typeof relationship>,string>={'vehicle-owner':'Vehicle owner','driver':'Driver','client-contact':'Paying client contact','sales-contact':'Sales team contact',other:'Other',unknown:'Not known yet'};
 const item=z.object({id,version:z.number(),requestKind,vehicleSource:vehicleSourceSchema,shippingReference:z.string().nullable(),concern:z.string(),reportedContact:z.string().nullable(),reportedContactName:z.string().nullable(),reportedContactPhone:z.string().nullable(),reportedContactRelationship:relationship,reportedVehicle:z.string().nullable(),reportedClient:z.string().nullable(),nextAction:z.string().nullable(),callbackDueAt:z.string().nullable()});
@@ -45,6 +47,8 @@ export function ServiceRequests() {
   const queue=useQuery({queryKey:['service-requests',site.id,filter,page],queryFn:()=>request(`${base}?filter=${filter}&page=${page}`,queueSchema)});
   const refresh=()=>void cache.invalidateQueries({queryKey:['service-requests',site.id]});
   return <><PageHeading eyebrow="Customer care" title="Requests and callbacks" action={site.canWrite?<Button onClick={()=>{setCreating(true);setSelected(null);}}>New request</Button>:undefined}>Record concerns and keep track of the next call.</PageHeading>
+    <PlatformBookingTransfers />
+    <PlatformFailedTransfers />
     {creating && <NewRequest base={base} onClose={()=>setCreating(false)} onSaved={id=>{setCreating(false);setSelected(id);refresh();notify('Request saved.');}} online={online}/>}
     {selected && <RequestDetail key={selected} base={base} id={selected} canWrite={site.canWrite} online={online} onClose={()=>setSelected(null)} onSaved={()=>{refresh();notify('Request updated.');}}/>}
     <div className="panel mt-5 p-5"><label htmlFor="request-filter">Show requests</label><select id="request-filter" value={filter} onChange={event=>{const value=filters.find(x=>x===event.target.value);if(value){setFilter(value);setPage(1);setSearchParams(current=>{const next=new URLSearchParams(current);if(value==='all')next.delete('filter');else next.set('filter',value);return next;},{replace:true});}}}>{filters.map(x=><option key={x} value={x}>{labels[x]}</option>)}</select>
@@ -69,7 +73,7 @@ function NewRequest({base,onClose,onSaved,online}:{base:string;onClose:()=>void;
     <label><input type="checkbox" checked={keep} disabled={draft.attempted} onChange={e=>enableDraft(e.target.checked)}/> Keep this draft in this browser tab for up to eight hours</label>
     {initial.draft&&<p role="status">Saved draft restored for this account and service centre.</p>}
     {draft.attempted&&<p role="status">The save needs confirmation. Retry with the same details to avoid creating a duplicate.</p>}
-    <label>What does the vehicle need?<select disabled={draft.attempted} value={kind} onChange={e=>{const parsed=requestKind.safeParse(e.target.value);if(parsed.success)update('kind',parsed.data);}}>{Object.entries(requestKindLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
+    <label>What does the vehicle need?<select disabled={draft.attempted} value={kind} onChange={e=>{const parsed=requestKind.safeParse(e.target.value);if(parsed.success)update('kind',parsed.data as any);}}>{Object.entries(requestKindLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
     {kind==='service-centre-pdi'&&<label>Reported vehicle source<select disabled={draft.attempted} value={vehicleSource} onChange={e=>{const parsed=vehicleSourceSchema.safeParse(e.target.value);if(parsed.success)update('vehicleSource',parsed.data);}}>{Object.entries(vehicleSourceLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select><span className="block text-sm text-zinc-600">This is the requester's information and has not been verified.</span></label>}
     {kind==='psai'&&<label>Shipping or shipment reference, if known<input maxLength={160} readOnly={draft.attempted} value={shippingReference} onChange={e=>update('shippingReference',e.target.value)}/></label>}
     <label>How did the request arrive?<input required maxLength={80} readOnly={draft.attempted} value={source} onChange={e=>update('source',e.target.value)}/></label>

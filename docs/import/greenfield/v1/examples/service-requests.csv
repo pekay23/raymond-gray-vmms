@@ -1,0 +1,2 @@
+external_id,request_kind,concern,contact_name,contact_phone,vehicle,client
+DEMO-R001,routine-maintenance,Synthetic training enquiry,Example Contact,,TEST-001,Example Motors

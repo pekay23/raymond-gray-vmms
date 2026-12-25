@@ -144,6 +144,19 @@ docs/html/
 *.xlsx
 *.xls
 *.csv
+# Reviewed header-only greenfield templates and explicitly fictional examples (no imported records).
+!/docs/import/greenfield/v1/parties.csv
+!/docs/import/greenfield/v1/payroll-policies.csv
+!/docs/import/greenfield/v1/service-rates.csv
+!/docs/import/greenfield/v1/service-requests.csv
+!/docs/import/greenfield/v1/vehicle-hr-profiles.csv
+!/docs/import/greenfield/v1/vehicles.csv
+!/docs/import/greenfield/v1/examples/parties.csv
+!/docs/import/greenfield/v1/examples/payroll-policies.csv
+!/docs/import/greenfield/v1/examples/service-rates.csv
+!/docs/import/greenfield/v1/examples/service-requests.csv
+!/docs/import/greenfield/v1/examples/vehicle-hr-profiles.csv
+!/docs/import/greenfield/v1/examples/vehicles.csv
 *.parquet
 *.arrow
 

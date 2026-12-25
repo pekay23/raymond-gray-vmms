@@ -126,10 +126,10 @@ export function createEvidenceServices(
   env: NodeJS.ProcessEnv = process.env,
   role: 'api' | 'worker' = 'api',
 ): EvidenceServices {
-  const endpoint = env.VMMS_EVIDENCE_S3_ENDPOINT?.trim();
-  const bucket = env.VMMS_EVIDENCE_S3_BUCKET?.trim();
-  const accessKeyId = env[role === 'api' ? 'VMMS_EVIDENCE_S3_ACCESS_KEY_ID' : 'VMMS_EVIDENCE_WORKER_S3_ACCESS_KEY_ID']?.trim();
-  const secretAccessKey = env[role === 'api' ? 'VMMS_EVIDENCE_S3_SECRET_ACCESS_KEY' : 'VMMS_EVIDENCE_WORKER_S3_SECRET_ACCESS_KEY']?.trim();
+  const endpoint = (env.VMMS_EVIDENCE_R2_ENDPOINT ?? env.VMMS_EVIDENCE_S3_ENDPOINT)?.trim();
+  const bucket = (env.VMMS_EVIDENCE_R2_BUCKET ?? env.VMMS_EVIDENCE_S3_BUCKET)?.trim();
+  const accessKeyId = (role === 'api' ? (env.VMMS_EVIDENCE_R2_ACCESS_KEY_ID ?? env.VMMS_EVIDENCE_S3_ACCESS_KEY_ID) : env.VMMS_EVIDENCE_WORKER_S3_ACCESS_KEY_ID)?.trim();
+  const secretAccessKey = (role === 'api' ? (env.VMMS_EVIDENCE_R2_SECRET_ACCESS_KEY ?? env.VMMS_EVIDENCE_S3_SECRET_ACCESS_KEY) : env.VMMS_EVIDENCE_WORKER_S3_SECRET_ACCESS_KEY)?.trim();
   const suppliedStorageValues = [endpoint, bucket, accessKeyId, secretAccessKey].filter(Boolean).length;
   if (suppliedStorageValues !== 0 && suppliedStorageValues !== 4) {
     throw new Error(`VMMS evidence object-store configuration is incomplete for the ${role} role.`);

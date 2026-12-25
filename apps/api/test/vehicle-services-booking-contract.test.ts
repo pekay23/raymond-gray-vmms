@@ -1,0 +1,43 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { platformBookingSchema } from '../src/platform-booking-envelope.js';
+import {
+  vehicleServicesBookingPaths,
+  vehicleServicesBookingSchema,
+  vehicleServicesTrackingSchema,
+  vehicleServicesPricingSchema,
+} from '../src/vehicle-services-booking-contract.js';
+
+const booking = {
+  sourceSystem: 'raymond-gray-vehicle-services',
+  bookingId: 'synthetic-vs-1',
+  bookingReference: 'RGVS-00001',
+  revision: 1,
+  serviceKind: 'repair',
+  concern: 'Synthetic service request',
+  reportedContactName: null,
+  reportedContactPhone: null,
+  reportedVehicle: null,
+};
+
+test('direct request contract isolates source and reference from the legacy contract', () => {
+  assert.deepEqual(vehicleServicesBookingSchema.parse(booking), booking);
+  assert.equal(vehicleServicesBookingSchema.safeParse({...booking, sourceSystem:'raymond-gray-platform'}).success,false);
+  assert.equal(vehicleServicesBookingSchema.safeParse({...booking, bookingReference:'RGV-00001'}).success,false);
+  assert.equal(vehicleServicesBookingSchema.safeParse({...booking, authorisedRepair:true}).success,false);
+  assert.equal(vehicleServicesBookingSchema.safeParse({...booking, revision:0}).success,false);
+  assert.equal(platformBookingSchema.safeParse(booking).success,false);
+  assert.equal(platformBookingSchema.safeParse({...booking,sourceSystem:'raymond-gray-platform',bookingReference:'RGV-00001'}).success,true);
+});
+
+test('tracking requires exactly the source-specific booking identity; pricing is empty input only', () => {
+  const tracking = { bookingId: booking.bookingId, bookingReference: booking.bookingReference };
+  assert.deepEqual(vehicleServicesTrackingSchema.parse(tracking), tracking);
+  assert.equal(vehicleServicesTrackingSchema.safeParse({...tracking,bookingReference:'RGV-00001'}).success,false);
+  assert.equal(vehicleServicesTrackingSchema.safeParse({...tracking,organisationId:'untrusted'}).success,false);
+  assert.equal(vehicleServicesTrackingSchema.safeParse({bookingReference:tracking.bookingReference}).success,false);
+  assert.deepEqual(vehicleServicesPricingSchema.parse({}), {});
+  assert.equal(vehicleServicesPricingSchema.safeParse({includeDrafts:true}).success,false);
+  assert.equal(new Set(Object.values(vehicleServicesBookingPaths)).size,3);
+  assert.ok(Object.values(vehicleServicesBookingPaths).every(path=>path.startsWith('/api/v1/integrations/vehicle-services/')));
+});

@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { calculatePartsPrice, calculateServicePrice } from '../src/service-pricing.js';
+
+const rate = {
+  versionId: '00000000-0000-4000-8000-000000000001',
+  service:'repair-callout' as const, currency:'GHS', state:'approved' as const, effectiveFrom:'2026-12-16T00:00:00Z', effectiveUntil:null, attendanceMinor: '40000', includedMinutes: 60, hourlyMinor: '30000', diagnosticMinor: '60000',
+};
+const base = { rate, authorisedAt:'2026-12-20T00:00:00Z', actualMinutes: 60, authorisedAdditionalMinutes: 0, diagnosticAuthorised: false, diagnosticRequested: false };
+
+test('reference repair and roadside tariffs with included first hour', () => {
+  for (const [attendanceMinor, expected] of [
+    ['40000', ['40000','70000','100000','160000']],
+    ['65000', ['65000','95000','125000','185000']],
+  ] as const) {
+    const r = { ...rate, attendanceMinor, service: attendanceMinor === '65000' ? 'roadside-callout' as const : 'repair-callout' as const };
+    assert.equal(calculateServicePrice({ ...base, rate:r }).service, r.service);
+    assert.equal(calculateServicePrice({ ...base, rate:r }).totalMinor, expected[0]);
+    assert.equal(calculateServicePrice({ ...base, rate:r, actualMinutes:120, authorisedAdditionalMinutes:60 }).totalMinor, expected[1]);
+    assert.equal(calculateServicePrice({ ...base, rate:r, diagnosticAuthorised:true, diagnosticRequested:true }).totalMinor, expected[2]);
+    assert.equal(calculateServicePrice({ ...base, rate:r, actualMinutes:120, authorisedAdditionalMinutes:60, diagnosticAuthorised:true, diagnosticRequested:true }).totalMinor, attendanceMinor === '40000' ? '130000' : '155000');
+    assert.equal(calculateServicePrice({ ...base, rate:r, actualMinutes:180, authorisedAdditionalMinutes:120, diagnosticAuthorised:true, diagnosticRequested:true }).totalMinor, expected[3]);
+  }
+});
+
+test('unapproved time and diagnostics do not become billable', () => {
+  const result = calculateServicePrice({ ...base, actualMinutes:180, authorisedAdditionalMinutes:30, diagnosticRequested:true });
+  assert.equal(result.totalMinor, '55000');
+  assert.equal(result.additionalMinutes, 30);
+  assert.equal(result.diagnosticMinor, '0');
+  assert.throws(() => calculateServicePrice({ ...base, rate:{ ...rate, hourlyMinor:'10001' }, actualMinutes:90, authorisedAdditionalMinutes:30 }));
+});
+
+test('reject invalid amounts and durations', () => {
+  assert.throws(() => calculateServicePrice({ ...base, rate:{ ...rate, attendanceMinor:'-1' } }));
+  assert.throws(() => calculateServicePrice({ ...base, actualMinutes: -1 }));
+});
+
+test('draft, expired and future rates cannot price an approved visit', () => {
+  assert.throws(() => calculateServicePrice({ ...base, rate: { ...rate, state:'draft' } }));
+  assert.throws(() => calculateServicePrice({ ...base, authorisedAt:'2026-12-15T23:00:00Z' }));
+  assert.throws(() => calculateServicePrice({ ...base, rate:{ ...rate, effectiveUntil:'2026-12-19T00:00:00Z' } }));
+  assert.equal(calculateServicePrice(base).versionId, rate.versionId);
+});
+
+test('parts markup includes associated expenses and preserves exact cost', () => {
+  assert.deepEqual(calculatePartsPrice({ currency:'GHS', partsCostMinor:'100000', associatedExpensesMinor:'10000', markupBasisPoints:1000, rounding:'exact' }), {
+    currency:'GHS', costBaseMinor:'110000', markupMinor:'11000', sellingPriceMinor:'121000',
+  });
+  assert.throws(() => calculatePartsPrice({ currency:'GHS', partsCostMinor:'1', associatedExpensesMinor:'0', markupBasisPoints:1000, rounding:'exact' }));
+});

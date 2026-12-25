@@ -362,7 +362,7 @@ async function lockVersion(client: PoolClient, id: string, expected: number) {
 
 export async function createIntake(pool: Database, scope: Scope, key: string, body: z.infer<typeof intakeSchema>, source?:{requestId:string;expectedVersion:number;reason:string}) {
   let shared=false;
-  let serviceKind:'repair-maintenance'|'routine-maintenance'|'psai'|'service-centre-pdi'='repair-maintenance';
+  let serviceKind:'repair-maintenance'|'routine-maintenance'|'psai'|'service-centre-pdi'|'ev-assessment'='repair-maintenance';
   let serviceSource:'showroom-stock'|'partner-garage'|'other'|'unknown'='unknown';
   let shippingReference:string|null=null;
   return runStaffCommand(pool,{
@@ -382,7 +382,7 @@ export async function createIntake(pool: Database, scope: Scope, key: string, bo
     apply:async client => {
     if(source){
       const found=await client.query('SELECT version,status,request_kind AS "requestKind",vehicle_source AS "vehicleSource",shipping_reference AS "shippingReference" FROM service_requests WHERE organisation_id=$1 AND site_id=$2 AND id=$3',[scope.organisationId,scope.siteId,source.requestId]);
-      const current=z.object({version:z.number().int().positive(),status:z.string(),requestKind:z.enum(['repair-maintenance','routine-maintenance','psai','service-centre-pdi']),vehicleSource:z.enum(['showroom-stock','partner-garage','other','unknown']),shippingReference:z.string().nullable()}).parse(found.rows[0]);
+      const current=z.object({version:z.number().int().positive(),status:z.string(),requestKind:z.enum(['repair-maintenance','routine-maintenance','psai','service-centre-pdi','ev-assessment']),vehicleSource:z.enum(['showroom-stock','partner-garage','other','unknown']),shippingReference:z.string().nullable()}).parse(found.rows[0]);
       if(current.version!==source.expectedVersion)throw new ApiError(409,'STALE_VERSION','This request changed. Refresh and try again.',current.version);
       if(current.status!=='open')throw new ApiError(409,'REQUEST_NOT_OPEN','This request is already linked or closed.');
       serviceKind=current.requestKind;

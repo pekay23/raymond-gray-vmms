@@ -1,0 +1,2 @@
+external_id,service,currency,effective_from,effective_until,attendance_minor,included_minutes,hourly_minor,diagnostic_minor,approval_reference
+DEMO-T001,routine-service,GHS,2026-01-01T00:00:00Z,,40000,60,30000,60000,Fictional example only

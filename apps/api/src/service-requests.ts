@@ -6,7 +6,7 @@ import { ApiError } from './errors.js';
 import { requireActiveReadMembership, recordSensitiveRead } from './sensitive-read-audit.js';
 
 export const serviceRequestInputSchema=z.object({
-  requestKind:z.enum(['repair-maintenance','routine-maintenance','psai','service-centre-pdi']).default('repair-maintenance'),
+  requestKind:z.enum(['repair-maintenance','routine-maintenance','psai','service-centre-pdi','ev-assessment']).default('repair-maintenance'),
   vehicleSource:z.enum(['showroom-stock','partner-garage','other','unknown']).default('unknown'),
   shippingReference:z.string().trim().max(160).nullable().default(null),
   sourceChannel:z.string().trim().min(1).max(80), concern:z.string().trim().min(1).max(4000),
@@ -24,6 +24,7 @@ export const serviceRequestInputSchema=z.object({
 const responseSchema=z.object({id:uuid,version:z.number().int().positive()});
 const readSchema=z.object({id:uuid,version:z.number().int().positive(),status:z.enum(['open','converted','closed']),requestKind:z.enum(['repair-maintenance','routine-maintenance','psai','service-centre-pdi']),vehicleSource:z.enum(['showroom-stock','partner-garage','other','unknown']),shippingReference:z.string().nullable(),sourceChannel:z.string(),concern:z.string(),reportedContact:z.string().nullable(),reportedContactName:z.string().nullable(),reportedContactPhone:z.string().nullable(),reportedContactRelationship:z.enum(['vehicle-owner','driver','client-contact','sales-contact','other','unknown']),reportedVehicle:z.string().nullable(),reportedClient:z.string().nullable(),preferredDropoffWindow:z.string().nullable(),preferredCallbackWindow:z.string().nullable(),nextAction:z.string().nullable(),callbackDueAt:z.date().nullable(),assignedTo:uuid.nullable(),assignedToName:z.string().nullable(),workOrderId:uuid.nullable()});
 export const claimRequestSchema=z.object({expectedVersion:z.number().int().positive()}).strict();
+const serviceRequestReadSchema=readSchema.extend({requestKind:z.enum(['repair-maintenance','routine-maintenance','psai','service-centre-pdi','ev-assessment'])});
 export const linkRequestSchema=z.object({expectedVersion:z.number().int().positive(),workOrderId:uuid,reason:z.string().trim().min(1).max(500)}).strict();
 export const unlinkRequestSchema=z.object({expectedVersion:z.number().int().positive(),reason:z.string().trim().min(1).max(500)}).strict();
 export const closeRequestSchema=unlinkRequestSchema;
@@ -83,7 +84,7 @@ export async function readServiceRequest(pool:Database,scope:Scope,id:string,req
       LEFT JOIN staff_users u ON u.id=r.assigned_to
       WHERE r.organisation_id=$1 AND r.site_id=$2 AND r.id=$3 AND (r.created_by=$4 OR $5::boolean)`,[scope.organisationId,scope.siteId,id,scope.actorId,shared]);
     if(!result.rowCount) throw new ApiError(404,'NOT_FOUND','The requested record was not found.');
-    const item=readSchema.parse(result.rows[0]);
+    const item=serviceRequestReadSchema.parse(result.rows[0]);
     await recordSensitiveRead(client,scope,'service-request-read-prepared',1,requestId);
     return {...item,callbackDueAt:item.callbackDueAt?.toISOString()??null};
   });

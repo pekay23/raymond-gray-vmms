@@ -123,6 +123,7 @@ const serviceKindLabels: Record<WorkOrder["serviceKind"], string> = {
   "routine-maintenance": "Routine maintenance",
   psai: "Post-shipping acceptance inspection",
   "service-centre-pdi": "Service Centre pre-delivery inspection",
+  "ev-assessment": "EV assessment",
 };
 const serviceSourceLabels: Record<WorkOrder["serviceSource"], string> = {
   "showroom-stock": "Showroom stock",
@@ -336,6 +337,7 @@ function Order({ order, refresh }: { order: WorkOrder; refresh: () => void }) {
     setNotice(null);
   }
   const actionsDisabled = !online;
+  const detailLinkClass = "inline-flex min-h-11 items-center rounded-lg border border-zinc-200 bg-white px-3 font-medium text-blue-800 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700";
   return (
     <>
       <PageHeading
@@ -374,8 +376,36 @@ function Order({ order, refresh }: { order: WorkOrder; refresh: () => void }) {
           {notice}
         </p>
       )}
+      <section className="mb-6 rounded-xl border border-zinc-200 bg-white px-5 py-4" aria-label="Job at a glance">
+        <dl className="grid gap-4 sm:grid-cols-3">
+          <div>
+            <dt className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Next step</dt>
+            <dd className="mt-1 text-sm font-semibold text-zinc-900">{workflowNextActionLabels[order.workflowContext.nextAction]}</dd>
+          </div>
+          <div>
+            <dt className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Paying client</dt>
+            <dd className="mt-1 text-sm font-semibold text-zinc-900">{order.client?.name ?? "Not recorded"}</dd>
+          </div>
+          <div>
+            <dt className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Reported holds</dt>
+            <dd className={order.openHoldCount > 0 ? "mt-1 text-sm font-semibold text-amber-900" : "mt-1 text-sm text-zinc-700"}>
+              {order.openHoldCount} open · Review safety details before release
+            </dd>
+          </div>
+        </dl>
+      </section>
+      <nav aria-label="Jump to job details" className="mb-6 flex flex-wrap gap-2 text-sm">
+        <a className={detailLinkClass} href="#scope-proposals-title">Approvals</a>
+        <a className={detailLinkClass} href="#tasks-title">Tasks</a>
+        <a className={detailLinkClass} href="#holds-title">Holds ({order.openHoldCount} open)</a>
+        <a className={detailLinkClass} href="#visit-title">Visit record</a>
+        <a className={detailLinkClass} href="#gates-title">Safety gates</a>
+      </nav>
       <WorkOrderWorkflowContext context={order.workflowContext} />
-      <WorkOrderCloseoutPath stages={order.closeoutPath} />
+      <details className="mb-6 rounded-xl border border-zinc-200 bg-white">
+        <summary className="cursor-pointer px-5 py-4 font-semibold text-zinc-800">Job stages and release requirements</summary>
+        <WorkOrderCloseoutPath stages={order.closeoutPath} />
+      </details>
       <WorkOrderCompletionReadiness
         readiness={order.completionReadiness}
         siteId={site.id}
@@ -398,7 +428,7 @@ function Order({ order, refresh }: { order: WorkOrder; refresh: () => void }) {
         <div className="min-w-0 space-y-6 xl:col-span-2">
           <section className="panel" aria-labelledby="visit-title">
             <div className="panel-heading">
-              <h2 id="visit-title" className="section-title">
+              <h2 id="visit-title" tabIndex={-1} className="section-title scroll-mt-24">
                 Visit record
               </h2>
               <span className="text-xs text-zinc-500">
@@ -557,7 +587,7 @@ function Order({ order, refresh }: { order: WorkOrder; refresh: () => void }) {
             <div className="panel-heading">
               <div className="flex items-center gap-3">
                 <Wrench className="size-4 text-zinc-500" aria-hidden="true" />
-                <h2 id="tasks-title" className="section-title">
+                <h2 id="tasks-title" tabIndex={-1} className="section-title scroll-mt-24">
                   Planned tasks
                 </h2>
                 <Badge>{order.tasks.length}</Badge>
@@ -703,7 +733,7 @@ function Order({ order, refresh }: { order: WorkOrder; refresh: () => void }) {
                   className="size-4 text-zinc-500"
                   aria-hidden="true"
                 />
-                <h2 id="holds-title" className="section-title">
+                <h2 id="holds-title" tabIndex={-1} className="section-title scroll-mt-24">
                   Holds
                 </h2>
                 <Badge>{order.openHoldCount} open</Badge>
@@ -824,7 +854,7 @@ function Order({ order, refresh }: { order: WorkOrder; refresh: () => void }) {
           <section className="panel" aria-labelledby="gates-title">
             <div className="panel-heading">
               <div>
-                <h2 id="gates-title" className="section-title">
+                <h2 id="gates-title" tabIndex={-1} className="section-title scroll-mt-24">
                   Process gates
                 </h2>
                 <p className="mt-1 text-xs text-zinc-500">
@@ -1067,6 +1097,7 @@ function SupervisorHandoff({order,refresh}:{order:WorkOrder;refresh:()=>void}) {
   const online=useOnline();
   const client=useQueryClient();
   const [supervisorUserId,setSupervisorUserId]=useState("");
+  const [changingSupervisor,setChangingSupervisor]=useState(false);
   const [reason,setReason]=useState("");
   const attempt=useRef<{id:string;content:string;body:{expectedVersion:number;supervisorUserId:string;workPlanRevisionId:string;reason:string}}|null>(null);
   const eligible=useQuery({
@@ -1080,7 +1111,7 @@ function SupervisorHandoff({order,refresh}:{order:WorkOrder;refresh:()=>void}) {
       if(!attempt.current||attempt.current.content!==content)attempt.current={id:crypto.randomUUID(),content,body:{...input,expectedVersion:order.version}};
       return request(`${orderPath(site.id,order.id)}/supervisor-handoff`,z.object({workOrderId:z.string().uuid(),supervisorUserId:z.string().uuid(),powertrainClass:z.enum(["EV","HYB","ICE"]),assignedAt:z.iso.datetime(),workPlanRevisionId:z.string().uuid(),workPlanRevisionNumber:z.number().int().positive(),version:z.number().int().positive()}),{method:"POST",commandId:attempt.current.id,body:attempt.current.body});
     },
-    onSuccess:()=>{attempt.current=null;setReason("");void client.invalidateQueries({queryKey:["work-order",site.id,order.id]});void client.invalidateQueries({queryKey:["work-orders",site.id]});refresh();},
+    onSuccess:()=>{attempt.current=null;setReason("");setChangingSupervisor(false);void client.invalidateQueries({queryKey:["work-order",site.id,order.id]});void client.invalidateQueries({queryKey:["work-orders",site.id]});refresh();},
     onError:(error)=>{if(error instanceof ApiError&&error.status===409){attempt.current=null;void client.invalidateQueries({queryKey:["work-order",site.id,order.id]});}},
   });
   function submit(event:FormEvent<HTMLFormElement>){event.preventDefault();if(order.workPlan?.isCurrent)mutation.mutate({supervisorUserId,workPlanRevisionId:order.workPlan.id,reason:reason.trim()});}
@@ -1088,7 +1119,8 @@ function SupervisorHandoff({order,refresh}:{order:WorkOrder;refresh:()=>void}) {
     <div className="panel-heading"><h2 id="supervisor-handoff-title" tabIndex={-1} className="section-title scroll-mt-24">Assign a supervisor</h2><Badge>{order.supervisorHandoff?(order.supervisorHandoff.isCurrent?"Supervisor assigned":"Handover needs updating"):"Awaiting team lead"}</Badge></div>
     <div className="space-y-5 p-5 sm:p-6">
       {order.supervisorHandoff?<dl className="grid gap-4 sm:grid-cols-2"><div><dt className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Assigned supervisor</dt><dd className="mt-1 font-medium">{order.supervisorHandoff.supervisorName}</dd></div><div><dt className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Assigned by</dt><dd className="mt-1 text-sm">{order.supervisorHandoff.assignedByName} · {dateTime(order.supervisorHandoff.assignedAt, site.timeZone)}</dd></div><div className="sm:col-span-2"><dt className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Handover note</dt><dd className="mt-1 text-sm leading-6">{order.supervisorHandoff.reason}</dd></div></dl>:<p className="text-sm leading-6 text-zinc-600">The assigned team lead records the handover after preparing the work plan. Assigning a supervisor does not sign off technical completion.</p>}
-      {!order.teamLeadAssignment?<p className="text-sm text-amber-800">Assign a team lead before handing over this job.</p>:!order.workPlan?.isCurrent?<p className="border-t border-zinc-100 pt-4 text-sm text-amber-800">Prepare an up-to-date work-plan draft before assigning a supervisor. Any change to the plan or job requires a new handover.</p>:!online?<p className="border-t border-zinc-100 pt-4 text-sm text-amber-800">Reconnect to load qualified supervisors and record the handover.</p>:eligible.isPending?<Loading label="Loading qualified supervisors"/>:eligible.isError?<Failure error={eligible.error} retry={()=>void eligible.refetch()}/>:eligible.data&&!eligible.data.canHandoff?<p className="border-t border-zinc-100 pt-4 text-sm text-zinc-600">Only the assigned team lead with current permission can assign a supervisor.</p>:eligible.data?.supervisors.length?<form className="grid gap-4 border-t border-zinc-100 pt-5 sm:grid-cols-2" onSubmit={submit}>
+      {order.supervisorHandoff?.isCurrent && eligible.data?.canHandoff && online && <Button variant="secondary" type="button" onClick={()=>setChangingSupervisor(value=>!value)} aria-expanded={changingSupervisor} aria-controls="handoff-change-form">{changingSupervisor?"Keep current supervisor":"Change supervisor"}</Button>}
+      {!order.teamLeadAssignment?<p className="text-sm text-amber-800">Assign a team lead before handing over this job.</p>:!order.workPlan?.isCurrent?<p className="border-t border-zinc-100 pt-4 text-sm text-amber-800">Prepare an up-to-date work-plan draft before assigning a supervisor. Any change to the plan or job requires a new handover.</p>:!online?<p className="border-t border-zinc-100 pt-4 text-sm text-amber-800">Reconnect to load qualified supervisors and record the handover.</p>:eligible.isPending?<Loading label="Loading qualified supervisors"/>:eligible.isError?<Failure error={eligible.error} retry={()=>void eligible.refetch()}/>:eligible.data&&!eligible.data.canHandoff?<p className="border-t border-zinc-100 pt-4 text-sm text-zinc-600">Only the assigned team lead with current permission can assign a supervisor.</p>:order.supervisorHandoff?.isCurrent && !changingSupervisor?<p className="text-sm text-zinc-600">The current handover is recorded. Choose Change supervisor only when a new assignment is needed.</p>:eligible.data?.supervisors.length?<form id="handoff-change-form" className="grid gap-4 border-t border-zinc-100 pt-5 sm:grid-cols-2" onSubmit={submit}>
         <div><label htmlFor="handoff-supervisor" className="space-y-1 text-sm font-medium">Qualified supervisor</label><select id="handoff-supervisor" className="block w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5" required value={supervisorUserId} onChange={event=>setSupervisorUserId(event.target.value)} disabled={mutation.isPending} {...fieldErrorProps(mutation.error,"supervisorUserId","handoff-supervisor")}><option value="">Choose a supervisor</option>{eligible.data.supervisors.map(person=><option key={person.id} value={person.id}>{person.name}</option>)}</select><FieldErrorMessage error={mutation.error} path="supervisorUserId" id="handoff-supervisor" /></div>
         <div className="sm:col-span-2"><label htmlFor="handoff-reason" className="space-y-1 text-sm font-medium">Work plan and handover note</label><textarea id="handoff-reason" className="block min-h-24 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 font-normal" required minLength={1} maxLength={1000} value={reason} onChange={event=>setReason(event.target.value)} disabled={mutation.isPending} placeholder="Summarise the prepared plan and what the supervisor is taking over." {...fieldErrorProps(mutation.error,"reason","handoff-reason")} /><FieldErrorMessage error={mutation.error} path="reason" id="handoff-reason" /></div>
         <div className="sm:col-span-2"><FormError error={mutation.error}/><p id="handoff-action-help" className="mb-2 text-sm text-zinc-600">{!online?"Reconnect to record this handover.":!supervisorUserId?"Choose a qualified supervisor to continue.":!reason.trim()?"Enter a handover note to continue.":mutation.isPending?"Supervisor assignment is being saved.":"The supervisor assignment is ready to save."}</p><Button type="submit" aria-describedby="handoff-action-help" disabled={!online||mutation.isPending||!supervisorUserId||!reason.trim()}>{mutation.isPending?"Saving assignment…":order.supervisorHandoff?"Reassign supervisor":"Assign supervisor"}</Button></div>
