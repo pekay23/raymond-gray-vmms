@@ -4,7 +4,7 @@ import { readdir,readFile } from 'node:fs/promises';
 import test from 'node:test';
 import pg from 'pg';
 import { makePool,scoped } from '../src/db.js';
-import { acceptVehicleServicesBooking } from '../src/vehicle-services-booking-intake.js';
+import { acceptVehicleServicesBooking,vehicleServicesBookingReference } from '../src/vehicle-services-booking-intake.js';
 import { acceptPlatformBooking } from '../src/platform-booking-intake.js';
 import { digestBookingBody,bookingSignature } from '../src/platform-booking-envelope.js';
 import { createApp } from '../src/routes.js';
@@ -55,7 +55,7 @@ test('direct intake migration, grants, isolation and durable retry',async()=>{
     await owner.query('INSERT INTO sites(id,organisation_id,code,name) VALUES($1,$2,$3,$4),($5,$2,$6,$7)',[site,org,'X','Synthetic site',otherSite,'Y','Synthetic other site']);
     await owner.query('INSERT INTO staff_users(id,username,display_name,password_hash) VALUES($1,$2,$3,$4),($5,$6,$7,$4)',[actor,'synthetic-direct','Synthetic direct','not-a-login-credential',legacyActor,'synthetic-legacy','Synthetic legacy']);
     await owner.query('INSERT INTO memberships(user_id,site_id,can_write) VALUES($1,$2,true),($3,$2,true),($1,$4,true)',[actor,site,legacyActor,otherSite]);
-    const b={sourceSystem:'raymond-gray-vehicle-services' as const,bookingId:'synthetic-request',bookingReference:'RGVS-00001',revision:1,serviceKind:'repair' as const,concern:'Synthetic repair',reportedContactName:null,reportedContactPhone:null,reportedVehicle:null,reportedServicePackage:'A1' as const};
+    const b={sourceSystem:'raymond-gray-vehicle-services' as const,bookingId:'synthetic-request',revision:1,serviceKind:'repair' as const,concern:'Synthetic repair',reportedContactName:null,reportedContactPhone:null,reportedVehicle:null,reportedServicePackage:'A1' as const};
     const digest=(value:unknown)=>digestBookingBody(Buffer.from(JSON.stringify(value)));
     const delivery=randomUUID();
     const accept=(value=b, id=delivery, current=scope)=>acceptVehicleServicesBooking(runtime,current,id,digest(value),value);
@@ -67,10 +67,12 @@ test('direct intake migration, grants, isolation and durable retry',async()=>{
     const [first,retry]=await Promise.all([accept(),accept()]);
     assert.deepEqual(first,retry);
     assert.equal(first.outcome,'created');
+    assert.equal(first.bookingReference,vehicleServicesBookingReference(b.bookingId));
     assert.equal((await accept(b,randomUUID())).outcome,'already-applied');
     await assert.rejects(accept({...b,concern:'Conflicting synthetic concern'}),/delivery ID was already used/);
     await assert.rejects(accept({...b,concern:'Conflicting synthetic concern'},randomUUID()),/conflicts/);
-    await assert.rejects(accept({...b,bookingId:'other-booking'},randomUUID()),/reference belongs/);
+    await assert.rejects(accept({...b,bookingId:'other-booking'},delivery),/delivery ID was already used/);
+    await assert.rejects(acceptVehicleServicesBooking(runtime,scope,randomUUID(),digest({...b,bookingReference:'RGVS-000000000001'}),{...b,bookingReference:'RGVS-000000000001'} as typeof b),/Unrecognized key/);
     const revision={...b,revision:2,concern:'Review only'};
     assert.equal((await accept(revision,randomUUID())).outcome,'needs-review');
     await assert.rejects(accept({...revision,concern:'Conflicting revision'},randomUUID()),/conflicts/);
@@ -116,8 +118,8 @@ test('direct intake migration, grants, isolation and durable retry',async()=>{
         'x-vehicle-services-delivery-id':details.deliveryId,'x-vehicle-services-body-sha256':details.bodyDigest,
         'x-vehicle-services-signature':bookingSignature(Buffer.from(signSecret),'POST',signPath,details)}};
     };
-    const httpBooking={...b,bookingId:'synthetic-http-request',bookingReference:'RGVS-00002'};
-    const tracking={bookingId:httpBooking.bookingId,bookingReference:httpBooking.bookingReference};
+    const httpBooking={...b,bookingId:'synthetic-http-request'};
+    const tracking={bookingId:httpBooking.bookingId,bookingReference:vehicleServicesBookingReference(httpBooking.bookingId)};
     const request=signed(httpBooking,paths.intake);
     const withApp=async(config:Config,run:(app:Awaited<ReturnType<typeof createApp>>)=>Promise<void>)=>{
       const app=await makeApp(config);
@@ -146,12 +148,13 @@ test('direct intake migration, grants, isolation and durable retry',async()=>{
       assert.equal((await app.inject({...request,payload:{payloadBase64:Buffer.from('{}').toString('base64')}})).statusCode,401);
       assert.equal((await app.inject(signed({...httpBooking,sourceSystem:'raymond-gray-platform'},paths.intake))).statusCode,400);
       assert.equal((await app.inject(signed({...httpBooking,siteId:otherSite},paths.intake))).statusCode,400);
+      assert.equal((await app.inject(signed({...httpBooking,bookingReference:'RGVS-000000000001'},paths.intake))).statusCode,400);
       const responses=await Promise.all([app.inject(request),app.inject(request)]);
       assert.equal(responses[0].statusCode,201);
       assert.equal(responses[1].statusCode,201);
       assert.deepEqual(responses[0].json(),responses[1].json());
       const result=responses[0].json();
-      assert.equal(result.bookingReference,httpBooking.bookingReference);
+      assert.equal(result.bookingReference,vehicleServicesBookingReference(httpBooking.bookingId));
       assert.equal(result.outcome,'created');
       assert.ok(result.requestId);
       assert.equal((await app.inject(signed({...httpBooking,concern:'Conflicting HTTP request'},paths.intake,request.headers['x-vehicle-services-delivery-id']))).statusCode,409);
@@ -162,7 +165,7 @@ test('direct intake migration, grants, isolation and durable retry',async()=>{
       const trackingResponse=await app.inject(signed(tracking,paths.tracking));
       assert.equal(trackingResponse.statusCode,200);
       assert.equal(trackingResponse.headers['cache-control'],'no-store');
-      assert.deepEqual(trackingResponse.json(),{bookingReference:httpBooking.bookingReference,status:'open',version:1,pricing:{state:'unavailable'}});
+      assert.deepEqual(trackingResponse.json(),{bookingReference:vehicleServicesBookingReference(httpBooking.bookingId),status:'open',version:1,pricing:{state:'unavailable'}});
       assert.equal((await app.inject(signed({...tracking,bookingReference:'RGVS-99999'},paths.tracking))).statusCode,404);
       assert.equal((await app.inject(signed({...tracking,bookingReference:'RGV-00001'},paths.tracking))).statusCode,400);
       assert.equal((await app.inject(signed({...tracking,requestId:result.requestId},paths.tracking))).statusCode,400);
@@ -198,13 +201,13 @@ test('direct intake migration, grants, isolation and durable retry',async()=>{
       assert.ok(init,'Workerd HTTP readiness'); assert.equal(init.status,200);
       assert.deepEqual(await init.json(),{authenticated:false});
       const send=async(r:ReturnType<typeof signed>)=>fetch(origin+r.url,{method:r.method,headers:{...r.headers,'content-type':'application/json'},body:JSON.stringify(r.payload),signal:AbortSignal.timeout(15000)});
-      const newBooking={...httpBooking,bookingId:'synthetic-workerd-request',bookingReference:'RGVS-00003'};
+      const newBooking={...httpBooking,bookingId:'synthetic-workerd-request'};
       const req=signed(newBooking,paths.intake);
       const invalid=await send({...req,headers:{...req.headers,'x-vehicle-services-signature':'0'.repeat(64)}}); assert.equal(invalid.status,401); await invalid.text();
       const a=await send(req);assert.equal(a.status,201); const result=await a.json();
       const again=await send(req);assert.equal(again.status,201);assert.deepEqual(await again.json(),result);
       const conflict=await send(signed({...newBooking,concern:'Synthetic conflict'},paths.intake));assert.equal(conflict.status,409);await conflict.text();
-      const tr=await send(signed({bookingId:newBooking.bookingId,bookingReference:newBooking.bookingReference},paths.tracking));assert.equal(tr.status,200);assert.deepEqual(await tr.json(),{bookingReference:newBooking.bookingReference,status:'open',version:1,pricing:{state:'unavailable'}});
+      const tr=await send(signed({bookingId:newBooking.bookingId,bookingReference:vehicleServicesBookingReference(newBooking.bookingId)},paths.tracking));assert.equal(tr.status,200);assert.deepEqual(await tr.json(),{bookingReference:vehicleServicesBookingReference(newBooking.bookingId),status:'open',version:1,pricing:{state:'unavailable'}});
       const denied=await send(signed({bookingId:newBooking.bookingId,bookingReference:'RGVS-99999'},paths.tracking));assert.equal(denied.status,404);await denied.text();
       console.log('Actual Workerd/API startup, anonymous session, bad signature denial, direct signed create/retry/conflict and redacted scoped tracking passed.');
     }catch(error){
@@ -219,6 +222,17 @@ test('direct intake migration, grants, isolation and durable retry',async()=>{
 
     const httpLinks=await owner.query('SELECT count(*)::int AS n FROM vehicle_services_booking_links WHERE external_booking_id=$1',[httpBooking.bookingId]);
     assert.equal(httpLinks.rows[0].n,1);
+    const collisionA={...b,bookingId:'synthetic-collision-577348'},collisionB={...b,bookingId:'synthetic-collision-2073543'};
+    assert.equal(vehicleServicesBookingReference(collisionA.bookingId),vehicleServicesBookingReference(collisionB.bookingId));
+    const collisions=await Promise.allSettled([accept(collisionA,randomUUID()),accept(collisionB,randomUUID())]);
+    assert.equal(collisions.filter(x=>x.status==='fulfilled').length,1);
+    const rejected=collisions.find(x=>x.status==='rejected');assert.ok(rejected&&rejected.status==='rejected');assert.equal(rejected.reason.status,409);assert.equal(rejected.reason.code,'BOOKING_CONFLICT');
+    const collisionLinks=await owner.query('SELECT external_booking_id,external_booking_reference,request_id FROM vehicle_services_booking_links WHERE external_booking_reference=$1',[vehicleServicesBookingReference(collisionA.bookingId)]);
+    assert.equal(collisionLinks.rowCount,1);
+    const winner=collisionLinks.rows[0].external_booking_id===collisionA.bookingId?collisionA:collisionB;
+    assert.equal((await accept(winner,randomUUID())).requestId,collisionLinks.rows[0].request_id);
+    assert.equal((await owner.query('SELECT count(*)::int n FROM domain_events WHERE aggregate_id=$1',[collisionLinks.rows[0].request_id])).rows[0].n,1);
+    console.log('Actual concurrent generated-reference collision: one winner, one 409, stable retry and single domain event.');
     console.log('Actual registered HTTP routes: config/key/grant/isolation denial, signed concurrent intake, conflict, scoped redacted tracking and disabled pricing passed.');
   } finally { await runtime.end(); await owner.end(); }
 });

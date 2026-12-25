@@ -46,8 +46,8 @@ try{
   {config:{name:'fixture-browser',manifest:manifest(web),compatibilityDate:'2026-12-23',compatibilityFlags:['nodejs_compat'],env:{VMMS_API:bind('fixture-api'),VMMS_EDGE_TOKEN:text(token),CLOUDFLARE_PRODUCTION_ENABLED:text('true')}}}
  ]});
  const base=await mf.ready;assert.equal(base.hostname,'127.0.0.1');
- const booking=(id:string,ref:string)=>({sourceSystem:'raymond-gray-vehicle-services',bookingId:id,bookingReference:ref,revision:1,serviceKind:'repair',concern:'Synthetic requested repair',reportedContactName:'Synthetic name',reportedContactPhone:null,reportedVehicle:'Synthetic vehicle',reportedServicePackage:'A1'});
- const b=booking('synthetic-private-one','RGVS-90001'),foreignB=booking('synthetic-foreign-one','RGVS-90002');
+ const booking=(id:string)=>({sourceSystem:'raymond-gray-vehicle-services',bookingId:id,revision:1,serviceKind:'repair',concern:'Synthetic requested repair',reportedContactName:'Synthetic name',reportedContactPhone:null,reportedVehicle:'Synthetic vehicle',reportedServicePackage:'A1'});
+ const b=booking('synthetic-private-one'),foreignB=booking('synthetic-foreign-one');
  const sign=(body:unknown,path:string,who=s,deliveryId=randomUUID(),time=new Date().toISOString())=>{
   const bytes=Buffer.from(JSON.stringify(body));const detail={keyId:who.key,timestamp:time,deliveryId,bodyDigest:digestBookingBody(bytes)};
   return {body:JSON.stringify({payloadBase64:bytes.toString('base64')}),headers:{'Content-Type':'application/json','x-vehicle-services-key-id':detail.keyId,'x-vehicle-services-timestamp':detail.timestamp,'x-vehicle-services-delivery-id':detail.deliveryId,'x-vehicle-services-body-sha256':detail.bodyDigest,'x-vehicle-services-signature':bookingSignature(Buffer.from(who.secret),'POST',path,detail)}};};
@@ -76,22 +76,38 @@ try{
  await request('private',paths.intake,{...signed,body:JSON.stringify({payloadBase64:Buffer.from('{}').toString('base64')})},401);
  await request('private',paths.intake,sign({...b,sourceSystem:'raymond-gray-platform'},paths.intake),400);
  await request('private',paths.intake,sign({...b,siteId:f.site},paths.intake),400);
+ await request('private',paths.intake,sign({...b,bookingReference:'RGVS-000000000001'},paths.intake),400);
  assert.equal((await owner.query('SELECT count(*)::int n FROM vehicle_services_booking_links')).rows[0].n,0);
- const first=await request('private',paths.intake,signed,201);
+ const [first,retry]=await Promise.all([request('private',paths.intake,signed,201),request('private',paths.intake,signed,201)]);
+ assert.deepEqual(retry,first);assert.match(first.bookingReference,/^RGVS-[0-9]{12}$/);
  assert.deepEqual(await request('private',paths.intake,signed,201),first);
  await request('private',paths.intake,sign({...b,concern:'conflicting payload'},paths.intake),409);
  const foreignResult=await request('foreign',paths.intake,sign(foreignB,paths.intake,f),201);
- assert.notEqual(first.requestId,foreignResult.requestId);
- const tracking={bookingId:b.bookingId,bookingReference:b.bookingReference};
+ assert.notEqual(first.requestId,foreignResult.requestId);assert.notEqual(first.bookingReference,foreignResult.bookingReference);
+ const tracking={bookingId:b.bookingId,bookingReference:first.bookingReference};
  await request('private',paths.tracking,sign(tracking,paths.tracking),403);
  for(const who of [s,f]) await owner.query("INSERT INTO staff_authority_grants(id,organisation_id,site_id,staff_user_id,capability,grant_revision,granted_by,basis_reference,valid_from) VALUES($1,$2,$3,$4,'vehicle-services.booking.tracking',1,$4,'Synthetic grant',now()-interval '1 minute')",[randomUUID(),who.org,who.site,who.actor]);
- assert.deepEqual(await request('private',paths.tracking,sign(tracking,paths.tracking),200),{bookingReference:b.bookingReference,status:'open',version:1,pricing:{state:'unavailable'}});
+ assert.deepEqual(await request('private',paths.tracking,sign(tracking,paths.tracking),200),{bookingReference:first.bookingReference,status:'open',version:1,pricing:{state:'unavailable'}});
  await request('private',paths.tracking,sign({bookingId:b.bookingId,bookingReference:'RGVS-99999'},paths.tracking),404);
- await request('private',paths.tracking,sign({bookingId:foreignB.bookingId,bookingReference:foreignB.bookingReference},paths.tracking),404);
+ await request('private',paths.tracking,sign({bookingId:foreignB.bookingId,bookingReference:foreignResult.bookingReference},paths.tracking),404);
  await request('foreign',paths.tracking,sign(tracking,paths.tracking,f),404);
+ const sameForeign=await request('foreign',paths.intake,sign(b,paths.intake,f),201);
+ assert.equal(sameForeign.bookingReference,first.bookingReference);assert.notEqual(sameForeign.requestId,first.requestId);
+ assert.deepEqual(await request('foreign',paths.tracking,sign(tracking,paths.tracking,f),200),{bookingReference:first.bookingReference,status:'open',version:1,pricing:{state:'unavailable'}});
+ const tenantLinks=(await owner.query('SELECT organisation_id,request_id FROM vehicle_services_booking_links WHERE external_booking_id=$1',[b.bookingId])).rows;
+ assert.equal(tenantLinks.length,2);assert.ok(tenantLinks.some(x=>x.organisation_id===s.org&&x.request_id===first.requestId));assert.ok(tenantLinks.some(x=>x.organisation_id===f.org&&x.request_id===sameForeign.requestId));
  await request('private',paths.tracking,sign({...tracking,requestId:first.requestId},paths.tracking),400);
- assert.equal((await owner.query('SELECT count(*)::int n FROM vehicle_services_booking_links')).rows[0].n,2);
- assert.equal((await owner.query('SELECT count(*)::int n FROM vehicle_services_booking_deliveries')).rows[0].n,2);
- assert.equal((await owner.query('SELECT count(*)::int n FROM domain_events')).rows[0].n,2);
- console.log('Actual named Workerd service-binding entrypoint + restricted PG18: allowed signed intake/retry, private tracking redaction, cross-tenant two identities, default API & browser ingress denied, non-route/query/method/disabled/wrong-origin rejected, wrong/expired/missing/invalid/path/body signature and source/scope rejected, exactly two requests & receipts/events.');
+ const colliding=[booking('synthetic-collision-577348'),booking('synthetic-collision-2073543')];
+ const collisionRequests=colliding.map(item=>sign(item,paths.intake));
+ const collisionResponses=await Promise.all(collisionRequests.map(item=>fetch(new URL('/private'+paths.intake,base),{method:'POST',...item,signal:AbortSignal.timeout(20000)})));
+ assert.deepEqual(collisionResponses.map(r=>r.status).sort(),[201,409]);
+ const winnerIndex=collisionResponses.findIndex(r=>r.status===201);
+ const collisionWinner=await collisionResponses[winnerIndex].json();assert.equal(collisionWinner.bookingReference,'RGVS-302012501592');
+ const collisionError=await collisionResponses[1-winnerIndex].json();assert.equal(collisionError.error.code,'BOOKING_CONFLICT');
+ assert.deepEqual(await request('private',paths.intake,collisionRequests[winnerIndex],201),collisionWinner);
+ assert.equal((await owner.query('SELECT count(*)::int n FROM vehicle_services_booking_links WHERE organisation_id=$1 AND external_booking_reference=$2',[s.org,collisionWinner.bookingReference])).rows[0].n,1);
+ assert.equal((await owner.query('SELECT count(*)::int n FROM vehicle_services_booking_links')).rows[0].n,4);
+ assert.equal((await owner.query('SELECT count(*)::int n FROM vehicle_services_booking_deliveries')).rows[0].n,4);
+ assert.equal((await owner.query('SELECT count(*)::int n FROM domain_events')).rows[0].n,4);
+ console.log('Actual named Workerd service-binding entrypoint + restricted PG18: allowed signed intake/retry, private tracking redaction, cross-tenant two identities, default API & browser ingress denied, non-route/query/method/disabled/wrong-origin rejected, wrong/expired/missing/invalid/path/body signature and source/scope rejected, four tenant-scoped requests/receipts/events, including independently identical booking ID/reference and a real concurrent reference collision (one winner, one 409).');
 }finally{if(mf)await mf.dispose();await runtime.end();await owner.end();}

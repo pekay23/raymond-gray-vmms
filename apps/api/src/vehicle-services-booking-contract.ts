@@ -12,13 +12,12 @@ export const vehicleServicesBookingSchema = platformBookingSchema
   .omit({ sourceSystem: true, bookingReference: true })
   .extend({
     sourceSystem: z.literal('raymond-gray-vehicle-services'),
-    bookingReference: z.string().regex(/^RGVS-[0-9]{5,12}$/),
   })
   .strict();
 
 export const vehicleServicesTrackingSchema = z.object({
   bookingId: vehicleServicesBookingSchema.shape.bookingId,
-  bookingReference: vehicleServicesBookingSchema.shape.bookingReference,
+  bookingReference: z.string().regex(/^RGVS-[0-9]{5,12}$/),
 }).strict();
 
 export const vehicleServicesPricingSchema = z.object({}).strict();
