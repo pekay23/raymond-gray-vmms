@@ -69,7 +69,8 @@ export default {
     try {
       runtime ??= createRuntime(env);
       return await (await runtime).fetch(request);
-    } catch {
+    } catch (error) {
+      console.error('API Worker startup failed', error instanceof Error ? error.message : 'unknown error');
       runtime = undefined;
       return Response.json({ error: { code: 'API_STARTUP_FAILED', message: 'The API Worker could not start.' } }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
     }
