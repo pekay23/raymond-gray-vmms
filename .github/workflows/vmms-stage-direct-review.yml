@@ -1,7 +1,7 @@
 name: VMMS isolated stage direct verification only
 on:
   push:
-    branches: ["codex/vmms-stage-finite-fixture-review"]
+    branches: ["codex/vmms-stage-finite-fixture-review", "codex/vmms-stage-finite-upload-review"]
 permissions:
   contents: read
 jobs:
@@ -37,7 +37,7 @@ jobs:
       - name: Frozen dependencies and existing typechecks/build
         run: |
           bun install --frozen-lockfile --ignore-scripts
-          node --test scripts/vmms-stage-inactive-guard.test.mjs scripts/vmms-stage-upload-diagnostic.test.mjs
+          node --test scripts/vmms-stage-inactive-guard.test.mjs scripts/vmms-stage-upload-diagnostic.test.mjs scripts/vmms-stage-finite-upload-guard.test.mjs
           test "$(node -p "require('./apps/api/node_modules/wrangler/package.json').version")" = "4.176.0"
           node scripts/verify-wrangler-strict-local.mjs "$PWD/apps/api/node_modules/wrangler/bin/wrangler.js"
           (cd apps/api && bun run typecheck && bun run build)
