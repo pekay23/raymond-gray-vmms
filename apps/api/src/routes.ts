@@ -109,7 +109,8 @@ async function clearBrowserSessions(pool: Database, request: FastifyRequest, rep
 }
 
 export function fastifyServerOptions(config:Config) {
-  return {bodyLimit:65536,requestTimeout:15000,trustProxy:process.env.VERCEL==='1'?true:config.TRUSTED_PROXY_CIDRS.length?config.TRUSTED_PROXY_CIDRS:false,requestIdHeader:false as const,genReqId:()=>randomUUID(),logger:config.NODE_ENV==='test'?false:{redact:['req.headers.cookie','req.headers.authorization','res.headers.set-cookie','password'],serializers:{req:(request:FastifyRequest)=>({method:request.method,route:request.routeOptions.url??'unmatched'})}}};
+  const useStructuredLogger=config.NODE_ENV==='production'&&process.env.VERCEL==='1';
+  return {bodyLimit:65536,requestTimeout:15000,trustProxy:process.env.VERCEL==='1'?true:config.TRUSTED_PROXY_CIDRS.length?config.TRUSTED_PROXY_CIDRS:false,requestIdHeader:false as const,genReqId:()=>randomUUID(),logger:useStructuredLogger?{redact:['req.headers.cookie','req.headers.authorization','res.headers.set-cookie','password'],serializers:{req:(request:FastifyRequest)=>({method:request.method,route:request.routeOptions.url??'unmatched'})}}:false};
 }
 
 function keepDeferredModuleClosed(config: Config, module: PilotModule) {
