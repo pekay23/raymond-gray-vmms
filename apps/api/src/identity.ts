@@ -1,6 +1,7 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
+import { clientNetworkKey } from './cloudflare-ingress.js';
 import type { Config } from './config.js';
 import { scoped, type Database, type Scope } from './db.js';
 import { uuid } from './db.js';
@@ -37,7 +38,7 @@ function token(request:FastifyRequest):string|undefined {
 }
 
 export function issueCsrf(reply:FastifyReply,config:Config) {
-  reply.setCookie(csrfCookie,randomBytes(32).toString('hex'),{path:'/',signed:true,httpOnly:false,secure:config.NODE_ENV==='production',sameSite:'strict'});
+  reply.setCookie(csrfCookie,randomBytes(32).toString('hex'),{path:'/',signed:true,httpOnly:false,secure:config.NODE_ENV==='production'||config.NODE_ENV==='staging',sameSite:'strict'});
 }
 
 export function requireCsrf(request:FastifyRequest,config:Config) {
@@ -114,7 +115,7 @@ export async function issueSession(pool:Database,request:FastifyRequest,reply:Fa
     ]);
     await client.query('COMMIT');
   } catch(error) {await client.query('ROLLBACK');throw error;} finally {client.release();}
-  reply.setCookie(sessionCookie,newToken,{path:'/api/v1',signed:true,httpOnly:true,secure:config.NODE_ENV==='production',sameSite:'strict',maxAge:8*60*60});
+  reply.setCookie(sessionCookie,newToken,{path:'/api/v1',signed:true,httpOnly:true,secure:config.NODE_ENV==='production'||config.NODE_ENV==='staging',sameSite:'strict',maxAge:8*60*60});
   issueCsrf(reply,config);
   return staffSession(pool,{...user,tokenHash:digest(newToken)});
 }
@@ -123,7 +124,7 @@ export async function login(pool:Database,credentialPool:Database,request:Fastif
   requireCsrf(request,config);
   const body=z.object({username:z.string().trim().min(1).max(100),password:z.string().min(1).max(1000)}).strict().parse(request.body);
   const username=body.username.toLowerCase();
-  for (const [key,limit] of [[`account:${username}:${request.ip}`,10],[`ip:${request.ip}`,60]] satisfies [string,number][]) {
+  for (const [key,limit] of [[`account:${username}:${clientNetworkKey(request,config)}`,10],[`ip:${clientNetworkKey(request,config)}`,60]] satisfies [string,number][]) {
     const attempts=await pool.query(`INSERT INTO login_attempts(bucket,failures,window_start) VALUES($1,1,now()) ON CONFLICT(bucket) DO UPDATE SET failures=CASE WHEN login_attempts.window_start<now()-interval '15 minutes' THEN 1 ELSE login_attempts.failures+1 END,window_start=CASE WHEN login_attempts.window_start<now()-interval '15 minutes' THEN now() ELSE login_attempts.window_start END RETURNING failures`,[digest(key)]);
     if (z.object({failures:z.number()}).parse(attempts.rows[0]).failures>limit) throw new ApiError(429,'LOGIN_THROTTLED','Too many sign-in attempts. Wait 15 minutes before trying again.');
   }

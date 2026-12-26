@@ -1,0 +1,52 @@
+name: VMMS 171 incident verification only
+on:
+  push:
+    branches: ["codex/vmms-171-incident-recovery-review"]
+permissions:
+  contents: read
+jobs:
+  synthetic-pg17-workerd:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: fixture_owner
+          POSTGRES_PASSWORD: synthetic-vmms-incident-ci-only
+          POSTGRES_DB: raymond_gray_vmms
+        ports:
+          - 127.0.0.1:55491:5432
+        options: >-
+          --health-cmd "pg_isready -U fixture_owner -d raymond_gray_vmms" --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      CI: "true"
+      WRANGLER_SEND_METRICS: "false"
+      TSX_DISABLE_CACHE: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Frozen active source dependency closure
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          git apply patches/find-my-way-9.10.0-cloudflare.patch
+          npm run typecheck --workspace @vmms/api
+          npm run build --workspace @vmms/api
+      - name: Exact Cloudflare artifact (dry-run only)
+        run: |
+          node node_modules/wrangler/bin/wrangler.js deploy --dry-run --config wrangler.incident-proof.json --outdir local-bundle
+      - name: Pinned synthetic Workerd runtime
+        run: |
+          npm install --prefix "$RUNNER_TEMP/vmms-incident-runtime" --ignore-scripts --no-audit --no-fund --save-exact miniflare@5.20261217.1
+          test "$(node -p "require('$RUNNER_TEMP/vmms-incident-runtime/node_modules/miniflare/package.json').version")" = "5.20261217.1"
+      - name: Exact PG17 ledger and restricted runtime/authentication proof
+        run: |
+          export VMMS_INCIDENT_MINIFLARE_PACKAGE="$RUNNER_TEMP/vmms-incident-runtime/package.json"
+          export VMMS_INCIDENT_FIXTURE_BUNDLE="$PWD/local-bundle/cloudflare-production-candidate.js"
+          node scripts/vmms-api-incident-pg17-proof.mjs
+      - name: OIDC assurance regression (synthetic loopback)
+        run: node --import tsx --test apps/api/test/oidc-client.test.ts

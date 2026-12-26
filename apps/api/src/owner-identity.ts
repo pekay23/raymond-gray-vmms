@@ -55,7 +55,7 @@ export async function issueOwnerSession(
     path: '/api/v1/owner',
     signed: true,
     httpOnly: true,
-    secure: config.NODE_ENV === 'production',
+    secure: config.NODE_ENV === 'production' || config.NODE_ENV === 'staging',
     sameSite: 'strict',
     maxAge: 8 * 60 * 60,
   });

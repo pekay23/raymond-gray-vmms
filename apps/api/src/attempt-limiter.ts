@@ -26,7 +26,7 @@ export async function consumeAttempt(
   const failures = result.rows[0]?.failures;
   if (typeof failures !== 'number') throw new Error('Attempt counter did not return a count.');
 
-  if (Date.now() - lastCleanupAt >= cleanupIntervalMs) {
+  if (!(config.NODE_ENV==='staging'&&config.isolatedFixture===true) && Date.now() - lastCleanupAt >= cleanupIntervalMs) {
     lastCleanupAt = Date.now();
     await pool.query(`DELETE FROM login_attempts WHERE bucket IN (
       SELECT bucket FROM login_attempts WHERE window_start < now()-interval '24 hours' ORDER BY window_start LIMIT 10000

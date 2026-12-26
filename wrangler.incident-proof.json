@@ -1,0 +1,1 @@
+{"name":"vmms-incident-171-loopback-proof","main":"apps/api/src/cloudflare-production-candidate.ts","compatibility_date":"2026-12-23","compatibility_flags":["nodejs_compat","enable_nodejs_http_server_modules"],"workers_dev":false,"preview_urls":false}

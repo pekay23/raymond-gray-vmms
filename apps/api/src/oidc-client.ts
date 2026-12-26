@@ -11,6 +11,10 @@ import {
   randomPKCECodeVerifier,
   randomState,
   randomNonce,
+  ResponseBodyError,
+  AuthorizationResponseError,
+  WWWAuthenticateChallengeError,
+  ClientError,
   type CustomFetch,
 } from 'openid-client';
 import { z } from 'zod';
@@ -31,6 +35,14 @@ export type LogoutParameters = {
 };
 
 export type VerifiedSubject = { issuer: string; subject: string; sessionId?: string; issuedAt: number };
+
+// Only fixed categories may cross the diagnostic boundary. Provider errors can
+// contain authorization codes, tokens, or client credentials.
+export class OidcExchangeFailure extends Error {
+  constructor(readonly stage: string) {
+    super('OIDC exchange failed');
+  }
+}
 
 export interface OidcProvider {
   createAuthorizationUrl(input: AuthorizationParameters): Promise<URL>;
@@ -64,15 +76,28 @@ export class OidcClient implements OidcProvider {
   }
 
   async exchangeAuthorizationCode(input: AuthorizationParameters & { callbackUrl: URL }): Promise<VerifiedSubject> {
-    const client = await this.configuration();
+    const client = await this.configuration().catch(() => { throw new OidcExchangeFailure('discovery'); });
     const tokens = await authorizationCodeGrant(client, input.callbackUrl, {
       expectedState: input.state,
       expectedNonce: input.nonce,
       pkceCodeVerifier: input.codeVerifier,
+    }).catch((error: unknown) => {
+      // Never log provider messages, request bodies, tokens or credentials.
+      const providerErrors = ['invalid_client','invalid_grant','invalid_request','unauthorized_client','invalid_scope','access_denied'];
+      const category = error instanceof WWWAuthenticateChallengeError ? 'www-authenticate-challenge'
+        : error instanceof AuthorizationResponseError ? 'authorization-response'
+        : error instanceof ResponseBodyError
+        ? (providerErrors.includes(error.error) ? error.error : 'provider-other')
+        : error instanceof ClientError
+          ? (/^OAUTH_[A-Z_]{1,70}$/.test(error.code ?? '') ? error.code : 'client-other')
+          : error instanceof TypeError ? 'type-error' : error instanceof SyntaxError ? 'syntax-error' : 'other';
+      throw new OidcExchangeFailure(`grant-${category}`);
     });
-    const claims = subjectClaims.parse(tokens.claims());
-    if (claims.iss !== this.config.OIDC_ISSUER) throw new Error('The identity issuer did not match the configured issuer.');
-    if (this.config.OIDC_REQUIRE_MFA_ASSURANCE && (claims.acr !== mfaAssuranceClass || !claims.amr?.includes('mfa'))) throw new Error('The identity provider did not prove fresh multi-factor authentication.');
+    const parsed = subjectClaims.safeParse(tokens.claims());
+    if (!parsed.success) throw new OidcExchangeFailure('claims');
+    const claims = parsed.data;
+    if (claims.iss !== this.config.OIDC_ISSUER) throw new OidcExchangeFailure('issuer');
+    if (this.config.OIDC_REQUIRE_MFA_ASSURANCE && (claims.acr !== mfaAssuranceClass || !claims.amr?.includes('mfa'))) throw new OidcExchangeFailure('mfa');
     return { issuer: claims.iss, subject: claims.sub, ...(claims.sid ? { sessionId: claims.sid } : {}), issuedAt: claims.iat };
   }
 
