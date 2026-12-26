@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {randomBytes,randomUUID,generateKeyPairSync} from 'node:crypto';
+import {randomBytes,randomUUID,generateKeyPairSync,createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {readFile,readdir} from 'node:fs/promises';
 import {resolve} from 'node:path';
@@ -76,7 +76,7 @@ try{
  const accepted=await login(true);assert.equal(accepted.status,302);assert.equal(new URL(accepted.headers.get('location')).origin,canonical);const cookie=accepted.headers.getSetCookie().find(x=>x.startsWith('vmms_session=')).split(';')[0];const session=await fetch(new URL('/valid/api/v1/session',origin),{headers:{cookie}});assert.equal(session.status,200);const s=await session.json();assert.equal(s.authenticated,true);assert.equal(s.user.id,actor);assert.equal(s.sites.length,1);assert.equal(s.sites[0].id,site);assert.ok(s.sites[0].roleCodes.includes('system-administrator'));
  const ownRead=await fetch(new URL('/valid/api/v1/sites/'+site+'/work-orders',origin),{headers:{cookie}});assert.equal(ownRead.status,200);
  const crossRead=await fetch(new URL('/valid/api/v1/sites/'+foreignSite+'/work-orders',origin),{headers:{cookie}});assert.ok([403,404].includes(crossRead.status));
- const ordinaryLogin=await login(true,false,true);assert.equal(ordinaryLogin.status,302);const ordinaryCookie=ordinaryLogin.headers.getSetCookie().find(x=>x.startsWith('vmms_session=')).split(';')[0];const ordinarySession=await fetch(new URL('/valid/api/v1/session',origin),{headers:{cookie:ordinaryCookie}});assert.equal(ordinarySession.status,200);const ordinaryInfo=await ordinarySession.json();assert.equal(ordinaryInfo.authenticated,true);assert.equal(ordinaryInfo.user.id,ordinary);assert.deepEqual(ordinaryInfo.sites[0].roleCodes,['vmms-operator']);const ordinaryRead=await fetch(new URL('/valid/api/v1/sites/'+site+'/work-orders',origin),{headers:{cookie:ordinaryCookie}});assert.equal(ordinaryRead.status,403);assert.equal((await ordinaryRead.json()).error.code,'WORK_ORDER_ROLE_REQUIRED');
+ const ordinaryLogin=await login(true,false,true);assert.equal(ordinaryLogin.status,302);const ordinaryCookie=ordinaryLogin.headers.getSetCookie().find(x=>x.startsWith('vmms_session=')).split(';')[0];const ordinarySession=await fetch(new URL('/valid/api/v1/session',origin),{headers:{cookie:ordinaryCookie}});assert.equal(ordinarySession.status,200);const ordinaryInfo=await ordinarySession.json();assert.equal(ordinaryInfo.authenticated,true);assert.equal(ordinaryInfo.user.id,ordinary);assert.deepEqual(ordinaryInfo.sites[0].roleCodes,['vmms-operator']);const ordinaryRead=await fetch(new URL('/valid/api/v1/sites/'+site+'/work-orders',origin),{headers:{cookie:ordinaryCookie}});assert.equal(ordinaryRead.status,403);assert.equal((await ordinaryRead.json()).error.code,'WORK_ROLE_REQUIRED');
  // Correct count and marker but one replaced name must fail closed.
  await owner.query("UPDATE schema_migrations SET name='synthetic_replaced.sql' WHERE name=$1",[names[0]]);
  await check('valid',requestPath,503,x=>x.error.code==='VMMS_PRODUCTION_PREFLIGHT_FAILED');
@@ -86,6 +86,7 @@ try{
  await check('valid',requestPath,503,x=>x.error.code==='VMMS_PRODUCTION_PREFLIGHT_FAILED');
  await owner.query("DELETE FROM schema_migrations WHERE name='synthetic_schema_drift.sql'");
  await check('valid',requestPath,200,x=>x.status==='ready');
+ const artifactPath=resolve(process.env.VMMS_INCIDENT_FIXTURE_BUNDLE);const sha=async p=>createHash('sha256').update(await readFile(p)).digest('hex');console.log(JSON.stringify({verifiedBundleSHA256:await sha(artifactPath),verifiedSourceMapSHA256:await sha(artifactPath+'.map'),verificationConfigSHA256:await sha(resolve('wrangler.incident-proof.json')),ledgerCount:names.length}));
  console.log('Actual Workerd incident proof: 171 migrations PG17, '+grants.length+' explicit baseline grants, restricted runtime, 4 ingress denies, health ready, 2 anonymous sessions, evidence blocked, ledger ACL drift and same-count replacement denied, exact 171 restored/ready; approved MFA synthetic session, unknown and non-MFA denied, own-site read allowed, foreign site and ordinary non-work-order role denied.');
 }catch(e){console.error('Local proof failed:',e?.name,e?.message?.replace(/postgres(?:ql)?:\/\/[^\s]+/g,'[redacted]'), e?.stack?.split('\n').find(x=>x.includes('vmms-api-incident-pg17-proof.mjs:'))?.match(/vmms-api-incident-pg17-proof\.mjs:\d+:\d+/)?.[0]??'no-line');process.exitCode=1}
 finally{if(mf)await mf.dispose().catch(()=>undefined);if(runtime)await runtime.end().catch(()=>undefined);if(owner)await owner.end().catch(()=>undefined);if(created)try{docker(['rm','-f',prefix]);console.log('Disposable PG fixture removed.')}catch{console.log('Cleanup needs review: '+prefix)}}
