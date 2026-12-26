@@ -3,6 +3,9 @@ import { readFile,readdir } from 'node:fs/promises';
 import { config as loadEnv } from 'dotenv';
 import pg from 'pg';
 import { z } from 'zod';
+import { migrationPlan, assertReviewedManifest, assertMigrationChecksum } from '../src/migration-plan.js';
+import { productionLedger } from '../src/cloudflare-production-ledger.js';
+import { migrationChecksums } from '../src/migration-checksums.js';
 
 loadEnv({path:fileURLToPath(new URL('../../../.env',import.meta.url)),quiet:true});
 const migrationTarget=process.env.VMMS_MIGRATION_TARGET??'non-production';
@@ -16,6 +19,15 @@ if (migrationTarget==='production') {
   if (decodeURIComponent(target.pathname.slice(1))!=='raymond_gray_vmms') throw new Error('Production migrations must target the raymond_gray_vmms database.');
   if (process.env.VMMS_MIGRATION_BRANCH_ID!=='br-ancient-fire-bjnkcr4r') throw new Error('Production migrations must target the reviewed VMMS Production branch.');
 }
+const directory=new URL('../migrations/',import.meta.url);
+const files=(await readdir(directory)).filter(name=>name.endsWith('.sql')).sort();
+assertReviewedManifest(files,productionLedger);
+const contents=new Map<string,string>();
+for (const name of files) {
+  const sql=await readFile(new URL(name,directory),'utf8');
+  assertMigrationChecksum(name,sql,migrationChecksums);
+  contents.set(name,sql);
+}
 const pool=new pg.Pool({connectionString:url});
 const client=await pool.connect();
 try {
@@ -24,15 +36,26 @@ try {
   if (!existing.rows.length && migrationTarget==='production') throw new Error('Provision the least-privilege vmms_runtime role before production migrations.');
   if (existing.rows.length && (existing.rows[0].rolsuper || existing.rows[0].rolbypassrls || !existing.rows[0].rolcanlogin)) throw new Error('vmms_runtime must be a login role without superuser or row-level-security bypass privileges.');
   if (!existing.rows.length) await client.query("CREATE ROLE vmms_runtime LOGIN PASSWORD 'vmms_runtime_local_development_only' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS");
-  await client.query('CREATE TABLE IF NOT EXISTS schema_migrations(name text PRIMARY KEY,applied_at timestamptz NOT NULL DEFAULT now())');
-  const directory=new URL('../migrations/',import.meta.url);
-  for (const name of (await readdir(directory)).filter(name=>name.endsWith('.sql')).sort()) {
-    if ((await client.query('SELECT 1 FROM schema_migrations WHERE name=$1',[name])).rows.length) continue;
-    const sql=await readFile(new URL(name,directory),'utf8');
+  if (migrationTarget==='production') {
+    const table=await client.query("SELECT to_regclass('public.schema_migrations') IS NOT NULL AS present");
+    if (table.rows[0]?.present!==true) throw new Error('Production migration ledger is missing.');
+  } else {
+    await client.query('CREATE TABLE IF NOT EXISTS public.schema_migrations(name text PRIMARY KEY,applied_at timestamptz NOT NULL DEFAULT now())');
+  }
+  const ledger=await client.query<{name:string}>('SELECT name FROM public.schema_migrations ORDER BY name COLLATE "C"');
+  const pending=migrationPlan(files,ledger.rows.map(row=>row.name));
+  if (migrationTarget==='production') {
+    // Never initialize or repair a production database from an unknown baseline.
+    if (![171,172].includes(ledger.rows.length)) throw new Error('Production ledger is not a reviewed release baseline.');
+    const role=await client.query("SELECT rolcanlogin AND NOT(rolsuper OR rolbypassrls OR rolcreatedb OR rolcreaterole OR rolinherit) AS safe FROM pg_roles WHERE rolname='vmms_cf_runtime'");
+    if (role.rows[0]?.safe!==true) throw new Error('Provision the restricted vmms_cf_runtime role before production migrations.');
+  }
+  for (const name of pending) {
+    const sql=contents.get(name)!;
     await client.query('BEGIN');
     try {
       await client.query(sql);
-      await client.query('INSERT INTO schema_migrations(name) VALUES($1)',[name]);
+      await client.query('INSERT INTO public.schema_migrations(name) VALUES($1)',[name]);
       await client.query('COMMIT');
       process.stdout.write(`Applied ${name}\n`);
     } catch(error) {await client.query('ROLLBACK');throw error;}

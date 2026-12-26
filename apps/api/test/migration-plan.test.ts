@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {readdir,readFile} from 'node:fs/promises';
+import {migrationPlan,assertReviewedManifest,assertMigrationChecksum} from '../src/migration-plan.js';
+import {migrationChecksums} from '../src/migration-checksums.js';
+import {productionLedger} from '../src/cloudflare-production-ledger.js';
+
+test('reviewed manifest matches files and accepts numbering gaps and duplicate prefixes',async()=>{
+  const files=(await readdir(new URL('../migrations/',import.meta.url))).filter(x=>x.endsWith('.sql')).sort();
+  assertReviewedManifest(files,productionLedger);
+  for(const file of files) assertMigrationChecksum(file,await readFile(new URL('../migrations/'+file,import.meta.url),'utf8'),migrationChecksums);
+  assert.throws(()=>assertMigrationChecksum(files[0]!,'modified SQL',migrationChecksums));
+  assert.deepEqual(migrationPlan(files,files.slice(0,-1)),[files.at(-1)]);
+  assert.deepEqual(migrationPlan(files,files),[]);
+  assert.deepEqual(migrationPlan(['001_a.sql','003_a.sql','003_b.sql'],['001_a.sql']),['003_a.sql','003_b.sql']);
+});
+test('unknown, duplicate, missing and reordered migration inputs fail closed',()=>{
+  const files=['001_a.sql','003_b.sql'];
+  for(const applied of [['002_unknown.sql'],['001_a.sql','001_a.sql'],['003_b.sql']])
+    assert.throws(()=>migrationPlan(files,applied));
+  for(const manifest of [[],['../001_a.sql'],['003_b.sql','001_a.sql'],['001_a.sql','001_a.sql']])
+    assert.throws(()=>migrationPlan(manifest,[]));
+  assert.throws(()=>assertReviewedManifest(files,['001_a.sql']));
+});

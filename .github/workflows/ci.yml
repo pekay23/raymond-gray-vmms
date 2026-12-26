@@ -195,10 +195,39 @@ jobs:
           export VMMS_P01_WEB_FIXTURE_BUNDLE="$RUNNER_TEMP/vmms-web-bundle/worker.js"
           node scripts/vmms-p01-workerd-proof.mjs
 
+  review-database-foundations:
+    name: Rehearse migration and restore on disposable PostgreSQL 17
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: postgres
+          POSTGRES_USER: fixture_owner
+          POSTGRES_PASSWORD: synthetic-vmms-p02-only
+        ports:
+          - 127.0.0.1:55492:5432
+        options: >-
+          --health-cmd "pg_isready -U fixture_owner -d postgres" --health-interval 5s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun run --filter @vmms/api build
+      - name: Verify upgrade, restricted roles and logical restore
+        env:
+          VMMS_P02_DISPOSABLE: "yes"
+          VMMS_P02_DISPOSABLE_URL: postgres://fixture_owner:synthetic-vmms-p02-only@127.0.0.1:55492/postgres
+          VMMS_P02_PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: node scripts/vmms-p02-database-proof.mjs
+
   deploy-worker:
     name: Deploy Cloudflare web Worker
     runs-on: ubuntu-latest
-    needs: [typecheck, test, verify, build-web, build-api, review-worker-candidate, review-api-candidate]
+    needs: [typecheck, test, verify, build-web, build-api, review-worker-candidate, review-api-candidate, review-database-foundations]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.VMMS_CLOUDFLARE_DEPLOY_READY == 'true' && vars.VMMS_REVIEWED_RELEASE_SHA == github.sha
     environment: production
     env:
