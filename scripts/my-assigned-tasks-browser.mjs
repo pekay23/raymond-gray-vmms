@@ -271,6 +271,7 @@ try {
   report.checks.push({ name: 'Draft maintenance checklists state clearly that VMMS cannot start them and expose no technician save action.', result: 'VERIFIED' });
   await firstTaskRow.getByRole('button', { name: 'Record outcome', exact: true }).click();
   await firstTaskRow.getByText('Synthetic visual check', { exact: true }).waitFor();
+  await firstTaskRow.getByLabel('Result', { exact: true }).waitFor({ state: 'visible' });
   assert.equal(await firstTaskRow.getByLabel('Result', { exact: true }).count(), 1, await firstTaskRow.innerText());
   await firstTaskRow.getByLabel('Result', { exact: true }).selectOption('completed');
   await firstTaskRow.getByRole('button', { name: 'Save outcome', exact: true }).click();
