@@ -11,6 +11,7 @@ const serviceKindLabels: Record<WorkOrder["serviceKind"], string> = {
   "routine-maintenance": "Routine maintenance",
   psai: "Post-shipping acceptance inspection",
   "service-centre-pdi": "Service Centre pre-delivery inspection",
+  "ev-assessment": "EV assessment",
 };
 const serviceSourceLabels: Record<WorkOrder["serviceSource"], string> = {
   "showroom-stock": "Showroom stock",

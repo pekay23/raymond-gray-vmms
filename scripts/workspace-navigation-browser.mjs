@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 
-const { chromium } = await import(process.argv[2] ? pathToFileURL(process.argv[2]).href : 'playwright');
-const { default: AxeBuilder } = await import('@axe-core/playwright');
+const playwrightModule = await import(process.argv[2] ? pathToFileURL(process.argv[2]).href : 'playwright');
+const chromium = playwrightModule.chromium ?? playwrightModule.default?.chromium;
+const webRequire = createRequire(new URL('../apps/web/package.json', import.meta.url));
+const axeModule = webRequire('@axe-core/playwright');
+const AxeBuilder = axeModule.default ?? axeModule;
 const origin = new URL(process.env.VMMS_WEB_URL || 'http://127.0.0.1:5173');
 assert(['127.0.0.1', 'localhost', '[::1]'].includes(origin.hostname), 'Use a local VMMS web server.');
 const browser = await chromium.launch({ headless: true, channel: process.env.VMMS_BROWSER_CHANNEL || 'msedge' });

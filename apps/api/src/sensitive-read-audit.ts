@@ -3,6 +3,22 @@ import { ApiError } from './errors.js';
 import { uuid, type Scope } from './db.js';
 
 export type SensitiveReadAction =
+  | 'vehicle-payroll-workspace-read-prepared'
+  | 'legacy-vehicle-read-prepared'
+  | 'legacy-vehicle-detail-prepared'
+  | 'vehicle-rate-read-prepared'
+  | 'vehicle-public-rate-read-prepared'
+  | 'vehicle-financial-documents-read-prepared'
+  | 'vehicle-ledger-read-prepared'
+  | 'vehicle-ledger-report-read-prepared'
+  | 'vehicle-hr-read-prepared'
+  | 'vehicle-hr-document-read-prepared'
+  | 'vehicle-refunds-read-prepared'
+  | 'ev-assessment-read-prepared'
+  | 'ev-report-download-prepared'
+  | 'platform-failed-transfers-read-prepared'
+  | 'partner-claims-read-prepared'
+  | 'vehicle-finance-report-read-prepared'
   | 'work-order-queue-read-prepared'
   | 'vehicle-lookup-read-prepared'
   | 'client-lookup-read-prepared'

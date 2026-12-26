@@ -1,3 +1,7 @@
+import { payrollWorkspaceActions,readPayrollWorkspace } from './vehicle-payroll-calculations.js';
+import { proposePayrollContribution,approvePayrollContribution,preparePayrollCalculation,proposePayrollAdjustment,approvePayrollAdjustment } from './vehicle-payroll-calculations.js';
+import { csvKind,csvHeader,csvPreviewWithDigests,checkGreenfieldImport,applyCsvRow } from './greenfield-csv.js';
+import { importLegacyVehicle,reviewLegacyVehicle,readLegacyVehicles } from './legacy-vehicle-archive.js';
 import Fastify from 'fastify';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import cookie from '@fastify/cookie';
@@ -26,9 +30,35 @@ import { recordIntakeFact } from './intake-facts.js';
 import { Readable } from 'node:stream';
 import { addVehicleLearningComment, listVehicleLearning, listVehicleLearningLibrary, listVehicleLearningReviewQueue, readVehicleLearningActivity, revokeVehicleLearningShare, reviewVehicleLearning, saveVehicleLearning } from './vehicle-learning.js';
 import { consumeAttempt } from './attempt-limiter.js';
+import { deliveryHeadersSchema, platformBookingSchema, verifyBookingDelivery } from './platform-booking-envelope.js';
+import { createVehicleTechnicalPolicyDraft, approveVehicleTechnicalPolicy, draftPolicySchema } from './vehicle-technical-policy.js';
+import { approveVehicleBillingPolicy, proposeVehicleBillingSource, approveVehicleBillingSource, checkVehicleInvoice, issueVehicleInvoice, allocateVehicleInvoicePayment, issueVehicleReceipt } from './vehicle-billing-commands.js';
+import { proposeRefundPolicy,approveRefundPolicy,closeVehicleFinancePeriod,proposeVehicleRefund,approveVehicleRefund,verifyVehicleRefund,readVehicleRefunds } from './vehicle-refunds.js';
+import { requestVehicleHr,recordVehicleAttendance,decideVehicleHr,recordVehicleHrDocument,readVehicleHr,readVehicleHrDocuments } from './vehicle-hr.js';
+import { requestVehicleLedger,decideVehicleLedger,readVehicleLedger,reportVehicleLedger,vehicleLedgerCsv } from './vehicle-management-ledger.js';
+import { proposeVehicleDocument,decideVehicleDocument,requestVehicleDocumentDelivery,readVehicleDocuments,downloadVehicleDocument } from './vehicle-financial-documents.js';
+import { proposeVehicleRate,decideVehicleRate,readVehicleRates,readPublishedVehicleRates } from './vehicle-service-rates.js';
+import { signVehicleTechnicalCompletion, releaseVehicleTechnically } from './vehicle-closeout-commands.js';
+import { proposeVehiclePayrollRoster, approveVehiclePayrollRoster } from './vehicle-payroll-roster.js';
+import { recordVehicleInspection, vehicleInspectionSchema } from './vehicle-inspection.js';
+import { proposeVehiclePayrollPolicy, approveVehiclePayrollPolicy, vehiclePayrollPolicyContent } from './vehicle-payroll-policy.js';
+import { approveVehiclePayrollPeriod } from './vehicle-payroll-approval.js';
+import { postVehiclePayrollPayables } from './vehicle-payroll-payables.js';
+import { prepareVehiclePayrollPeriod, lockVehiclePayrollPeriod, readOwnVehiclePayrollStatements, readOwnVehicleEmployeeProfile } from './vehicle-payroll-periods.js';
+import { readPlatformFailedTransfers } from './platform-failed-transfers.js';
+import { readVehicleFinanceReport } from './vehicle-finance-report.js';
+import { listPartnerClaims, submitPartnerClaim, reviewPartnerClaim, settlePartnerClaim, approvePartnerAgreement, assignPartnerManager } from './partner-claims.js';
+import { acceptPlatformBooking } from './platform-booking-intake.js';
+import { registerVehicleServicesBookingRoutes } from './vehicle-services-booking-routes.js';
+import { platformTrackingSchema, readPlatformBookingTracking } from './platform-booking-tracking.js';
+import { listPlatformBookingTransfers } from './platform-booking-transfers.js';
+import { proposeVehicleRecovery } from './vehicle-recovery.js';
+import { recordVerifiedExternalPayment } from './external-payment.js';
+import { recordG5CommercialHandover } from './vehicle-g5-handover.js';
 import { verifyBackchannelLogout, type VerifiedLogout } from './oidc-logout.js';
 import { completeRpLogout, rpLogoutCookieName, startRpLogout } from './oidc-rp-logout.js';
 import { createHash, randomUUID } from 'node:crypto';
+import { registerEvAssessmentRoutes } from './ev-assessment-routes.js';
 import { readWorkOrderDetail } from './work-order-reads.js';
 import { readVehicleServiceHistory } from './service-history.js';
 import { requireWorkOrderReadAccess } from './work-order-access.js';
@@ -94,6 +124,7 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
     throw new Error('The API must connect using a non-owner role without superuser or BYPASSRLS privileges.');
   }
   const app=providedFastify??Fastify(fastifyServerOptions(config));
+  registerEvAssessmentRoutes(app,pool);
   app.addContentTypeParser('application/octet-stream',(_request,payload,done)=>done(null,payload));
   app.addContentTypeParser('application/x-www-form-urlencoded',{parseAs:'string'},(_request,body,done)=>{
     const form=new URLSearchParams(typeof body==='string'?body:body.toString());
@@ -104,6 +135,434 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
   await app.register(cookie,{secret:config.SESSION_SECRET});
   // Passing a service bundle transfers its lifecycle to this app, just like the pool.
   const evidenceServices=providedEvidenceServices??createEvidenceServices();
+  registerVehicleServicesBookingRoutes(app,pool,config);
+  app.post('/api/v1/integrations/platform/vehicle-bookings',{bodyLimit:16*1024,logLevel:'silent'},async(request,reply)=>{
+    const values=[config.PLATFORM_BOOKING_KEY_ID,config.PLATFORM_BOOKING_HMAC_SECRET,
+      config.PLATFORM_BOOKING_ORGANISATION_ID,config.PLATFORM_BOOKING_SITE_ID,config.PLATFORM_BOOKING_ACTOR_ID];
+    if(values.some(value=>!value)) throw new ApiError(404,'FEATURE_UNAVAILABLE','Platform booking intake is not configured.');
+    const envelope=z.object({payloadBase64:z.base64().max(12000)}).strict().parse(request.body);
+    const raw=Buffer.from(envelope.payloadBase64,'base64');
+    if(raw.length>9000||raw.toString('base64')!==envelope.payloadBase64) throw new ApiError(400,'INVALID_BOOKING','The transfer body is invalid.');
+    const headers=deliveryHeadersSchema.parse({
+      keyId:request.headers['x-platform-key-id'],
+      timestamp:request.headers['x-platform-timestamp'],
+      deliveryId:request.headers['x-platform-delivery-id'],
+      bodyDigest:request.headers['x-platform-body-sha256'],
+      signature:request.headers['x-platform-signature'],
+    });
+    if(headers.keyId!==config.PLATFORM_BOOKING_KEY_ID ||
+       !verifyBookingDelivery(raw,headers,Buffer.from(config.PLATFORM_BOOKING_HMAC_SECRET!),Date.now()))
+      throw new ApiError(401,'INVALID_TRANSFER','The platform transfer could not be authenticated.');
+    let decoded:unknown;
+    try { decoded=JSON.parse(raw.toString('utf8')); }
+    catch { throw new ApiError(400,'INVALID_BOOKING','The transfer body is invalid.'); }
+    const booking=platformBookingSchema.parse(decoded);
+    const result=await acceptPlatformBooking(pool,{
+      actorId:config.PLATFORM_BOOKING_ACTOR_ID!,organisationId:config.PLATFORM_BOOKING_ORGANISATION_ID!,
+      siteId:config.PLATFORM_BOOKING_SITE_ID!,
+    },headers.deliveryId,headers.bodyDigest,booking);
+    return reply.code(result.outcome==='created'?201:200).send(result);
+  });
+  app.post('/api/v1/integrations/platform/vehicle-bookings/tracking',{bodyLimit:4096,logLevel:'silent'},async(request,reply)=>{
+    const values=[config.PLATFORM_BOOKING_KEY_ID,config.PLATFORM_BOOKING_HMAC_SECRET,
+      config.PLATFORM_BOOKING_ORGANISATION_ID,config.PLATFORM_BOOKING_SITE_ID,config.PLATFORM_BOOKING_ACTOR_ID];
+    if(values.some(value=>!value)) throw new ApiError(404,'FEATURE_UNAVAILABLE','Platform booking tracking is not configured.');
+    const envelope=z.object({payloadBase64:z.base64().max(3000)}).strict().parse(request.body);
+    const raw=Buffer.from(envelope.payloadBase64,'base64');
+    if(raw.toString('base64')!==envelope.payloadBase64) throw new ApiError(400,'INVALID_BOOKING','The transfer body is invalid.');
+    const headers=deliveryHeadersSchema.parse({
+      keyId:request.headers['x-platform-key-id'],
+      timestamp:request.headers['x-platform-timestamp'],
+      deliveryId:request.headers['x-platform-delivery-id'],
+      bodyDigest:request.headers['x-platform-body-sha256'],
+      signature:request.headers['x-platform-signature'],
+    });
+    if(headers.keyId!==config.PLATFORM_BOOKING_KEY_ID ||
+       !verifyBookingDelivery(raw,headers,Buffer.from(config.PLATFORM_BOOKING_HMAC_SECRET!),Date.now(),'POST','/api/v1/integrations/platform/vehicle-bookings/tracking'))
+      throw new ApiError(401,'INVALID_TRANSFER','The platform transfer could not be authenticated.');
+    let decoded:unknown;
+    try { decoded=JSON.parse(raw.toString('utf8')); }
+    catch { throw new ApiError(400,'INVALID_BOOKING','The transfer body is invalid.'); }
+    const body=platformTrackingSchema.parse(decoded);
+    const result=await readPlatformBookingTracking(pool,{
+      actorId:config.PLATFORM_BOOKING_ACTOR_ID!,organisationId:config.PLATFORM_BOOKING_ORGANISATION_ID!,
+      siteId:config.PLATFORM_BOOKING_SITE_ID!,
+    },body);
+    return reply.header('Cache-Control','no-store').send(result);
+  });
+  app.post('/api/v1/integrations/platform/vehicle-bookings/pricing',{bodyLimit:2048,logLevel:'silent'},async(request,reply)=>{
+    const values=[config.PLATFORM_BOOKING_KEY_ID,config.PLATFORM_BOOKING_HMAC_SECRET,
+      config.PLATFORM_BOOKING_ORGANISATION_ID,config.PLATFORM_BOOKING_SITE_ID,config.PLATFORM_BOOKING_ACTOR_ID];
+    if(values.some(value=>!value)) throw new ApiError(404,'FEATURE_UNAVAILABLE','Pricing is not configured.');
+    const envelope=z.object({payloadBase64:z.base64().max(1000)}).strict().parse(request.body);
+    const raw=Buffer.from(envelope.payloadBase64,'base64');
+    if(raw.toString('base64')!==envelope.payloadBase64) throw new ApiError(400,'INVALID_TRANSFER','Invalid pricing request.');
+    const headers=deliveryHeadersSchema.parse({keyId:request.headers['x-platform-key-id'],timestamp:request.headers['x-platform-timestamp'],
+      deliveryId:request.headers['x-platform-delivery-id'],bodyDigest:request.headers['x-platform-body-sha256'],signature:request.headers['x-platform-signature']});
+    if(headers.keyId!==config.PLATFORM_BOOKING_KEY_ID || !verifyBookingDelivery(raw,headers,Buffer.from(config.PLATFORM_BOOKING_HMAC_SECRET!),
+      Date.now(),'POST','/api/v1/integrations/platform/vehicle-bookings/pricing'))
+      throw new ApiError(401,'INVALID_TRANSFER','Pricing request could not be authenticated.');
+    let body:unknown;try{body=JSON.parse(raw.toString('utf8'));}catch{throw new ApiError(400,'INVALID_TRANSFER','Invalid pricing request.');}
+    z.object({}).strict().parse(body);
+    const result=await readPublishedVehicleRates(pool,{actorId:config.PLATFORM_BOOKING_ACTOR_ID!,
+      organisationId:config.PLATFORM_BOOKING_ORGANISATION_ID!,siteId:config.PLATFORM_BOOKING_SITE_ID!});
+    return reply.header('Cache-Control','no-store').send(result);
+  });
+  app.get('/api/v1/sites/:siteId/greenfield-csv/templates',async request=>{
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    await checkGreenfieldImport(pool,await authorisedScope(pool,request,siteId,true));
+    return {templates:Object.fromEntries(csvKind.options.map(k=>[k,csvHeader(k)]))};
+  });
+  const csvBody=z.object({kind:csvKind,csv:z.string().max(512000)}).strict();
+  app.post('/api/v1/sites/:siteId/greenfield-csv/preview',{bodyLimit:600000,logLevel:'silent'},async request=>{
+    requireCsrf(request,config);
+    const {siteId}=z.object({siteId:uuid}).parse(request);
+    await checkGreenfieldImport(pool,await authorisedScope(pool,request,siteId,true));
+    const body=csvBody.parse(request.body);
+    return {rows:csvPreviewWithDigests(body.kind,body.csv)};
+  });
+  app.post('/api/v1/sites/:siteId/greenfield-csv/apply',{bodyLimit:600000,logLevel:'silent'},async request=>{
+    requireCsrf(request,config);
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    const scope=await authorisedScope(pool,request,siteId,true);
+    const body=csvBody.extend({line:z.number().int().min(2).max(501),digest:z.string().regex(/^[a-f0-9]{64}$/)}).parse(request.body);
+    return applyCsvRow(pool,scope,body.kind,body.csv,body.line,body.digest);
+  });
+  app.get('/api/v1/sites/:siteId/legacy-vehicle-bookings',async request=>{
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    const query=z.object({offset:z.coerce.number().int().min(0).max(1000000).default(0),reference:z.string().max(160).default('')}).parse(request.query);
+    return readLegacyVehicles(pool,await authorisedScope(pool,request,siteId,false),undefined,query.offset,query.reference);
+  });
+  app.get('/api/v1/sites/:siteId/legacy-vehicle-bookings/:id',async request=>{
+    const {siteId,id}=z.object({siteId:uuid,id:uuid}).parse(request.params);
+    return readLegacyVehicles(pool,await authorisedScope(pool,request,siteId,false),id);
+  });
+  app.post('/api/v1/sites/:siteId/legacy-vehicle-bookings',async(request,reply)=>{
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    return reply.code(201).send(await importLegacyVehicle(pool,await authorisedScope(pool,request,siteId,true),
+      uuid.parse(request.headers['idempotency-key']),request.body));
+  });
+  app.post('/api/v1/sites/:siteId/legacy-vehicle-bookings/:id/review',async(request,reply)=>{
+    const {siteId,id}=z.object({siteId:uuid,id:uuid}).parse(request.params);
+    return reply.code(201).send(await reviewLegacyVehicle(pool,await authorisedScope(pool,request,siteId,true),
+      uuid.parse(request.headers['idempotency-key']),id,request.body));
+  });
+  app.post('/api/v1/sites/:siteId/vehicle-rates/proposals',async(request,reply)=>{
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    return reply.code(201).send(await proposeVehicleRate(pool,await authorisedScope(pool,request,siteId,true),
+      uuid.parse(request.headers['idempotency-key']),request.body));
+  });
+  app.post('/api/v1/sites/:siteId/vehicle-rates/proposals/:id/decision',async(request,reply)=>{
+    const {siteId,id}=z.object({siteId:uuid,id:uuid}).parse(request.params);
+    return reply.code(201).send(await decideVehicleRate(pool,await authorisedScope(pool,request,siteId,true),
+      uuid.parse(request.headers['idempotency-key']),id,request.body));
+  });
+  app.get('/api/v1/sites/:siteId/vehicle-rates',async request=>{
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    return readVehicleRates(pool,await authorisedScope(pool,request,siteId,false));
+  });
+  app.post('/api/v1/sites/:siteId/vehicle-financial-documents/requests',async(request,reply)=>{
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    return reply.code(201).send(await proposeVehicleDocument(pool,await authorisedScope(pool,request,siteId,true),
+      uuid.parse(request.headers['idempotency-key']),request.body));
+  });
+  app.post('/api/v1/sites/:siteId/vehicle-financial-documents/requests/:id/decision',async(request,reply)=>{
+    const {siteId,id}=z.object({siteId:uuid,id:uuid}).parse(request.params);
+    return reply.code(201).send(await decideVehicleDocument(pool,await authorisedScope(pool,request,siteId,true),
+      uuid.parse(request.headers['idempotency-key']),id,request.body));
+  });
+  app.post('/api/v1/sites/:siteId/vehicle-financial-documents/delivery-intents',async(request,reply)=>{
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    return reply.code(201).send(await requestVehicleDocumentDelivery(pool,await authorisedScope(pool,request,siteId,true),
+      uuid.parse(request.headers['idempotency-key']),request.body));
+  });
+  app.get('/api/v1/sites/:siteId/vehicle-financial-documents',async request=>{
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    return readVehicleDocuments(pool,await authorisedScope(pool,request,siteId,false));
+  });
+  app.get('/api/v1/sites/:siteId/vehicle-financial-documents/:id/pdf',async(request,reply)=>{
+    const {siteId,id}=z.object({siteId:uuid,id:uuid}).parse(request.params);
+    const doc=await downloadVehicleDocument(pool,await authorisedScope(pool,request,siteId,false),id);
+    return reply.type('application/pdf').header('Cache-Control','no-store')
+      .header('Content-Disposition','attachment; filename="vehicle-financial-document.pdf"').send(doc.pdf);
+  });
+  app.post('/api/v1/sites/:siteId/vehicle-management-ledger/requests',async(request,reply)=>{
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    return reply.code(201).send(await requestVehicleLedger(pool,await authorisedScope(pool,request,siteId,true),
+      uuid.parse(request.headers['idempotency-key']),request.body));
+  });
+  app.post('/api/v1/sites/:siteId/vehicle-management-ledger/requests/:id/decision',async(request,reply)=>{
+    const {siteId,id}=z.object({siteId:uuid,id:uuid}).parse(request.params);
+    return reply.code(201).send(await decideVehicleLedger(pool,await authorisedScope(pool,request,siteId,true),
+      uuid.parse(request.headers['idempotency-key']),id,request.body));
+  });
+  app.get('/api/v1/sites/:siteId/vehicle-management-ledger',async request=>{
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    return readVehicleLedger(pool,await authorisedScope(pool,request,siteId,false));
+  });
+  for(const format of ['report','export'] as const) {
+    app.get('/api/v1/sites/:siteId/vehicle-management-ledger/'+format,async(request,reply)=>{
+      const {siteId}=z.object({siteId:uuid}).parse(request.params);
+      const report=await reportVehicleLedger(pool,await authorisedScope(pool,request,siteId,false),request.query);
+      if(format==='export') return reply.header('Cache-Control','no-store').type('text/csv; charset=utf-8')
+        .header('Content-Disposition','attachment; filename="vehicle-management-report.csv"').send(vehicleLedgerCsv(report));
+      return report;
+    });
+  }
+  for(const [path,command] of [
+    ['technical-completion',signVehicleTechnicalCompletion],['technical-release',releaseVehicleTechnically],
+  ] as const) {
+    app.post('/api/v1/sites/:siteId/work-orders/:orderId/'+path,async(request,reply)=>{
+      const {siteId,orderId}=z.object({siteId:uuid,orderId:uuid}).parse(request.params);
+      const body=z.object({expectedVersion:z.number().int().positive(),policyId:uuid,
+        reason:z.string().trim().min(1).max(2000)}).strict().parse(request.body);
+      return reply.code(201).send(await command(pool,await authorisedScope(pool,request,siteId,true),
+        uuid.parse(request.headers['idempotency-key']),orderId,body));
+    });
+  }
+  app.post('/api/v1/sites/:siteId/work-orders/:orderId/commercial-handover',async(request,reply)=>{
+    const {siteId,orderId}=z.object({siteId:uuid,orderId:uuid}).parse(request.params);
+    const body=z.object({workOrderId:uuid,expectedWorkOrderVersion:z.number().int().positive(),technicalReleaseId:uuid,invoiceRevisionId:uuid,recipientName:z.string().trim().min(1).max(200),custodyReference:z.string().trim().min(1).max(200),handoverNotes:z.string().trim().min(1).max(2000)}).strict().parse({...request.body as Record<string,unknown>,workOrderId:orderId});
+    requireCsrf(request,config);
+    return reply.code(201).send(await recordG5CommercialHandover(pool,await authorisedScope(pool,request,siteId,true),uuid.parse(request.headers['idempotency-key']),body));
+  });
+  app.post('/api/v1/sites/:siteId/vehicle-payroll/roster-proposals',async(request,reply)=>{
+    requireCsrf(request,config);
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    const body=z.object({periodId:uuid,employeeId:uuid,eligibilityClass:z.enum(['technician','manager']),
+      eligibleFrom:z.iso.date(),eligibleUntil:z.iso.date().nullable(),basisReference:z.string().trim().min(1).max(500)}).strict().parse(request.body);
+    return reply.code(201).send(await proposeVehiclePayrollRoster(pool,await authorisedScope(pool,request,siteId,true),
+      uuid.parse(request.headers['idempotency-key']),body));
+  });
+  app.post('/api/v1/sites/:siteId/vehicle-payroll/roster-proposals/:proposalId/approval',async request=>{
+    requireCsrf(request,config);
+    const {siteId,proposalId}=z.object({siteId:uuid,proposalId:uuid}).parse(request.params);
+    const body=z.object({reason:z.string().trim().min(1).max(500)}).strict().parse(request.body);
+    return approveVehiclePayrollRoster(pool,await authorisedScope(pool,request,siteId,true),
+      uuid.parse(request.headers['idempotency-key']),proposalId,body.reason);
+  });
+  app.post('/api/v1/sites/:siteId/partner-agreements',async(request,reply)=>{
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    return reply.code(201).send(await approvePartnerAgreement(pool,await authorisedScope(pool,request,siteId,true),uuid.parse(request.headers['idempotency-key']),request.body));
+  });
+  app.post('/api/v1/sites/:siteId/partner-manager-assignments',async(request,reply)=>{
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    return reply.code(201).send(await assignPartnerManager(pool,await authorisedScope(pool,request,siteId,true),uuid.parse(request.headers['idempotency-key']),request.body));
+  });
+  app.post('/api/v1/sites/:siteId/work-orders/:orderId/independent-inspections',async(request,reply)=>{
+    const {siteId,orderId}=z.object({siteId:uuid,orderId:uuid}).parse(request.params);
+    return reply.code(201).send(await recordVehicleInspection(pool,await authorisedScope(pool,request,siteId,true),
+      uuid.parse(request.headers['idempotency-key']),orderId,vehicleInspectionSchema.parse(request.body)));
+  });
+  app.post('/api/v1/sites/:siteId/vehicle-payroll/policy-proposals',async(request,reply)=>{
+    requireCsrf(request,config);
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    const body=z.object({scheme:z.enum(['mobile-collective','workshop']),content:vehiclePayrollPolicyContent,
+      basisReference:z.string().trim().min(1).max(500)}).strict().parse(request.body);
+    return reply.code(201).send(await proposeVehiclePayrollPolicy(pool,await authorisedScope(pool,request,siteId,true),
+      uuid.parse(request.headers['idempotency-key']),body.scheme,body.content,body.basisReference));
+  });
+  app.post('/api/v1/sites/:siteId/vehicle-payroll/policy-proposals/:proposalId/approval',async request=>{
+    requireCsrf(request,config);
+    const {siteId,proposalId}=z.object({siteId:uuid,proposalId:uuid}).parse(request.params);
+    const body=z.object({reason:z.string().trim().min(1).max(500)}).strict().parse(request.body);
+    return approveVehiclePayrollPolicy(pool,await authorisedScope(pool,request,siteId,true),uuid.parse(request.headers['idempotency-key']),proposalId,body.reason);
+  });
+  app.post('/api/v1/sites/:siteId/vehicle-payroll/adjustments',async(request,reply)=>{
+    requireCsrf(request,config);
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    return reply.code(201).send(await proposePayrollAdjustment(pool,await authorisedScope(pool,request,siteId,true),
+      uuid.parse(request.headers['idempotency-key']),request.body));
+  });
+  app.post('/api/v1/sites/:siteId/vehicle-payroll/adjustments/:id/approval',async(request,reply)=>{
+    requireCsrf(request,config);
+    const {siteId,id}=z.object({siteId:uuid,id:uuid}).parse(request.params);
+    return reply.code(201).send(await approvePayrollAdjustment(pool,await authorisedScope(pool,request,siteId,true),
+      uuid.parse(request.headers['idempotency-key']),id,request.body));
+  });
+  app.post('/api/v1/sites/:siteId/vehicle-payroll/contributions',async(request,reply)=>{
+    requireCsrf(request,config);
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    return reply.code(201).send(await proposePayrollContribution(pool,await authorisedScope(pool,request,siteId,true),
+      uuid.parse(request.headers['idempotency-key']),request.body));
+  });
+  app.post('/api/v1/sites/:siteId/vehicle-payroll/contributions/:id/approval',async(request,reply)=>{
+    requireCsrf(request,config);
+    const {siteId,id}=z.object({siteId:uuid,id:uuid}).parse(request.params);
+    return reply.code(201).send(await approvePayrollContribution(pool,await authorisedScope(pool,request,siteId,true),
+      uuid.parse(request.headers['idempotency-key']),id,request.body));
+  });
+  app.post('/api/v1/sites/:siteId/vehicle-payroll/periods/:id/calculations',async(request,reply)=>{
+    requireCsrf(request,config);
+    const {siteId,id}=z.object({siteId:uuid,id:uuid}).parse(request.params);
+    return reply.code(201).send(await preparePayrollCalculation(pool,await authorisedScope(pool,request,siteId,true),
+      uuid.parse(request.headers['idempotency-key']),id,request.body));
+  });
+  app.post('/api/v1/sites/:siteId/vehicle-payroll/periods',async(request,reply)=>{
+    requireCsrf(request,config);
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    const body=z.object({scheme:z.enum(['mobile-collective','workshop']),policyRevisionId:uuid,
+      periodStart:z.iso.date(),periodEnd:z.iso.date(),reason:z.string().trim().min(1).max(500)}).strict().parse(request.body);
+    return reply.code(201).send(await prepareVehiclePayrollPeriod(pool,await authorisedScope(pool,request,siteId,true),
+      uuid.parse(request.headers['idempotency-key']),body.scheme,body.policyRevisionId,body.periodStart,body.periodEnd,body.reason));
+  });
+  app.post('/api/v1/sites/:siteId/vehicle-payroll/periods/:periodId/lock',async request=>{
+    requireCsrf(request,config);
+    const {siteId,periodId}=z.object({siteId:uuid,periodId:uuid}).parse(request.params);
+    const body=z.object({reason:z.string().trim().min(1).max(500)}).strict().parse(request.body);
+    return lockVehiclePayrollPeriod(pool,await authorisedScope(pool,request,siteId,true),uuid.parse(request.headers['idempotency-key']),periodId,body.reason);
+  });
+  app.post('/api/v1/sites/:siteId/vehicle-payroll/periods/:periodId/approval',async request=>{
+    requireCsrf(request,config);
+    const {siteId,periodId}=z.object({siteId:uuid,periodId:uuid}).parse(request.params);
+    return approveVehiclePayrollPeriod(pool,await authorisedScope(pool,request,siteId,true),uuid.parse(request.headers['idempotency-key']),periodId,z.object({reason:z.string().trim().min(1).max(1000)}).strict().parse(request.body));
+  });
+  app.post('/api/v1/sites/:siteId/vehicle-payroll/periods/:periodId/payables',async request=>{
+    requireCsrf(request,config);
+    const {siteId,periodId}=z.object({siteId:uuid,periodId:uuid}).parse(request.params);
+    return postVehiclePayrollPayables(pool,await authorisedScope(pool,request,siteId,true),uuid.parse(request.headers['idempotency-key']),periodId,z.object({reason:z.string().trim().min(1).max(1000)}).strict().parse(request.body));
+  });
+  for(const [path,command] of [
+    ['requests',requestVehicleHr],['attendance',recordVehicleAttendance],['documents',recordVehicleHrDocument],
+  ] as const) {
+    app.post('/api/v1/sites/:siteId/vehicle-hr/'+path,async(request,reply)=>{
+      const {siteId}=z.object({siteId:uuid}).parse(request.params);
+      return reply.code(201).send(await command(pool,await authorisedScope(pool,request,siteId,true),
+        uuid.parse(request.headers['idempotency-key']),request.body));
+    });
+  }
+  app.post('/api/v1/sites/:siteId/vehicle-hr/requests/:id/decision',async(request,reply)=>{
+    const {siteId,id}=z.object({siteId:uuid,id:uuid}).parse(request.params);
+    return reply.code(201).send(await decideVehicleHr(pool,await authorisedScope(pool,request,siteId,true),
+      uuid.parse(request.headers['idempotency-key']),id,request.body));
+  });
+  app.get('/api/v1/sites/:siteId/vehicle-hr',async request=>{
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    const {subjectId}=z.object({subjectId:uuid.optional()}).parse(request.query);
+    return readVehicleHr(pool,await authorisedScope(pool,request,siteId,false),subjectId);
+  });
+  app.get('/api/v1/sites/:siteId/vehicle-hr/documents',async request=>{
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    const {subjectId}=z.object({subjectId:uuid}).parse(request.query);
+    return readVehicleHrDocuments(pool,await authorisedScope(pool,request,siteId,false),subjectId);
+  });
+  app.get('/api/v1/sites/:siteId/vehicle-payroll/workspace',async request=>{
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    const {page}=z.object({page:z.coerce.number().int().min(0).max(1000).default(0)}).parse(request.query);
+    return readPayrollWorkspace(pool,await authorisedScope(pool,request,siteId,false),page*10);
+  });
+  app.get('/api/v1/sites/:siteId/vehicle-payroll/actions',async request=>{
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    return payrollWorkspaceActions(pool,await authorisedScope(pool,request,siteId,false));
+  });
+  app.get('/api/v1/sites/:siteId/vehicle-payroll/me',async request=>{
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    const scope=await authorisedScope(pool,request,siteId,false);
+    return {profile:await readOwnVehicleEmployeeProfile(pool,scope),statements:await readOwnVehiclePayrollStatements(pool,scope)};
+  });
+  app.post('/api/v1/sites/:siteId/vehicle-technical-policies',async(request,reply)=>{
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    return reply.code(201).send(await createVehicleTechnicalPolicyDraft(pool,await authorisedScope(pool,request,siteId,true),
+      uuid.parse(request.headers['idempotency-key']),draftPolicySchema.parse(request.body)));
+  });
+  app.post('/api/v1/sites/:siteId/vehicle-technical-policies/:policyId/approval',async request=>{
+    const {siteId,policyId}=z.object({siteId:uuid,policyId:uuid}).parse(request.params);
+    const body=z.object({expectedVersion:z.number().int().positive(),reason:z.string().trim().min(1).max(1000)}).strict().parse(request.body);
+    return approveVehicleTechnicalPolicy(pool,await authorisedScope(pool,request,siteId,true),uuid.parse(request.headers['idempotency-key']),policyId,body);
+  });
+  for(const [path,command] of [
+    ['refund-policy-proposals',proposeRefundPolicy],['closed-periods',closeVehicleFinancePeriod],
+    ['refund-proposals',proposeVehicleRefund],
+  ] as const) {
+    app.post('/api/v1/sites/:siteId/vehicle-billing/'+path,async(request,reply)=>{
+      const {siteId}=z.object({siteId:uuid}).parse(request.params);
+      return reply.code(201).send(await command(pool,await authorisedScope(pool,request,siteId,true),
+        uuid.parse(request.headers['idempotency-key']),request.body));
+    });
+  }
+  for(const [path,command] of [
+    ['refund-policy-proposals/:id/approval',approveRefundPolicy],
+    ['refund-proposals/:id/approval',approveVehicleRefund],['refund-proposals/:id/verification',verifyVehicleRefund],
+  ] as const) {
+    app.post('/api/v1/sites/:siteId/vehicle-billing/'+path,async(request,reply)=>{
+      const {siteId,id}=z.object({siteId:uuid,id:uuid}).parse(request.params);
+      return reply.code(201).send(await command(pool,await authorisedScope(pool,request,siteId,true),
+        uuid.parse(request.headers['idempotency-key']),id,request.body));
+    });
+  }
+  app.get('/api/v1/sites/:siteId/vehicle-billing/refunds',async request=>{
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    return readVehicleRefunds(pool,await authorisedScope(pool,request,siteId,false));
+  });
+  app.post('/api/v1/sites/:siteId/vehicle-billing/policies',async(request,reply)=>{
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    return reply.code(201).send(await approveVehicleBillingPolicy(pool,await authorisedScope(pool,request,siteId,true),uuid.parse(request.headers['idempotency-key']),request.body));
+  });
+  app.post('/api/v1/sites/:siteId/vehicle-billing/source-proposals',async(request,reply)=>{
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    return reply.code(201).send(await proposeVehicleBillingSource(pool,await authorisedScope(pool,request,siteId,true),uuid.parse(request.headers['idempotency-key']),request.body));
+  });
+  for(const [path,command] of [
+    ['invoice-checks',checkVehicleInvoice],['invoice-issues',issueVehicleInvoice],
+    ['payment-allocations',allocateVehicleInvoicePayment],['receipts',issueVehicleReceipt],
+  ] as const) {
+    app.post('/api/v1/sites/:siteId/vehicle-billing/'+path,async(request,reply)=>{
+      const {siteId}=z.object({siteId:uuid}).parse(request.params);
+      return reply.code(201).send(await command(pool,await authorisedScope(pool,request,siteId,true),
+        uuid.parse(request.headers['idempotency-key']),request.body));
+    });
+  }
+  app.post('/api/v1/sites/:siteId/vehicle-billing/source-approvals',async request=>{
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    return approveVehicleBillingSource(pool,await authorisedScope(pool,request,siteId,true),uuid.parse(request.headers['idempotency-key']),request.body);
+  });
+  app.get('/api/v1/sites/:siteId/platform-failed-transfers',async request=>{
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    return readPlatformFailedTransfers(pool,await authorisedScope(pool,request,siteId,false),config,request.query);
+  });
+  app.get('/api/v1/sites/:siteId/vehicle-finance-report',async request=>{
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    return readVehicleFinanceReport(pool,await authorisedScope(pool,request,siteId,false));
+  });
+  app.get('/api/v1/sites/:siteId/partner-claims',async request=>{
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    return listPartnerClaims(pool,await authorisedScope(pool,request,siteId,false));
+  });
+  app.post('/api/v1/sites/:siteId/partner-claims',async(request,reply)=>{
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    const scope=await authorisedScope(pool,request,siteId,true);
+    return reply.code(201).send(await submitPartnerClaim(pool,scope,uuid.parse(request.headers['idempotency-key']),request.body));
+  });
+  app.post('/api/v1/sites/:siteId/partner-claims/:claimId/review',async request=>{
+    const {siteId,claimId}=z.object({siteId:uuid,claimId:uuid}).parse(request.params);
+    return reviewPartnerClaim(pool,await authorisedScope(pool,request,siteId,true),uuid.parse(request.headers['idempotency-key']),claimId,request.body);
+  });
+  app.post('/api/v1/sites/:siteId/partner-claims/:claimId/settlement',async request=>{
+    const {siteId,claimId}=z.object({siteId:uuid,claimId:uuid}).parse(request.params);
+    return settlePartnerClaim(pool,await authorisedScope(pool,request,siteId,true),uuid.parse(request.headers['idempotency-key']),claimId,request.body);
+  });
+  app.post('/api/v1/sites/:siteId/vehicle-incidents/:incidentId/recovery-proposals',async(request,reply)=>{
+    const {siteId,incidentId}=z.object({siteId:uuid,incidentId:uuid}).parse(request.params);
+    const body=z.object({expectedVersion:z.number().int().positive(),reason:z.string().min(1).max(2000)}).strict().parse(request.body);
+    const scope=await authorisedScope(pool,request,siteId,true);
+    const result=await proposeVehicleRecovery(pool,scope,uuid.parse(request.headers['idempotency-key']),{...body,incidentId});
+    return reply.code(201).send(result);
+  });
+  app.get('/api/v1/sites/:siteId/platform-booking-transfers',async request=>{
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    const {state,page}=z.object({
+      state:z.enum(['needs-review','all']).default('needs-review'),
+      page:z.coerce.number().int().min(1).max(10000).default(1),
+    }).parse(request.query);
+    return listPlatformBookingTransfers(pool,await authorisedScope(pool,request,siteId),request.id,state,page);
+  });
+  app.post('/api/v1/sites/:siteId/finance/verified-external-payments',async(request,reply)=>{
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    const scope=await authorisedScope(pool,request,siteId,true);
+    const commandId=uuid.parse(request.headers['idempotency-key']);
+    const result=await recordVerifiedExternalPayment(pool,scope,commandId,request.body);
+    return reply.code(201).send(result);
+  });
   app.addHook('onClose',async()=>{
     const results=await Promise.allSettled([
       Promise.resolve().then(()=>evidenceServices.close()),

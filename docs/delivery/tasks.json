@@ -19048,7 +19048,9 @@
         "CONFIG-USER-047-PDI-FEE-001",
         "CHECK-USER-047-REQUEST-ENTRY-001",
         "BUILD-PILOT-MODULE-GATES-001",
-        "CHECK-PILOT-MODULE-GATES-001"
+        "CHECK-PILOT-MODULE-GATES-001",
+        "BUILD-GREENFIELD-SETUP-001",
+        "CHECK-GREENFIELD-SETUP-001"
       ],
       "requirementIds": [
         "USER-009"
@@ -19792,7 +19794,9 @@
           "CONFIG-USER-047-PDI-FEE-001",
           "CHECK-USER-047-REQUEST-ENTRY-001",
           "BUILD-PILOT-MODULE-GATES-001",
-          "CHECK-PILOT-MODULE-GATES-001"
+          "CHECK-PILOT-MODULE-GATES-001",
+          "BUILD-GREENFIELD-SETUP-001",
+          "CHECK-GREENFIELD-SETUP-001"
         ],
         "requiredRequirementIds": [
           "AT-01",
@@ -21808,7 +21812,9 @@
         "BUILD-USER-047-REQUEST-ENTRY-001",
         "BUILD-USER-047-INSPECTION-TYPES-001",
         "CONFIG-USER-047-PDI-FEE-001",
-        "CHECK-USER-047-REQUEST-ENTRY-001"
+        "CHECK-USER-047-REQUEST-ENTRY-001",
+        "BUILD-GREENFIELD-SETUP-001",
+        "CHECK-GREENFIELD-SETUP-001"
       ],
       "requirementIds": [
         "USER-003",
@@ -22385,7 +22391,9 @@
           "BUILD-USER-047-REQUEST-ENTRY-001",
           "BUILD-USER-047-INSPECTION-TYPES-001",
           "CONFIG-USER-047-PDI-FEE-001",
-          "CHECK-USER-047-REQUEST-ENTRY-001"
+          "CHECK-USER-047-REQUEST-ENTRY-001",
+          "BUILD-GREENFIELD-SETUP-001",
+          "CHECK-GREENFIELD-SETUP-001"
         ],
         "requiredRequirementIds": [
           "AT-02",
@@ -29933,9 +29941,9 @@
       ],
       "status": "configuration-required",
       "acceptance": [
-    "Record owner-approved PSAI and Service Centre PDI amounts, currency and tax basis; state whether the rates are the same or different.",
-    "Record who may propose, approve and change each fee and its effective dates.",
-    "Ensure every PSAI and Service Centre PDI quote/invoice includes its applicable charge regardless of requester identity or staff-entry path, with no implicit waiver.",
+        "Record owner-approved PSAI and Service Centre PDI amounts, currency and tax basis; state whether the rates are the same or different.",
+        "Record who may propose, approve and change each fee and its effective dates.",
+        "Ensure every PSAI and Service Centre PDI quote/invoice includes its applicable charge regardless of requester identity or staff-entry path, with no implicit waiver.",
         "Keep quote, invoice, manual payment verification and receipt as separate states."
       ],
       "evidence": [
@@ -29947,9 +29955,9 @@
         "person": null
       },
       "blockedBy": [
-    "Owner/management must provide the PSAI and Service Centre PDI rates, currency/tax basis and authorized configuration role."
+        "Owner/management must provide the PSAI and Service Centre PDI rates, currency/tax basis and authorized configuration role."
       ],
-  "statusNote": "Management direction treats both PSAI and Service Centre PDI as fee-bearing regardless of who submits or records the request. No amounts or tax basis were supplied, so do not issue either inspection quote/invoice or imply a price until configuration is approved."
+      "statusNote": "Management direction treats both PSAI and Service Centre PDI as fee-bearing regardless of who submits or records the request. No amounts or tax basis were supplied, so do not issue either inspection quote/invoice or imply a price until configuration is approved."
     },
     {
       "id": "CHECK-USER-047-REQUEST-ENTRY-001",
@@ -30062,10 +30070,67 @@
       },
       "blockedBy": [],
       "statusNote": "Locally verified: all seven guarded Sales and Finance setup API routes return identical non-disclosing 404 responses under development, staging and production modes; isolated tests remain available. The browser journey passes for eight personas, including direct-route denial for Sales-only, Finance-only and read-only Advisor, and preserves the Sales request path. Current full suites pass (API 170 passed, 1 optional integration skipped; web 46 passed), and production build passes. The broader closeout-safeguard regression and deployed-runtime proof remain open."
+    },
+    {
+      "id": "BUILD-GREENFIELD-SETUP-001",
+      "title": "Provide fresh setup CSV and independently reviewed payroll calculation",
+      "workType": "implementation",
+      "dependencies": [],
+      "status": "verified",
+      "acceptance": [
+        "Provide validated, idempotent site-scoped CSV and manual entry for supported records.",
+        "Provide reviewed payroll calculations, linked refund adjustments and separate liability posting."
+      ],
+      "evidence": [
+        "docs/import/greenfield/v1/README.md",
+        "docs/architecture/vehicle-hr-and-billing.md",
+        "apps/api/src/vehicle-payroll-calculations.ts"
+      ],
+      "kind": "task",
+      "phase": "4-commercial",
+      "parentId": "E18",
+      "requirementIds": [],
+      "sourceRefs": [],
+      "blockedBy": [],
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      }
+    },
+    {
+      "id": "CHECK-GREENFIELD-SETUP-001",
+      "title": "Verify fresh imports and payroll against disposable PostgreSQL",
+      "workType": "verification",
+      "dependencies": [
+        "BUILD-GREENFIELD-SETUP-001"
+      ],
+      "verificationTargets": [
+        "BUILD-GREENFIELD-SETUP-001"
+      ],
+      "status": "verified",
+      "acceptance": [
+        "Exercise import replay, conflicts, authority boundaries and proposal-only imports.",
+        "Exercise independent payroll review, source reconciliation, refund adjustments and liability posting."
+      ],
+      "evidence": [
+        "docs/verification/greenfield-import-and-payroll-2026-12-24.md",
+        "apps/api/test/greenfield-csv-postgres.test.ts",
+        "apps/api/test/vehicle-payroll-postgres.test.ts"
+      ],
+      "kind": "task",
+      "phase": "4-commercial",
+      "parentId": "E18",
+      "requirementIds": [],
+      "sourceRefs": [],
+      "blockedBy": [],
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      }
     }
   ],
   "counts": {
-    "tasks": 744,
+    "tasks": 746,
     "epics": 22,
     "byStatus": {
       "configuration-required": 19,
@@ -30074,19 +30139,19 @@
       "in-progress": 129,
       "not-applicable": 1,
       "planned": 462,
-      "verified": 108
+      "verified": 110
     },
     "byPhase": {
       "0-discovery": 20,
       "1-foundation": 127,
       "2-core-workflow": 109,
       "3-safety-qa": 146,
-      "4-commercial": 118,
+      "4-commercial": 120,
+      "4-parts-finance": 1,
       "5-governance": 37,
-      "6-launch": 127,
-      "7-platforms": 26,
       "6-historical-import": 33,
-      "4-parts-finance": 1
+      "6-launch": 127,
+      "7-platforms": 26
     }
   },
   "phaseDefinitions": {

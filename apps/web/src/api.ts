@@ -329,7 +329,7 @@ export const activeTaskLaborSessionSchema = z.object({
   session: taskLaborSessionSchema.nullable(),
 }).strict();
 export const detailSchema = summarySchema.extend({
-  serviceKind: z.enum(["repair-maintenance", "routine-maintenance", "psai", "service-centre-pdi"]),
+  serviceKind: z.enum(["repair-maintenance", "routine-maintenance", "psai", "service-centre-pdi", "ev-assessment"]),
   serviceSource: z.enum(["showroom-stock", "partner-garage", "other", "unknown"]),
   shippingReference: z.string().nullable(),
   client: z.object({

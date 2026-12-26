@@ -1,0 +1,373 @@
+import { createHash } from 'node:crypto';
+import { z } from 'zod';
+import type { PoolClient } from 'pg';
+import { lockAdvisoryRoots, runStaffCommand } from './commands.js';
+import { type Database, type Scope, uuid } from './db.js';
+import { ApiError } from './errors.js';
+import { lockVehicleFinancePeriod,requireOpenVehicleFinancePeriod } from './vehicle-refunds.js';
+
+const money=z.string().regex(/^(0|[1-9][0-9]{0,17})$/);
+const text=z.string().trim().min(1).max(500);
+const policyInput=z.object({
+ policyId:uuid,currency:z.string().regex(/^[A-Z]{3}$/),
+ legalEntityReference:text,taxRuleReference:text,invoiceNumberRuleReference:text,
+ invoicePrefix:z.string().regex(/^[A-Z0-9-]{1,40}$/),receiptPrefix:z.string().regex(/^[A-Z0-9-]{1,40}$/),
+ invoiceFirstNumber:z.number().int().positive(),receiptFirstNumber:z.number().int().positive(),
+ receiptNumberRuleReference:text,paymentTermsReference:text,
+ effectiveFrom:z.iso.datetime({offset:true}),effectiveUntil:z.iso.datetime({offset:true}).nullable(),
+ approvalReference:text,
+}).strict();
+const sourceInput=z.object({
+ proposalId:uuid,workOrderId:uuid,
+ kind:z.enum(['authorised-attendance','approved-labour','issued-part','authorised-diagnostic','approved-external']),
+ sourceRecordId:uuid,currency:z.string().regex(/^[A-Z]{3}$/),amountMinor:money,
+ evidenceId:uuid,payerApprovalEvidenceId:uuid,reason:z.string().trim().min(1).max(1000),
+}).strict().refine(value=>value.evidenceId!==value.payerApprovalEvidenceId,
+ {message:'Customer approval needs its own accepted evidence record.'});
+const approvalInput=z.object({proposalId:uuid,approvedSourceId:uuid,approvalReference:text}).strict();
+const resultSchema=z.object({id:uuid,state:z.enum(['approved-policy','proposed-source','approved-source'])}).strict();
+
+async function grant(client:PoolClient,_scope:Scope,capability:string) {
+ const result=await client.query('SELECT public.lock_vehicle_operation_grant($1) AS snapshot',[capability]);
+ if(!result.rows[0]?.snapshot) throw new ApiError(403,'FINANCE_GRANT_REQUIRED',`Current ${capability} authority is required.`);
+ return uuid.parse(result.rows[0].snapshot.id);
+}
+function roots(scope:Scope,id:string) {return [`vehicle-billing:${scope.organisationId}:${scope.siteId}:${id}`];}
+async function requireEvidence(client:PoolClient,scope:Scope,id:string) {
+ const result=await client.query(`SELECT id FROM public.evidence_records WHERE organisation_id=$1
+  AND site_id=$2 AND id=$3 AND scan_state='accepted'`,[scope.organisationId,scope.siteId,id]);
+ if(!result.rowCount) throw new ApiError(409,'ACCEPTED_EVIDENCE_REQUIRED','Accepted evidence is required.');
+}
+export async function approveVehicleBillingPolicy(pool:Database,scope:Scope,commandId:string,raw:unknown) {
+ const input=policyInput.parse(raw);
+ let grantId:string;
+ return runStaffCommand(pool,{scope,commandId,operation:'finance.policy.approved',
+  targetAggregateId:input.policyId,payload:input,responseSchema:resultSchema,
+  lockSerializationRoots:client=>lockAdvisoryRoots(client,roots(scope,input.policyId)),
+  authorize:async(client,m)=>{if(!m.canWrite) throw new ApiError(403,'READ_ONLY','Write access required.');
+   grantId=await grant(client,scope,'finance.policy.approve');},
+  apply:async client=>{
+   if(input.effectiveUntil && Date.parse(input.effectiveUntil)<=Date.parse(input.effectiveFrom))
+    throw new ApiError(409,'INVALID_POLICY_PERIOD','The policy end must follow its start.');
+   await client.query(`INSERT INTO public.aggregate_roots(id,organisation_id,site_id,aggregate_type)
+      VALUES($1,$2,$3,'vehicle-billing-policy')`,[input.policyId,scope.organisationId,scope.siteId]);
+   await client.query(`INSERT INTO public.vehicle_billing_policies
+      (id,organisation_id,site_id,currency_code,legal_entity_reference,tax_rule_reference,
+       invoice_prefix,receipt_prefix,invoice_first_number,receipt_first_number,
+       invoice_number_rule_reference,receipt_number_rule_reference,payment_terms_reference,
+       effective_from,effective_until,approved_by,approval_grant_id,approval_reference,command_id)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)`,
+    [input.policyId,scope.organisationId,scope.siteId,input.currency,input.legalEntityReference,
+     input.taxRuleReference,input.invoicePrefix,input.receiptPrefix,input.invoiceFirstNumber,input.receiptFirstNumber,
+     input.invoiceNumberRuleReference,input.receiptNumberRuleReference,input.paymentTermsReference,input.effectiveFrom,input.effectiveUntil,scope.actorId,grantId!,
+     input.approvalReference,commandId]);
+   for(const [kind,first] of [['invoice',input.invoiceFirstNumber],['receipt',input.receiptFirstNumber]] as const) {
+    await client.query(`INSERT INTO public.vehicle_billing_number_sequences
+      (organisation_id,site_id,kind,next_number) VALUES($1,$2,$3,$4)
+      ON CONFLICT (organisation_id,site_id,kind) DO NOTHING`,
+      [scope.organisationId,scope.siteId,kind,first]);
+   }
+   return {aggregateId:input.policyId,aggregateType:'vehicle-billing-policy',version:1,
+    previous:{},next:{currency:input.currency,effectiveFrom:input.effectiveFrom},reason:input.approvalReference};
+  },
+  project:async()=>({id:input.policyId,state:'approved-policy' as const}),
+ });
+}
+export async function proposeVehicleBillingSource(pool:Database,scope:Scope,commandId:string,raw:unknown) {
+ const input=sourceInput.parse(raw);
+ let grantId:string;
+ return runStaffCommand(pool,{scope,commandId,operation:'finance.source.proposed',
+  targetAggregateId:input.proposalId,payload:input,responseSchema:resultSchema,
+  lockSerializationRoots:client=>lockAdvisoryRoots(client,roots(scope,input.proposalId)),
+  authorize:async(client,m)=>{if(!m.canWrite) throw new ApiError(403,'READ_ONLY','Write access required.');
+   grantId=await grant(client,scope,'finance.source.propose');},
+  apply:async client=>{
+   const work=await client.query(`SELECT id FROM public.work_orders WHERE organisation_id=$1 AND site_id=$2 AND id=$3`,
+    [scope.organisationId,scope.siteId,input.workOrderId]);
+   if(!work.rowCount) throw new ApiError(404,'WORK_ORDER_NOT_FOUND','The work order is not available.');
+   await requireEvidence(client,scope,input.evidenceId);
+   await requireEvidence(client,scope,input.payerApprovalEvidenceId);
+   await client.query(`INSERT INTO public.aggregate_roots(id,organisation_id,site_id,aggregate_type)
+     VALUES($1,$2,$3,'vehicle-billing-source-proposal')`,[input.proposalId,scope.organisationId,scope.siteId]);
+   await client.query(`INSERT INTO public.vehicle_billing_source_proposals
+    (id,organisation_id,site_id,work_order_id,source_kind,source_record_id,currency_code,
+     amount_minor,evidence_id,payer_approval_evidence_id,proposed_by,proposal_grant_id,reason,command_id)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
+    [input.proposalId,scope.organisationId,scope.siteId,input.workOrderId,input.kind,input.sourceRecordId,
+     input.currency,input.amountMinor,input.evidenceId,input.payerApprovalEvidenceId,scope.actorId,grantId!,input.reason,commandId]);
+   return {aggregateId:input.proposalId,aggregateType:'vehicle-billing-source-proposal',version:1,
+    previous:{},next:{state:'proposed',kind:input.kind},reason:input.reason};
+  },
+  project:async()=>({id:input.proposalId,state:'proposed-source' as const}),
+ });
+}
+export async function approveVehicleBillingSource(pool:Database,scope:Scope,commandId:string,raw:unknown) {
+ const input=approvalInput.parse(raw);
+ let grantId:string;
+ return runStaffCommand(pool,{scope,commandId,operation:'finance.source.approved',
+  targetAggregateId:input.proposalId,payload:input,responseSchema:resultSchema,
+  lockSerializationRoots:client=>lockAdvisoryRoots(client,roots(scope,input.proposalId)),
+  authorize:async(client,m)=>{if(!m.canWrite) throw new ApiError(403,'READ_ONLY','Write access required.');
+   grantId=await grant(client,scope,'finance.source.approve');},
+  apply:async client=>{
+   const found=await client.query(`SELECT * FROM public.vehicle_billing_source_proposals
+     WHERE organisation_id=$1 AND site_id=$2 AND id=$3`,
+     [scope.organisationId,scope.siteId,input.proposalId]);
+   const row=found.rows[0];
+   if(!row) throw new ApiError(404,'PROPOSAL_NOT_FOUND','The source proposal is not available.');
+   if(row.proposed_by===scope.actorId) throw new ApiError(403,'INDEPENDENT_APPROVAL_REQUIRED','A different authorised person must approve this charge.');
+   await requireEvidence(client,scope,row.evidence_id);
+   await requireEvidence(client,scope,row.payer_approval_evidence_id);
+   const prior=await client.query(`SELECT id FROM public.vehicle_billing_approved_sources
+     WHERE organisation_id=$1 AND site_id=$2 AND source_kind=$3 AND source_record_id=$4`,
+     [scope.organisationId,scope.siteId,row.source_kind,row.source_record_id]);
+   if(prior.rowCount) throw new ApiError(409,'SOURCE_ALREADY_APPROVED','This source already has an approved charge.');
+   await client.query(`INSERT INTO public.vehicle_billing_approved_sources
+    (id,organisation_id,site_id,work_order_id,source_kind,source_record_id,currency_code,
+     amount_minor,source_evidence_id,payer_approval_evidence_id,approved_by,approval_grant_id,approval_reference,command_id)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
+    [input.approvedSourceId,scope.organisationId,scope.siteId,row.work_order_id,row.source_kind,
+     row.source_record_id,row.currency_code,row.amount_minor,row.evidence_id,row.payer_approval_evidence_id,scope.actorId,grantId!,
+     input.approvalReference,commandId]);
+   return {aggregateId:input.proposalId,aggregateType:'vehicle-billing-source-proposal',version:2,
+    previous:{state:'proposed'},next:{state:'approved',sourceId:input.approvedSourceId},reason:input.approvalReference};
+  },
+  project:async()=>({id:input.approvedSourceId,state:'approved-source' as const}),
+ });
+}
+const checkInput=z.object({invoiceId:uuid,checkedRevisionId:uuid,workOrderId:uuid,
+ payerPartyId:uuid,policyId:uuid,sourceIds:z.array(uuid).min(1).max(100),
+ reason:z.string().trim().min(1).max(1000)}).strict();
+const issueInput=z.object({invoiceId:uuid,issuedRevisionId:uuid,expectedRevision:z.literal(1),
+ reason:z.string().trim().min(1).max(1000)}).strict();
+const invoiceResult=z.object({invoiceId:uuid,revisionId:uuid,revision:z.number().int().positive(),
+ state:z.enum(['checked','issued']),totalMinor:z.string(),currency:z.string(),number:z.string().nullable()}).strict();
+export async function checkVehicleInvoice(pool:Database,scope:Scope,commandId:string,raw:unknown) {
+ const input=checkInput.parse(raw);let grantId:string;
+ return runStaffCommand(pool,{scope,commandId,operation:'invoice.checked',targetAggregateId:input.invoiceId,
+  payload:input,responseSchema:invoiceResult,
+  lockSerializationRoots:client=>lockAdvisoryRoots(client,roots(scope,input.invoiceId)),
+  authorize:async(client,m)=>{if(!m.canWrite) throw new ApiError(403,'READ_ONLY','Write access required.');
+   grantId=await grant(client,scope,'invoice.check');},
+  apply:async client=>{
+   const work=await client.query(`SELECT client_party_id FROM public.work_orders
+     WHERE organisation_id=$1 AND site_id=$2 AND id=$3`,[scope.organisationId,scope.siteId,input.workOrderId]);
+   if(!work.rowCount||work.rows[0].client_party_id!==input.payerPartyId)
+    throw new ApiError(409,'PAYER_UNCONFIRMED','A current paying client is required.');
+   const policy=await client.query(`SELECT * FROM public.vehicle_billing_policies
+     WHERE organisation_id=$1 AND site_id=$2 AND id=$3
+       AND effective_from<=clock_timestamp() AND (effective_until IS NULL OR effective_until>clock_timestamp())`,
+     [scope.organisationId,scope.siteId,input.policyId]);
+   if(!policy.rowCount) throw new ApiError(409,'FINANCE_POLICY_REQUIRED','Effective Finance policy is required.');
+   const source=await client.query(`SELECT id,source_kind,source_record_id,amount_minor,currency_code
+     FROM public.vehicle_billing_approved_sources
+     WHERE organisation_id=$1 AND site_id=$2 AND work_order_id=$3 AND id=ANY($4::uuid[])
+     ORDER BY id`,[scope.organisationId,scope.siteId,input.workOrderId,input.sourceIds]);
+   if(source.rowCount!==new Set(input.sourceIds).size||source.rowCount!==input.sourceIds.length)
+    throw new ApiError(409,'CHARGE_SOURCE_MISSING','Every charge must have a distinct approved source.');
+   let total=0n;
+   for(const row of source.rows){if(row.currency_code!==policy.rows[0].currency_code)
+     throw new ApiError(409,'CURRENCY_MISMATCH','Source currency differs from Finance policy.');
+    total+=BigInt(row.amount_minor);}
+   if(total>9223372036854775807n) throw new ApiError(409,'AMOUNT_LIMIT','Invoice total is outside the database range.');
+   await client.query(`INSERT INTO public.aggregate_roots(id,organisation_id,site_id,aggregate_type)
+     VALUES($1,$2,$3,'vehicle-invoice')`,[input.invoiceId,scope.organisationId,scope.siteId]);
+   const snapshot=JSON.stringify(source.rows);
+   await client.query(`INSERT INTO public.vehicle_invoice_revisions
+    (id,organisation_id,site_id,work_order_id,invoice_id,revision,state,payer_party_id,
+     currency_code,total_minor,source_snapshot,configuration_revision_id,checker_id,checker_grant_id,checker_command_id)
+    VALUES($1,$2,$3,$4,$5,1,'checked',$6,$7,$8,$9,$10,$11,$12,$13)`,
+    [input.checkedRevisionId,scope.organisationId,scope.siteId,input.workOrderId,input.invoiceId,input.payerPartyId,
+     policy.rows[0].currency_code,total.toString(),snapshot,input.policyId,scope.actorId,grantId!,commandId]);
+   for(const id of input.sourceIds) await client.query(`INSERT INTO public.vehicle_invoice_source_links
+      (organisation_id,site_id,source_id,invoice_id) VALUES($1,$2,$3,$4)`,
+      [scope.organisationId,scope.siteId,id,input.invoiceId]);
+   return {aggregateId:input.invoiceId,aggregateType:'vehicle-invoice',version:1,
+    previous:{},next:{state:'checked',totalMinor:total.toString()},reason:input.reason};
+  },
+  project:async client=>{
+   const row=await client.query(`SELECT total_minor,currency_code FROM public.vehicle_invoice_revisions
+    WHERE organisation_id=$1 AND site_id=$2 AND id=$3`,[scope.organisationId,scope.siteId,input.checkedRevisionId]);
+   return {invoiceId:input.invoiceId,revisionId:input.checkedRevisionId,revision:1,
+    state:'checked' as const,totalMinor:String(row.rows[0].total_minor),currency:row.rows[0].currency_code,number:null};
+  },
+ });
+}
+export async function issueVehicleInvoice(pool:Database,scope:Scope,commandId:string,raw:unknown) {
+ const input=issueInput.parse(raw);let grantId:string;
+ return runStaffCommand(pool,{scope,commandId,operation:'invoice.issued',targetAggregateId:input.invoiceId,
+  payload:input,responseSchema:invoiceResult,
+  lockSerializationRoots:async client=>{await lockVehicleFinancePeriod(client,scope);await lockAdvisoryRoots(client,[...roots(scope,input.invoiceId),
+   `vehicle-billing-number:${scope.organisationId}:${scope.siteId}:invoice`]);},
+  authorize:async(client,m)=>{if(!m.canWrite) throw new ApiError(403,'READ_ONLY','Write access required.');
+   grantId=await grant(client,scope,'invoice.issue');},
+  apply:async client=>{
+   await requireOpenVehicleFinancePeriod(client,scope);
+   const row=await client.query(`SELECT * FROM public.vehicle_invoice_revisions
+     WHERE organisation_id=$1 AND site_id=$2 AND invoice_id=$3 AND revision=1 AND state='checked'`,
+    [scope.organisationId,scope.siteId,input.invoiceId]);
+   const checked=row.rows[0];
+   if(!checked) throw new ApiError(409,'CHECKED_INVOICE_REQUIRED','An independently checked invoice is required.');
+   if(checked.checker_id===scope.actorId) throw new ApiError(403,'INDEPENDENT_ISSUER_REQUIRED','The checker cannot issue this invoice.');
+   const prior=await client.query(`SELECT 1 FROM public.vehicle_invoice_revisions WHERE organisation_id=$1
+     AND site_id=$2 AND invoice_id=$3 AND revision>1`,[scope.organisationId,scope.siteId,input.invoiceId]);
+   if(prior.rowCount) throw new ApiError(409,'INVOICE_ALREADY_ISSUED','This invoice has already been issued.');
+   const policy=await client.query(`SELECT invoice_prefix FROM public.vehicle_billing_policies WHERE id=$1
+     AND organisation_id=$2 AND site_id=$3 AND effective_from<=clock_timestamp()
+     AND (effective_until IS NULL OR effective_until>clock_timestamp())`,
+     [checked.configuration_revision_id,scope.organisationId,scope.siteId]);
+   if(!policy.rowCount) throw new ApiError(409,'FINANCE_POLICY_EXPIRED','Finance policy is no longer effective.');
+   const number=await client.query(`UPDATE public.vehicle_billing_number_sequences SET next_number=next_number+1
+     WHERE organisation_id=$1 AND site_id=$2 AND kind='invoice' RETURNING next_number-1 AS value`,
+     [scope.organisationId,scope.siteId]);
+   if(!number.rowCount) throw new ApiError(409,'NUMBER_RULE_UNCONFIGURED','Approved invoice numbering is required.');
+   const numberText=`${policy.rows[0].invoice_prefix}${number.rows[0].value}`;
+   const sha=createHash('sha256').update(JSON.stringify({
+    number:numberText,invoiceId:input.invoiceId,payer:checked.payer_party_id,
+    currency:checked.currency_code,total:String(checked.total_minor),sources:checked.source_snapshot,
+   })).digest('hex');
+   await client.query(`INSERT INTO public.vehicle_invoice_revisions
+    (id,organisation_id,site_id,work_order_id,invoice_id,revision,state,payer_party_id,
+     currency_code,total_minor,source_snapshot,configuration_revision_id,checker_id,checker_grant_id,
+     checker_command_id,issuer_id,issuer_grant_id,issuer_command_id,number_text,content_sha256)
+    VALUES($1,$2,$3,$4,$5,2,'issued',$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`,
+    [input.issuedRevisionId,scope.organisationId,scope.siteId,checked.work_order_id,input.invoiceId,
+     checked.payer_party_id,checked.currency_code,checked.total_minor,JSON.stringify(checked.source_snapshot),
+     checked.configuration_revision_id,checked.checker_id,checked.checker_grant_id,checked.checker_command_id,
+     scope.actorId,grantId!,commandId,numberText,sha]);
+   return {aggregateId:input.invoiceId,aggregateType:'vehicle-invoice',version:2,
+    previous:{state:'checked'},next:{state:'issued',number:numberText},reason:input.reason};
+  },
+  project:async client=>{
+   const row=await client.query(`SELECT total_minor,currency_code,number_text FROM public.vehicle_invoice_revisions
+    WHERE organisation_id=$1 AND site_id=$2 AND id=$3`,[scope.organisationId,scope.siteId,input.issuedRevisionId]);
+   return {invoiceId:input.invoiceId,revisionId:input.issuedRevisionId,revision:2,
+    state:'issued' as const,totalMinor:String(row.rows[0].total_minor),currency:row.rows[0].currency_code,
+    number:row.rows[0].number_text};
+  },
+ });
+}
+const allocateInput=z.object({invoiceId:uuid,issuedRevisionId:uuid,paymentId:uuid,allocationId:uuid,
+ expectedVersion:z.number().int().min(2),amountMinor:z.string().regex(/^[1-9][0-9]{0,17}$/),
+ reason:z.string().trim().min(1).max(1000)}).strict();
+const allocateResult=z.object({allocationId:uuid,invoiceId:uuid,paymentId:uuid,
+ amountMinor:z.string(),currency:z.string(),version:z.number().int().positive()}).strict();
+async function invoiceVersion(client:PoolClient,scope:Scope,invoiceId:string) {
+ const result=await client.query(`SELECT max(aggregate_version)::int AS version FROM public.domain_events
+  WHERE organisation_id=$1 AND site_id=$2 AND aggregate_id=$3 AND aggregate_type='vehicle-invoice'`,
+  [scope.organisationId,scope.siteId,invoiceId]);
+ return Number(result.rows[0]?.version ?? 0);
+}
+export async function allocateVehicleInvoicePayment(pool:Database,scope:Scope,commandId:string,raw:unknown) {
+ const input=allocateInput.parse(raw);let grantId:string;let nextVersion=0;
+ return runStaffCommand(pool,{scope,commandId,operation:'payment.allocated',targetAggregateId:input.invoiceId,
+  payload:input,responseSchema:allocateResult,
+  lockSerializationRoots:async client=>{await lockVehicleFinancePeriod(client,scope);await lockAdvisoryRoots(client,[...roots(scope,input.invoiceId),
+   `vehicle-payment:${scope.organisationId}:${scope.siteId}:${input.paymentId}`]);},
+  authorize:async(client,m)=>{if(!m.canWrite) throw new ApiError(403,'READ_ONLY','Write access required.');
+   grantId=await grant(client,scope,'payment.allocate');},
+  apply:async client=>{
+   await requireOpenVehicleFinancePeriod(client,scope);
+   const current=await invoiceVersion(client,scope,input.invoiceId);
+   if(current!==input.expectedVersion) throw new ApiError(409,'STALE_INVOICE','Invoice changed. Reload its balance.',current);
+   const invoice=await client.query(`SELECT * FROM public.vehicle_invoice_revisions WHERE organisation_id=$1
+    AND site_id=$2 AND invoice_id=$3 AND id=$4 AND state='issued'`,
+    [scope.organisationId,scope.siteId,input.invoiceId,input.issuedRevisionId]);
+   if(!invoice.rowCount) throw new ApiError(409,'ISSUED_INVOICE_REQUIRED','An issued invoice revision is required.');
+   const row=invoice.rows[0];
+   const payment=await client.query(`SELECT * FROM public.finance_verified_external_payments WHERE
+    organisation_id=$1 AND site_id=$2 AND id=$3`,[scope.organisationId,scope.siteId,input.paymentId]);
+   if(!payment.rowCount) throw new ApiError(409,'VERIFIED_PAYMENT_REQUIRED','Externally verified payment is required.');
+   const paid=payment.rows[0];
+   if(paid.payer_party_id!==row.payer_party_id||paid.currency_code!==row.currency_code)
+    throw new ApiError(409,'PAYMENT_PAYER_CURRENCY_MISMATCH','Payment payer and currency must match the invoice.');
+   const sums=await client.query(`SELECT
+    (SELECT coalesce(sum(amount_minor),0) FROM public.vehicle_payment_allocations
+      WHERE organisation_id=$1 AND site_id=$2 AND payment_id=$3)
+    + (SELECT coalesce(sum(amount_minor),0) FROM public.vehicle_refund_postings
+      WHERE organisation_id=$1 AND site_id=$2 AND payment_id=$3 AND allocation_id IS NULL) AS payment_allocated,
+    (SELECT coalesce(sum(amount_minor),0) FROM public.vehicle_payment_allocations
+      WHERE organisation_id=$1 AND site_id=$2 AND invoice_revision_id=$4) AS invoice_allocated`,
+    [scope.organisationId,scope.siteId,input.paymentId,input.issuedRevisionId]);
+   const amount=BigInt(input.amountMinor);
+   if(BigInt(sums.rows[0].payment_allocated)+amount>BigInt(paid.amount_minor)
+      || BigInt(sums.rows[0].invoice_allocated)+amount>BigInt(row.total_minor))
+    throw new ApiError(409,'ALLOCATION_EXCEEDS_BALANCE','Allocation exceeds verified payment or invoice balance.');
+   await client.query(`INSERT INTO public.vehicle_payment_allocations
+    (id,organisation_id,site_id,payment_id,invoice_revision_id,amount_minor,currency_code,
+     allocated_by,allocation_grant_id,command_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+    [input.allocationId,scope.organisationId,scope.siteId,input.paymentId,input.issuedRevisionId,
+     input.amountMinor,row.currency_code,scope.actorId,grantId!,commandId]);
+   nextVersion=current+1;
+   return {aggregateId:input.invoiceId,aggregateType:'vehicle-invoice',version:nextVersion,
+    previous:{version:current},next:{allocationId:input.allocationId,amountMinor:input.amountMinor},reason:input.reason};
+  },
+  project:async client=>{
+   const row=await client.query(`SELECT currency_code FROM public.vehicle_payment_allocations WHERE
+    organisation_id=$1 AND site_id=$2 AND id=$3`,[scope.organisationId,scope.siteId,input.allocationId]);
+   return {allocationId:input.allocationId,invoiceId:input.invoiceId,paymentId:input.paymentId,
+    amountMinor:input.amountMinor,currency:row.rows[0].currency_code,version:nextVersion};
+  },
+ });
+}
+const receiptInput=z.object({invoiceId:uuid,issuedRevisionId:uuid,allocationId:uuid,receiptId:uuid,
+ expectedVersion:z.number().int().min(3),reason:z.string().trim().min(1).max(1000)}).strict();
+const receiptResult=z.object({receiptId:uuid,invoiceId:uuid,allocationId:uuid,
+ number:z.string(),amountMinor:z.string(),currency:z.string(),version:z.number().int().positive()}).strict();
+export async function issueVehicleReceipt(pool:Database,scope:Scope,commandId:string,raw:unknown) {
+ const input=receiptInput.parse(raw);let grantId:string;let nextVersion=0;
+ return runStaffCommand(pool,{scope,commandId,operation:'receipt.issued',targetAggregateId:input.invoiceId,
+  payload:input,responseSchema:receiptResult,
+  lockSerializationRoots:async client=>{await lockVehicleFinancePeriod(client,scope);await lockAdvisoryRoots(client,[...roots(scope,input.invoiceId),
+   `vehicle-billing-number:${scope.organisationId}:${scope.siteId}:receipt`]);},
+  authorize:async(client,m)=>{if(!m.canWrite) throw new ApiError(403,'READ_ONLY','Write access required.');
+   grantId=await grant(client,scope,'receipt.issue');},
+  apply:async client=>{
+   await requireOpenVehicleFinancePeriod(client,scope);
+   const current=await invoiceVersion(client,scope,input.invoiceId);
+   if(current!==input.expectedVersion) throw new ApiError(409,'STALE_INVOICE','Invoice changed. Reload its balance.',current);
+   const invoice=await client.query(`SELECT id,currency_code,configuration_revision_id FROM public.vehicle_invoice_revisions
+    WHERE organisation_id=$1 AND site_id=$2 AND invoice_id=$3 AND id=$4 AND state='issued'`,
+    [scope.organisationId,scope.siteId,input.invoiceId,input.issuedRevisionId]);
+   if(!invoice.rowCount) throw new ApiError(409,'ISSUED_INVOICE_REQUIRED','An issued invoice is required.');
+   const alloc=await client.query(`SELECT amount_minor,currency_code FROM public.vehicle_payment_allocations
+    WHERE organisation_id=$1 AND site_id=$2 AND invoice_revision_id=$3 AND id=$4`,
+    [scope.organisationId,scope.siteId,input.issuedRevisionId,input.allocationId]);
+   if(!alloc.rowCount||alloc.rows[0].currency_code!==invoice.rows[0].currency_code)
+    throw new ApiError(409,'VERIFIED_ALLOCATION_REQUIRED','A matching verified allocation is required.');
+   const existing=await client.query(`SELECT id FROM public.vehicle_receipts WHERE
+    organisation_id=$1 AND site_id=$2 AND allocation_id=$3`,
+    [scope.organisationId,scope.siteId,input.allocationId]);
+   if(existing.rowCount) throw new ApiError(409,'RECEIPT_ALREADY_ISSUED','This allocation already has a receipt.');
+   const number=await client.query(`UPDATE public.vehicle_billing_number_sequences SET next_number=next_number+1
+    WHERE organisation_id=$1 AND site_id=$2 AND kind='receipt' RETURNING next_number-1 AS value`,
+    [scope.organisationId,scope.siteId]);
+   if(!number.rowCount) throw new ApiError(409,'NUMBER_RULE_UNCONFIGURED','Approved receipt numbering is required.');
+   const policy=await client.query(`SELECT receipt_prefix FROM public.vehicle_billing_policies
+    WHERE organisation_id=$1 AND site_id=$2 AND id=$3`,
+    [scope.organisationId,scope.siteId,invoice.rows[0].configuration_revision_id]);
+   if(!policy.rowCount) throw new ApiError(409,'RECEIPT_POLICY_REQUIRED','The approved receipt policy is unavailable.');
+   const numberText=`${policy.rows[0].receipt_prefix}${number.rows[0].value}`;
+   const sha=createHash('sha256').update(JSON.stringify({
+    number:numberText,invoiceId:input.invoiceId,allocationId:input.allocationId,
+    amount:String(alloc.rows[0].amount_minor),currency:alloc.rows[0].currency_code,
+   })).digest('hex');
+   await client.query(`INSERT INTO public.vehicle_receipts
+    (id,organisation_id,site_id,invoice_revision_id,allocation_id,amount_minor,currency_code,
+     receipt_number,content_sha256,issued_by,issue_grant_id,command_id)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+    [input.receiptId,scope.organisationId,scope.siteId,input.issuedRevisionId,input.allocationId,
+     alloc.rows[0].amount_minor,alloc.rows[0].currency_code,numberText,sha,scope.actorId,grantId!,commandId]);
+   nextVersion=current+1;
+   return {aggregateId:input.invoiceId,aggregateType:'vehicle-invoice',version:nextVersion,
+    previous:{version:current},next:{receiptId:input.receiptId,number:numberText},reason:input.reason};
+  },
+  project:async client=>{
+   const row=await client.query(`SELECT receipt_number,amount_minor,currency_code FROM public.vehicle_receipts WHERE
+    organisation_id=$1 AND site_id=$2 AND id=$3`,[scope.organisationId,scope.siteId,input.receiptId]);
+   return {receiptId:input.receiptId,invoiceId:input.invoiceId,allocationId:input.allocationId,
+    number:row.rows[0].receipt_number,amountMinor:String(row.rows[0].amount_minor),
+    currency:row.rows[0].currency_code,version:nextVersion};
+  },
+ });
+}

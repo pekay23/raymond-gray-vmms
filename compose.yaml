@@ -20,6 +20,7 @@ services:
 
   evidence-s3mock:
     image: adobe/s3mock:5.2.2
+    platform: linux/amd64
     profiles: ["evidence"]
     environment:
       COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: ${VMMS_EVIDENCE_FIXTURE_BUCKET:-vmms-test-evidence}
@@ -29,6 +30,7 @@ services:
 
   evidence-clamav:
     image: clamav/clamav:1.4
+    platform: linux/amd64
     profiles: ["evidence"]
     ports:
       - "127.0.0.1:${VMMS_EVIDENCE_FIXTURE_CLAMAV_PORT:-13310}:3310"

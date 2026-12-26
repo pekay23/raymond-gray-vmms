@@ -1,0 +1,9 @@
+# Shared technician reservation boundary
+
+This first slice establishes a single person key backed by one VMMS staff identity. Approved affiliations attach that key to an organisation and site in an engagement capacity. A confirmed reservation records the exact work order, half-open time interval, capacity, contracting party and payee. The database exclusion constraint on person ID and interval applies across tenants. It is the final conflict check when two authorised dispatchers race.
+
+The command checks a current writable site membership, a current `schedule.reservation.create` grant, an approved affiliation covering the interval, a work order in the same site, and the payee category required by the engagement capacity. The reservation, audit event, command receipt and outbox item commit together. A repeated command ID returns its receipt after current authority checks. A database overlap error becomes an actionable conflict. Site row policies prevent ordinary readers from viewing another organisation's reservations. The central person table has no runtime read grant.
+
+This reservation records scheduling only. It does not assign a technician to technical work or approve payment. Production dispatch must also check competence, task and vehicle privileges, employer restrictions, insurance, travel intervals, equipment, facility capacity, customer scope and offer freshness. These controls are not yet present in this command. The endpoint must stay unexposed until those checks are integrated. No staff or partner rows, grants or pay rates are seeded.
+
+The unit tests exercise validation, transaction writes, missing grants and overlap error handling with a stub database client. PostgreSQL migration execution, row policies and simultaneous connections remain unverified. A disposable PostgreSQL concurrency test must show exactly one successful reservation before this is used for dispatch.

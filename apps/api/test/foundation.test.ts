@@ -9,6 +9,13 @@ import { z } from 'zod';
 import { createApp } from '../src/routes.js';
 import { lockWorkOrderRoot, runStaffCommand } from '../src/commands.js';
 import { makePool,scoped } from '../src/db.js';
+import { acceptPlatformBooking } from '../src/platform-booking-intake.js';
+import { readVehicleFinanceReport } from '../src/vehicle-finance-report.js';
+import { readPlatformFailedTransfers } from '../src/platform-failed-transfers.js';
+import { submitPartnerClaim,reviewPartnerClaim,settlePartnerClaim,listPartnerClaims } from '../src/partner-claims.js';
+import { readPlatformBookingTracking } from '../src/platform-booking-tracking.js';
+import { bookingSignature,digestBookingBody,verifyBookingDelivery } from '../src/platform-booking-envelope.js';
+import { recordVerifiedExternalPayment } from '../src/external-payment.js';
 import { hashPassword } from '../src/identity.js';
 import { staffMessageSchema } from '../src/staff-messages.js';
 import { detailSchema } from '../src/schemas.js';
@@ -5089,5 +5096,349 @@ test('Sales and Finance setup route handlers return a generic unavailable respon
     }
   } finally {
     config.NODE_ENV=originalMode;
+  }
+});
+
+test('concurrent facility and independent reservations for one person cannot overlap',async()=>{
+  const person=randomUUID(),facility=randomUUID(),independent=randomUUID();
+  const customer=randomUUID(),vehicle=randomUUID(),visit=randomUUID(),workOrder=randomUUID();
+  await admin.query('INSERT INTO customers(id,organisation_id,name,phone,email) VALUES($1,$2,$3,$4,$5)',
+    [customer,orgA,'Synthetic scheduling client','0000000000','synthetic@example.invalid']);
+  await admin.query('INSERT INTO vehicles(id,organisation_id,customer_id,vin,registration,make,model) VALUES($1,$2,$3,$4,$5,$6,$7)',
+    [vehicle,orgA,customer,randomBytes(9).toString('hex').slice(0,17).toUpperCase(),'TEST','Synthetic','Test']);
+  await admin.query('INSERT INTO visits(id,organisation_id,site_id,vehicle_id) VALUES($1,$2,$3,$4)',[visit,orgA,siteA,vehicle]);
+  await admin.query("INSERT INTO aggregate_roots(id,organisation_id,site_id,aggregate_type) VALUES($1,$2,$3,'work-order')",[workOrder,orgA,siteA]);
+  await admin.query('INSERT INTO work_orders(id,organisation_id,site_id,visit_id,customer_id,vehicle_id,reference,odometer_km) VALUES($1,$2,$3,$4,$5,$6,$7,0)',
+    [workOrder,orgA,siteA,visit,customer,vehicle,'TEST-'+workOrder]);
+  await admin.query('INSERT INTO technician_people(id,staff_user_id) VALUES($1,$2)',[person,workerA]);
+  await admin.query(`INSERT INTO technician_affiliations
+    (id,organisation_id,site_id,person_id,capacity,approval_state,effective_from,approved_by,approval_reference)
+    VALUES($1,$2,$3,$4,'facility-affiliated','approved','2026-01-01',$5,'synthetic approval'),
+          ($6,$2,$3,$4,'independent','approved','2026-01-01',$5,'synthetic approval')`,
+    [facility,orgA,siteA,person,actorA,independent]);
+  const scope={organisationId:orgA,siteId:siteA,actorId:actorA};
+  const reserve=(affiliation:string,capacity:string,payee:string)=>scoped(runtime,scope,async client=>{
+    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[`technician-person-reservation:${person}`]);
+    await client.query(`INSERT INTO technician_reservations
+      (id,organisation_id,site_id,person_id,affiliation_id,work_order_id,engagement_capacity,
+       contracting_party_id,payee_kind,payee_reference,reserved_interval,state,created_by)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$2,$8,'synthetic payee',
+        tstzrange('2026-12-25 10:00Z','2026-12-25 11:00Z','[)'),'confirmed',$9)`,
+      [randomUUID(),orgA,siteA,person,affiliation,workOrder,capacity,payee,actorA]);
+  });
+  const results=await Promise.allSettled([
+    reserve(facility,'facility-affiliated','facility'),reserve(independent,'independent','individual'),
+  ]);
+  assert.equal(results.filter(r=>r.status==='fulfilled').length,1);
+  const rejected=results.find(r=>r.status==='rejected');
+  assert.ok(rejected?.status==='rejected');
+  assert.equal(rejected.reason.code,'23P01');
+});
+
+test('concurrent platform booking retries create one request and preserve reported vehicle facts',async()=>{
+  await admin.query(`INSERT INTO staff_authority_grants
+    (id,organisation_id,site_id,staff_user_id,capability,grant_revision,granted_by,basis_reference,valid_from)
+    VALUES($1,$2,$3,$4,'platform.booking.intake',1,$4,'Synthetic intake test',now()-interval '1 minute')`,
+    [randomUUID(),orgA,siteA,actorA]);
+  const scope={organisationId:orgA,siteId:siteA,actorId:actorA};
+  const booking={sourceSystem:'raymond-gray-platform' as const,bookingId:randomUUID(),bookingReference:'RGV-99999',
+    revision:1,serviceKind:'routine-service' as const,concern:'Synthetic service',
+    reportedContactName:null,reportedContactPhone:null,reportedVehicle:null,
+    reportedVin:'TESTVIN',reportedYear:2025,reportedConsentReference:'synthetic consent',
+    reportedServicePackage:'A1' as const,reportedRecoveryRequested:true,reportedPreferredTime:'13:30',reportedPayerName:'Synthetic payer'};
+  const delivery=randomUUID(),digest='a'.repeat(64);
+  const results=await Promise.all([
+    acceptPlatformBooking(runtime,scope,delivery,digest,booking),
+    acceptPlatformBooking(runtime,scope,delivery,digest,booking),
+  ]);
+  assert.equal(results[0].requestId,results[1].requestId);
+  const links=await admin.query('SELECT request_id FROM platform_vehicle_booking_links WHERE organisation_id=$1 AND site_id=$2 AND external_booking_id=$3',
+    [orgA,siteA,booking.bookingId]);
+  assert.equal(links.rowCount,1);
+  const facts=await admin.query('SELECT reported_vin,reported_year,reported_service_package,reported_recovery_requested,reported_preferred_time,reported_payer_name FROM platform_vehicle_booking_reported_facts WHERE organisation_id=$1 AND site_id=$2',
+    [orgA,siteA]);
+  assert.equal(facts.rowCount,1);
+  assert.equal(facts.rows[0].reported_vin,'TESTVIN');
+  assert.equal(facts.rows[0].reported_year,2025);
+  assert.equal(facts.rows[0].reported_service_package,'A1');
+  assert.equal(facts.rows[0].reported_recovery_requested,true);
+  assert.equal(facts.rows[0].reported_preferred_time,'13:30');
+  assert.equal(facts.rows[0].reported_payer_name,'Synthetic payer');
+  const tracking={bookingId:booking.bookingId,bookingReference:booking.bookingReference};
+  await assert.rejects(readPlatformBookingTracking(runtime,scope,tracking),/tracking authority/);
+  await admin.query(`INSERT INTO staff_authority_grants
+    (id,organisation_id,site_id,staff_user_id,capability,grant_revision,granted_by,basis_reference,valid_from)
+    VALUES($1,$2,$3,$4,'platform.booking.tracking',1,$4,'Synthetic tracking test',now()-interval '1 minute')`,
+    [randomUUID(),orgA,siteA,actorA]);
+  const trackingResult=await readPlatformBookingTracking(runtime,scope,tracking);
+  assert.deepEqual(trackingResult,{bookingReference:booking.bookingReference,status:'open',version:1,pricing:{state:'unavailable'}});
+  await assert.rejects(readPlatformBookingTracking(runtime,scope,{...tracking,bookingReference:'RGV-00001'}));
+  const secret='synthetic-platform-secret-at-least-32-characters';
+  const integration=await createApp({...config,PLATFORM_BOOKING_KEY_ID:'test-key',
+    PLATFORM_BOOKING_HMAC_SECRET:secret,PLATFORM_BOOKING_ORGANISATION_ID:orgA,
+    PLATFORM_BOOKING_SITE_ID:siteA,PLATFORM_BOOKING_ACTOR_ID:actorA},makePool(testRuntimeUrl.toString()),testOidcProvider,testEvidenceServices);
+  try {
+    const raw=Buffer.from(JSON.stringify(tracking));
+    const path='/api/v1/integrations/platform/vehicle-bookings/tracking';
+    const signed={keyId:'test-key',timestamp:new Date().toISOString(),deliveryId:randomUUID(),bodyDigest:digestBookingBody(raw)};
+    const signature=bookingSignature(Buffer.from(secret),'POST',path,signed);
+    const request={method:'POST' as const,url:path,payload:{payloadBase64:raw.toString('base64')},headers:{
+      'x-platform-key-id':signed.keyId,'x-platform-timestamp':signed.timestamp,'x-platform-delivery-id':signed.deliveryId,
+      'x-platform-body-sha256':signed.bodyDigest,'x-platform-signature':signature}};
+    const response=await integration.inject(request);
+    assert.equal(response.statusCode,200);
+    assert.deepEqual(response.json(),trackingResult);
+    const rejected=await integration.inject({...request,headers:{...request.headers,'x-platform-signature':'0'.repeat(64)}});
+    assert.equal(rejected.statusCode,401);
+    const intakeBody={...booking,bookingId:randomUUID(),bookingReference:'RGV-99998'};
+    const intakeRaw=Buffer.from(JSON.stringify(intakeBody));
+    const intakePath='/api/v1/integrations/platform/vehicle-bookings';
+    const intakeSigned={keyId:'test-key',timestamp:new Date().toISOString(),deliveryId:randomUUID(),bodyDigest:digestBookingBody(intakeRaw)};
+    const intakeRequest={method:'POST' as const,url:intakePath,payload:{payloadBase64:intakeRaw.toString('base64')},headers:{
+      'x-platform-key-id':intakeSigned.keyId,'x-platform-timestamp':intakeSigned.timestamp,
+      'x-platform-delivery-id':intakeSigned.deliveryId,'x-platform-body-sha256':intakeSigned.bodyDigest,
+      'x-platform-signature':bookingSignature(Buffer.from(secret),'POST',intakePath,intakeSigned)}};
+    const created=await integration.inject(intakeRequest);
+    assert.equal(created.statusCode,201);
+    const replay=await integration.inject(intakeRequest);
+    assert.equal(replay.statusCode,201);
+    assert.deepEqual(replay.json(),created.json());
+    const tampered=await integration.inject({...intakeRequest,payload:{payloadBase64:Buffer.from('{}').toString('base64')}});
+    assert.equal(tampered.statusCode,401);
+
+  } finally { await integration.close(); }
+
+});
+
+test('external payment verification requires a grant and records one immutable unallocated payment',async()=>{
+  const payer=randomUUID(),evidence=randomUUID(),grant=randomUUID(),policy=randomUUID();
+  await admin.query('INSERT INTO parties(id,organisation_id,party_kind,display_name) VALUES($1,$2,\'person\',\'Synthetic payer\')',[payer,orgA]);
+  await admin.query(`INSERT INTO evidence_records(id,organisation_id,site_id,scan_state,sha256,media_type,size_bytes,created_by,
+    purpose_kind,display_name,declared_media_type,quarantine_key,accepted_key)
+    VALUES($1,$2,$3,'accepted',$4,'application/pdf',128,$5,'legacy','synthetic.pdf','application/pdf',$6,$7)`,
+    [evidence,orgA,siteA,'b'.repeat(64),actorA,`quarantine/${orgA}/${siteA}/${evidence}`,`accepted/${orgA}/${siteA}/${evidence}`]);
+  const scope={organisationId:orgA,siteId:siteA,actorId:actorA};
+  const input={paymentId:randomUUID(),payerPartyId:payer,amountMinor:'12345',currency:'GHS',
+    paidAt:'2026-12-23T12:00:00Z',methodCategory:'bank-transfer' as const,externalReference:randomUUID(),evidenceId:evidence};
+  const command=randomUUID();
+  await assert.rejects(recordVerifiedExternalPayment(runtime,scope,command,input));
+  await admin.query(`INSERT INTO staff_authority_grants(id,organisation_id,site_id,staff_user_id,capability,grant_revision,granted_by,basis_reference,valid_from)
+    VALUES($1,$2,$3,$4,'payment.verify',1,$4,'Synthetic test grant',now()-interval '1 day')`,[grant,orgA,siteA,actorA]);
+  await admin.query(`INSERT INTO finance_payment_source_policies(id,organisation_id,site_id,source_reference,method_category,effective_from,approved_by,approval_grant_id)
+    VALUES($1,$2,$3,'Synthetic source','bank-transfer','2026-01-01',$4,$5)`,[policy,orgA,siteA,actorA,grant]);
+  const first=await recordVerifiedExternalPayment(runtime,scope,command,input);
+  const retry=await recordVerifiedExternalPayment(runtime,scope,command,input);
+  assert.deepEqual(first,retry);
+  const rows=await admin.query('SELECT amount_minor FROM finance_verified_external_payments WHERE id=$1',[input.paymentId]);
+  assert.equal(rows.rowCount,1);
+  assert.equal(rows.rows[0].amount_minor,'12345');
+});
+
+
+test('partner claims isolate named managers and require independent review and verified settlement',async()=>{
+  const agreement=randomUUID(),person=randomUUID(),affiliation=randomUUID(),reservation=randomUUID(),claim=randomUUID();
+  const scope={organisationId:orgA,siteId:siteA,actorId:actorA};
+  await admin.query('INSERT INTO technician_people(id,staff_user_id) VALUES($1,$2)',[person,actorB]);
+  await admin.query(`INSERT INTO technician_affiliations(id,organisation_id,site_id,person_id,capacity,approval_state,effective_from,approved_by,approval_reference)
+    VALUES($1,$2,$3,$4,'independent','approved',now()-interval '1 day',$5,'synthetic')`,[affiliation,orgA,siteA,person,actorA]);
+  await admin.query(`INSERT INTO technician_reservations(id,organisation_id,site_id,person_id,affiliation_id,work_order_id,
+    engagement_capacity,contracting_party_id,payee_kind,payee_reference,reserved_interval,state,created_by,release_reason,released_at)
+    VALUES($1,$2,$3,$4,$5,$6,'independent',$2,'individual','synthetic-payee',
+      tstzrange(now()-interval '3 hours',now()-interval '2 hours','[)'),'released',$7,'synthetic release',now())`,
+    [reservation,orgA,siteA,person,affiliation,orderA.id,actorA]);
+  await admin.query(`INSERT INTO partner_claim_agreements(id,organisation_id,site_id,payee_kind,payee_reference,currency_code,
+    maximum_minor,approval_reference,approved_by,effective_from)
+    VALUES($1,$2,$3,'individual','synthetic-payee','GHS',10000,'synthetic', $4,now()-interval '1 day')`,
+    [agreement,orgA,siteA,actorA]);
+  await admin.query(`INSERT INTO partner_claim_managers(organisation_id,site_id,agreement_id,staff_user_id,effective_from,approved_by,approval_reference)
+    VALUES($1,$2,$3,$4,now()-interval '1 day',$4,'synthetic')`,[orgA,siteA,agreement,actorA]);
+  const input={claimId:claim,agreementId:agreement,reservationId:reservation,amountMinor:'5000',currency:'GHS',reason:'Synthetic claim'};
+  const submitted=await submitPartnerClaim(runtime,scope,randomUUID(),input);
+  assert.equal(submitted.state,'submitted');
+  await assert.rejects(submitPartnerClaim(runtime,{...scope,actorId:operatorA},randomUUID(),{...input,claimId:randomUUID()}));
+  assert.equal((await listPartnerClaims(runtime,{...scope,actorId:operatorA})).items.length,0);
+  for(const [actor,capability] of [[operatorA,'partner.claim.review'],[workerA,'partner.claim.settle']] as const)
+    await admin.query(`INSERT INTO staff_authority_grants(id,organisation_id,site_id,staff_user_id,capability,grant_revision,granted_by,basis_reference,valid_from)
+      VALUES($1,$2,$3,$4,$5,1,$6,'Synthetic claim grant',now()-interval '1 minute')`,
+      [randomUUID(),orgA,siteA,actor,capability,actorA]);
+  const reviewScope={...scope,actorId:operatorA};
+  await assert.rejects(reviewPartnerClaim(runtime,reviewScope,randomUUID(),claim,
+    {expectedVersion:1,decision:'approve',evidenceId:null,reason:'Missing evidence'}));
+  const approved=await reviewPartnerClaim(runtime,reviewScope,randomUUID(),claim,
+    {expectedVersion:1,decision:'approve',evidenceId:ownerEvidence,reason:'Synthetic evidence reviewed'});
+  assert.equal(approved.state,'approved');
+  const settled=await settlePartnerClaim(runtime,{...scope,actorId:workerA},randomUUID(),claim,
+    {expectedVersion:2,evidenceId:ownerEvidence,reference:'synthetic-settlement',reason:'Synthetic external settlement'});
+  assert.equal(settled.state,'settled');
+  assert.equal((await listPartnerClaims(runtime,scope)).items[0].state,'settled');
+  assert.equal((await listPartnerClaims(runtime,{...scope,actorId:reader})).items.length,0);
+});
+
+
+test('platform failed transfer review is scoped, signed and audited',async()=>{
+  const scope={organisationId:orgA,siteId:siteA,actorId:actorA};
+  const secret='synthetic-review-secret-at-least-32-characters';
+  const settings={...config,PLATFORM_TRANSFER_REVIEW_ORIGIN:'https://platform.example.invalid',
+    PLATFORM_TRANSFER_REVIEW_KEY_ID:'synthetic-review',PLATFORM_TRANSFER_REVIEW_HMAC_SECRET:secret,
+    PLATFORM_TRANSFER_REVIEW_VMMS_SITE_ID:siteA,PLATFORM_TRANSFER_REVIEW_PLATFORM_SITE_ID:'platform-site-a'};
+  let calls=0;
+  const transport:typeof fetch=async(url,init)=>{
+    calls++;
+    assert.equal(String(url),'https://platform.example.invalid/api/internal/vehicle-booking-transfers/review');
+    const h=new Headers(init?.headers);
+    const raw=Buffer.from(JSON.parse(String(init?.body)).payloadBase64,'base64');
+    const signed={keyId:h.get('x-platform-key-id')!,timestamp:h.get('x-platform-timestamp')!,
+      deliveryId:h.get('x-platform-delivery-id')!,bodyDigest:h.get('x-platform-body-sha256')!,
+      signature:h.get('x-platform-signature')!};
+    assert.equal(verifyBookingDelivery(raw,signed,Buffer.from(secret),Date.now(),'POST','/api/internal/vehicle-booking-transfers/review'),true);
+    assert.deepEqual(JSON.parse(raw.toString()),{siteId:'platform-site-a',view:'failed',limit:25});
+    return Response.json({items:[{bookingReference:'RGV-123456',revision:1,deliveryState:'RETRY',
+      lastAttemptAt:null,failureCategory:'delivery_failed',duplicateAttempts:1}],nextCursor:null});
+  };
+  await assert.rejects(readPlatformFailedTransfers(runtime,scope,settings,{},transport));
+  assert.equal(calls,0);
+  await admin.query(`INSERT INTO staff_authority_grants(id,organisation_id,site_id,staff_user_id,capability,grant_revision,granted_by,basis_reference,valid_from)
+    VALUES($1,$2,$3,$4,'platform.transfer.review',1,$4,'Synthetic review grant',now()-interval '1 minute')`,
+    [randomUUID(),orgA,siteA,actorA]);
+  const result=await readPlatformFailedTransfers(runtime,scope,settings,{},transport);
+  assert.equal(result.items[0]?.bookingReference,'RGV-123456');
+  assert.equal(calls,1);
+  await assert.rejects(readPlatformFailedTransfers(runtime,{...scope,siteId:siteA2},settings,{},transport));
+  assert.equal(calls,1);
+});
+
+
+test('vehicle finance report requires both current grants and reads verified funds by currency',async()=>{
+  const scope={organisationId:orgA,siteId:siteA,actorId:actorA};
+  await assert.rejects(readVehicleFinanceReport(runtime,scope));
+  for(const capability of ['finance.report.read','finance.invoice.read'])
+    await admin.query(`INSERT INTO staff_authority_grants(id,organisation_id,site_id,staff_user_id,capability,grant_revision,granted_by,basis_reference,valid_from)
+      VALUES($1,$2,$3,$4,$5,1,$4,'Synthetic report grant',now()-interval '1 minute')`,
+      [randomUUID(),orgA,siteA,actorA,capability]);
+  const report=await readVehicleFinanceReport(runtime,scope);
+  assert.equal(report.ageBasis,'invoice-issued-date');
+  assert.ok(report.items.some(row=>row.currency==='GHS'&&row.verifiedPaymentMinor==='12345'));
+});
+
+test('EV assessment issues an independently reviewed signed report through scoped routes',async()=>{
+  for(const [actor,capability] of [[actorA,'ev.assessment.read'],[actorA,'ev.assessment.draft'],[actorA,'ev.assessment.issue'],
+    [actorA,'ev.assessment.template.manage'],[actorA,'ev.assessment.insurer-decision.record'],[actorA,'ev.assessment.share'],[learningReviewer,'ev.assessment.template.approve'],
+    [learningReviewer,'ev.assessment.read'],[learningReviewer,'ev.assessment.issue']] as const) {
+    await admin.query(`INSERT INTO staff_authority_grants(id,organisation_id,site_id,staff_user_id,capability,grant_revision,granted_by,basis_reference,valid_from)
+      VALUES($1,$2,$3,$4,$5,1,$6,'Synthetic EV test grant',now()-interval '1 minute')`,
+      [randomUUID(),orgA,siteA,actor,capability,actorA]);
+  }
+  const request=await createServiceRequest(runtime,{organisationId:orgA,siteId:siteA,actorId:actorA},randomUUID(),
+    serviceRequestInputSchema.parse({requestKind:'ev-assessment',sourceChannel:'phone',concern:'Synthetic assessment'}));
+  const created=await app.inject({method:'POST',url:`/api/v1/sites/${siteA}/service-requests/${request.id}/reception`,
+    headers:headers(jarA),payload:{expectedVersion:1,reason:'Synthetic assessment arrival',intake:intake('WVWZZZ1JZXW009988')}});
+  assert.equal(created.statusCode,200,created.body);
+  const order=detailSchema.parse(created.json());
+  assert.equal(order.serviceKind,'ev-assessment');
+  const post=(url:string,jar:Record<string,string>,payload:Record<string,unknown>)=>app.inject({method:'POST',url,headers:headers(jar),payload});
+  const templates=`/api/v1/sites/${siteA}/ev-assessment-templates`;
+  const template=await post(templates,jarA,{templateKey:'TEST-EV',reason:'Synthetic template',
+    content:{name:'Fixture',categories:['BEV'],checks:[{code:'fixture',group:'initial-safety',
+      required:true,evidenceRequired:false,allowNotApplicable:false}]}});
+  assert.equal(template.statusCode,201,template.body);
+  const templateId=(template.json() as {id:string}).id;
+  const approval=await post(templates+'/'+templateId+'/approval',learningReviewerJar,
+    {effectiveFrom:new Date().toISOString(),reason:'Independent fixture approval'});
+  assert.equal(approval.statusCode,200,approval.body);
+  const opened=await post(`/api/v1/sites/${siteA}/work-orders/${order.id}/ev-assessments`,jarA,
+    {expectedWorkOrderVersion:order.version,reason:'Synthetic assessment'});
+  assert.equal(opened.statusCode,201,opened.body);
+  const caseId=(opened.json() as {id:string}).id;
+  const base=`/api/v1/sites/${siteA}/ev-assessments/${caseId}`;
+  const content={templateRevisionId:templateId,vehicleCategory:'BEV',incidentSummary:'Synthetic incident',
+    oemReference:'Fixture reference',checks:[{code:'fixture',group:'initial-safety',result:'satisfactory',
+      notes:'Fixture result',evidenceIds:[]}],safetyHoldOpen:false,technicalRecommendation:'repairable',
+    economicStatus:'not-evaluated',limitations:[],reportDetails:{assessmentDate:'2026-12-24',location:'Fixture site',
+      safetyPrecautions:'Recorded by assessor',recoveryStorageRestrictions:'None recorded',isolationStatus:'Recorded',
+      preExistingDamage:'Unknown',priorRepairs:'Unknown',batteryConfiguration:'Unknown',instrumentReferences:[],
+      componentDispositions:[],costScenarios:[],valuation:null}};
+  const invalid=await post(base+'/drafts',jarA,{expectedVersion:1,content:{...content,templateRevisionId:randomUUID()},reason:'Synthetic unapproved draft'});
+  assert.equal(invalid.statusCode,201,invalid.body);
+  const unapproved=await post(base+'/issues',learningReviewerJar,{expectedVersion:2,draftRevision:1,reviewReason:'Unapproved template'});
+  assert.equal(unapproved.statusCode,409,unapproved.body);
+  const draft=await post(base+'/drafts',jarA,{expectedVersion:2,content,reason:'Synthetic draft'});
+  assert.equal(draft.statusCode,201,draft.body);
+  const self=await post(base+'/issues',jarA,{expectedVersion:3,draftRevision:2,reviewReason:'Self review'});
+  assert.equal(self.statusCode,409,self.body);
+  const previous=process.env.EV_REPORT_SIGNING_PRIVATE_KEY_PEM;
+  const crypto=await import('node:crypto');
+  const keys=crypto.generateKeyPairSync('ed25519');
+  process.env.EV_REPORT_SIGNING_PRIVATE_KEY_PEM=keys.privateKey.export({type:'pkcs8',format:'pem'}).toString();
+  try {
+    const issued=await post(base+'/issues',learningReviewerJar,{expectedVersion:3,draftRevision:2,reviewReason:'Independent review'});
+    assert.equal(issued.statusCode,201,issued.body);
+    const pdf=await app.inject({url:base+'/reports/3.pdf',headers:headers(jarA)});
+    assert.equal(pdf.statusCode,200,pdf.body.slice(0,100));
+    assert.equal(pdf.rawPayload.subarray(0,5).toString(),'%PDF-');
+    const signature=await app.inject({url:base+'/reports/3/signature',headers:headers(jarA)});
+    assert.equal(signature.statusCode,200,signature.body);
+    const sig=signature.json() as {signature:string;sha256:string};
+    assert.equal(crypto.createHash('sha256').update(pdf.rawPayload).digest('hex'),sig.sha256);
+    assert.ok(crypto.verify(null,pdf.rawPayload,keys.publicKey,Buffer.from(sig.signature,'base64')));
+    assert.equal((await app.inject({url:base+'/reports/3.pdf',headers:headers(jarB)})).statusCode,403);
+    const addEvidence=async(orderId:string)=>{
+      const id=randomUUID();
+      await admin.query(`INSERT INTO evidence_records(id,organisation_id,site_id,scan_state,sha256,media_type,size_bytes,created_by,
+        purpose_kind,target_id,display_name,declared_media_type,quarantine_key,accepted_key)
+        VALUES($1,$2,$3,'accepted',$4,'application/pdf',128,$5,'work-order',$6,'fixture.pdf','application/pdf',$7,$8)`,
+        [id,orgA,siteA,'d'.repeat(64),actorA,orderId,`quarantine/${orgA}/${siteA}/${id}`,`accepted/${orgA}/${siteA}/${id}`]);
+      await admin.query('INSERT INTO work_order_evidence_links(organisation_id,site_id,work_order_id,evidence_id,attached_by) VALUES($1,$2,$3,$4,$5)',
+        [orgA,siteA,orderId,id,actorA]);
+      return id;
+    };
+    const decisionEvidence=await addEvidence(order.id);
+    const decision=await post(base+'/insurer-decisions',jarA,{expectedVersion:4,issuedRevision:3,decision:'approved',
+      insurerReference:'Synthetic insurer approval',evidenceId:decisionEvidence,reason:'Recorded from fixture evidence'});
+    assert.equal(decision.statusCode,201,decision.body);
+    const repairInput={...intake(),client:{kind:'existing',partyId:order.client!.id},
+      owner:{kind:'existing',partyId:order.owner!.id},visitContact:{kind:'existing',partyId:order.visitContact!.id},
+      vehicle:{kind:'existing',vehicleId:order.vehicle.id}};
+    const repairResponse=await app.inject({method:'POST',url:`/api/v1/sites/${siteA}/intake-drafts`,headers:headers(jarA),payload:repairInput});
+    assert.equal(repairResponse.statusCode,200,repairResponse.body);
+    const repair=detailSchema.parse(repairResponse.json());
+    const repairEvidence=await addEvidence(repair.id);
+    const policy=randomUUID(),completion=randomUUID(),release=randomUUID();
+    const authority=(await admin.query("SELECT id FROM staff_authority_grants WHERE organisation_id=$1 AND site_id=$2 AND staff_user_id=$3 AND capability='ev.assessment.issue'",[orgA,siteA,actorA])).rows[0].id;
+    await admin.query("INSERT INTO aggregate_roots(id,organisation_id,site_id,aggregate_type) VALUES($1,$2,$3,'vehicle-technical-policy')",[policy,orgA,siteA]);
+    await admin.query(`INSERT INTO vehicle_technical_policy_packages
+      (id,organisation_id,site_id,task_class,instruction_revision_id,inspection_required,required_qualification_code,
+       evidence_id,state,created_by,approved_by,approved_at,approver_grant_id,approver_grant_revision,reason)
+      VALUES($1,$2,$3,'repair',$4,false,'FIXTURE',$5,'approved',$6,$6,now(),$7,1,'Synthetic policy')`,
+      [policy,orgA,siteA,documentRevisionId,documentEvidenceId,actorA,authority]);
+    await admin.query(`INSERT INTO vehicle_technical_completion_decisions
+      (id,organisation_id,site_id,work_order_id,policy_id,work_order_version,signed_by,sign_grant_id,sign_grant_revision,reason,qualification_snapshot)
+      VALUES($1,$2,$3,$4,$5,1,$6,$7,1,'Synthetic completion','[]')`,[completion,orgA,siteA,repair.id,policy,actorA,authority]);
+    await admin.query(`INSERT INTO vehicle_technical_release_decisions
+      (id,organisation_id,site_id,work_order_id,completion_id,policy_id,work_order_version,released_by,release_grant_id,release_grant_revision,reason)
+      VALUES($1,$2,$3,$4,$5,$6,1,$7,$8,1,'Synthetic release')`,[release,orgA,siteA,repair.id,completion,policy,actorA,authority]);
+    await admin.query('UPDATE work_orders SET version=2 WHERE id=$1',[repair.id]);
+    const postRepair=await post(base+'/post-repair-reports',jarA,{expectedVersion:5,assessmentRevision:3,
+      repairOrderId:repair.id,releaseId:release,evidenceIds:[repairEvidence],verificationSummary:'Synthetic verification',reason:'Reviewed release'});
+    assert.equal(postRepair.statusCode,201,postRepair.body);
+    const postPdf=await app.inject({url:base+'/post-repair-reports/1.pdf',headers:headers(jarA)});
+    const postSig=await app.inject({url:base+'/post-repair-reports/1/signature',headers:headers(jarA)});
+    assert.equal(postPdf.statusCode,200,postPdf.body.slice(0,100));
+    assert.equal(postSig.statusCode,200,postSig.body);
+    assert.ok(crypto.verify(null,postPdf.rawPayload,keys.publicKey,Buffer.from((postSig.json() as {signature:string}).signature,'base64')));
+    const share=await post(base+'/shares',jarA,{expectedVersion:6,revision:3,recipientReference:'Synthetic recipient',evidenceId:decisionEvidence,reason:'Verified secure handoff'});
+    assert.equal(share.statusCode,201,share.body);
+    const nextDraft=await post(base+'/drafts',jarA,{expectedVersion:7,content,reason:'Corrected report'});
+    assert.equal(nextDraft.statusCode,201,nextDraft.body);
+    const nextIssue=await post(base+'/issues',learningReviewerJar,{expectedVersion:8,draftRevision:4,reviewReason:'Independent correction review'});
+    assert.equal(nextIssue.statusCode,201,nextIssue.body);
+    const caseRead=await app.inject({url:base,headers:headers(jarA)});
+    assert.equal(caseRead.statusCode,200,caseRead.body);
+    const notices=(caseRead.json() as {supersessionNotices:{id:string;acknowledgedAt:string|null}[]}).supersessionNotices;
+    assert.equal(notices.length,1);
+    const ack=await post(base+'/notice-acknowledgements',jarA,{expectedVersion:9,noticeId:notices[0]!.id,evidenceId:decisionEvidence,reason:'Verified correction notification'});
+    assert.equal(ack.statusCode,201,ack.body);
+  } finally {
+    if(previous===undefined) delete process.env.EV_REPORT_SIGNING_PRIVATE_KEY_PEM;
+    else process.env.EV_REPORT_SIGNING_PRIVATE_KEY_PEM=previous;
   }
 });

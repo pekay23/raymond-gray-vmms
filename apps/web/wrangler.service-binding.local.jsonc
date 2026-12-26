@@ -1,0 +1,10 @@
+{
+  "$schema":"node_modules/wrangler/config-schema.json",
+  "name":"raymond-gray-vmms-web-binding-local",
+  "main":"src/service-binding-worker.ts",
+  "compatibility_date":"2026-11-10",
+  "workers_dev":false,
+  "services":[{"binding":"VMMS_API","service":"raymond-gray-vmms-api-binding-fixture"}],
+  "vars":{"VMMS_BINDING_TEST_ONLY":"true"},
+  "dev":{"ip":"127.0.0.1","local_protocol":"http"}
+}

@@ -186,7 +186,7 @@ export const workOrderEvidenceSchema = z.object({
   state:z.enum(['pending','quarantined','accepted','rejected']),scanDetailCode:z.string().nullable(),uploadedAt:at,attachedAt:at.nullable(),attachedBy:z.string().nullable(),
 });
 export const detailSchema = summarySchema.extend({
-  serviceKind:z.enum(['repair-maintenance','routine-maintenance','psai','service-centre-pdi']),
+  serviceKind:z.enum(['repair-maintenance','routine-maintenance','psai','service-centre-pdi','ev-assessment']),
   serviceSource:z.enum(['showroom-stock','partner-garage','other','unknown']),
   shippingReference:z.string().nullable(),
   client:z.object({id:uuid,kind:z.enum(['person','organisation','unknown-legacy']),name:z.string(),phone:z.string().nullable(),email:z.string().nullable()}).nullable(),
