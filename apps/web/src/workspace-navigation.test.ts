@@ -44,6 +44,26 @@ test("Operator-only landing remains account administration", () => {
   assert.equal(workspaceHomePath(accountSite), "/sites/10000000-0000-4000-8000-000000000001/staff/accounts");
 });
 
+test("System Administrator sees the management and operational shell without becoming an implicit grant", () => {
+  const capabilities = workspaceCapabilities(site(["system-administrator"]));
+  assert.equal(capabilities.isSystemAdministrator, true);
+  assert.equal(capabilities.operatorOnly, false);
+  assert.equal(capabilities.canOpenToday, true);
+  assert.equal(capabilities.canOpenRequests, true);
+  assert.equal(capabilities.canOpenWorkOrders, true);
+  assert.equal(capabilities.canOpenHeadOverview, true);
+  assert.equal(capabilities.canManageTeam, true);
+  assert.equal(capabilities.canManageStaffAccounts, true);
+  assert.equal(capabilities.canOpenDocuments, true);
+  assert.equal(workspaceHomePath(site(["system-administrator"])), "/sites/10000000-0000-4000-8000-000000000001/today");
+});
+
+test("System Administrator alias is treated consistently for navigation", () => {
+  const capabilities = workspaceCapabilities(site(["system-admin"]));
+  assert.equal(capabilities.isSystemAdministrator, true);
+  assert.equal(capabilities.canOpenWorkOrders, true);
+});
+
 test("Technician landing exposes personal task queue and not vehicle or Head reports", () => {
   const capabilities = workspaceCapabilities(site(["technician-engineer-trainee"]));
   assert.equal(capabilities.canOpenToday, true);

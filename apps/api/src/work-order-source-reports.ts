@@ -121,7 +121,7 @@ async function currentSourceRecorder(client: PoolClient, scope: Scope) {
     JOIN public.staff_users u ON u.id=p.staff_user_id
     WHERE p.organisation_id=$1 AND p.site_id=$2 AND p.staff_user_id=$3
       AND p.state='active' AND profile.active AND u.active
-      AND p.role_code IN ('service-advisor','head-service-centre')
+      AND p.role_code IN ('system-administrator','service-advisor','head-service-centre')
     ORDER BY CASE p.role_code WHEN 'service-advisor' THEN 0 ELSE 1 END,p.id
     LIMIT 1`, [scope.organisationId, scope.siteId, scope.actorId]);
   const placementId = result.rows[0]?.placementId;

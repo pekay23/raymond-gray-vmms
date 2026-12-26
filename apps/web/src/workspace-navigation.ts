@@ -41,33 +41,43 @@ const pilotModules = {
   financeSetup: false,
 } as const;
 
+// This is a navigation role only. It makes the management surface discoverable
+// for an explicitly assigned System Administrator; every destination still
+// enforces its own server-side grant when opened or mutated.
+const systemAdministratorRoleCodes = [
+  "system-administrator",
+  "system-admin",
+] as const;
+
 export function workspaceCapabilities(site: Pick<Site, "roleCodes" | "canWrite">) {
   const roles = new Set(site.roleCodes);
+  const isSystemAdministrator = systemAdministratorRoleCodes.some((role) => roles.has(role));
   const hasStaffRole = site.roleCodes.some((role) => role !== "vmms-operator");
-  const hasWorkOrderRole = workOrderRoleCodes.some((role) => roles.has(role));
-  const canViewVehicleHistory = vehicleHistoryRoleCodes.some((role) => roles.has(role));
+  const hasWorkOrderRole = isSystemAdministrator || workOrderRoleCodes.some((role) => roles.has(role));
+  const canViewVehicleHistory = isSystemAdministrator || vehicleHistoryRoleCodes.some((role) => roles.has(role));
   const hasOperatorRole = roles.has("vmms-operator");
   const operatorOnly = hasOperatorRole && !hasStaffRole;
 
   return {
     hasStaffRole,
     hasWorkOrderRole,
-    canOpenToday: hasStaffRole,
-    canOpenRequests: hasStaffRole,
+    isSystemAdministrator,
+    canOpenToday: hasStaffRole || isSystemAdministrator,
+    canOpenRequests: hasStaffRole || isSystemAdministrator,
     canOpenWorkOrders: hasWorkOrderRole,
     canOpenVehicleHistory: canViewVehicleHistory,
     canOpenSalesDeliveries: pilotModules.salesDeliveries && canViewVehicleHistory,
-    canOpenServiceHistory: serviceHistoryRoleCodes.some((role) => roles.has(role)),
+    canOpenServiceHistory: isSystemAdministrator || serviceHistoryRoleCodes.some((role) => roles.has(role)),
     canOpenMyTasks: roles.has("technician-engineer-trainee"),
-    canOpenHeadOverview: roles.has("head-service-centre"),
-    canManageTeam: roles.has("head-service-centre"),
-    canSendStaffMessages: roles.has("head-service-centre"),
-    canManageStaffAccounts: hasOperatorRole,
-    canOpenDocuments: hasStaffRole || operatorOnly,
-    canOpenVehicleLearning: vehicleLearningRoleCodes.some((role) => roles.has(role)),
+    canOpenHeadOverview: isSystemAdministrator || roles.has("head-service-centre"),
+    canManageTeam: isSystemAdministrator || roles.has("head-service-centre"),
+    canSendStaffMessages: isSystemAdministrator || roles.has("head-service-centre"),
+    canManageStaffAccounts: hasOperatorRole || isSystemAdministrator,
+    canOpenDocuments: hasStaffRole || operatorOnly || isSystemAdministrator,
+    canOpenVehicleLearning: isSystemAdministrator || vehicleLearningRoleCodes.some((role) => roles.has(role)),
     canOpenFinanceSetup: pilotModules.financeSetup && roles.has("finance-billing"),
     canRegisterVisit: hasWorkOrderRole && site.canWrite,
-    operatorOnly,
+    operatorOnly: operatorOnly && !isSystemAdministrator,
   };
 }
 

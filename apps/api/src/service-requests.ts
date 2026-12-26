@@ -70,7 +70,7 @@ export async function requestAccess(client:import('pg').PoolClient,scope:Scope) 
   await rejectAccountOnlyOperator(client,scope);
   const roles=await client.query(`SELECT 1 FROM staff_role_placements p JOIN staff_role_profiles r ON r.code=p.role_code
     WHERE p.organisation_id=$1 AND p.site_id=$2 AND p.staff_user_id=$3 AND p.state='active' AND r.active
-      AND p.role_code IN ('head-service-centre','service-advisor','warranty-customer-support') LIMIT 1`,[scope.organisationId,scope.siteId,scope.actorId]);
+      AND p.role_code IN ('system-administrator','head-service-centre','service-advisor','warranty-customer-support') LIMIT 1`,[scope.organisationId,scope.siteId,scope.actorId]);
   return Boolean(roles.rowCount);
 }
 
@@ -194,7 +194,7 @@ export async function assignServiceRequest(pool:Database,scope:Scope,key:string,
         catch(error){if(typeof error==='object'&&error!==null&&'code' in error&&error.code==='55P03')throw new ApiError(409,'ASSIGNEE_BUSY','The selected person is being updated. Try again.');throw error;}
         if(target.rows[0]?.writable!==true) throw new ApiError(409,'ASSIGNEE_UNAVAILABLE','Choose a person with active writable access at this site.');
         const roles=await client.query(`SELECT EXISTS(SELECT 1 FROM staff_role_placements p JOIN staff_role_profiles rp ON rp.code=p.role_code AND rp.active
-          WHERE p.organisation_id=$1 AND p.site_id=$2 AND p.staff_user_id=$3 AND p.state='active' AND p.role_code IN ('head-service-centre','service-advisor','warranty-customer-support')) AS shared,
+          WHERE p.organisation_id=$1 AND p.site_id=$2 AND p.staff_user_id=$3 AND p.state='active' AND p.role_code IN ('system-administrator','head-service-centre','service-advisor','warranty-customer-support')) AS shared,
           EXISTS(SELECT 1 FROM staff_role_placements p WHERE p.organisation_id=$1 AND p.site_id=$2 AND p.staff_user_id=$3 AND p.state='active' AND p.role_code='vmms-operator') AS operator,
           EXISTS(SELECT 1 FROM staff_role_placements p WHERE p.organisation_id=$1 AND p.site_id=$2 AND p.staff_user_id=$3 AND p.state='active' AND p.role_code<>'vmms-operator') AS work`,[scope.organisationId,scope.siteId,body.assigneeId]);
         const role=z.object({shared:z.boolean(),operator:z.boolean(),work:z.boolean()}).parse(roles.rows[0]);
@@ -285,7 +285,7 @@ export async function listRequestAssignees(pool:Database,scope:Scope,id:string,r
     const found=await client.query('SELECT created_by FROM service_requests WHERE organisation_id=$1 AND site_id=$2 AND id=$3',[scope.organisationId,scope.siteId,id]);
     if(!found.rowCount) throw new ApiError(404,'NOT_FOUND','The requested record was not found.');
     const creator=z.object({created_by:uuid}).parse(found.rows[0]).created_by;
-    const where=`m.site_id=$1 AND m.active AND m.can_write AND u.active AND (u.id=$3 OR EXISTS(SELECT 1 FROM staff_role_placements p JOIN staff_role_profiles rp ON rp.code=p.role_code AND rp.active WHERE p.organisation_id=$2 AND p.site_id=$1 AND p.staff_user_id=u.id AND p.state='active' AND p.role_code IN ('head-service-centre','service-advisor','warranty-customer-support'))) AND NOT (EXISTS(SELECT 1 FROM staff_role_placements p WHERE p.organisation_id=$2 AND p.site_id=$1 AND p.staff_user_id=u.id AND p.state='active' AND p.role_code='vmms-operator') AND NOT EXISTS(SELECT 1 FROM staff_role_placements p WHERE p.organisation_id=$2 AND p.site_id=$1 AND p.staff_user_id=u.id AND p.state='active' AND p.role_code<>'vmms-operator'))`;
+    const where=`m.site_id=$1 AND m.active AND m.can_write AND u.active AND (u.id=$3 OR EXISTS(SELECT 1 FROM staff_role_placements p JOIN staff_role_profiles rp ON rp.code=p.role_code AND rp.active WHERE p.organisation_id=$2 AND p.site_id=$1 AND p.staff_user_id=u.id AND p.state='active' AND p.role_code IN ('system-administrator','head-service-centre','service-advisor','warranty-customer-support'))) AND NOT (EXISTS(SELECT 1 FROM staff_role_placements p WHERE p.organisation_id=$2 AND p.site_id=$1 AND p.staff_user_id=u.id AND p.state='active' AND p.role_code='vmms-operator') AND NOT EXISTS(SELECT 1 FROM staff_role_placements p WHERE p.organisation_id=$2 AND p.site_id=$1 AND p.staff_user_id=u.id AND p.state='active' AND p.role_code<>'vmms-operator'))`;
     const values=[scope.siteId,scope.organisationId,creator];
     const count=await client.query(`SELECT count(*)::int AS total FROM memberships m JOIN staff_users u ON u.id=m.user_id WHERE ${where}`,values);
     const total=z.object({total:z.number().int().nonnegative()}).parse(count.rows[0]).total;
@@ -317,7 +317,7 @@ export async function listServiceRequests(pool:Database,scope:Scope,requestId:st
         (SELECT 1 FROM memberships m WHERE m.site_id=r.site_id AND m.user_id=r.assigned_to AND m.active AND m.can_write)
         AND (r.created_by=r.assigned_to OR EXISTS(SELECT 1 FROM staff_role_placements p JOIN staff_role_profiles rp ON rp.code=p.role_code AND rp.active
           WHERE p.organisation_id=r.organisation_id AND p.site_id=r.site_id AND p.staff_user_id=r.assigned_to AND p.state='active'
-            AND p.role_code IN ('head-service-centre','service-advisor','warranty-customer-support')))
+            AND p.role_code IN ('system-administrator','head-service-centre','service-advisor','warranty-customer-support')))
         AND NOT (EXISTS(SELECT 1 FROM staff_role_placements p WHERE p.organisation_id=r.organisation_id AND p.site_id=r.site_id AND p.staff_user_id=r.assigned_to AND p.state='active' AND p.role_code='vmms-operator')
           AND NOT EXISTS(SELECT 1 FROM staff_role_placements p WHERE p.organisation_id=r.organisation_id AND p.site_id=r.site_id AND p.staff_user_id=r.assigned_to AND p.state='active' AND p.role_code<>'vmms-operator'))) END AS "assigneeActive"
       FROM service_requests r LEFT JOIN staff_users u ON u.id=r.assigned_to WHERE ${where}

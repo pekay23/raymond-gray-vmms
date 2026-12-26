@@ -83,7 +83,7 @@
     @apply border-red-700 bg-red-700 text-white hover:bg-red-800;
   }
   .panel {
-    @apply rounded-xl border border-zinc-200 bg-white shadow-xs;
+    @apply min-w-0 rounded-xl border border-zinc-200 bg-white shadow-xs;
   }
   .panel-heading {
     @apply flex flex-wrap items-center justify-between gap-3 border-b border-zinc-100 px-5 py-4 sm:px-6;
@@ -101,7 +101,7 @@
     @apply border-emerald-200 bg-emerald-50 text-emerald-800;
   }
   .nav-link {
-    @apply flex min-h-11 items-center gap-3 rounded-lg border border-transparent px-3 py-2.5 text-sm text-slate-300 hover:bg-slate-900 hover:text-white;
+    @apply flex min-h-11 min-w-0 items-center gap-3 rounded-lg border border-transparent px-3 py-2.5 text-sm text-slate-300 hover:bg-slate-900 hover:text-white;
     transition-property: color, background-color, box-shadow, transform;
     transition-duration: 140ms;
     transition-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
@@ -115,6 +115,27 @@
   }
   .workspace-mobile-menu-toggle {
     @apply px-3 text-sm font-medium;
+  }
+  .workspace-primary-nav .nav-link,
+  .workspace-primary-nav summary {
+    overflow-wrap: anywhere;
+  }
+  .workspace-content,
+  .workspace-content > main,
+  .workspace-content > main > * {
+    min-width: 0;
+  }
+  .workspace-content > main {
+    overflow-x: clip;
+  }
+  .responsive-scroll {
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  .responsive-scroll > table {
+    min-width: 38rem;
   }
   .error-box {
     @apply flex gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm leading-6 text-red-800;

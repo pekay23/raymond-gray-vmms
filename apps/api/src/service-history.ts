@@ -4,6 +4,7 @@ import { ApiError } from './errors.js';
 import { recordSensitiveRead, requireActiveReadMembership } from './sensitive-read-audit.js';
 
 const serviceHistoryRoles = [
+  'system-administrator',
   'head-service-centre',
   'service-advisor',
   'ev-team-lead',

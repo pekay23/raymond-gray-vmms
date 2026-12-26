@@ -2,6 +2,7 @@ import { ApiError } from './errors.js';
 import { type Database, scoped, type Scope } from './db.js';
 
 const workOrderReadRoles = [
+  'system-administrator',
   'head-service-centre',
   'ev-team-lead',
   'ice-team-lead',
