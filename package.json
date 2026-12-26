@@ -58,5 +58,9 @@
   },
   "patchedDependencies": {
     "find-my-way@9.10.2": "patches/find-my-way@9.10.2.patch"
+  },
+  "devDependencies": {
+    "tsx": "^4.20.6",
+    "vite": "8.3.6"
   }
 }
