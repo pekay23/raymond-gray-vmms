@@ -29,6 +29,7 @@ export const intakeFieldsSchema = z.object({
   warrantyConfirmationNote: z.string(),
   odometerKm: z.string(),
   socPercent: z.string(),
+  sohPercent: z.string().default(""),
   complaint: z.string(),
 });
 export type IntakeFields = z.infer<typeof intakeFieldsSchema>;
@@ -61,6 +62,7 @@ export const emptyIntake: IntakeFields = {
   warrantyConfirmationNote: "",
   odometerKm: "",
   socPercent: "",
+  sohPercent: "",
   complaint: "",
 };
 const draftSchema = z.object({

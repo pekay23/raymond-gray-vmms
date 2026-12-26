@@ -1652,6 +1652,15 @@ test('site-local VIN lookup supports an explicit repeat visit without changing v
   const originalAssociation=await admin.query('SELECT customer_id FROM vehicles WHERE id=$1',[original.vehicle.id]);
   const lookup=await app.inject({url:`/api/v1/sites/${siteA}/vehicles/lookup?vin=${original.vehicle.vin}`,headers:headers(jarA)});
   assert.equal(lookup.statusCode,200,lookup.body);assert.equal(lookup.json().id,original.vehicle.id);assert.equal(lookup.json().variant,'Touring');assert.equal(lookup.json().powertrain,'Battery electric');
+  for(const vin of [original.vehicle.vin.slice(-5),original.vehicle.vin.slice(-6),original.vehicle.vin]){
+    const search=await app.inject({url:`/api/v1/sites/${siteA}/vehicles/search?vin=${vin}`,headers:headers(jarA)});
+    assert.equal(search.statusCode,200,search.body);
+    assert.ok((search.json() as {id:string}[]).some(row=>row.id===original.vehicle.id));
+    const isolated=await app.inject({url:`/api/v1/sites/${siteA2}/vehicles/search?vin=${vin}`,headers:headers(otherSiteJar)});
+    assert.equal(isolated.statusCode,200,isolated.body);assert.deepEqual(isolated.json(),[]);
+  }
+  const invalid=await app.inject({url:`/api/v1/sites/${siteA}/vehicles/search?vin=1234`,headers:headers(jarA)});
+  assert.equal(invalid.statusCode,400);
   const otherSite=await app.inject({url:`/api/v1/sites/${siteA2}/vehicles/lookup?vin=${original.vehicle.vin}`,headers:headers(otherSiteJar)});
   assert.equal(otherSite.statusCode,200,otherSite.body);assert.equal(otherSite.json(),null);
   const replayBody={...intake(),client:{kind:'existing' as const,partyId:original.client!.id},visitContact:{kind:'new' as const,name:'Different Visit Contact',phone:'+233200000099',email:''},vehicle:{kind:'existing' as const,vehicleId:original.vehicle.id},powertrainClass:'ICE' as const,warrantyStatus:'confirmed' as const,warrantyConfirmationNote:'Synthetic warranty portal confirmation 2026-11-08',complaint:'A later visit with a separate contact.'};
@@ -1684,6 +1693,16 @@ test('site-local VIN lookup supports an explicit repeat visit without changing v
     await admin.query('DELETE FROM aggregate_roots WHERE id=$1',[foreignOrderId]);
     await admin.query('DELETE FROM visits WHERE id=$1',[foreignVisitId]);
   }
+  const correctionBody={...replayBody,sohPercent:87,vehicle:{kind:'existing' as const,vehicleId:original.vehicle.id,
+    correction:{expected:{registration:original.vehicle.registration,make:original.vehicle.make,model:original.vehicle.model,variant:original.vehicle.variant,powertrain:original.vehicle.powertrain},
+      registration:'DEV-101',make:original.vehicle.make,model:original.vehicle.model,variant:original.vehicle.variant,powertrain:original.vehicle.powertrain,reason:'Synthetic registration correction'}}};
+  const corrected=await app.inject({method:'POST',url:`/api/v1/sites/${siteA}/intake-drafts`,headers:headers(jarA),payload:correctionBody});
+  assert.equal(corrected.statusCode,200,corrected.body);
+  assert.equal(detailSchema.parse(corrected.json()).sohPercent,87);
+  assert.equal(detailSchema.parse(corrected.json()).vehicle.registration,'DEV-101');
+  const stale=await app.inject({method:'POST',url:`/api/v1/sites/${siteA}/intake-drafts`,headers:headers(jarA),payload:correctionBody});
+  assert.equal(stale.statusCode,409,stale.body);
+
 });
 
 test('concurrent client bookings allocate unique consecutive cross-powertrain references',async()=>{

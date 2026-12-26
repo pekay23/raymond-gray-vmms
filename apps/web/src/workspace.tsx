@@ -229,25 +229,24 @@ export function App() {
 }
 
 function SignedOutPage() {
-  const params = new URLSearchParams(window.location.search);
-  const centralUnavailable = params.get("central") === "unavailable";
+  const centralUnavailable = new URLSearchParams(window.location.search).get("central") === "unavailable";
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-2xl flex-col justify-center px-6 py-12">
-      <Brand />
-      <section className="mt-12 border-l-2 border-blue-700 pl-5" aria-labelledby="signed-out-title">
-        <p className="text-sm text-zinc-500">Raymond Gray VMMS</p>
-        <h1 id="signed-out-title" className="mt-2 text-3xl font-semibold text-zinc-950">You’re signed out</h1>
-        <p className="mt-3 max-w-xl text-sm leading-6 text-zinc-600">Your VMMS sessions on this browser have been cleared.</p>
-        {centralUnavailable ? (
-          <p role="status" className="mt-4 max-w-xl rounded-md border border-amber-300 border-l-4 border-l-amber-600 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">
-            We could not confirm sign-out from the shared account service. VMMS access on this browser is still cleared.
-          </p>
-        ) : null}
-        <nav className="mt-8 flex flex-wrap gap-x-6 gap-y-3 text-sm font-medium" aria-label="Sign in options">
-          <Link className="underline underline-offset-4" to="/?audience=staff">Sign in to the staff workspace</Link>
-          <Link className="underline underline-offset-4" to="/?audience=owner">Sign in as a vehicle owner</Link>
-        </nav>
-      </section>
+    <main className="flex min-h-dvh items-center justify-center bg-zinc-50 px-4 py-10 sm:px-6">
+      <div className="w-full max-w-lg">
+        <div className="mb-8 flex justify-center"><Brand /></div>
+        <section className="panel p-6 sm:p-8" aria-labelledby="signed-out-title">
+          <p className="text-xs font-semibold uppercase tracking-wider text-emerald-800">Vehicle maintenance management</p>
+          <h1 id="signed-out-title" className="mt-3 text-3xl font-semibold text-zinc-950">You’re signed out</h1>
+          <p className="mt-3 text-sm leading-6 text-zinc-600">Your VMMS sessions on this browser have been cleared. Choose an account type when you’re ready to sign in again.</p>
+          {centralUnavailable&&<p role="status" className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+            We could not confirm sign-out from the shared account service. On a shared device, also close your shared account session before leaving.
+          </p>}
+          <nav className="mt-6 grid gap-3" aria-label="Sign in options">
+            <Link className="button button-primary" to="/?audience=staff">Sign in to the staff workspace</Link>
+            <Link className="button button-secondary" to="/?audience=owner">Sign in as a vehicle owner</Link>
+          </nav>
+        </section>
+      </div>
     </main>
   );
 }

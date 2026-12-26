@@ -405,6 +405,7 @@ export const detailSchema = summarySchema.extend({
   })),
   odometerKm: z.number(),
   socPercent: z.number().nullable(),
+  sohPercent: z.number().nullable().optional().default(null),
   complaints: z.array(
     z.object({
       id: z.string().uuid(),

@@ -41,12 +41,12 @@ export async function detail(client: PoolClient, id: string): Promise<WorkOrderD
     w.service_source AS "serviceSource",w.shipping_reference AS "shippingReference",
     w.client_code_snapshot AS "clientCode",w.client_booking_sequence AS "clientBookingSequence",w.powertrain_class AS "powertrainClass",w.warranty_status_at_booking AS "warrantyStatusAtBooking",
     jsonb_build_object('id',v.id,'vin',v.vin,'registration',v.registration,'make',v.make,'model',v.model,'variant',v.variant,'powertrain',v.powertrain) AS vehicle,
-    w.odometer_km AS "odometerKm",w.soc_percent AS "socPercent"
+    w.odometer_km AS "odometerKm",w.soc_percent AS "socPercent",w.soh_percent AS "sohPercent"
     FROM work_orders w LEFT JOIN parties cp ON cp.id=w.client_party_id AND cp.organisation_id=w.organisation_id
     JOIN visits vs ON vs.id=w.visit_id AND vs.organisation_id=w.organisation_id
     LEFT JOIN parties vc ON vc.id=vs.visit_contact_party_id AND vc.organisation_id=vs.organisation_id
     JOIN vehicles v ON v.id=w.vehicle_id WHERE w.id=$1`,[id]);
-  const extra = z.object({client:detailSchema.shape.client,owner:detailSchema.shape.owner,visitContact:detailSchema.shape.visitContact,serviceKind:detailSchema.shape.serviceKind,serviceSource:detailSchema.shape.serviceSource,shippingReference:detailSchema.shape.shippingReference,clientCode:detailSchema.shape.clientCode,clientBookingSequence:detailSchema.shape.clientBookingSequence,powertrainClass:detailSchema.shape.powertrainClass,warrantyStatusAtBooking:detailSchema.shape.warrantyStatusAtBooking,vehicle:detailSchema.shape.vehicle,odometerKm:z.number(),socPercent:z.number().nullable()}).parse(extraResult.rows[0]);
+  const extra = z.object({client:detailSchema.shape.client,owner:detailSchema.shape.owner,visitContact:detailSchema.shape.visitContact,serviceKind:detailSchema.shape.serviceKind,serviceSource:detailSchema.shape.serviceSource,shippingReference:detailSchema.shape.shippingReference,clientCode:detailSchema.shape.clientCode,clientBookingSequence:detailSchema.shape.clientBookingSequence,powertrainClass:detailSchema.shape.powertrainClass,warrantyStatusAtBooking:detailSchema.shape.warrantyStatusAtBooking,vehicle:detailSchema.shape.vehicle,odometerKm:z.number(),socPercent:z.number().nullable(),sohPercent:z.number().nullable()}).parse(extraResult.rows[0]);
   const vehicleHistory = await client.query(`SELECT w.id,w.reference,w.created_at AS "openedAt",v.registration,
       (SELECT p.display_name FROM parties p WHERE p.id=w.client_party_id AND p.organisation_id=w.organisation_id) AS "clientName",
       (SELECT p.display_name FROM vehicle_owner_observations oo JOIN parties p ON p.id=oo.party_id AND p.organisation_id=oo.organisation_id WHERE oo.work_order_id=w.id ORDER BY oo.recorded_at DESC,oo.id DESC LIMIT 1) AS "reportedOwnerName",
@@ -316,6 +316,27 @@ export async function findVehicleAtSite(pool: Database, scope: Scope, vin: strin
   });
 }
 
+export async function searchVehiclesAtSite(pool: Database, scope: Scope, vin: string, requestId: string) {
+  return scoped(pool,scope,async client => {
+    await requireActiveReadMembership(client,scope);
+    const found=await client.query(`SELECT v.id,v.vin,v.registration,v.make,v.model,v.variant,v.powertrain
+      FROM vehicles v
+      WHERE v.organisation_id=$1 AND right(v.vin,length($2))=$2
+        AND (EXISTS (SELECT 1 FROM visits x WHERE x.organisation_id=v.organisation_id AND x.site_id=$3 AND x.vehicle_id=v.id)
+          OR EXISTS (SELECT 1 FROM public.sales_deliveries d WHERE d.organisation_id=v.organisation_id AND d.site_id=$3 AND d.vehicle_id=v.id)
+          OR (EXISTS (SELECT 1 FROM public.delivery_preparations p WHERE p.organisation_id=v.organisation_id AND p.site_id=$3 AND p.vehicle_id=v.id)
+            AND EXISTS (SELECT 1 FROM public.staff_role_placements r
+              JOIN public.staff_role_profiles rp ON rp.code=r.role_code AND rp.active
+              JOIN public.staff_users ru ON ru.id=r.staff_user_id AND ru.active
+              WHERE r.organisation_id=$1 AND r.site_id=$3 AND r.staff_user_id=$4 AND r.state='active'
+                AND r.role_code=ANY(ARRAY['head-service-centre','sales-representative','pdi-observer']::text[]))))
+      ORDER BY v.vin LIMIT 20`,[scope.organisationId,vin,scope.siteId,scope.actorId]);
+    const projection=z.array(vehicleMatchSchema.unwrap()).parse(found.rows);
+    await recordSensitiveRead(client,scope,'vehicle-lookup-read-prepared',projection.length,requestId);
+    return projection;
+  });
+}
+
 export async function findClientsAtSite(pool:Database,scope:Scope,query:string,requestId:string) {
   return scoped(pool,scope,async client=>{
     await requireActiveReadMembership(client,scope);
@@ -390,17 +411,33 @@ export async function createIntake(pool: Database, scope: Scope, key: string, bo
       shippingReference=current.shippingReference;
     }
     let vehicleId:string;
+    let vehicleCorrection:unknown=null;
     if (body.vehicle.kind==='new') {
       const duplicate = await client.query('SELECT id FROM vehicles WHERE organisation_id=$1 AND vin=$2',[scope.organisationId,body.vehicle.vin]);
       if (duplicate.rows.length) throw new ApiError(409,'VEHICLE_RECORDED','This vehicle could not be added as a new record. Search this site or ask an administrator to review the VIN.');
       vehicleId=randomUUID();
     } else {
       const selected=await client.query(`SELECT v.id FROM vehicles v
-        WHERE v.organisation_id=$1 AND v.id=$2
-          AND EXISTS (SELECT 1 FROM visits x WHERE x.organisation_id=v.organisation_id AND x.site_id=$3 AND x.vehicle_id=v.id)
-        LIMIT 1`,[scope.organisationId,body.vehicle.vehicleId,scope.siteId]);
+        WHERE v.organisation_id=$1 AND v.id=$2 AND (
+          EXISTS(SELECT 1 FROM visits x WHERE x.organisation_id=v.organisation_id AND x.site_id=$3 AND x.vehicle_id=v.id)
+          OR EXISTS(SELECT 1 FROM public.sales_deliveries d WHERE d.organisation_id=v.organisation_id AND d.site_id=$3 AND d.vehicle_id=v.id)
+          OR (EXISTS(SELECT 1 FROM public.delivery_preparations p WHERE p.organisation_id=v.organisation_id AND p.site_id=$3 AND p.vehicle_id=v.id)
+            AND EXISTS(SELECT 1 FROM public.staff_role_placements r JOIN public.staff_role_profiles rp ON rp.code=r.role_code AND rp.active
+              JOIN public.staff_users ru ON ru.id=r.staff_user_id AND ru.active WHERE r.organisation_id=$1 AND r.site_id=$3 AND r.staff_user_id=$4
+              AND r.state='active' AND r.role_code=ANY(ARRAY['head-service-centre','sales-representative','pdi-observer']::text[]))))
+        LIMIT 1`,[scope.organisationId,body.vehicle.vehicleId,scope.siteId,scope.actorId]);
       if (!selected.rows.length) notFound();
       vehicleId=body.vehicle.vehicleId;
+      if(body.vehicle.correction){
+        const correction=body.vehicle.correction;
+        const current=await client.query('SELECT registration,make,model,variant,powertrain FROM vehicles WHERE organisation_id=$1 AND id=$2 FOR UPDATE',[scope.organisationId,vehicleId]);
+        const snapshot=z.object({registration:z.string().nullable(),make:z.string(),model:z.string(),variant:z.string().nullable(),powertrain:z.string().nullable()}).parse(current.rows[0]);
+        if(Object.keys(correction.expected).some(key=>snapshot[key as keyof typeof snapshot]!==correction.expected[key as keyof typeof snapshot]))
+          throw new ApiError(409,'VEHICLE_CHANGED','The vehicle details changed. Search again before correcting them.');
+        await client.query('UPDATE vehicles SET registration=$3,make=$4,model=$5,variant=$6,powertrain=$7 WHERE organisation_id=$1 AND id=$2',
+          [scope.organisationId,vehicleId,correction.registration,correction.make,correction.model,correction.variant,correction.powertrain]);
+        vehicleCorrection={vehicleId,previous:snapshot,next:{registration:correction.registration,make:correction.make,model:correction.model,variant:correction.variant,powertrain:correction.powertrain},reason:correction.reason};
+      }
     }
     let clientPartyId:string,clientCode:string;
     if(body.client.kind==='existing'){
@@ -438,8 +475,8 @@ export async function createIntake(pool: Database, scope: Scope, key: string, bo
     const allocated=await client.query('SELECT public.allocate_client_booking_sequence($1,$2) AS sequence',[scope.organisationId,clientPartyId]);
     const bookingSequence=z.number().int().positive().parse(allocated.rows[0]?.sequence);
     const reference=`${body.powertrainClass}-${clientCode}-${String(bookingSequence).padStart(5,'0')}${body.warrantyStatus==='confirmed'?'W':''}`;
-    await client.query(`INSERT INTO work_orders(id,organisation_id,site_id,visit_id,customer_id,client_party_id,client_code_snapshot,client_booking_sequence,powertrain_class,warranty_status_at_booking,warranty_confirmation_note,vehicle_id,reference,odometer_km,soc_percent,service_kind,service_source,shipping_reference)
-      VALUES($1,$2,$3,$4,NULL,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)`,[workOrderId,scope.organisationId,scope.siteId,visitId,clientPartyId,clientCode,bookingSequence,body.powertrainClass,body.warrantyStatus,body.warrantyStatus==='confirmed'?body.warrantyConfirmationNote:null,vehicleId,reference,body.odometerKm,body.socPercent,serviceKind,serviceSource,shippingReference]);
+    await client.query(`INSERT INTO work_orders(id,organisation_id,site_id,visit_id,customer_id,client_party_id,client_code_snapshot,client_booking_sequence,powertrain_class,warranty_status_at_booking,warranty_confirmation_note,vehicle_id,reference,odometer_km,soc_percent,service_kind,service_source,shipping_reference,soh_percent)
+      VALUES($1,$2,$3,$4,NULL,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`,[workOrderId,scope.organisationId,scope.siteId,visitId,clientPartyId,clientCode,bookingSequence,body.powertrainClass,body.warrantyStatus,body.warrantyStatus==='confirmed'?body.warrantyConfirmationNote:null,vehicleId,reference,body.odometerKm,body.socPercent,serviceKind,serviceSource,shippingReference,body.sohPercent]);
     await client.query("INSERT INTO vehicle_owner_observations(id,organisation_id,site_id,work_order_id,vehicle_id,party_id,recorded_by) VALUES($1,$2,$3,$4,$5,$6,$7)",[ownerObservationId,scope.organisationId,scope.siteId,workOrderId,vehicleId,ownerPartyId,scope.actorId]);
     await client.query('INSERT INTO complaints(id,organisation_id,site_id,work_order_id,ordinal,wording) VALUES($1,$2,$3,$4,1,$5)',[complaintId,scope.organisationId,scope.siteId,workOrderId,body.complaint]);
     if(source){
@@ -449,7 +486,7 @@ export async function createIntake(pool: Database, scope: Scope, key: string, bo
         VALUES($1,$2,$3,$4,'service-request',$5,$6,'service-request.linked-to-work-order',$7,$8,$9)`,[eventId,scope.organisationId,scope.siteId,source.requestId,version,scope.actorId,source.reason,JSON.stringify({version:source.expectedVersion,status:'open',workOrderId:null}),JSON.stringify({version,status:'converted',workOrderId})]);
       await client.query('INSERT INTO outbox(id,organisation_id,site_id,event_id,payload) VALUES($1,$2,$3,$4,$5)',[randomUUID(),scope.organisationId,scope.siteId,eventId,JSON.stringify({eventId,aggregateId:source.requestId,aggregateType:'service-request',version,eventType:'service-request.linked-to-work-order'})]);
     }
-    return {aggregateId:workOrderId,aggregateType:'work-order',version:1,previous:{},next:{version:1,clientPartyId,clientCode,clientBookingSequence:bookingSequence,powertrainClass:body.powertrainClass,warrantyStatusAtBooking:body.warrantyStatus,ownerPartyId,visitContactPartyId:contactPartyId,vehicleId,visitId,complaintId},reason:'Reception draft saved; payer, reported owner, and visit contact were recorded as separate identities. Owner remains unverified.'};
+    return {aggregateId:workOrderId,aggregateType:'work-order',version:1,previous:{},next:{version:1,clientPartyId,clientCode,clientBookingSequence:bookingSequence,powertrainClass:body.powertrainClass,warrantyStatusAtBooking:body.warrantyStatus,ownerPartyId,visitContactPartyId:contactPartyId,vehicleId,visitId,complaintId,vehicleCorrection},reason:'Reception draft saved; payer, reported owner, and visit contact were recorded as separate identities. Owner remains unverified.'};
     },
     project:(client,mutation)=>detail(client,mutation.aggregateId),
   });

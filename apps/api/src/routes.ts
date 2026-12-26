@@ -22,7 +22,7 @@ import { approveOwnerSchema, expireOwnerSchema, revokeOwnerSchema, transferOwner
 import { issueOwnerInvitation, issueOwnerInvitationSchema, revokeOwnerInvitation, revokeOwnerInvitationSchema } from './owner-invitations.js';
 import { recordOperationsReview } from './workshop.js';
 import { operationsReviewCommandSchema } from './schemas.js';
-import { addComplaint, addTask, assignTeamLead, createIntake, createWorkPlanRevision, findClientsAtSite, findPartiesAtSite, findVehicleAtSite, handoffToSupervisor, listEligibleSupervisors, listEligibleTeamLeads, listWorkOrders, openHold, resolveHold } from './workshop.js';
+import { addComplaint, addTask, assignTeamLead, createIntake, createWorkPlanRevision, findClientsAtSite, findPartiesAtSite, findVehicleAtSite, searchVehiclesAtSite, handoffToSupervisor, listEligibleSupervisors, listEligibleTeamLeads, listWorkOrders, openHold, resolveHold } from './workshop.js';
 import { beginEvidenceDownload, createEvidenceIntent, createEvidenceIntentSchema, createEvidenceServices, readEvidence, readEvidenceIntent, uploadEvidence, type EvidenceServices } from './evidence.js';
 import { attachWorkOrderEvidence, attachWorkOrderEvidenceSchema, createWorkOrderEvidenceIntent, workOrderEvidenceIntentInputSchema } from './work-order-evidence.js';
 import { recordDiagnosticFinding } from './diagnostics.js';
@@ -957,6 +957,11 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
     const {siteId,id}=z.object({siteId:uuid,id:uuid}).parse(request.params);
     const query=z.object({page:z.coerce.number().int().min(1).max(10000).default(1),pageSize:z.coerce.number().int().min(1).max(50).default(25)}).strict().parse(request.query);
     return listWorkOrderRequests(pool,await authorisedScope(pool,request,siteId),id,request.id,query.page,query.pageSize);
+  });
+  app.get('/api/v1/sites/:siteId/vehicles/search',async request=>{
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    const {vin}=z.object({vin:z.string().trim().toUpperCase().regex(/^(?:[A-HJ-NPR-Z0-9]{5,6}|[A-HJ-NPR-Z0-9]{17})$/)}).strict().parse(request.query);
+    return searchVehiclesAtSite(pool,await authorisedScope(pool,request,siteId),vin,request.id);
   });
   app.get('/api/v1/sites/:siteId/vehicles/lookup',async request=>{
     const {siteId}=z.object({siteId:uuid}).parse(request.params);
