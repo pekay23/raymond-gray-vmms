@@ -10,6 +10,7 @@
   "vars": {
     "WEB_ORIGIN": "https://vmms.raymond-gray.org",
     "OIDC_ISSUER": "https://auth.raymond-gray.org/api/auth",
+    "OIDC_CLIENT_ID": "iWhmINEHowvMTCbzcFLfjUPkLgLeDFDr",
     "OIDC_CALLBACK_URL": "https://vmms.raymond-gray.org/api/v1/auth/oidc/callback",
     "OIDC_LOGOUT_CALLBACK_URL": "https://vmms.raymond-gray.org/api/v1/auth/oidc/logout/callback",
     "OIDC_REQUIRE_MFA_ASSURANCE": "true",
