@@ -9,6 +9,7 @@ import type {Config} from './config.js';
 import {ApiError} from './errors.js';
 import {registerVehicleServicesBookingRoutes} from './vehicle-services-booking-routes.js';
 import {vehicleServicesBookingPaths as paths} from './vehicle-services-booking-contract.js';
+import {authorizeVmmsFixture,type VmmsFixtureEnv} from './stage-fixture-write-policy.js';
 import expectedMigrations from './cloudflare-stage-expected-migrations.json';
 // Reviewed provenance-preserving parameterized read-only default remains the default export.
 export default readOnlyStageDefault;
@@ -21,13 +22,16 @@ const dedicated=z.object({
  VEHICLE_SERVICES_INTAKE_SITE_ID:z.uuid(),
  VEHICLE_SERVICES_INTAKE_ACTOR_ID:z.uuid(),
 });
-type Env=z.input<typeof dedicated>&{VMMS_STAGE_VEHICLE_SERVICES_ENABLED?:string;HYPERDRIVE_VEHICLE_SERVICES_STAGE:{connectionString:string};SESSION_SECRET:string;PLATFORM_BOOKING_KEY_ID?:string;PLATFORM_BOOKING_HMAC_SECRET?:string;PLATFORM_BOOKING_ACTOR_ID?:string};
+type Env=z.input<typeof dedicated>&VmmsFixtureEnv&{VMMS_STAGE_VEHICLE_SERVICES_ENABLED?:string;HYPERDRIVE_VEHICLE_SERVICES_STAGE:{connectionString:string};SESSION_SECRET:string;PLATFORM_BOOKING_KEY_ID?:string;PLATFORM_BOOKING_HMAC_SECRET?:string;PLATFORM_BOOKING_ACTOR_ID?:string};
 const errorResponse=(status:number,code:string)=>Response.json({error:{code,message:'Vehicle Services transfer unavailable.'}},{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 export class VehicleServicesPrivate extends WorkerEntrypoint<Env>{
  async fetch(request:Request):Promise<Response>{
   const url=new URL(request.url);
   if(url.origin!==origin||url.username||url.password||url.search||url.hash||request.method!=='POST'||(url.pathname!==paths.intake&&url.pathname!==paths.tracking))return errorResponse(404,'NOT_FOUND');
   if(this.env.VMMS_STAGE_VEHICLE_SERVICES_ENABLED!=='true'||!this.env.HYPERDRIVE_VEHICLE_SERVICES_STAGE?.connectionString||!this.env.SESSION_SECRET||this.env.SESSION_SECRET.length<48)return errorResponse(503,'STAGE_PRIVATE_DISABLED');
+  const fixture=await authorizeVmmsFixture(request,this.env);
+  if(!fixture)return errorResponse(404,'NOT_FOUND');
+  request=fixture;
   const identity=dedicated.safeParse(this.env);
   if(!identity.success)return errorResponse(503,'STAGE_PRIVATE_DISABLED');
   // Keep stage browser/OIDC unavailable. The only registered routes are the existing signed integration handlers.

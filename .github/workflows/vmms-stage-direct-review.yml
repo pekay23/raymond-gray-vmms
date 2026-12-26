@@ -1,7 +1,7 @@
 name: VMMS isolated stage direct verification only
 on:
   push:
-    branches: ["codex/vmms-stage-direct-review"]
+    branches: ["codex/vmms-stage-finite-fixture-review"]
 permissions:
   contents: read
 jobs:
@@ -47,7 +47,7 @@ jobs:
           cp apps/api/test/fixtures/stage-review-web.ts.fixture apps/web/src/cloudflare-staging-synthetic.ts
       - name: Disabled bundle dry-run (local only)
         working-directory: apps/api
-        run: node node_modules/wrangler/bin/wrangler.js versions upload --dry-run --strict=false --config wrangler.stage-inactive-template.json --outdir stage-local-bundle
+        run: node node_modules/wrangler/bin/wrangler.js versions upload --dry-run --strict=false --config wrangler.stage-finite-review.json --outdir stage-local-bundle
       - name: Actual isolated PostgreSQL 17 and Workerd named binding proof
         working-directory: apps/api
         env:
