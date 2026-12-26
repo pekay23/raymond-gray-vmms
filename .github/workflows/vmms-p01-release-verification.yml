@@ -98,5 +98,5 @@ jobs:
           psql "$MIGRATION_DATABASE_URL" -c "CREATE ROLE vmms_runtime WITH LOGIN PASSWORD 'vmms_runtime_local_development_only'; GRANT USAGE ON SCHEMA public TO vmms_runtime; ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO vmms_runtime;"
           printf 'MIGRATION_DATABASE_URL=%s\nDATABASE_URL=%s\n' "$MIGRATION_DATABASE_URL" "$DATABASE_URL" > .env
           bunx playwright install --with-deps chromium
-          bun run assets:generate --workspace @vmms/web
+          bun run --filter @vmms/web assets:generate
       - run: npm run verify
