@@ -1,0 +1,5 @@
+batch_id,source_file_sha256,source_row_reference,source_column,target_entity,target_field,mapping_rule,mapping_version,review_state,reviewer_reference,reviewed_at
+SYN-BATCH,1c0e1061cea51dd1be5ba323bab429c8233094118a621f137ca892655b83f704,synthetic-source.csv#row=2,client_name,client,name,direct-copy,1.0.0,pending-review,,
+SYN-BATCH,1c0e1061cea51dd1be5ba323bab429c8233094118a621f137ca892655b83f704,synthetic-source.csv#row=2,full_name,customer,full_name,direct-copy,1.0.0,pending-review,,
+SYN-BATCH,1c0e1061cea51dd1be5ba323bab429c8233094118a621f137ca892655b83f704,synthetic-source.csv#row=2,source_status_raw,maintenance-job,source_status_raw,preserve-verbatim,1.0.0,pending-review,,
+SYN-BATCH,1c0e1061cea51dd1be5ba323bab429c8233094118a621f137ca892655b83f704,synthetic-source.csv#row=2,source_completed_at,maintenance-job,source_completed_at,preserve-source-date,1.0.0,pending-review,,

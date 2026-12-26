@@ -1,0 +1,1 @@
+batch_id,source_line_id,source_job_id,line_kind,description,quantity,unit_amount_decimal,line_amount_decimal,currency,tax_amount_decimal,tax_currency,tax_rate_decimal,tax_jurisdiction,tax_data_status,payer_entity_type,payer_source_id,invoice_reference,payment_status_raw,source_row_reference

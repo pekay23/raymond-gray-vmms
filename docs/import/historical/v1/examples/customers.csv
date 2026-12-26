@@ -1,0 +1,2 @@
+batch_id,source_customer_id,full_name,email,phone,source_row_reference
+SYN-BATCH,CUSTOMER-1,Synthetic Customer,,,synthetic-source.csv#row=2

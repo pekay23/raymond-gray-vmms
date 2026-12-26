@@ -1,0 +1,2 @@
+batch_id,source_job_id,source_client_id,source_customer_id,source_vehicle_id,source_payer_entity_type,source_payer_id,job_reference,source_status_raw,source_started_at,source_completed_at,complaint,summary,source_author,source_row_reference
+SYN-BATCH,JOB-1,CLIENT-1,CUSTOMER-1,VEH-1,client,CLIENT-1,,DONE,,2026-01-01,,,,synthetic-source.csv#row=2

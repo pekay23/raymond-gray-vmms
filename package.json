@@ -60,7 +60,14 @@
     "find-my-way@9.10.2": "patches/find-my-way@9.10.2.patch"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.0",
+    "dotenv": "^17.2.3",
+    "pg": "^8.16.3",
+    "playwright": "^1.65.0",
+    "sharp": "0.35.5",
     "tsx": "^4.20.6",
-    "vite": "8.3.6"
+    "vite": "8.3.6",
+    "wrangler": "^4.160.0",
+    "zod": "^4.6.7"
   }
 }

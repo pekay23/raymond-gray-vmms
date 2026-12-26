@@ -68,7 +68,7 @@ def parse_decimal(value, location):
 
 
 def rows_as_dicts(header, rows):
-    return [dict(zip(header, row, strict=True)) for row in rows]
+    return [dict(zip(header, row)) for row in rows]
 
 
 def require_ref(value, known, location):

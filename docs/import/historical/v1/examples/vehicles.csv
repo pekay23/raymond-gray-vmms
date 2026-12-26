@@ -1,0 +1,2 @@
+batch_id,source_vehicle_id,vin,registration,make,model,variant,powertrain,source_row_reference
+SYN-BATCH,VEH-1,SYNTHETIC00000001,,,,,,synthetic-source.csv#row=2

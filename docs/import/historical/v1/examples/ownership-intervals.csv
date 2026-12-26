@@ -1,0 +1,2 @@
+batch_id,source_ownership_id,source_vehicle_id,source_customer_id,effective_from,effective_until,interval_status,source_evidence_reference,source_row_reference
+SYN-BATCH,OWN-1,VEH-1,CUSTOMER-1,,,source-reported,,synthetic-source.csv#row=2

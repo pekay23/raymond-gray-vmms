@@ -5,3 +5,7 @@
 *.sh text eol=lf
 *.docx binary
 patches/*.patch whitespace=-blank-at-eol
+
+# Synthetic historical fixtures retain CRLF for source checksums.
+docs/import/historical/v1/templates/*.csv -text
+docs/import/historical/v1/examples/*.csv -text

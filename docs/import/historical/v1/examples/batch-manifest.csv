@@ -1,0 +1,2 @@
+batch_id,template_version,source_system,source_owner,source_format,source_date_from,source_date_to,source_file_name,source_file_sha256,source_record_count,access_permission_reference
+SYN-BATCH,1.0.0,Synthetic fixture,Fixture owner,csv,,,synthetic-source.csv,1c0e1061cea51dd1be5ba323bab429c8233094118a621f137ca892655b83f704,1,SYN-PERMISSION

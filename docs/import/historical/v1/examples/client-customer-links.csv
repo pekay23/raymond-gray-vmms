@@ -1,0 +1,2 @@
+batch_id,source_link_id,source_client_id,source_customer_id,relationship_kind,effective_from,effective_until,source_evidence_reference,source_row_reference
+SYN-BATCH,LINK-1,CLIENT-1,CUSTOMER-1,account,,,,synthetic-source.csv#row=2

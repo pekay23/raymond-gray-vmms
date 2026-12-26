@@ -1,0 +1,3 @@
+batch_id,entity_type,source_status_raw,historical_status,gate_effect,mapping_state,mapping_reason,reviewer_reference,reviewed_at
+SYN-BATCH,maintenance-job,DONE,reported-complete,none,pending-review,Synthetic review pending,,
+SYN-BATCH,maintenance-task,DONE,reported-complete,none,pending-review,Synthetic review pending,,

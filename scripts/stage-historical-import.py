@@ -65,7 +65,7 @@ def read_csv(path: Path, expected_header: list[str] | None = None) -> tuple[list
                 raise BatchError(f"{path.name}: exceeds the {MAX_ROWS_PER_FILE}-row safety limit")
             if len(row) != len(header):
                 raise BatchError(f"{path.name} row {number}: has {len(row)} cells; expected {len(header)}")
-            data.append(dict(zip(header, row, strict=True)))
+            data.append(dict(zip(header, row)))
     except (UnicodeDecodeError, csv.Error) as error:
         raise BatchError(f"{path.name}: invalid UTF-8 CSV or malformed quoting") from error
     return header, data, raw
@@ -154,6 +154,7 @@ def restrict_directory(path: Path) -> None:
 
 
 def validate_batch(batch_dir: Path, organization_id: str, site_id: str) -> tuple[dict[str, Any], bytes]:
+    batch_dir = batch_dir.resolve()
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
     files = {definition["name"]: definition for definition in manifest["files"]}
     parsed: dict[str, list[dict[str, str]]] = {}
