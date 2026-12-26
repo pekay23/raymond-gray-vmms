@@ -3,7 +3,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { once } from "node:events";
 import { after, before, test } from "node:test";
 import apiProxyWorker from "./api-proxy.js";
-import worker, { proxyApi } from "./worker.js";
+import worker, { proxyApi, proxyPrivateApi } from "./worker.js";
 
 let apiOrigin = "";
 let server: ReturnType<typeof createServer>;
@@ -133,6 +133,43 @@ test("production proxy only forwards to the canonical API origin and never sends
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test("production uses the private API binding and signs verified ingress", async () => {
+  let captured: Request | undefined;
+  const binding = { fetch: async (request: Request) => {
+    captured = request;
+    return new Response(JSON.stringify({ status: "ready" }), { status: 200, headers: { "content-type": "application/json" } });
+  } };
+  const response = await worker.fetch(new Request("https://vmms.example/api/v1/health", {
+    headers: {
+      "cf-connecting-ip": "198.51.100.24",
+      "x-vmms-edge-to-api": "spoofed-client-value",
+      authorization: "Bearer synthetic",
+    },
+  }), {
+    VMMS_API: binding,
+    VMMS_EDGE_TOKEN: "e".repeat(64),
+    VMMS_DEPLOYMENT_STAGE: "production",
+    VMMS_API_ORIGIN: "https://api.raymond-gray.org",
+    ASSETS: { fetch: async () => new Response() },
+  });
+  assert.equal(response.status, 200);
+  assert.equal(captured?.url, "https://vmms-production-api.internal/api/v1/health");
+  assert.equal(captured?.headers.get("x-vmms-edge-to-api"), "e".repeat(64));
+  assert.equal(captured?.headers.get("x-vmms-verified-client-ip"), "198.51.100.24");
+  assert.equal(captured?.headers.get("authorization"), "Bearer synthetic");
+  assert.equal(captured?.headers.get("cf-connecting-ip"), null);
+});
+
+test("private API binding fails closed when its edge secret or client provenance is absent", async () => {
+  const binding = { fetch: async () => new Response("unexpected") };
+  const noSecret = await proxyPrivateApi(new Request("https://vmms.example/api/v1/health", {
+    headers: { "cf-connecting-ip": "198.51.100.24" },
+  }), binding, undefined);
+  assert.equal(noSecret.status, 503);
+  const noIp = await proxyPrivateApi(new Request("https://vmms.example/api/v1/health"), binding, "e".repeat(64));
+  assert.equal(noIp.status, 503);
 });
 
 test("OIDC redirects and cookies return to the browser without following the provider redirect", async () => {

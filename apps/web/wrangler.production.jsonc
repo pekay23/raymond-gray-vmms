@@ -8,12 +8,17 @@
     "not_found_handling": "single-page-application"
   },
   "vars": {
-    "VMMS_API_ORIGIN": "https://api.raymond-gray.org"
+    "VMMS_API_ORIGIN": "https://api.raymond-gray.org",
+    "VMMS_DEPLOYMENT_STAGE": "production"
   },
+  "services": [
+    { "binding": "VMMS_API", "service": "raymond-gray-vmms-api" }
+  ],
   "env": {
     "production": {
       "vars": {
-        "VMMS_API_ORIGIN": "https://api.raymond-gray.org"
+        "VMMS_API_ORIGIN": "https://api.raymond-gray.org",
+        "VMMS_DEPLOYMENT_STAGE": "production"
       }
     },
     "preview": {
