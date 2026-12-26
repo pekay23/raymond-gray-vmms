@@ -200,6 +200,7 @@ try {
   assert.deepEqual(todayAccessibility.violations.map(item => item.id), [], 'Axe must report no accessibility violations on the combined-role Today page.');
   for (const width of viewportWidths) {
     await page.setViewportSize({ width, height: width < 500 ? 844 : 960 });
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     const geometry = await page.evaluate(() => ({ viewport: window.innerWidth, document: document.documentElement.scrollWidth }));
     if (geometry.document !== geometry.viewport) responsiveFailures.push({ page: 'Today', viewport: width, documentWidth: geometry.document });
   }
@@ -315,6 +316,7 @@ try {
   const responsive = [];
   for (const width of viewportWidths) {
     await page.setViewportSize({ width, height: width < 500 ? 844 : 960 });
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     const openNavigation = page.getByRole('button', { name: 'Open navigation menu' });
     if (await openNavigation.isVisible().catch(() => false)) await openNavigation.click();
     await page.waitForTimeout(50);
@@ -373,6 +375,7 @@ try {
 } finally {
   await mkdir(resolve(root, 'docs/verification/browser'), { recursive: true });
   report.responsiveFailures = responsiveFailures;
+  if (responsiveFailures.length) console.error('Responsive layout failures:', JSON.stringify(responsiveFailures));
   await writeFile(reportPath, `${JSON.stringify(report, null, 2)}\n`);
   await browser?.close();
   await vite?.close();
