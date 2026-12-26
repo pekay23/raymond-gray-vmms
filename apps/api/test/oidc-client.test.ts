@@ -3,7 +3,7 @@ import { createHash, generateKeyPairSync, randomBytes, sign, verify } from 'node
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { after, before, test } from 'node:test';
 import type { Config } from '../src/config.js';
-import { OidcClient, newAuthorizationParameters } from '../src/oidc-client.js';
+import { OidcClient, OidcExchangeFailure, newAuthorizationParameters } from '../src/oidc-client.js';
 import { verifyBackchannelLogout } from '../src/oidc-logout.js';
 
 const clientId = 'vmms-oidc-test';
@@ -179,10 +179,10 @@ test('configured MFA assurance is requested and verified from signed ID token cl
   assert.equal(accepted.subject, 'synthetic-subject');
 
   const missing = await setToken('mfa-missing-code', { strictMfa: true });
-  await assert.rejects(missing.activeProvider.exchangeAuthorizationCode({ ...missing.parameters, callbackUrl: missing.callback }), /multi-factor authentication/);
+  await assert.rejects(missing.activeProvider.exchangeAuthorizationCode({ ...missing.parameters, callbackUrl: missing.callback }), (error:unknown)=>error instanceof OidcExchangeFailure&&error.stage==='mfa');
 
   const wrongClass = await setToken('mfa-wrong-class-code', { strictMfa: true, acr: '0', amr: ['pwd'] });
-  await assert.rejects(wrongClass.activeProvider.exchangeAuthorizationCode({ ...wrongClass.parameters, callbackUrl: wrongClass.callback }), /multi-factor authentication/);
+  await assert.rejects(wrongClass.activeProvider.exchangeAuthorizationCode({ ...wrongClass.parameters, callbackUrl: wrongClass.callback }), (error:unknown)=>error instanceof OidcExchangeFailure&&error.stage==='mfa');
 });
 
 test('OIDC client keeps an injected fetch adapter for the full provider exchange', async () => {
@@ -244,8 +244,8 @@ test('OIDC client validates callback binding, exact redirect, PKCE, issuer, audi
     signatureError = error;
   }
   assert.ok(signatureError, 'ID tokens with a tampered signature must be rejected.');
-  assert(signatureError instanceof Error);
-  assert.match(signatureError.message, /invalid response encountered/i);
+  assert(signatureError instanceof OidcExchangeFailure);
+  assert.match(signatureError.stage, /^grant-OAUTH_[A-Z_]{1,70}$/);
   assert.equal(receivedTokenCodes.at(-1), 'bad-signature-code');
 
   const wrongVerifier = await setToken('wrong-verifier-code');
