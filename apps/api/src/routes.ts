@@ -512,7 +512,7 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
   app.get('/api/v1/sites/:siteId/service-history',async request=>{
     const {siteId}=z.object({siteId:uuid}).parse(request.params);
     const query=z.object({
-      vin:z.string().trim().toUpperCase().regex(/^[A-HJ-NPR-Z0-9]{17}$/),
+      vin:z.string().trim().toUpperCase().regex(/^(?:[A-HJ-NPR-Z0-9]{17}|[A-HJ-NPR-Z0-9]{5})$/),
       page:z.coerce.number().int().min(1).max(10000).default(1),
       pageSize:z.coerce.number().int().min(1).max(50).default(10),
     }).strict().parse(request.query);
