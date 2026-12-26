@@ -5,6 +5,11 @@ const wording = z.string().trim().min(1).max(4000);
 const short = z.string().trim().min(1).max(160);
 const expectedVersion = z.number().int().positive();
 const at = z.union([z.date(),z.iso.datetime({offset:true})]).transform(v => v instanceof Date ? v.toISOString() : v);
+const vehicleCorrectionSchema = z.object({
+  expected: z.object({ registration: z.string().nullable(), make: short, model: short, variant: z.string().nullable(), powertrain: z.string().nullable() }).strict(),
+  registration: short, make: short, model: short, variant: z.string().trim().max(160).nullable(), powertrain: z.string().trim().max(160).nullable(),
+  reason: z.string().trim().min(3).max(500),
+}).strict();
 export const intakeSchema = z.object({
   client: z.discriminatedUnion('kind',[
     z.object({kind:z.literal('existing'),partyId:uuid}).strict(),
@@ -20,10 +25,11 @@ export const intakeSchema = z.object({
   ]),
   vehicle: z.discriminatedUnion('kind', [
     z.object({ kind:z.literal('new'), vin: z.string().trim().toUpperCase().regex(/^[A-HJ-NPR-Z0-9]{17}$/, 'Enter a 17-character VIN without I, O or Q.'), registration: short, make: short, model: short, variant:z.string().trim().max(160).transform(value=>value||null).optional().default(null), powertrain:z.string().trim().max(160).transform(value=>value||null).optional().default(null) }).strict(),
-    z.object({ kind:z.literal('existing'), vehicleId:uuid }).strict(),
+    z.object({ kind:z.literal('existing'), vehicleId:uuid, correction:vehicleCorrectionSchema.optional() }).strict(),
   ]),
   odometerKm: z.number().int().min(0).max(10000000),
   socPercent: z.number().int().min(0).max(100).nullable(),
+  sohPercent: z.number().int().min(0).max(100).nullable().optional().default(null),
   powertrainClass:z.enum(['EV','HYB','ICE']),
   warrantyStatus:z.enum(['confirmed','not-confirmed','unknown']),
   warrantyConfirmationNote:z.string().trim().max(500).optional().default(''),
@@ -206,7 +212,7 @@ export const detailSchema = summarySchema.extend({
   completionReadiness:workOrderCompletionReadinessSchema,
   vehicle:z.object({id:uuid,vin:z.string(),registration:z.string().nullable(),make:z.string(),model:z.string(),variant:z.string().nullable(),powertrain:z.string().nullable()}),
   vehicleHistory:z.array(z.object({id:uuid,reference:z.string(),openedAt:at,registration:z.string().nullable(),clientName:z.string().nullable(),reportedOwnerName:z.string().nullable(),odometerKm:z.number().int(),socPercent:z.number().int().nullable(),complaints:z.array(z.object({reference:z.string(),wording:z.string()}))})),
-  odometerKm:z.number().int(),socPercent:z.number().int().nullable(),
+  odometerKm:z.number().int(),socPercent:z.number().int().nullable(),sohPercent:z.number().int().nullable().optional().default(null),
   complaints:z.array(z.object({id:uuid,reference:z.string(),wording:z.string()})),
   tasks:z.array(z.object({id:uuid,reference:z.string(),title:z.string(),complaintId:uuid,state:z.literal('planned')})),
   holds:z.array(z.object({id:uuid,category:z.string(),severity:z.string(),reason:z.string(),source:z.string(),taskId:uuid.nullable(),openedAt:at,openedBy:z.string(),resolution:z.object({reason:z.string(),resolvedAt:at,resolvedBy:z.string(),evidenceIds:z.array(uuid)}).nullable()})),

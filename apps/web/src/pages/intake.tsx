@@ -121,6 +121,11 @@ function IntakeForm({source}:{source?:{id:string;version:number;concern:string;r
   const [saveOnThisTab, setSaveOnThisTab] = useState(Boolean(initial.draft));
   const draftId = useRef(initial.draft?.draftId ?? crypto.randomUUID());
   const commandId = useRef(initial.draft?.commandId ?? crypto.randomUUID());
+  const [vinSearch,setVinSearch]=useState("");
+  const [vehicleEdit,setVehicleEdit]=useState<{registration:string;make:string;model:string;variant:string;powertrain:string;reason:string}|null>(null);
+  const suffixLookup=useMutation({
+    mutationFn:()=>request(`${sitePath(site.id)}/vehicles/search?${new URLSearchParams({vin:vinSearch.trim().toUpperCase()})}`,z.array(vehicleMatchSchema.unwrap())),
+  });
   const lookup = useMutation({
     mutationFn: () => {
       const query = new URLSearchParams({ vin: fields.vin.trim().toUpperCase() });
@@ -230,12 +235,15 @@ function IntakeForm({source}:{source?:{id:string;version:number;concern:string;r
     setSelectionAnnouncement(`Selected vehicle ${match.make} ${match.model}.`);
     setSelectionRevision((revision) => revision + 1);
     setSelectedVehicle(match);
+    const nextFields={...fields,vin:match.vin};
+    setFields(nextFields);
+    setVehicleEdit(null);
     setSelectionIds((current) => ({ ...current, vehicle: match.id }));
     setSelectionFallbackAllowed((current) => ({ ...current, vehicle: false }));
     setSelectionReview((current) => ({ ...current, vehicle: false }));
     setSelectionMessage(null);
     if (saveOnThisTab) {
-      try { persistDraft(fields, selectionIds.client, match.id, selectionReview.client, false); }
+      try { persistDraft(nextFields, selectionIds.client, match.id, selectionReview.client, false); }
       catch { setStorageError("This browser could not update the saved draft. Keep the page open and copy essential entries before leaving."); }
     }
   }
@@ -275,7 +283,9 @@ function IntakeForm({source}:{source?:{id:string;version:number;concern:string;r
             ? { kind: "existing" as const, partyId: fields.visitContactPartyId }
             : { kind: "new" as const, name: fields.visitContactName.trim(), phone: fields.phone.trim(), email: fields.email.trim() },
           vehicle: selectedVehicle
-            ? { kind: "existing", vehicleId: selectedVehicle.id }
+            ? { kind: "existing", vehicleId: selectedVehicle.id,
+                ...(vehicleEdit ? {correction:{expected:{registration:selectedVehicle.registration,make:selectedVehicle.make,model:selectedVehicle.model,variant:selectedVehicle.variant,powertrain:selectedVehicle.powertrain},
+                  registration:vehicleEdit.registration.trim(),make:vehicleEdit.make.trim(),model:vehicleEdit.model.trim(),variant:vehicleEdit.variant.trim()||null,powertrain:vehicleEdit.powertrain.trim()||null,reason:vehicleEdit.reason.trim()}} : {}) }
             : {
                 kind: "new",
                 vin: fields.vin.trim().toUpperCase(),
@@ -288,6 +298,7 @@ function IntakeForm({source}:{source?:{id:string;version:number;concern:string;r
           odometerKm: Number(fields.odometerKm),
           socPercent:
             fields.socPercent === "" ? null : Number(fields.socPercent),
+          sohPercent: fields.sohPercent === "" ? null : Number(fields.sohPercent),
           powertrainClass: fields.powertrainClass,
           warrantyStatus: fields.warrantyStatus,
           warrantyConfirmationNote: fields.warrantyConfirmationNote.trim(),
@@ -531,6 +542,23 @@ function IntakeForm({source}:{source?:{id:string;version:number;concern:string;r
               Vehicle
             </legend>
             <div className="clear-both grid gap-5 sm:grid-cols-2">
+              <div className="sm:col-span-2 rounded-lg border border-zinc-200 p-4">
+                <h3 className="mb-2 font-semibold">Find an existing vehicle</h3>
+                <Field id="vin-search" label="Full VIN or last 5–6 characters" hint="Search this service centre, then check the full VIN before selecting a match."
+                  value={vinSearch} maxLength={17} autoCapitalize="characters" spellCheck={false}
+                  onChange={event=>{setVinSearch(event.target.value);suffixLookup.reset();}} />
+                <Button type="button" variant="secondary" className="mt-3" disabled={!online||suffixLookup.isPending||!/^(?:[A-HJ-NPR-Z0-9]{5,6}|[A-HJ-NPR-Z0-9]{17})$/i.test(vinSearch.trim())} onClick={()=>suffixLookup.mutate()}>
+                  {suffixLookup.isPending?"Searching…":"Search vehicles"}
+                </Button>
+                <FormError error={suffixLookup.error}/>
+                {suffixLookup.isSuccess&&<div className="mt-3 space-y-2" role="status">
+                  {suffixLookup.data.length===0?<p className="text-sm text-zinc-600">No matches at this site. Enter the full VIN below to register a new vehicle.</p>:
+                    suffixLookup.data.map(match=><button key={match.id} type="button" className="flex min-h-11 w-full flex-wrap justify-between gap-2 rounded-lg border border-zinc-300 p-3 text-left" onClick={()=>selectVehicle(match)}>
+                      <span><strong className="block">{match.make} {match.model}</strong><span className="font-mono text-xs">{match.vin} · {match.registration||"No registration"}</span></span><span className="text-sm font-semibold text-emerald-800">Select</span>
+                    </button>)}
+                  {suffixLookup.data.length===20&&<p className="text-sm">Showing up to 20 matches. Enter a full VIN to narrow the results.</p>}
+                </div>}
+              </div>
               <div className="sm:col-span-2">
                 <Field
                   id="vehicle-vin"
@@ -582,7 +610,14 @@ function IntakeForm({source}:{source?:{id:string;version:number;concern:string;r
                   <p className="mt-2 text-sm font-semibold">{selectedVehicle.make} {selectedVehicle.model}{selectedVehicle.variant ? ` · ${selectedVehicle.variant}` : ""}</p>
                   <p className="mt-1 font-mono text-xs text-zinc-600">{selectedVehicle.vin} · {selectedVehicle.registration || "Registration not recorded"}</p>
                   {selectedVehicle.powertrain && <p className="mt-1 text-xs text-zinc-600">{selectedVehicle.powertrain}</p>}
-              <p className="mt-2 text-xs text-zinc-600">This visit records a new reported owner for this work order; it does not change verified owner access.</p>
+                  {!vehicleEdit?<Button type="button" variant="secondary" className="mt-3" onClick={()=>setVehicleEdit({registration:selectedVehicle.registration??"",make:selectedVehicle.make,model:selectedVehicle.model,variant:selectedVehicle.variant??"",powertrain:selectedVehicle.powertrain??"",reason:""})}>Correct vehicle details</Button>:
+                    <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                      {(["registration","make","model","variant","powertrain","reason"] as const).map(key=><Field key={key} id={`correction-${key}`} label={{registration:"Registration",make:"Manufacturer",model:"Model",variant:"Variant (optional)",powertrain:"Engine or motor (optional)",reason:"Reason for correction"}[key]}
+                        value={vehicleEdit[key]} required={key!=="variant"&&key!=="powertrain"} minLength={key==="reason"?3:undefined} maxLength={key==="reason"?500:160}
+                        onChange={event=>setVehicleEdit({...vehicleEdit,[key]:event.target.value})}/>)}
+                      <p className="text-xs text-zinc-600 sm:col-span-2">Corrections update the shared vehicle record when this visit is saved. The VIN cannot be changed.</p>
+                      <Button type="button" variant="secondary" onClick={()=>setVehicleEdit(null)}>Cancel correction</Button>
+                    </div>}
                 </div>
               )}
               {(selectionReview.vehicle||(selectionIds.vehicle&&!selectedVehicle))&&<div role="alert" className="sm:col-span-2 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm"><p>{selectionReview.vehicle?"This older draft cannot confirm whether the vehicle is new or already saved. Search and select the existing vehicle, or confirm this as a new vehicle.":online?"Checking the saved vehicle at this service centre. Submission stays blocked until it is confirmed.":"Reconnect to check the saved vehicle before submitting this visit."}</p><Button type="button" variant="secondary" className="mt-3" disabled={!online||!selectionFallbackAllowed.vehicle} onClick={useNewVehicle}>{selectionReview.vehicle?"Enter a new vehicle":"Enter a new vehicle instead"}</Button></div>}
@@ -648,7 +683,7 @@ function IntakeForm({source}:{source?:{id:string;version:number;concern:string;r
               />
               <Field
                 id="state-of-charge"
-                label="Battery charge (%)"
+                label="Battery state of charge (SOC, %)"
                 error={fieldError("socPercent")}
                 type="number"
                 min={0}
@@ -658,6 +693,8 @@ function IntakeForm({source}:{source?:{id:string;version:number;concern:string;r
                 hint="Leave blank if not known or not applicable."
                 {...input("socPercent")}
               />
+              <Field id="state-of-health" label="Battery state of health (SOH, %)" type="number" min={0} max={100} step={1} inputMode="numeric"
+                hint="Enter the measured or reported battery health. Leave blank if unavailable." {...input("sohPercent")} />
               <div className="sm:col-span-2">
                 <label htmlFor="booking-powertrain-class">Vehicle type for booking number</label>
                 <select id="booking-powertrain-class" aria-invalid={fieldError("powertrainClass") ? true : undefined} aria-describedby={fieldError("powertrainClass") ? "booking-powertrain-class-error" : undefined} required value={fields.powertrainClass} onChange={event=>update("powertrainClass",event.target.value as IntakeFields["powertrainClass"])}>

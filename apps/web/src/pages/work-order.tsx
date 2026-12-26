@@ -473,11 +473,7 @@ function Order({ order, refresh }: { order: WorkOrder; refresh: () => void }) {
                   {order.vehicle.registration || "Registration not recorded"}
                 </dd>
                 <dd className="mt-3 text-xs text-zinc-500">
-                  {order.odometerKm.toLocaleString("en-GH")} km{" "}
-                  <span className="mx-2 text-zinc-300">·</span>{" "}
-                  {order.socPercent === null
-                    ? "Battery charge not recorded"
-                    : `${order.socPercent}% charge`}
+                  {order.odometerKm.toLocaleString("en-GH")} km · SOC {order.socPercent === null ? "not recorded" : `${order.socPercent}%`} · SOH {order.sohPercent === null ? "not recorded" : `${order.sohPercent}%`}
                 </dd>
               </div>
             </dl>
