@@ -1,0 +1,63 @@
+name: VMMS P01 release verification
+on:
+  push:
+    branches: [codex/vmms-p01-release-candidate]
+permissions:
+  contents: read
+env:
+  NODE_VERSION: '24'
+jobs:
+  review-worker-candidate:
+    name: Validate production Worker candidate without deployment
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun run cloudflare:build --workspace @vmms/web
+      - name: Check and package the production candidate
+        env:
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          node scripts/check-production-worker-config.mjs
+          node --test scripts/check-production-worker-config.test.mjs
+          bunx wrangler deploy --dry-run --config apps/web/wrangler.production.jsonc --env="" --outdir "$RUNNER_TEMP/vmms-worker-candidate"
+
+  review-api-candidate:
+    name: Verify private API candidate on disposable PostgreSQL and Workerd
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: fixture_owner
+          POSTGRES_PASSWORD: synthetic-vmms-incident-ci-only
+          POSTGRES_DB: raymond_gray_vmms
+        ports:
+          - 127.0.0.1:55491:5432
+        options: >-
+          --health-cmd "pg_isready -U fixture_owner -d raymond_gray_vmms" --health-interval 5s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun run cloudflare:build --workspace @vmms/web
+      - name: Package and exercise isolated candidate
+        env:
+          WRANGLER_SEND_METRICS: "false"
+          VMMS_P01_DISPOSABLE: "yes"
+        run: |
+          bunx wrangler deploy --dry-run --config apps/api/wrangler.production.jsonc --outdir "$RUNNER_TEMP/vmms-api-bundle"
+          bunx wrangler deploy --dry-run --config apps/web/wrangler.production.jsonc --env="" --outdir "$RUNNER_TEMP/vmms-web-bundle"
+          npm install --prefix "$RUNNER_TEMP/vmms-p01-runtime" --ignore-scripts --no-audit --no-fund --save-exact miniflare@5.20261217.1
+          export VMMS_INCIDENT_MINIFLARE_PACKAGE="$RUNNER_TEMP/vmms-p01-runtime/package.json"
+          export VMMS_INCIDENT_FIXTURE_BUNDLE="$RUNNER_TEMP/vmms-api-bundle/cloudflare-production-candidate.js"
+          export VMMS_P01_WEB_FIXTURE_BUNDLE="$RUNNER_TEMP/vmms-web-bundle/worker.js"
+          node scripts/vmms-p01-workerd-proof.mjs
+
