@@ -1,0 +1,75 @@
+name: VMMS stage reviewed recovery inactive version upload
+on:
+  push:
+    branches: ["codex/vmms-stage-upload-20261226-recovery-once"]
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: vmms-stage-upload-20261226-recovery-once
+  cancel-in-progress: false
+jobs:
+  upload-inactive:
+    if: github.ref == 'refs/heads/codex/vmms-stage-upload-20261226-recovery-once' && github.event.created == true && github.event.before == '0000000000000000000000000000000000000000' && github.event.forced == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: vmms-stage-upload-20261226-recovery-once
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "24"
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: "1.5.0"
+      - name: Exact owner-approved SHA and prior stage review verification
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPROVED_SHA: ${{ vars.VMMS_STAGE_APPROVED_SHA }}
+        run: |
+          set -euo pipefail
+          test "$APPROVED_SHA" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$APPROVED_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/vmms-stage-direct-review.yml/runs?head_sha=$APPROVED_SHA&status=success" --jq '[.workflow_runs[]|select(.head_branch=="codex/vmms-stage-direct-review" and .conclusion=="success")]|length')" -ge 1
+      - name: Frozen local checks (no cloud credentials)
+        run: |
+          bun install --frozen-lockfile --ignore-scripts
+          node --test scripts/vmms-stage-inactive-guard.test.mjs scripts/vmms-stage-upload-diagnostic.test.mjs
+          test "$(node -p "require('./apps/api/node_modules/wrangler/package.json').version")" = "4.176.0"
+          node scripts/verify-wrangler-strict-local.mjs "$PWD/apps/api/node_modules/wrangler/bin/wrangler.js"
+          (cd apps/api && bun run typecheck && bun run build)
+      - name: Generate checksum-locked metadata and dry-run actual disabled candidate (no cloud credential)
+        env:
+          VMMS_STAGE_RELEASE_METADATA_JSON: ${{ secrets.VMMS_STAGE_RELEASE_METADATA_RECOVERY_20261226 }}
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          set -euo pipefail
+          node scripts/vmms-stage-release-metadata.mjs
+          cd apps/api
+          log="$(mktemp)"
+          trap 'rm -f "$log"' EXIT
+          if ! node node_modules/wrangler/bin/wrangler.js versions upload --dry-run --config wrangler.stage-inactive-candidate.generated.json >"$log" 2>&1; then
+            echo "Disabled stage dry-run failed; raw output withheld from public logs." >&2; exit 1
+          fi
+          echo "Disabled stage dry-run passed."
+      - name: Upload exactly one inactive stage version; never promote traffic
+        env:
+          VMMS_STAGE_RELEASE_METADATA_JSON: ${{ secrets.VMMS_STAGE_RELEASE_METADATA_RECOVERY_20261226 }}
+          SECRET_SEED_VERSION: ${{ secrets.VMMS_STAGE_SECRET_SEED_VERSION_RECOVERY_20261226 }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.VMMS_STAGE_CLOUDFLARE_UPLOAD_TOKEN_RECOVERY_20261226 }}
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          set -euo pipefail
+          export CLOUDFLARE_ACCOUNT_ID="$(node --input-type=module -e "import {metadataFromEnv} from './scripts/vmms-stage-release-metadata.mjs';process.stdout.write(metadataFromEnv().account)")"
+          log="$(mktemp)"
+          trap 'rm -f "$log" apps/api/wrangler.stage-inactive-candidate.generated.json' EXIT
+          # The exact, reviewed API-origin seed conflict is proven by credentialed GET-only guard.
+          # The pinned CLI still sends provider bindings_inherit=strict; no broad permissions change.
+          node scripts/vmms-stage-inactive-guard.mjs before
+          if ! (cd apps/api && node node_modules/wrangler/bin/wrangler.js versions upload --config wrangler.stage-inactive-candidate.generated.json --strict=false --message "Verified disabled stage candidate $GITHUB_SHA") >"$log" 2>&1; then
+            node scripts/vmms-stage-upload-diagnostic.mjs "$log"
+            echo "Inactive stage upload failed; raw output withheld. Stop for independent metadata review." >&2; exit 1
+          fi
+          node scripts/vmms-stage-inactive-guard.mjs after

@@ -37,7 +37,9 @@ jobs:
       - name: Frozen dependencies and existing typechecks/build
         run: |
           bun install --frozen-lockfile --ignore-scripts
-          node --test scripts/vmms-stage-inactive-guard.test.mjs
+          node --test scripts/vmms-stage-inactive-guard.test.mjs scripts/vmms-stage-upload-diagnostic.test.mjs
+          test "$(node -p "require('./apps/api/node_modules/wrangler/package.json').version")" = "4.176.0"
+          node scripts/verify-wrangler-strict-local.mjs "$PWD/apps/api/node_modules/wrangler/bin/wrangler.js"
           (cd apps/api && bun run typecheck && bun run build)
           (cd apps/web && bun run assets:generate && bun run typecheck && bun run test)
       - name: Prepare synthetic local stage fixtures only
@@ -45,7 +47,7 @@ jobs:
           cp apps/api/test/fixtures/stage-review-web.ts.fixture apps/web/src/cloudflare-staging-synthetic.ts
       - name: Disabled bundle dry-run (local only)
         working-directory: apps/api
-        run: node node_modules/wrangler/bin/wrangler.js versions upload --dry-run --config wrangler.stage-inactive-template.json --outdir stage-local-bundle
+        run: node node_modules/wrangler/bin/wrangler.js versions upload --dry-run --strict=false --config wrangler.stage-inactive-template.json --outdir stage-local-bundle
       - name: Actual isolated PostgreSQL 17 and Workerd named binding proof
         working-directory: apps/api
         env:
