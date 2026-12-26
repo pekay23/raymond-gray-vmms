@@ -107,9 +107,9 @@ async function requireHeadRole(client: PoolClient, scope: Scope) {
     JOIN public.staff_users u ON u.id=p.staff_user_id
     JOIN public.memberships m ON m.user_id=p.staff_user_id AND m.site_id=p.site_id
     WHERE p.organisation_id=$1 AND p.site_id=$2 AND p.staff_user_id=$3 AND p.state='active'
-      AND r.code IN ('head-service-centre','system-administrator') AND r.active AND u.active AND m.active`,
+      AND r.code = 'head-service-centre' AND r.active AND u.active AND m.active`,
   [scope.organisationId,scope.siteId,scope.actorId]);
-  if (!allowed.rowCount) throw new ApiError(403,'ROLE_REQUIRED','A Head of Service Centre or System Administrator role is required for staff and site management.');
+  if (!allowed.rowCount) throw new ApiError(403,'ROLE_REQUIRED','A Head of Service Centre role is required for staff and site management.');
 }
 
 function requireWritableMembership(canWrite:boolean) {
