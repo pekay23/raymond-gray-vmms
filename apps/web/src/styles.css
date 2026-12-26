@@ -277,6 +277,15 @@
   #workspace-shell[data-navigation-collapsed="true"] #workspace-navigation {
     padding-inline: 0.625rem;
   }
+  #workspace-shell[data-navigation-collapsed="true"] .workspace-brand-link {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+    padding-top: 3.75rem;
+  }
+  #workspace-shell[data-navigation-collapsed="true"] .workspace-brand-link picture {
+    display: block;
+  }
   .workspace-brand-link img {
     width: 11rem;
     max-height: 3rem;

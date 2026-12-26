@@ -172,6 +172,21 @@ test("private API binding fails closed when its edge secret or client provenance
   assert.equal(noIp.status, 503);
 });
 
+test("production never falls back to the public API when the binding is missing", async () => {
+  lastRequest = undefined;
+  const response = await worker.fetch(new Request("https://vmms.example/api/v1/health", {
+    headers: { "cf-connecting-ip": "198.51.100.24" },
+  }), {
+    VMMS_API_ORIGIN: apiOrigin,
+    VMMS_DEPLOYMENT_STAGE: "production",
+    VMMS_EDGE_TOKEN: "e".repeat(64),
+    ASSETS: { fetch: async () => new Response() },
+  });
+  assert.equal(response.status, 503);
+  assert.equal((await response.json() as { error: { code: string } }).error.code, "API_BINDING_UNAVAILABLE");
+  assert.equal(lastRequest, undefined);
+});
+
 test("OIDC redirects and cookies return to the browser without following the provider redirect", async () => {
   const response = await worker.fetch(new Request("https://vmms.example/api/v1/auth/oidc/start", { method: "POST" }), {
     VMMS_API_ORIGIN: apiOrigin,

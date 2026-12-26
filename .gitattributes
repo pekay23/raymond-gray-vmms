@@ -4,3 +4,4 @@
 *.tsx text eol=lf
 *.sh text eol=lf
 *.docx binary
+patches/*.patch whitespace=-blank-at-eol

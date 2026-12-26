@@ -53,7 +53,7 @@ const configSchema = z.object({
   STAFF_MESSAGES_ENABLED: z.enum(['true','false']).default('false').transform(value=>value==='true'),
 });
 
-export type Config = z.infer<typeof configSchema>;
+export type Config = z.infer<typeof configSchema> & { cloudflareVerifiedIngress?: true };
 
 export function readConfig(): Config {
   const parsed = configSchema.parse(process.env);

@@ -4,7 +4,6 @@ import { ApiError } from './errors.js';
 import { recordSensitiveRead, requireActiveReadMembership } from './sensitive-read-audit.js';
 
 const serviceHistoryRoles = [
-  'system-administrator',
   'head-service-centre',
   'service-advisor',
   'ev-team-lead',
@@ -62,7 +61,7 @@ export async function readVehicleServiceHistory(
   requestedPage = 1,
   requestedPageSize = 10,
 ) {
-  const vin = z.string().trim().toUpperCase().regex(/^[A-HJ-NPR-Z0-9]{17}$/).parse(vinInput);
+  const vin = z.string().trim().toUpperCase().regex(/^(?:[A-HJ-NPR-Z0-9]{17}|[A-HJ-NPR-Z0-9]{5})$/).parse(vinInput);
   const page = z.number().int().min(1).max(10000).parse(requestedPage);
   const pageSize = z.number().int().min(1).max(50).parse(requestedPageSize);
 
@@ -82,10 +81,14 @@ export async function readVehicleServiceHistory(
     const vehicleResult = await client.query(`SELECT vehicle.id,vehicle.vin,vehicle.registration,vehicle.make,
         vehicle.model,vehicle.variant,vehicle.powertrain
       FROM public.vehicles vehicle
-      WHERE vehicle.organisation_id=$1 AND vehicle.vin=$2
+      WHERE vehicle.organisation_id=$1 AND (vehicle.vin=$2 OR (length($2)=5 AND right(vehicle.vin,5)=$2))
         AND EXISTS (SELECT 1 FROM public.visits visit
           WHERE visit.organisation_id=vehicle.organisation_id AND visit.site_id=$3 AND visit.vehicle_id=vehicle.id)
-      LIMIT 1`, [scope.organisationId, vin, scope.siteId]);
+      LIMIT 2`, [scope.organisationId, vin, scope.siteId]);
+    if (vehicleResult.rows.length > 1) {
+      await recordSensitiveRead(client, scope, 'vehicle-service-history-read-prepared', 0, requestId);
+      return vehicleServiceHistorySchema.parse({ vehicle: null, items: [], pagination: { page: 1, pageSize, totalItems: 0, totalPages: 0 } });
+    }
     const vehicle = vehicleResult.rows[0] ?? null;
     if (!vehicle) {
       await recordSensitiveRead(client, scope, 'vehicle-service-history-read-prepared', 0, requestId);

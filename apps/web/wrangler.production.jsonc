@@ -1,6 +1,8 @@
 {
   "name": "raymond-gray-vmms-web",
   "main": "src/worker.ts",
+  "workers_dev": false,
+  "preview_urls": false,
   "compatibility_date": "2026-11-10",
   "assets": {
     "directory": "./dist",

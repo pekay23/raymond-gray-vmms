@@ -1,3 +1,4 @@
+import { clientNetworkKey } from './cloudflare-ingress.js';
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
@@ -123,7 +124,7 @@ export async function login(pool:Database,credentialPool:Database,request:Fastif
   requireCsrf(request,config);
   const body=z.object({username:z.string().trim().min(1).max(100),password:z.string().min(1).max(1000)}).strict().parse(request.body);
   const username=body.username.toLowerCase();
-  for (const [key,limit] of [[`account:${username}:${request.ip}`,10],[`ip:${request.ip}`,60]] satisfies [string,number][]) {
+  for (const [key,limit] of [[`account:${username}:${clientNetworkKey(request,config)}`,10],[`ip:${clientNetworkKey(request,config)}`,60]] satisfies [string,number][]) {
     const attempts=await pool.query(`INSERT INTO login_attempts(bucket,failures,window_start) VALUES($1,1,now()) ON CONFLICT(bucket) DO UPDATE SET failures=CASE WHEN login_attempts.window_start<now()-interval '15 minutes' THEN 1 ELSE login_attempts.failures+1 END,window_start=CASE WHEN login_attempts.window_start<now()-interval '15 minutes' THEN now() ELSE login_attempts.window_start END RETURNING failures`,[digest(key)]);
     if (z.object({failures:z.number()}).parse(attempts.rows[0]).failures>limit) throw new ApiError(429,'LOGIN_THROTTLED','Too many sign-in attempts. Wait 15 minutes before trying again.');
   }

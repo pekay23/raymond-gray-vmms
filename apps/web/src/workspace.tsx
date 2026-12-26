@@ -29,11 +29,11 @@ import {
   CarFront,
   ClipboardCheck,
   ClipboardList,
+  ChevronLeft,
+  ChevronRight,
   Gauge,
   LogOut,
   Menu,
-  PanelLeftClose,
-  PanelLeftOpen,
   X,
   MessageSquareText,
   Settings2,
@@ -754,7 +754,7 @@ function Workspace({ session }: { session: StaffSession }) {
             <Brand dark />
           </Link>
           <button type="button" className="workspace-collapse-toggle hidden min-[900px]:inline-flex" aria-label={navigationCollapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!navigationCollapsed} aria-controls="workspace-primary-navigation" title={navigationCollapsed ? "Expand sidebar" : "Collapse sidebar"} onClick={() => setNavigationCollapsed(value => !value)}>
-            {navigationCollapsed ? <PanelLeftOpen className="size-5" aria-hidden="true" /> : <PanelLeftClose className="size-5" aria-hidden="true" />}
+            {navigationCollapsed ? <ChevronRight className="size-5" aria-hidden="true" /> : <ChevronLeft className="size-5" aria-hidden="true" />}
           </button>
           <button type="button" className="workspace-mobile-menu-toggle hidden" aria-label={mobileNavigationOpen ? "Close navigation menu" : "Open navigation menu"} aria-expanded={mobileNavigationOpen} aria-controls="workspace-primary-navigation" onClick={() => setMobileNavigationOpen(value => !value)}>
             {mobileNavigationOpen ? <X className="size-5" aria-hidden="true" /> : <Menu className="size-5" aria-hidden="true" />}<span>{mobileNavigationOpen ? "Close" : "Menu"}</span>

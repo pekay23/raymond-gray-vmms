@@ -35,8 +35,8 @@ export function ServiceHistory() {
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const vin = vinText.trim().toUpperCase();
-    if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(vin)) {
-      setInputError("Enter the full 17-character VIN from the vehicle or its documents.");
+    if (!/^(?:[A-HJ-NPR-Z0-9]{17}|[A-HJ-NPR-Z0-9]{5})$/.test(vin)) {
+      setInputError("Enter the full 17-character VIN or its last 5 characters.");
       return;
     }
     setInputError(null);
@@ -54,7 +54,7 @@ export function ServiceHistory() {
         <div className="panel-heading">
           <div>
             <h2 id="service-history-search-title" className="section-title">Find a vehicle</h2>
-            <p className="mt-1 text-sm text-zinc-600">Search by VIN. The history is limited to this service centre.</p>
+            <p className="mt-1 text-sm text-zinc-600">Search by the full VIN or its last 5 characters. The history is limited to this service centre.</p>
           </div>
         </div>
         <form className="grid gap-4 p-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end sm:p-6" onSubmit={search}>
@@ -73,7 +73,7 @@ export function ServiceHistory() {
             />
             {inputError
               ? <p id="service-history-vin-error" className="mt-2 text-sm text-rose-800" role="alert">{inputError}</p>
-              : <p id="service-history-vin-help" className="mt-2 text-sm text-zinc-500">Use the VIN exactly as shown on the vehicle or its documents.</p>}
+              : <p id="service-history-vin-help" className="mt-2 text-sm text-zinc-500">Use the full VIN or the last 5 characters shown on the vehicle or its documents.</p>}
           </div>
           <Button type="submit" disabled={!online}>
             <Search className="size-4" aria-hidden="true" />
@@ -87,8 +87,8 @@ export function ServiceHistory() {
       {history.error && <Failure error={history.error} retry={() => void history.refetch()} />}
       {history.data && !history.data.vehicle && (
         <section className="panel">
-          <Empty title="No service history found at this centre">
-            Check the VIN and try again. If the vehicle is new to this centre, start a new visit from Work orders.
+          <Empty title={searchedVin.length === 5 ? "No unique vehicle match" : "No service history found at this centre"}>
+            {searchedVin.length === 5 ? "Enter the full VIN to check for a match." : "Check the VIN and try again. If the vehicle is new to this centre, start a new visit from Work orders."}
           </Empty>
           <div className="pb-5 text-center">
             <Link className="button button-secondary" to={`${sitePath(site.id)}/work-orders`}>

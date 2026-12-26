@@ -155,7 +155,7 @@ const worker = {
     const url = new URL(request.url);
 
     if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
-      if (env.VMMS_API && env.VMMS_DEPLOYMENT_STAGE === "production") {
+      if (env.VMMS_DEPLOYMENT_STAGE === "production") {
         return proxyPrivateApi(request, env.VMMS_API, env.VMMS_EDGE_TOKEN);
       }
       return proxyApi(request, env.VMMS_API_ORIGIN, env.VMMS_API_PROTECTION_BYPASS,
