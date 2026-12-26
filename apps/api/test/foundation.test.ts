@@ -810,7 +810,8 @@ test('intake persists one visit, work order and C01 with all gates pending',asyn
   assert.equal(orderA.gates.length,5);assert.ok(orderA.gates.every(g=>g.state==='pending'));assert.equal(orderA.history.length,1);
   const firstEvent=await admin.query('SELECT actor_id,event_type,aggregate_version,reason,previous_state,new_state FROM domain_events WHERE aggregate_id=$1',[orderA.id]);
   assert.equal(firstEvent.rows[0]?.reason,'Reception draft saved; payer, reported owner, and visit contact were recorded as separate identities. Owner remains unverified.');
-  assert.deepEqual(Object.keys(firstEvent.rows[0]?.new_state??{}).sort(),['clientBookingSequence','clientCode','clientPartyId','complaintId','ownerPartyId','powertrainClass','vehicleId','version','visitContactPartyId','visitId','warrantyStatusAtBooking'].sort());
+  assert.deepEqual(Object.keys(firstEvent.rows[0]?.new_state??{}).sort(),['clientBookingSequence','clientCode','clientPartyId','complaintId','ownerPartyId','powertrainClass','vehicleCorrection','vehicleId','version','visitContactPartyId','visitId','warrantyStatusAtBooking'].sort());
+  assert.equal(firstEvent.rows[0]?.new_state.vehicleCorrection,null);
   const responseB=await create(jarB,siteB,'WVWZZZ1JZXW000001');assert.equal(responseB.statusCode,200,responseB.body);orderB=detailSchema.parse(responseB.json());
   const rows=await admin.query('SELECT (SELECT count(*) FROM visits WHERE site_id=$1)::int AS visits,(SELECT count(*) FROM work_orders WHERE site_id=$1)::int AS work_orders,(SELECT count(*) FROM command_receipts WHERE site_id=$1)::int AS receipts,(SELECT count(*) FROM outbox WHERE site_id=$1)::int AS outbox',[siteA]);
   assert.deepEqual(rows.rows[0],{visits:1,work_orders:1,receipts:baseline.receipts+1,outbox:baseline.outbox+1});
