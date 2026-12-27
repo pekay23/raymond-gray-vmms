@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 const configs={api:'apps/api/wrangler.production.jsonc',web:'apps/web/wrangler.production.jsonc'};
-const baseline={api:'4fc4a3bf-8723-404e-8b88-dc27ea1837d9',web:'f06ac45e-e5cf-422d-8e59-8772f70ddfa8'};
+const baseline={api:'e4a90580-6f3b-4679-98d3-f1af0bb1e7d6',web:'515dd271-cfb1-4f7a-abe0-2405599bb07b'};
 const manifest='/tmp/vmms-p04-release-versions.json';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function command(program,args){
@@ -36,7 +36,12 @@ async function response(path,status){
  const r=await fetch('https://vmms.raymond-gray.org'+path,{redirect:'manual',cache:'no-store',signal:AbortSignal.timeout(20000)});
  assert.equal(r.status,status,'Unexpected status for '+path);return r;
 }
-async function smoke(){
+async function smoke(checkWeb=true){
+ if(checkWeb){
+  const home=await response('/',200);
+  assert.match(home.headers.get('content-type')??'',/text\/html/);
+  assert.match(await home.text(),/<!doctype html>/i);
+ }
  const h=await response('/api/v1/health',200);assert.match(h.headers.get('content-type')??'',/application\/json/);assert.equal((await h.json()).status,'ready');
  const s=await response('/api/v1/session',200);assert.equal((await s.json()).authenticated,false);
  const a=await response('/api/v1/auth/oidc/start',302);const u=new URL(a.headers.get('location'));
@@ -52,7 +57,7 @@ function deploy(kind,id){
 function baselineCheck(){for(const k of ['api','web']){assert.equal(active(k),baseline[k]);bindings(k,baseline[k]);}}
 try{
  const action=process.argv[2];
- if(action==='preflight'){baselineCheck();await smoke();console.log('Baseline and live smoke verified.');}
+ if(action==='preflight'){baselineCheck();await smoke(false);console.log('Baseline versions and API smoke verified.');}
  else if(action==='upload'){
   baselineCheck();const versions={sha};
   for(const k of ['api','web']){
@@ -61,6 +66,17 @@ try{
    assert.ok(id,'Version ID missing');bindings(k,id);versions[k]=id;
   }
   writeFileSync(manifest,JSON.stringify(versions,null,2),{mode:0o600});console.log(JSON.stringify(versions));
+ }else if(action==='upload-web'){
+  baselineCheck();await smoke(false);
+  const out=wrangler(['versions','upload',...cfg('web'),'--tag',sha.slice(0,12),'--message','VMMS P04 asset routing '+sha]);
+  const id=out.match(/(?:Worker Version ID|Version ID):\s*([0-9a-f-]{36})/i)?.[1];
+  assert.ok(id,'Version ID missing');bindings('web',id);
+  const versions={sha,api:baseline.api,web:id};
+  writeFileSync(manifest,JSON.stringify(versions,null,2),{mode:0o600});console.log(JSON.stringify(versions));
+ }else if(action==='activate-web'){
+  const v=JSON.parse(readFileSync(manifest,'utf8'));assert.equal(v.sha,sha);baselineCheck();
+  try{deploy('web',v.web);await smoke();assert.equal(active('api'),v.api);console.log('Frontend active and full smoke verified:',JSON.stringify(v));}
+  catch(e){if(active('web')!==baseline.web)deploy('web',baseline.web);throw e;}
  }else if(action==='activate'){
   const v=JSON.parse(readFileSync(manifest,'utf8'));assert.equal(v.sha,sha);baselineCheck();
   try{
