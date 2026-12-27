@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { calculatePartsPrice, calculateServicePrice } from '../src/service-pricing.js';
+import { randomUUID } from 'node:crypto';
+import { calculatePartsPrice, calculateServicePrice, calculateServicePriceSnapshot, prepareTariffBillingSource, resolveServiceRate } from '../src/service-pricing.js';
 
 const rate = {
   versionId: '00000000-0000-4000-8000-000000000001',
@@ -50,8 +51,6 @@ test('parts markup includes associated expenses and preserves exact cost', () =>
   assert.throws(() => calculatePartsPrice({ currency:'GHS', partsCostMinor:'1', associatedExpensesMinor:'0', markupBasisPoints:1000, rounding:'exact' }));
 });
 
-import { resolveServiceRate, calculateServicePriceSnapshot } from '../src/service-pricing.js';
-
 test('rate resolution rejects missing, conflicting, expired and differently denominated versions', () => {
   const end = '2027-01-01T00:00:00Z';
   const bounded = { ...rate, effectiveUntil: end };
@@ -79,4 +78,21 @@ test('draft Ghana routine tariff example remains a synthetic calculation', () =>
   assert.equal(result.totalMinor,'115000');
   assert.equal(result.additionalLabourMinor,'30000');
   assert.equal(result.diagnosticMinor,'60000');
+});
+
+test('tariff billing source preserves the approved snapshot and exact derived amount',()=>{
+ const source=prepareTariffBillingSource({proposalId:randomUUID(),workOrderId:randomUUID(),sourceRecordId:randomUUID(),
+  evidenceId:randomUUID(),payerApprovalEvidenceId:randomUUID(),snapshot:{rate,authorisedAt:'2026-12-20T00:00:00Z',
+   actualMinutes:90,authorisedAdditionalMinutes:60,diagnosticAuthorised:false,diagnosticRequested:true}});
+ assert.equal(source.kind,'authorised-attendance');
+ assert.equal(source.amountMinor,'55000');
+ assert.equal(source.snapshot.price.versionId,rate.versionId);
+ assert.equal(source.snapshot.input.rate.attendanceMinor,rate.attendanceMinor);
+});
+
+test('tariff billing source rejects shared customer and payer evidence',()=>{
+ const evidence=randomUUID();
+ assert.throws(()=>prepareTariffBillingSource({proposalId:randomUUID(),workOrderId:randomUUID(),sourceRecordId:randomUUID(),
+  evidenceId:evidence,payerApprovalEvidenceId:evidence,snapshot:{rate,authorisedAt:'2026-12-20T00:00:00Z',
+   actualMinutes:60,authorisedAdditionalMinutes:0,diagnosticAuthorised:false,diagnosticRequested:false}}),/Customer approval/);
 });

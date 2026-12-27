@@ -114,3 +114,51 @@ export function calculateServicePriceSnapshot(raw: ServicePriceInput) {
   const snapshotInput = { ...input, rate };
   return { schemaVersion: 1 as const, input: snapshotInput, price: calculateServicePrice(snapshotInput) };
 }
+
+/**
+ * Prepare a tariff-derived billing source. The caller still has to persist it
+ * through the independent billing approval command and attach accepted
+ * evidence. No tax, payer, rounding or posting policy is inferred here.
+ */
+export const tariffBillingSourceInputSchema = z.object({
+  proposalId: z.string().uuid(),
+  workOrderId: z.string().uuid(),
+  sourceRecordId: z.string().uuid(),
+  evidenceId: z.string().uuid(),
+  payerApprovalEvidenceId: z.string().uuid(),
+  snapshot: z.object({
+    rate: serviceRateSchema,
+    authorisedAt: instant,
+    actualMinutes: z.number().int().min(0).max(10080),
+    authorisedAdditionalMinutes: z.number().int().min(0).max(10080),
+    diagnosticAuthorised: z.boolean(),
+    diagnosticRequested: z.boolean(),
+  }).strict(),
+}).strict();
+
+export function prepareTariffBillingSource(raw: z.input<typeof tariffBillingSourceInputSchema>) {
+  const input = tariffBillingSourceInputSchema.parse(raw);
+  const snapshot = calculateServicePriceSnapshot({
+    ...input.snapshot,
+    rate: {
+      ...input.snapshot.rate,
+      attendanceMinor: input.snapshot.rate.attendanceMinor.toString(),
+      hourlyMinor: input.snapshot.rate.hourlyMinor.toString(),
+      diagnosticMinor: input.snapshot.rate.diagnosticMinor.toString(),
+    },
+  });
+  if (input.evidenceId === input.payerApprovalEvidenceId) {
+    throw new Error('Customer approval needs its own accepted evidence record.');
+  }
+  return {
+    proposalId: input.proposalId,
+    workOrderId: input.workOrderId,
+    kind: 'authorised-attendance' as const,
+    sourceRecordId: input.sourceRecordId,
+    currency: snapshot.price.currency,
+    amountMinor: snapshot.price.totalMinor,
+    evidenceId: input.evidenceId,
+    payerApprovalEvidenceId: input.payerApprovalEvidenceId,
+    snapshot,
+  };
+}
