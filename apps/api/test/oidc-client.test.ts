@@ -50,6 +50,7 @@ async function setToken(code: string, options: {
   expiry?: number;
   acr?: string;
   amr?: string[];
+  authTime?: number;
   strictMfa?: boolean;
   provider?: OidcClient;
 } = {}) {
@@ -64,7 +65,7 @@ async function setToken(code: string, options: {
   assert.equal(authorizationUrl.searchParams.get('state'), parameters.state);
   assert.equal(authorizationUrl.searchParams.get('nonce'), parameters.nonce);
   assert.ok(authorizationUrl.searchParams.get('scope')?.split(' ').includes('openid'));
-  if (options.strictMfa) assert.equal(authorizationUrl.searchParams.get('acr_values'), 'urn:raymond-gray:auth:mfa');
+  if (options.strictMfa) { assert.equal(authorizationUrl.searchParams.get('acr_values'), 'urn:raymond-gray:auth:mfa'); assert.equal(authorizationUrl.searchParams.get('max_age'),'300'); }
   challengesByCode.set(code, challenge);
   const issuedAt = Math.floor(Date.now() / 1000);
   tokensByCode.set(code, signedToken({
@@ -73,6 +74,7 @@ async function setToken(code: string, options: {
     sid: 'synthetic-session',
     aud: options.audience ?? clientId,
     iat: issuedAt,
+    ...(options.authTime ? { auth_time: options.authTime } : {}),
     exp: options.expiry ?? issuedAt + 300,
     nonce: options.nonce ?? parameters.nonce,
     ...(options.acr ? { acr: options.acr } : {}),
@@ -174,9 +176,11 @@ before(async () => {
 });
 
 test('configured MFA assurance is requested and verified from signed ID token claims', async () => {
-  const valid = await setToken('mfa-valid-code', { strictMfa: true, acr: 'urn:raymond-gray:auth:mfa', amr: ['pwd', 'mfa'] });
+  const authTime=Math.floor(Date.now()/1000);
+  const valid = await setToken('mfa-valid-code', { strictMfa: true, acr: 'urn:raymond-gray:auth:mfa', amr: ['pwd', 'mfa'], authTime });
   const accepted = await valid.activeProvider.exchangeAuthorizationCode({ ...valid.parameters, callbackUrl: valid.callback });
   assert.equal(accepted.subject, 'synthetic-subject');
+  assert.equal(accepted.mfaAt,authTime);
 
   const missing = await setToken('mfa-missing-code', { strictMfa: true });
   await assert.rejects(missing.activeProvider.exchangeAuthorizationCode({ ...missing.parameters, callbackUrl: missing.callback }), /multi-factor authentication/);

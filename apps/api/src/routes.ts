@@ -11,7 +11,7 @@ import type { Config } from './config.js';
 import { type Database, makePool, uuid } from './db.js';
 import { ApiError } from './errors.js';
 import { requirePilotModule, type PilotModule } from './pilot-modules.js';
-import { authorisedScope, currentUser, issueCsrf, login, logout, requireCsrf, sessionView } from './identity.js';
+import { authorisedScope, currentUser, issueCsrf, login, logout, requireCsrf, requireRecentStaffMfa, sessionView } from './identity.js';
 import { completeOidcLogin, oidcBindingCookieName, OidcLoginFailure, startOidcLogin, startOwnerOidcLogin } from './oidc-login.js';
 import { currentOwnerAccount, logoutOwner, ownerOidcStartSchema, ownerSessionView } from './owner-identity.js';
 import { listCurrentOwnerVehicles } from './owner-data.js';
@@ -68,6 +68,7 @@ import { prepareWorkOrderChecklistDraft } from './work-order-checklist-preparati
 import { createWorkOrderScopeProposal, readWorkOrderScopeProposals, scopeProposalInputSchema } from './work-order-scope-proposals.js';
 import { payerScopeResponseInputSchema, recordPayerScopeResponse } from './work-order-scope-responses.js';
 import { assignExistingRole, endRolePlacement, readHeadOverview, readHeadSiteActivity, readSiteOrganogram } from './workforce.js';
+import { changeStaffSiteAccess, listStaffSiteAccess, readStaffAccountAudit } from './staff-site-access.js';
 import { listStaffAccountProvisioningRequests, requestStaffAccountProvisioning, staffAccountProvisioningRequestInputSchema } from './staff-account-admin.js';
 import { listStaffMessages, markStaffMessageRead, sendStaffMessage } from './staff-messages.js';
 import { listControlledDocuments, prepareControlledDocumentDownload } from './controlled-documents.js';
@@ -1227,6 +1228,7 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
   });
   app.post('/api/v1/sites/:siteId/staff/role-placements',async request=>{
     requireCsrf(request,config);
+    await requireRecentStaffMfa(pool,request,config);
     const {siteId}=z.object({siteId:uuid}).parse(request.params);
     const scope=await authorisedScope(pool,request,siteId,true);
     const body=z.object({staffUserId:uuid,roleCode:z.string().regex(/^[a-z][a-z0-9-]{1,63}$/),reportsToPlacementId:uuid.nullable().default(null),expectedVersion:z.number().int().nonnegative(),reason:z.string().trim().min(1).max(500)}).strict().parse(request.body);
@@ -1234,10 +1236,32 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
   });
   app.post('/api/v1/sites/:siteId/staff/role-placements/:placementId/end',async request=>{
     requireCsrf(request,config);
+    await requireRecentStaffMfa(pool,request,config);
     const {siteId,placementId}=z.object({siteId:uuid,placementId:uuid}).parse(request.params);
     const scope=await authorisedScope(pool,request,siteId,true);
     const body=z.object({expectedVersion:z.number().int().positive(),reason:z.string().trim().min(1).max(500)}).strict().parse(request.body);
     return endRolePlacement(pool,scope,uuid.parse(request.headers['idempotency-key']),placementId,body);
+  });
+  app.get('/api/v1/sites/:siteId/staff/account-audit',async(request,reply)=>{
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    const {page}=z.object({page:z.coerce.number().int().min(1).max(10000).default(1)}).strict().parse(request.query);
+    const result=await readStaffAccountAudit(pool,await authorisedScope(pool,request,siteId,false,'operator-account'),request.id,page);
+    reply.header('Cache-Control','no-store');
+    return result;
+  });
+  app.get('/api/v1/sites/:siteId/staff/site-access',async(request,reply)=>{
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    const query=z.object({page:z.coerce.number().int().min(1).max(10000).default(1),pageSize:z.coerce.number().int().min(1).max(50).default(25)}).strict().parse(request.query);
+    const result=await listStaffSiteAccess(pool,await authorisedScope(pool,request,siteId,false,'operator-account'),request.id,query.page,query.pageSize);
+    reply.header('Cache-Control','no-store');
+    return result;
+  });
+  app.post('/api/v1/sites/:siteId/staff/site-access/:staffUserId',async request=>{
+    requireCsrf(request,config);
+    await requireRecentStaffMfa(pool,request,config);
+    const {siteId,staffUserId}=z.object({siteId:uuid,staffUserId:uuid}).parse(request.params);
+    return changeStaffSiteAccess(pool,await authorisedScope(pool,request,siteId,true,'operator-account'),
+      uuid.parse(request.headers['idempotency-key']),staffUserId,request.body as Parameters<typeof changeStaffSiteAccess>[4]);
   });
   app.get('/api/v1/sites/:siteId/staff/account-provisioning-requests',async(request,reply)=>{
     const {siteId}=z.object({siteId:uuid}).parse(request.params);
@@ -1248,6 +1272,7 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
   });
   app.post('/api/v1/sites/:siteId/staff/account-provisioning-requests',async request=>{
     requireCsrf(request,config);
+    await requireRecentStaffMfa(pool,request,config);
     const {siteId}=z.object({siteId:uuid}).parse(request.params);
     const scope=await authorisedScope(pool,request,siteId,true,'operator-account');
     return requestStaffAccountProvisioning(pool,scope,uuid.parse(request.headers['idempotency-key']),staffAccountProvisioningRequestInputSchema.parse(request.body));

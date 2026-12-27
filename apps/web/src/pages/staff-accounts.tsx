@@ -11,6 +11,7 @@ import {
   staffAccountProvisioningRequestsSchema,
 } from "../api";
 import { useStaff } from "../workspace";
+import { StaffAccountAudit, StaffSiteAccess } from "./staff-site-access";
 import { Badge, Button, Empty, Failure, FormError, Loading, PageHeading, dateTime, useOnline, useToast } from "../ui";
 
 const queuedRequestSchema=staffAccountProvisioningRequestSchema;
@@ -18,6 +19,7 @@ const inputSchema=z.object({
   email:z.email(),
   displayName:z.string().trim().min(1).max(120),
   siteAccess:z.enum(["read-only","write-enabled"]),
+  requestedRole:z.literal("head-service-centre").optional(),
   reason:z.string().trim().min(1).max(500),
 }).strict();
 type AccountRequestInput=z.infer<typeof inputSchema>;
@@ -34,6 +36,7 @@ const statusLabels:Record<z.infer<typeof queuedRequestSchema>["state"],string>={
 export function StaffAccounts(){
   const {site}=useStaff();
   const online=useOnline();
+  const headRequestsOnly=!site.roleCodes.includes("vmms-operator")&&site.roleCodes.includes("system-administrator");
   const client=useQueryClient();
   const toast=useToast();
   const [page,setPage]=useState(1);
@@ -62,6 +65,7 @@ export function StaffAccounts(){
       setEmail("");setDisplayName("");setSiteAccess("read-only");setReason("");setError(null);
       toast("Account request saved. No sign-in invitation has been sent.");
       await client.invalidateQueries({queryKey:["staff-account-requests",site.id]});
+      await client.invalidateQueries({queryKey:["staff-account-audit",site.id]});
     },
     onError:(problem)=>setError(problem),
   });
@@ -69,7 +73,7 @@ export function StaffAccounts(){
   function submit(event:FormEvent<HTMLFormElement>){
     event.preventDefault();
     setError(null);
-    const parsed=inputSchema.safeParse({email:email.trim(),displayName,siteAccess,reason});
+    const parsed=inputSchema.safeParse({email:email.trim(),displayName,siteAccess,reason,...(headRequestsOnly?{requestedRole:"head-service-centre"}:{})});
     if(!parsed.success){setError(new Error("Add a valid email, staff name, access level, and reason."));return;}
     create.mutate(parsed.data);
   }
@@ -77,8 +81,8 @@ export function StaffAccounts(){
   if(requests.isPending&&!requests.data&&online)return <Loading label="Loading account requests"/>;
   if(requests.isError&&requests.error instanceof ApiError&&requests.error.status===403){
     return <section className="panel max-w-2xl border-l-2 border-l-zinc-500 p-6" aria-labelledby="accounts-restricted">
-      <p className="text-xs font-semibold uppercase text-zinc-500">Account access</p>
-      <h1 id="accounts-restricted" className="mt-2 text-xl font-semibold text-zinc-950">This section is for the VMMS Operator</h1>
+      <p className="text-xs font-semibold uppercase text-zinc-600">Account access</p>
+      <h1 id="accounts-restricted" className="mt-2 text-xl font-semibold text-zinc-950">This section is for account managers</h1>
       <p className="mt-2 text-sm text-zinc-600">Ask the VMMS Operator if you need an account or site access. This does not change your work role.</p>
     </section>;
   }
@@ -88,7 +92,7 @@ export function StaffAccounts(){
   const canSubmit=online&&site.canWrite&&!create.isPending;
   return <>
     <PageHeading eyebrow="Account access" title="Staff account requests">
-      Request a staff sign-in and access to this site. Work roles are assigned separately by the Head of Service Centre.
+      Request a staff sign-in and access to this site. The Head or System Administrator assigns work roles separately.
     </PageHeading>
 
     <div role="status" className="mb-6 border-l-2 border-l-amber-600 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">
@@ -97,11 +101,12 @@ export function StaffAccounts(){
     {!online&&<div role="status" className="mb-6 border-l-2 border-l-amber-600 bg-amber-50 px-4 py-3 text-sm text-amber-950">{data?"You are offline. This list was loaded earlier in this tab and may be out of date; it is not saved on this device.":"Connect to submit an account request. Entries stay in this open tab and are not saved offline."}</div>}
     {!site.canWrite&&<div role="status" className="mb-6 border-l-2 border-l-zinc-500 bg-zinc-100 px-4 py-3 text-sm text-zinc-700">This account has read-only access at this site.</div>}
 
+    {site.roleCodes.includes("vmms-operator")&&<StaffSiteAccess/>}
     <section className="panel mb-8" aria-labelledby="new-staff-request">
       <div className="panel-heading">
         <div>
           <h2 id="new-staff-request" className="section-title">Request an account</h2>
-          <p className="mt-1 text-sm text-zinc-500">This request does not assign a workshop role or send an email.</p>
+          <p className="mt-1 text-sm text-zinc-600">{headRequestsOnly?"Request a Head appointment. The role is assigned separately after identity verification.":"This request does not assign a workshop role or send an email."}</p>
         </div>
       </div>
       <form onSubmit={submit} className="space-y-5 p-5 sm:p-6">
@@ -120,7 +125,7 @@ export function StaffAccounts(){
               <option value="read-only">Read-only access</option>
               <option value="write-enabled">Access to make changes</option>
             </select>
-            <p className="mt-2 text-xs leading-5 text-zinc-500">Work actions still require the right role and approval.</p>
+            <p className="mt-2 text-xs leading-5 text-zinc-600">Work actions still require the right role and approval.</p>
           </div>
           <div className="min-w-0 sm:col-span-2">
             <label htmlFor="staff-account-reason">Reason for this request</label>
@@ -133,7 +138,7 @@ export function StaffAccounts(){
             <UserRoundPlus className="size-4" aria-hidden="true"/>
             {create.isPending?"Saving request…":"Save account request"}
           </Button>
-          {data&&<p className="text-sm text-zinc-500">{data.totalCount} {data.totalCount===1?"request":"requests"} on record</p>}
+          {data&&<p className="text-sm text-zinc-600">{data.totalCount} {data.totalCount===1?"request":"requests"} on record</p>}
         </div>
       </form>
     </section>
@@ -143,9 +148,9 @@ export function StaffAccounts(){
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 id="staff-account-requests-title" className="section-title">Requests for this site</h2>
-          <p className="mt-1 text-sm text-zinc-500">Only Operators with access to this site can view these requests.</p>
+          <p className="mt-1 text-sm text-zinc-600">Operators and System Administrators with access to this site can view these requests.</p>
         </div>
-        {data&&data.totalPages>0&&<p className="text-sm text-zinc-500">Page {data.page} of {data.totalPages}</p>}
+        {data&&data.totalPages>0&&<p className="text-sm text-zinc-600">Page {data.page} of {data.totalPages}</p>}
       </div>
       {!online&&!data?<div role="status" className="panel border-l-2 border-l-amber-600 p-5 text-sm leading-6 text-zinc-700">Connect to view account requests. This list is not saved on this device.</div>:!data?.requests.length?<Empty title="No account requests yet">New requests will appear here after you save them.</Empty>:<ul className="grid gap-3" aria-label="Staff account requests">
         {data.requests.map(item=><li key={item.id} className="panel min-w-0 border-l-2 border-l-sky-700 p-4 sm:p-5">
@@ -158,6 +163,7 @@ export function StaffAccounts(){
           </div>
           <div className="mt-4 flex min-w-0 flex-wrap gap-x-5 gap-y-2 border-t border-zinc-100 pt-3 text-sm text-zinc-600">
             <span>{item.siteAccess==="read-only"?"Read-only site access":"Can make changes at this site"}</span>
+            {item.requestedRole==="head-service-centre"&&<span>Requested Head appointment</span>}
             <span>Requested {dateTime(item.createdAt, site.timeZone)}</span>
           </div>
         </li>)}
@@ -167,5 +173,6 @@ export function StaffAccounts(){
         <Button type="button" variant="secondary" disabled={page>=data.totalPages} onClick={()=>setPage(value=>Math.min(data.totalPages,value+1))}>Next page<ArrowRight className="size-4" aria-hidden="true"/></Button>
       </nav>}
     </section>
+    {site.roleCodes.includes("vmms-operator")&&<StaffAccountAudit/>}
   </>;
 }

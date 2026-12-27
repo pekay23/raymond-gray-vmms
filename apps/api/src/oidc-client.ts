@@ -17,7 +17,7 @@ import { z } from 'zod';
 import type { Config } from './config.js';
 
 const mfaAssuranceClass = 'urn:raymond-gray:auth:mfa';
-const subjectClaims = z.object({ iss: z.string().url(), sub: z.string().min(1).max(255), sid: z.string().min(1).max(255).optional(), iat: z.number().int().positive(), acr: z.string().optional(), amr: z.array(z.string()).optional() });
+const subjectClaims = z.object({ iss: z.string().url(), sub: z.string().min(1).max(255), sid: z.string().min(1).max(255).optional(), iat: z.number().int().positive(), auth_time:z.number().int().positive().optional(), acr: z.string().optional(), amr: z.array(z.string()).optional() });
 
 export type AuthorizationParameters = {
   state: string;
@@ -30,7 +30,7 @@ export type LogoutParameters = {
   postLogoutRedirectUri: string;
 };
 
-export type VerifiedSubject = { issuer: string; subject: string; sessionId?: string; issuedAt: number };
+export type VerifiedSubject = { issuer: string; subject: string; sessionId?: string; issuedAt: number; mfaAt?:number };
 
 export interface OidcProvider {
   createAuthorizationUrl(input: AuthorizationParameters): Promise<URL>;
@@ -59,7 +59,7 @@ export class OidcClient implements OidcProvider {
       nonce: input.nonce,
       code_challenge: challenge,
       code_challenge_method: 'S256',
-      ...(this.config.OIDC_REQUIRE_MFA_ASSURANCE ? { acr_values: mfaAssuranceClass } : {}),
+      ...(this.config.OIDC_REQUIRE_MFA_ASSURANCE ? { acr_values: mfaAssuranceClass, max_age:'300' } : {}),
     });
   }
 
@@ -73,7 +73,7 @@ export class OidcClient implements OidcProvider {
     const claims = subjectClaims.parse(tokens.claims());
     if (claims.iss !== this.config.OIDC_ISSUER) throw new Error('The identity issuer did not match the configured issuer.');
     if (this.config.OIDC_REQUIRE_MFA_ASSURANCE && (claims.acr !== mfaAssuranceClass || !claims.amr?.includes('mfa'))) throw new Error('The identity provider did not prove fresh multi-factor authentication.');
-    return { issuer: claims.iss, subject: claims.sub, ...(claims.sid ? { sessionId: claims.sid } : {}), issuedAt: claims.iat };
+    return { issuer: claims.iss, subject: claims.sub, ...(claims.sid ? { sessionId: claims.sid } : {}), issuedAt: claims.iat, ...(claims.acr===mfaAssuranceClass&&claims.amr?.includes('mfa')&&claims.auth_time?{mfaAt:claims.auth_time}:{}) };
   }
 
   async createLogoutUrl(input: LogoutParameters): Promise<URL> {

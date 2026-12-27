@@ -86,3 +86,8 @@ The owner answered REV-001 through REV-003 in chat on 7 November 2026. The owner
 On 26 December 2026 the owner selected the 16 December callout proposal of GHS 400 for repair and GHS 650 for roadside, with the first hour included. Keep this as a draft until the effective policy and approvals are recorded. Confirm the attendance component breakdown during Finance review.
 
 The owner selected a GHS 1,500 technician base, GHS 3,500 top-up ceiling and GHS 5,000 maximum total on 26 December. Finance or an administrator needs the applicable financial configuration grant to propose changes at any time. Independent approval, effective dates and historical snapshots remain required. No payroll rule is activated. This affects P06 and P11.
+
+
+### P03 owner clarification, 27 December 2026
+
+The Head and System Administrator may assign each other and existing operational roles to other employed staff. Neither may appoint themselves to management. The System Administrator may request accounts for Head appointments. Operator is the developer account; its placement remains controlled separately. Use synthetic role rehearsals for developer access to protected workflows. No role supplies signed authority. See [staff access matrix](../architecture/staff-access-matrix.md). Identity claim, bootstrap and production enrollment remain open.

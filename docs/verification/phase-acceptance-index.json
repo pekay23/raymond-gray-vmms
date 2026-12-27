@@ -84,14 +84,18 @@
       "verificationTasks": [
         "CHECK-BR-03",
         "P10-DEC-HR",
-        "P03-DEC-ACCESS"
+        "P03-DEC-ACCESS",
+        "P03-SITE-ACCESS",
+        "P03-ROLE-COVERAGE"
       ],
       "unassignedCheck": [],
       "tasks": [
         "BUILD-BR-03",
         "CHECK-BR-03",
         "P10-DEC-HR",
-        "P03-DEC-ACCESS"
+        "P03-DEC-ACCESS",
+        "P03-SITE-ACCESS",
+        "P03-ROLE-COVERAGE"
       ]
     },
     {
@@ -406,7 +410,9 @@
         "P06-DEC-POLICY",
         "P09-DEC-FINANCE",
         "P11-DEC-PAYROLL",
-        "P03-DEC-ACCESS"
+        "P03-DEC-ACCESS",
+        "P03-SITE-ACCESS",
+        "P03-ROLE-COVERAGE"
       ],
       "unassignedCheck": [],
       "tasks": [
@@ -415,7 +421,9 @@
         "P06-DEC-POLICY",
         "P09-DEC-FINANCE",
         "P11-DEC-PAYROLL",
-        "P03-DEC-ACCESS"
+        "P03-DEC-ACCESS",
+        "P03-SITE-ACCESS",
+        "P03-ROLE-COVERAGE"
       ]
     },
     {
@@ -6636,7 +6644,9 @@
         "CHECK-USER-027-REVIEW-RESPONSE-001",
         "CHECK-USER-039-CLOSEOUT-PATH-001",
         "P08-DEC-OPERATIONS",
-        "P03-DEC-ACCESS"
+        "P03-DEC-ACCESS",
+        "P03-MANAGEMENT-PLACEMENT",
+        "P03-RECENT-MFA"
       ],
       "unassignedCheck": [],
       "tasks": [
@@ -6652,7 +6662,9 @@
         "BUILD-USER-039-CLOSEOUT-PATH-001",
         "CHECK-USER-039-CLOSEOUT-PATH-001",
         "P08-DEC-OPERATIONS",
-        "P03-DEC-ACCESS"
+        "P03-DEC-ACCESS",
+        "P03-MANAGEMENT-PLACEMENT",
+        "P03-RECENT-MFA"
       ]
     },
     {
@@ -6748,7 +6760,8 @@
         "AUTH-011",
         "AUTH-013",
         "AUTH-015",
-        "BUILD-AUTH-PROVISIONING-001"
+        "BUILD-AUTH-PROVISIONING-001",
+        "P03-IDENTITY-CLAIM"
       ]
     },
     {
@@ -22913,7 +22926,7 @@
     {
       "id": "P03-DEC-ACCESS",
       "phase": "P03",
-      "status": "planned",
+      "status": "in-progress",
       "owner": {
         "role": "implementation-agent",
         "person": null
@@ -23003,6 +23016,52 @@
       "testReferences": [
         "apps/api/test/evidence-scanner.test.ts",
         "apps/api/test/ev-assessment.test.ts"
+      ],
+      "unassignedCheck": []
+    },
+    {
+      "id": "P03-IDENTITY-CLAIM",
+      "phase": "P03",
+      "status": "in-progress",
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "requirements": [
+        "USER-032"
+      ],
+      "sourceRefs": [],
+      "verificationTasks": [],
+      "requirementChecks": [
+        "VR-USER-032"
+      ],
+      "testReferences": [
+        "apps/api/test/local-identity-link.test.ts"
+      ],
+      "unassignedCheck": []
+    },
+    {
+      "id": "P03-ROLE-COVERAGE",
+      "phase": "P03",
+      "status": "in-progress",
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "requirements": [
+        "BR-03",
+        "BR-14"
+      ],
+      "sourceRefs": [],
+      "verificationTasks": [
+        "P03-ROLE-COVERAGE"
+      ],
+      "requirementChecks": [
+        "VR-BR-03",
+        "VR-BR-14"
+      ],
+      "testReferences": [
+        "apps/api/test/foundation.test.ts"
       ],
       "unassignedCheck": []
     }

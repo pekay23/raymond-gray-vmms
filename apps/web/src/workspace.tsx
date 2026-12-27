@@ -794,6 +794,7 @@ function Workspace({ session }: { session: StaffSession }) {
                 {capabilities.canOpenMyTasks && <NavLink aria-label="My assigned tasks" title="My assigned tasks" to={`/sites/${site.id}/my-tasks`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}><ClipboardCheck className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">My assigned tasks</span></NavLink>}
                 {capabilities.canOpenDocuments && <NavLink aria-label="Documents" title="Documents" to={documentsPath} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}><BookOpen className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">Documents</span></NavLink>}
                 {capabilities.canOpenVehicleLearning && <NavLink aria-label="Vehicle learning" title="Vehicle learning" to={`/sites/${site.id}/vehicle-learning`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}><BookOpen className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">Vehicle learning</span></NavLink>}
+                {!accountOnly&&<>
                 <NavLink className="nav-link" to={`/sites/${site.id}/my-employment`}>My employment and pay</NavLink>
                 <NavLink className="nav-link" to={`/sites/${site.id}/vehicle-hr`}>Attendance and leave</NavLink>
                 <VehicleFinanceWorkflowsNav siteId={site.id} />
@@ -803,6 +804,7 @@ function Workspace({ session }: { session: StaffSession }) {
                 <GreenfieldCsvNav siteId={site.id} />
                 <VehiclePayrollWorkspaceNav siteId={site.id} />
                 <PartnerClaimsNav siteId={site.id} />
+                </>}
                 {(capabilities.canOpenFinanceSetup || capabilities.canOpenHeadOverview) && <NavLink className="nav-link" to={`/sites/${site.id}/vehicle-finance-report`}>Vehicle finance overview</NavLink>}
                 {capabilities.canOpenFinanceSetup && <NavLink aria-label="Finance setup" title="Finance setup" to={`/sites/${site.id}/finance-setup`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}><Settings2 className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">Finance setup</span></NavLink>}
                 {capabilities.canManageTeam && <NavLink aria-label="People and roles" title="People and roles" to={`/sites/${site.id}/staff`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}><UsersRound className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">People and roles</span></NavLink>}

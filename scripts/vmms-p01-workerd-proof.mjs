@@ -22,12 +22,14 @@ try{
  await owner.query("CREATE ROLE vmms_cf_runtime LOGIN PASSWORD '"+runtimePassword+"' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS");
  await owner.query('CREATE TABLE schema_migrations(name text PRIMARY KEY,applied_at timestamptz NOT NULL DEFAULT now())');
  const dir=new URL('file://'+resolve('apps/api/migrations')+'/');// Begin with the deployed ledger; rehearse the reviewed 377 upgrade below.
- const names=(await readdir(dir)).filter(x=>x.endsWith('.sql')&&x!=='377_vehicle_intake_battery_and_corrections.sql').sort();assert.equal(names.length,171);
+ const names=(await readdir(dir)).filter(x=>x.endsWith('.sql')&&!['377_vehicle_intake_battery_and_corrections.sql','378_staff_site_access_lifecycle.sql'].includes(x)).sort();assert.equal(names.length,171);
  for(const n of names){const c=await owner.connect();try{await c.query('BEGIN');await c.query(await readFile(new URL(n,dir),'utf8'));await c.query('INSERT INTO schema_migrations(name) VALUES($1)',[n]);await c.query('COMMIT')}catch(e){await c.query('ROLLBACK');throw Error('migration '+n+' failed')}finally{c.release()}}
  const grants=(await owner.query(grantQuery)).rows;for(const row of grants){assert.equal(row.is_grantable,false);assert.ok(!['TRUNCATE','CREATE'].includes(row.privilege_type));await owner.query(row.statement)}
- const upgrade='377_vehicle_intake_battery_and_corrections.sql';
- const c377=await owner.connect();try{await c377.query('BEGIN');await c377.query(await readFile(new URL(upgrade,dir),'utf8'));await c377.query('INSERT INTO schema_migrations(name) VALUES($1)',[upgrade]);await c377.query('COMMIT');}catch(e){await c377.query('ROLLBACK');throw e;}finally{c377.release();}
- names.push(upgrade);
+ for(const upgrade of ['377_vehicle_intake_battery_and_corrections.sql','378_staff_site_access_lifecycle.sql']){
+  const c=await owner.connect();try{await c.query('BEGIN');await c.query(await readFile(new URL(upgrade,dir),'utf8'));await c.query('INSERT INTO schema_migrations(name) VALUES($1)',[upgrade]);await c.query('COMMIT');}
+  catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+  names.push(upgrade);
+ }
  await owner.query('GRANT SELECT,INSERT,UPDATE,DELETE ON TABLE public.schema_migrations TO vmms_cf_runtime');
  const majors=await owner.query("SELECT current_setting('server_version_num')::int/10000 AS major");assert.equal(majors.rows[0].major,17);
  runtime=new pg.Pool({connectionString:url('vmms_cf_runtime',runtimePassword)});const role=(await runtime.query("SELECT current_user='vmms_cf_runtime' AS role,NOT(rolsuper OR rolbypassrls OR rolcreatedb OR rolcreaterole OR rolinherit) AS restricted,NOT has_column_privilege(current_user,'public.staff_users','password_hash','SELECT') AS no_hash,NOT has_schema_privilege(current_user,'public','CREATE') AS no_create FROM pg_roles WHERE rolname=current_user")).rows[0];assert.ok(Object.values(role).every(v=>v===true));
@@ -121,6 +123,6 @@ try{
  await owner.query("DELETE FROM schema_migrations WHERE name='synthetic_schema_drift.sql'");
  await check('valid',requestPath,200,x=>x.status==='ready');
  const artifactPath=resolve(process.env.VMMS_INCIDENT_FIXTURE_BUNDLE);const sha=async p=>createHash('sha256').update(await readFile(p)).digest('hex');console.log(JSON.stringify({verifiedBundleSHA256:await sha(artifactPath),verifiedSourceMapSHA256:await sha(artifactPath+'.map'),verificationConfigSHA256:await sha(resolve('apps/api/wrangler.production.jsonc')),ledgerCount:names.length,webBundleSHA256:await sha(resolve(process.env.VMMS_P01_WEB_FIXTURE_BUNDLE)),webSourceSHA256:await sha(resolve('apps/web/src/worker.ts'))}));
- console.log('Actual Workerd release proof: 172 migrations PG17, '+grants.length+' explicit baseline grants, restricted runtime, 4 ingress denies, health ready, 2 anonymous sessions, evidence blocked, ledger ACL drift and same-count replacement denied, exact 172 restored/ready; approved MFA synthetic session, unknown and non-MFA denied, own-site read allowed, foreign site and ordinary non-work-order role denied; exact #9 web binding and #18 VIN suffix regression.');
+ console.log('Actual Workerd release proof: 173 migrations PG17, '+grants.length+' explicit baseline grants, restricted runtime, 4 ingress denies, health ready, 2 anonymous sessions, evidence blocked, ledger ACL drift and same-count replacement denied, exact 173 restored/ready; approved MFA synthetic session, unknown and non-MFA denied, own-site read allowed, foreign site and ordinary non-work-order role denied; exact #9 web binding and #18 VIN suffix regression.');
 }catch(e){console.error('Local proof failed:',e?.name,e?.message?.replace(/postgres(?:ql)?:\/\/[^\s]+/g,'[redacted]'), e?.stack?.split('\n').find(x=>x.includes('vmms-p01-workerd-proof.mjs:'))?.match(/vmms-api-incident-pg17-proof\.mjs:\d+:\d+/)?.[0]??'no-line');process.exitCode=1}
 finally{if(mf)await mf.dispose().catch(()=>undefined);if(runtime)await runtime.end().catch(()=>undefined);if(owner)await owner.end().catch(()=>undefined);}

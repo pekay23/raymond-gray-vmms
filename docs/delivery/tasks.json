@@ -19082,7 +19082,12 @@
         "P01-MIGRATOR-REMEDIATION",
         "P02-MIGRATION-GUARD",
         "P02-RUNTIME-BOUNDARIES",
-        "P02-RESTORE-REHEARSAL"
+        "P02-RESTORE-REHEARSAL",
+        "P03-MANAGEMENT-PLACEMENT",
+        "P03-SITE-ACCESS",
+        "P03-RECENT-MFA",
+        "P03-IDENTITY-CLAIM",
+        "P03-ROLE-COVERAGE"
       ],
       "requirementIds": [
         "USER-009"
@@ -19844,7 +19849,12 @@
           "P01-MIGRATOR-REMEDIATION",
           "P02-MIGRATION-GUARD",
           "P02-RUNTIME-BOUNDARIES",
-          "P02-RESTORE-REHEARSAL"
+          "P02-RESTORE-REHEARSAL",
+          "P03-MANAGEMENT-PLACEMENT",
+          "P03-SITE-ACCESS",
+          "P03-RECENT-MFA",
+          "P03-IDENTITY-CLAIM",
+          "P03-ROLE-COVERAGE"
         ],
         "requiredRequirementIds": [
           "AT-01",
@@ -30423,11 +30433,13 @@
         "Pekay-16Dec:2-3,7",
         "Pekay-EV:5"
       ],
-      "status": "planned",
+      "status": "in-progress",
       "acceptance": [
         "Verify named grants, separate partner scopes, financial self-approval denial and audit access."
       ],
-      "evidence": [],
+      "evidence": [
+        "docs/architecture/staff-access-matrix.md"
+      ],
       "testReferences": [
         "apps/api/test/local-identity-link.test.ts",
         "apps/api/test/foundation.test.ts"
@@ -30708,23 +30720,168 @@
         "person": null
       },
       "blockedBy": []
+    },
+    {
+      "id": "P03-MANAGEMENT-PLACEMENT",
+      "title": "Verify Head and System Administrator role placement",
+      "kind": "task",
+      "workType": "verification",
+      "phase": "1-foundation",
+      "deliveryPhase": "P03",
+      "parentId": "E01",
+      "dependencies": [],
+      "requirementIds": [
+        "USER-027"
+      ],
+      "sourceRefs": [],
+      "status": "verified",
+      "acceptance": [
+        "Allow either manager to appoint other staff, deny self management elevation and Operator placement, preserve independent grants."
+      ],
+      "evidence": [
+        "docs/delivery/VMMS-HANDOFF.md"
+      ],
+      "testReferences": [
+        "apps/api/test/foundation.test.ts"
+      ],
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "blockedBy": []
+    },
+    {
+      "id": "P03-SITE-ACCESS",
+      "title": "Verify site access changes and account activity",
+      "kind": "task",
+      "workType": "verification",
+      "phase": "1-foundation",
+      "deliveryPhase": "P03",
+      "parentId": "E01",
+      "dependencies": [],
+      "requirementIds": [
+        "BR-03",
+        "BR-14"
+      ],
+      "sourceRefs": [],
+      "status": "verified",
+      "acceptance": [
+        "Scope access and audit to the site, reject stale versions and revoke sessions on access changes."
+      ],
+      "evidence": [
+        "docs/delivery/VMMS-HANDOFF.md"
+      ],
+      "testReferences": [
+        "apps/api/test/foundation.test.ts",
+        "scripts/vmms-p03-browser-proof.mjs"
+      ],
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "blockedBy": []
+    },
+    {
+      "id": "P03-RECENT-MFA",
+      "title": "Verify recent MFA for staff access commands",
+      "kind": "task",
+      "workType": "verification",
+      "phase": "1-foundation",
+      "deliveryPhase": "P03",
+      "parentId": "E01",
+      "dependencies": [],
+      "requirementIds": [
+        "USER-027"
+      ],
+      "sourceRefs": [],
+      "status": "verified",
+      "acceptance": [
+        "Require recent signed provider MFA time when shared Auth assurance is enabled; deny stale sessions."
+      ],
+      "evidence": [
+        "docs/delivery/VMMS-HANDOFF.md"
+      ],
+      "testReferences": [
+        "apps/api/test/oidc-client.test.ts",
+        "apps/api/test/foundation.test.ts"
+      ],
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "blockedBy": []
+    },
+    {
+      "id": "P03-IDENTITY-CLAIM",
+      "title": "Implement reviewed enrollment claim and staff bootstrap",
+      "kind": "task",
+      "workType": "implementation",
+      "phase": "1-foundation",
+      "deliveryPhase": "P03",
+      "parentId": "E01",
+      "dependencies": [],
+      "requirementIds": [
+        "USER-032"
+      ],
+      "sourceRefs": [],
+      "status": "in-progress",
+      "acceptance": [
+        "Verify provider subject and intended request, reject collisions and replay, create scoped membership only after approval, and rehearse bootstrap and recovery."
+      ],
+      "evidence": [],
+      "testReferences": [
+        "apps/api/test/local-identity-link.test.ts"
+      ],
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "blockedBy": []
+    },
+    {
+      "id": "P03-ROLE-COVERAGE",
+      "title": "Complete persona and grant coverage",
+      "kind": "task",
+      "workType": "verification",
+      "phase": "1-foundation",
+      "deliveryPhase": "P03",
+      "parentId": "E01",
+      "dependencies": [],
+      "requirementIds": [
+        "BR-03",
+        "BR-14"
+      ],
+      "sourceRefs": [],
+      "status": "in-progress",
+      "acceptance": [
+        "Verify all requested personas, separate partner and payer scopes, financial self approval denial, expired grants and audit access."
+      ],
+      "evidence": [],
+      "testReferences": [
+        "apps/api/test/foundation.test.ts"
+      ],
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "blockedBy": []
     }
   ],
   "counts": {
-    "tasks": 762,
+    "tasks": 767,
     "epics": 22,
     "byStatus": {
       "configuration-required": 19,
       "deferred": 12,
       "implemented": 13,
-      "in-progress": 129,
+      "in-progress": 132,
       "not-applicable": 1,
-      "planned": 472,
-      "verified": 116
+      "planned": 471,
+      "verified": 119
     },
     "byPhase": {
       "0-discovery": 20,
-      "1-foundation": 132,
+      "1-foundation": 137,
       "2-core-workflow": 110,
       "3-safety-qa": 149,
       "4-commercial": 123,

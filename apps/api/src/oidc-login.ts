@@ -74,7 +74,7 @@ export async function completeOidcLogin(input:{pool:Database;request:FastifyRequ
 
   const callbackUrl=new URL(input.config.OIDC_CALLBACK_URL);
   for (const [key,value] of Object.entries(parsed.data)) callbackUrl.searchParams.set(key,value);
-  let subject:{issuer:string;subject:string;sessionId?:string;issuedAt:number};
+  let subject:{issuer:string;subject:string;sessionId?:string;issuedAt:number;mfaAt?:number};
   try {
     subject=await input.provider.exchangeAuthorizationCode({
       state,

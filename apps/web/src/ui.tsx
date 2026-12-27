@@ -238,7 +238,7 @@ export function Empty({
   return (
     <div className="py-12 text-center">
       <h2 className="text-lg font-semibold text-zinc-900">{title}</h2>
-      <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-zinc-500">
+      <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-zinc-600">
         {children}
       </p>
       {href && (

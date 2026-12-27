@@ -1,5 +1,7 @@
 # VMMS Operator account administration
 
+**Owner update, 27 December 2026:** The Head and System Administrator may appoint each other and assign existing operational roles to other staff. The System Administrator may request staff accounts for Head appointments. Operator placement remains controlled separately. See [staff access and placement](staff-access-matrix.md) for the current boundary and remaining work.
+
 Status: implementation contract for the local VMMS account workflow. The role split is accepted. Identity-provider enrollment, contact delivery and production operations still need review.
 
 ## Purpose

@@ -12,6 +12,7 @@ const requestInputSchema = z.object({
   email: z.email().trim().toLowerCase(),
   displayName: z.string().trim().min(1).max(120),
   siteAccess: siteAccessSchema,
+  requestedRole:z.literal('head-service-centre').optional(),
   reason: z.string().trim().min(1).max(500),
 }).strict();
 
@@ -19,6 +20,7 @@ const accountRequestSchema = z.object({
   id: uuid,
   displayName: z.string(),
   siteAccess: siteAccessSchema,
+  requestedRole:z.literal('head-service-centre').nullable(),
   state: accountRequestStateSchema,
   revision: z.number().int().positive(),
   createdAt: z.union([z.date(),z.iso.datetime({offset:true})]).transform(value=>value instanceof Date?value.toISOString():value),
@@ -32,7 +34,7 @@ const accountRequestListSchema = z.object({
   totalPages: z.number().int().nonnegative(),
 }).strict();
 
-async function requireOperatorRole(client:PoolClient,scope:Scope) {
+export async function requireOperatorRole(client:PoolClient,scope:Scope) {
   const found=await client.query(`SELECT 1
     FROM public.staff_role_placements p
     JOIN public.staff_role_profiles r ON r.code=p.role_code
@@ -43,6 +45,18 @@ async function requireOperatorRole(client:PoolClient,scope:Scope) {
       AND r.active AND u.active AND m.active`,
   [scope.organisationId,scope.siteId,scope.actorId]);
   if (!found.rowCount) throw new ApiError(403,'OPERATOR_REQUIRED','Only the VMMS Operator can manage staff account requests.');
+}
+
+async function requireAccountRequestManager(client:PoolClient,scope:Scope) {
+  const found=await client.query(`SELECT p.role_code FROM public.staff_role_placements p
+    JOIN public.staff_role_profiles r ON r.code=p.role_code AND r.active
+    JOIN public.staff_users u ON u.id=p.staff_user_id AND u.active
+    JOIN public.memberships m ON m.user_id=p.staff_user_id AND m.site_id=p.site_id AND m.active
+    WHERE p.organisation_id=$1 AND p.site_id=$2 AND p.staff_user_id=$3 AND p.state='active'
+      AND p.role_code IN ('vmms-operator','system-administrator')`,
+  [scope.organisationId,scope.siteId,scope.actorId]);
+  if(!found.rowCount) throw new ApiError(403,'OPERATOR_REQUIRED','A VMMS Operator or System Administrator is required to request accounts.');
+  return found.rows.some(row=>row.role_code==='vmms-operator')?'operator' as const:'administrator' as const;
 }
 
 function requireWritableMembership(canWrite:boolean) {
@@ -81,7 +95,9 @@ export async function requestStaffAccountProvisioning(
     ]),
     authorize:async(client,membership)=>{
       requireWritableMembership(membership.canWrite);
-      await requireOperatorRole(client,scope);
+      const manager=await requireAccountRequestManager(client,scope);
+      if(manager==='administrator' && body.requestedRole!=='head-service-centre')
+        throw new ApiError(403,'HEAD_REQUEST_REQUIRED','System Administrators may request accounts for Head appointments.');
     },
     apply:async client=>{
       const duplicate=await client.query(`SELECT id FROM public.staff_account_provisioning_requests
@@ -91,21 +107,21 @@ export async function requestStaffAccountProvisioning(
       await client.query(`INSERT INTO public.aggregate_roots(id,organisation_id,site_id,aggregate_type)
         VALUES($1,$2,$3,'staff-account-provisioning')`,[id,scope.organisationId,scope.siteId]);
       await client.query(`INSERT INTO public.staff_account_provisioning_requests
-        (id,organisation_id,site_id,email,display_name,site_access,requested_by)
-        VALUES($1,$2,$3,$4,$5,$6,$7)`,
-      [id,scope.organisationId,scope.siteId,body.email,body.displayName,body.siteAccess,scope.actorId]);
+        (id,organisation_id,site_id,email,display_name,site_access,requested_by,requested_role_code)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8)`,
+      [id,scope.organisationId,scope.siteId,body.email,body.displayName,body.siteAccess,scope.actorId,body.requestedRole??null]);
       return {
         aggregateId:id,
         aggregateType:'staff-account-provisioning',
         version:1,
         previous:{state:'absent'},
-        next:{state:'queued',displayName:body.displayName,siteAccess:body.siteAccess},
+        next:{state:'queued',displayName:body.displayName,siteAccess:body.siteAccess,requestedRole:body.requestedRole??null},
         reason:body.reason,
       };
     },
     project:async client=>{
       const found=await client.query(`SELECT id,display_name AS "displayName",site_access AS "siteAccess",
-        state,revision,created_at AS "createdAt"
+        requested_role_code AS "requestedRole",state,revision,created_at AS "createdAt"
         FROM public.staff_account_provisioning_requests
         WHERE organisation_id=$1 AND site_id=$2 AND id=$3`,[scope.organisationId,scope.siteId,id]);
       if (!found.rowCount) throw new ApiError(500,'ACCOUNT_REQUEST_NOT_RECORDED','The account request could not be read after it was saved.');
@@ -126,13 +142,13 @@ export async function listStaffAccountProvisioningRequests(
   const size=z.number().int().min(1).max(50).parse(pageSize);
   return scoped(pool,scope,async client=>{
     await requireActiveReadMembership(client,scope);
-    await requireOperatorRole(client,scope);
+    await requireAccountRequestManager(client,scope);
     const count=await client.query(`SELECT count(*)::int AS total
       FROM public.staff_account_provisioning_requests
       WHERE organisation_id=$1 AND site_id=$2`,[scope.organisationId,scope.siteId]);
     const totalCount=(count.rows[0] as {total:number}).total;
     const found=await client.query(`SELECT id,email,display_name AS "displayName",site_access AS "siteAccess",
-      state,revision,created_at AS "createdAt"
+      requested_role_code AS "requestedRole",state,revision,created_at AS "createdAt"
       FROM public.staff_account_provisioning_requests
       WHERE organisation_id=$1 AND site_id=$2
       ORDER BY created_at DESC,id DESC LIMIT $3 OFFSET $4`,

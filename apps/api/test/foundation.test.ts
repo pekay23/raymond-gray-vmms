@@ -5462,3 +5462,109 @@ test('EV assessment issues an independently reviewed signed report through scope
     else process.env.EV_REPORT_SIGNING_PRIVATE_KEY_PEM=previous;
   }
 });
+
+test('P03 management placement and site access enforce current roles, versions and session revocation',async()=>{
+  const manager=randomUUID(), replacement=randomUUID();
+  await admin.query(`INSERT INTO staff_users(id,username,display_name,password_hash)
+    SELECT $1::uuid,'test-p03-admin','Synthetic P03 Administrator',password_hash FROM staff_users WHERE id=$3
+    UNION ALL SELECT $2::uuid,'test-p03-head','Synthetic P03 Head',password_hash FROM staff_users WHERE id=$3`,
+    [manager,replacement,actorA]);
+  await admin.query('INSERT INTO memberships(user_id,site_id,can_write) VALUES($1,$3,true),($2,$3,true)',[manager,replacement,siteA]);
+  const rolePath=`/api/v1/sites/${siteA}/staff/role-placements`;
+  const place=async(jar:Record<string,string>,staffUserId:string,roleCode:string)=>app.inject({
+    method:'POST',url:rolePath,headers:headers(jar),payload:{staffUserId,roleCode,expectedVersion:0,reason:'Synthetic P03 placement.'},
+  });
+  const adminPlacement=await place(jarA,manager,'system-administrator');
+  assert.equal(adminPlacement.statusCode,200,adminPlacement.body);
+  const adminJar=await signIn('test-p03-admin');
+  const accountPath=`/api/v1/sites/${siteA}/staff/account-provisioning-requests`;
+  const requested=await app.inject({method:'POST',url:accountPath,headers:headers(adminJar),payload:{
+    email:'p03-head@example.test',displayName:'Synthetic Head Request',siteAccess:'write-enabled',requestedRole:'head-service-centre',reason:'Synthetic Head replacement.',
+  }});
+  assert.equal(requested.statusCode,200,requested.body);
+  assert.equal(requested.json().state,'queued');
+  assert.equal(requested.json().requestedRole,'head-service-centre');
+  const notHead=await app.inject({method:'POST',url:accountPath,headers:headers(adminJar),payload:{email:'other-p03@example.test',displayName:'Synthetic Other',siteAccess:'read-only',reason:'Synthetic denial.'}});
+  assert.equal(notHead.statusCode,403,notHead.body);
+  const requestList=await app.inject({url:accountPath,headers:headers(adminJar)});
+  assert.equal(requestList.statusCode,200,requestList.body);
+  assert.equal((await admin.query('SELECT count(*)::int AS n FROM staff_users WHERE username=$1',['p03-head@example.test'])).rows[0]?.n,0);
+
+  const headPlacement=await place(adminJar,replacement,'head-service-centre');
+  assert.equal(headPlacement.statusCode,200,headPlacement.body);
+  const self=await place(adminJar,manager,'head-service-centre');
+  assert.equal(self.statusCode,403,self.body);
+  const operatorRole=await place(jarA,replacement,'vmms-operator');
+  assert.equal(operatorRole.statusCode,409,operatorRole.body);
+  const operatorJar=await signIn('test-operator-a');
+  const denied=await place(operatorJar,manager,'head-service-centre');
+  assert.equal(denied.statusCode,403,denied.body);
+  const targetJar=await signIn('test-p03-head');
+  const session=async(jar:Record<string,string>)=>app.inject({url:'/api/v1/session',headers:headers(jar)});
+  const path=`/api/v1/sites/${siteA}/staff/site-access/${replacement}`;
+  const command=randomUUID();
+  const body={expectedVersion:1,active:false,canWrite:true,reason:'Synthetic suspension.'};
+  const change=async(key:ReturnType<typeof randomUUID>,payload:typeof body)=>app.inject({method:'POST',url:path,headers:headers(operatorJar,key),payload});
+  const suspended=await change(command,body);
+  assert.equal(suspended.statusCode,200,suspended.body);
+  assert.equal(suspended.json().revision,2);
+  const replay=await change(command,body);
+  assert.equal(replay.statusCode,200,replay.body);
+  assert.deepEqual(replay.json(),suspended.json());
+  const stale=await change(randomUUID(),body);
+  assert.equal(stale.statusCode,409,stale.body);
+  assert.equal((await session(targetJar)).json().authenticated,false);
+  const restored=await change(randomUUID(),{...body,expectedVersion:2,active:true,reason:'Synthetic restore.'});
+  assert.equal(restored.statusCode,200,restored.body);
+  assert.equal((await session(targetJar)).json().authenticated,false,'Old sessions must not regain access.');
+  const fresh=await signIn('test-p03-head');
+  assert.equal((await session(fresh)).json().authenticated,true);
+  const forbidden=await app.inject({method:'POST',url:path,headers:headers(jarA),payload:{...body,expectedVersion:3}});
+  assert.equal(forbidden.statusCode,403,forbidden.body);
+  const foreign=await app.inject({url:`/api/v1/sites/${siteB}/staff/site-access`,headers:headers(operatorJar)});
+  assert.equal(foreign.statusCode,403,foreign.body);
+  await assert.rejects(runtime.query('UPDATE memberships SET active=false WHERE user_id=$1',[replacement]),e=> (e as {code?:string}).code==='42501');
+  const audit=await app.inject({url:`/api/v1/sites/${siteA}/staff/account-audit`,headers:headers(operatorJar)});
+  assert.equal(audit.statusCode,200,audit.body);
+  assert.ok(audit.json().items.some((item:{eventType:string})=>item.eventType==='staff-account.site-access-changed'));
+  assert.ok(audit.json().items.every((item:object)=>!('reason' in item)&&!('new_state' in item)));
+  const deniedAudit=await app.inject({url:`/api/v1/sites/${siteA}/staff/account-audit`,headers:headers(jarA)});
+  assert.equal(deniedAudit.statusCode,403,deniedAudit.body);
+  const events=await admin.query(`SELECT count(*)::int AS n FROM domain_events WHERE organisation_id=$1 AND site_id=$2
+    AND event_type='staff-account.site-access-changed' AND new_state->>'id'=$3`,[orgA,siteA,replacement]);
+  assert.equal(events.rows[0]?.n,2);
+});
+
+test('P03 staff changes require recent verified MFA when shared Auth assurance is enabled',async()=>{
+  const target=randomUUID();
+  await admin.query(`INSERT INTO staff_users(id,username,display_name,password_hash)
+    SELECT $1,'test-p03-mfa-target','Synthetic MFA Target',password_hash FROM staff_users WHERE id=$2`,[target,actorA]);
+  await admin.query('INSERT INTO memberships(user_id,site_id,can_write) VALUES($1,$2,true)',[target,siteA]);
+  let age=600;
+  const provider:OidcProvider={...testOidcProvider,async exchangeAuthorizationCode(input){
+    const subject=await testOidcProvider.exchangeAuthorizationCode(input);
+    return {...subject,mfaAt:Math.floor(Date.now()/1000)-age};
+  }};
+  const secure=await createApp({...config,OIDC_REQUIRE_MFA_ASSURANCE:true},makePool(testRuntimeUrl.toString()),provider);
+  try {
+    const loginOidc=async()=>{
+      const jar:Record<string,string>={};
+      const start=await secure.inject({url:'/api/v1/auth/oidc/start'});
+      assert.equal(start.statusCode,302,start.body);
+      const state=new URL(start.headers.location!).searchParams.get('state');assert.ok(state);
+      updateCookies(jar,start.headers['set-cookie']);
+      const done=await secure.inject({url:`/api/v1/auth/oidc/callback?state=${encodeURIComponent(state)}&code=synthetic-code`,
+        headers:{cookie:Object.entries(jar).map(([k,v])=>`${k}=${v}`).join('; ')}});
+      assert.equal(done.statusCode,302,done.body);updateCookies(jar,done.headers['set-cookie']);
+      return jar;
+    };
+    const place=async(jar:Record<string,string>)=>secure.inject({method:'POST',
+      url:`/api/v1/sites/${siteA}/staff/role-placements`,headers:headers(jar),
+      payload:{staffUserId:target,roleCode:'service-advisor',expectedVersion:0,reason:'Synthetic MFA test.'}});
+    const stale=await place(await loginOidc());
+    assert.equal(stale.statusCode,403,stale.body);assert.equal(stale.json().error.code,'RECENT_MFA_REQUIRED');
+    age=0;
+    const fresh=await place(await loginOidc());
+    assert.equal(fresh.statusCode,200,fresh.body);
+  } finally {await secure.close();}
+});

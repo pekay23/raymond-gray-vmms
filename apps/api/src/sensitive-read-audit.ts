@@ -28,6 +28,8 @@ export type SensitiveReadAction =
   | 'workforce-site-activity-read-prepared'
   | 'staff-messages-read-prepared'
   | 'staff-account-requests-read-prepared'
+  | 'staff-site-access-read-prepared'
+  | 'staff-account-audit-read-prepared'
   | 'service-request-read-prepared'
   | 'vehicle-sales-history-read-prepared'
   | 'vehicle-service-history-read-prepared'

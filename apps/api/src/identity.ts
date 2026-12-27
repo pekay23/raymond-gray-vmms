@@ -90,7 +90,7 @@ async function staffSession(pool:Database,user:StaffSessionPrincipal) {
   return {authenticated:true as const,user:personSchema.parse(user),sites:z.array(siteSchema).parse(sites)};
 }
 
-export async function issueSession(pool:Database,request:FastifyRequest,reply:FastifyReply,config:Config,staffUserId:string,oidc?:{issuer:string;subject:string;sessionId?:string;issuedAt:number}) {
+export async function issueSession(pool:Database,request:FastifyRequest,reply:FastifyReply,config:Config,staffUserId:string,oidc?:{issuer:string;subject:string;sessionId?:string;issuedAt:number;mfaAt?:number}) {
   const found=await pool.query('SELECT staff_user_id AS id,display_name AS "displayName" FROM public.active_staff_user($1)',[staffUserId]);
   const user=z.object({id:uuid,displayName:z.string()}).optional().parse(found.rows[0]);
   if (!user) throw new ApiError(403,'ACCOUNT_NOT_APPROVED','Your identity is not approved for VMMS access. Contact your service-centre administrator.');
@@ -113,6 +113,10 @@ export async function issueSession(pool:Database,request:FastifyRequest,reply:Fa
       digest(newToken),user.id,oidcValues?.issuer??null,oidcValues?.clientId??null,
       oidcValues?.subjectHash??null,oidcValues?.sessionHash??null,oidcValues?.issuedAt??null,
     ]);
+    if(oidc?.mfaAt && Number.isSafeInteger(oidc.mfaAt) && oidc.mfaAt<=Math.floor(Date.now()/1000)+30
+      && oidc.mfaAt>=Math.floor(Date.now()/1000)-300) {
+      await client.query('SELECT public.record_staff_session_mfa($1,$2)',[digest(newToken),new Date(oidc.mfaAt*1000)]);
+    }
     await client.query('COMMIT');
   } catch(error) {await client.query('ROLLBACK');throw error;} finally {client.release();}
   reply.setCookie(sessionCookie,newToken,{path:'/api/v1',signed:true,httpOnly:true,secure:config.NODE_ENV==='production',sameSite:'strict',maxAge:8*60*60});
@@ -171,4 +175,14 @@ export async function authorisedScope(pool:Database,request:FastifyRequest,siteI
     if(accountOnlyOperator)throw new ApiError(403,'WORK_ROLE_REQUIRED','The VMMS Operator account is limited to account administration.');
   }
   return scope;
+}
+
+/** Sensitive account and placement commands require a recent provider-verified MFA session. */
+export async function requireRecentStaffMfa(pool:Database,request:FastifyRequest,config:Config) {
+  if(!config.OIDC_REQUIRE_MFA_ASSURANCE) return;
+  const user=await currentUser(pool,request);
+  if(!user) throw new ApiError(401,'SESSION_REQUIRED','Sign in to continue.');
+  const result=await pool.query('SELECT public.staff_session_has_recent_mfa($1,$2) AS verified',[user.tokenHash,user.id]);
+  if(result.rows[0]?.verified!==true)
+    throw new ApiError(403,'RECENT_MFA_REQUIRED','Sign out and sign in again with multi-factor authentication before changing staff access.');
 }

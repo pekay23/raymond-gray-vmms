@@ -207,7 +207,7 @@ export function Workforce() {
               <p className="mt-1 text-sm text-zinc-700">{item.role.label}</p>
               <p className="mt-1 text-xs text-zinc-500">{item.reportsToName?`Reports to ${item.reportsToName}`:"No reporting manager set"}</p>
             </div>
-            {item.state==="active"&&canManageRoles?<Button type="button" variant="secondary" className="w-full sm:w-auto" disabled={!online||ending.isPending||assignment.isPending} onClick={()=>endPlacement(item)}>End role</Button>:item.state==="active"?<span className="text-xs text-zinc-500">Active</span>:<span className="text-xs text-zinc-500">Ended</span>}
+            {item.state==="active"&&canManageRoles&&item.role.code!=="vmms-operator"?<Button type="button" variant="secondary" className="w-full sm:w-auto" disabled={!online||ending.isPending||assignment.isPending} onClick={()=>endPlacement(item)}>End role</Button>:item.state==="active"?<span className="text-xs text-zinc-500">Active</span>:<span className="text-xs text-zinc-500">Ended</span>}
           </li>)}
         </ul>
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 px-5 py-4 sm:px-6">

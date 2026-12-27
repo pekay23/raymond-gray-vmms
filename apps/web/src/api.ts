@@ -203,6 +203,7 @@ export const staffAccountProvisioningRequestSchema = z.object({
   id:z.string().uuid(),
   displayName:z.string(),
   siteAccess:z.enum(["read-only","write-enabled"]),
+  requestedRole:z.literal("head-service-centre").nullable().optional(),
   state:z.enum(["queued","provisioning","invitation-issued","active","suspended","failed"]),
   revision:z.number().int().positive(),
   createdAt:z.string().datetime({offset:true}),
