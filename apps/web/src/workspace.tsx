@@ -1,4 +1,5 @@
 import { VehiclePayrollWorkspace,VehiclePayrollWorkspaceNav } from './vehicle-payroll-workspace';
+import { workspacePage } from "./workspace-pages";
 import { GreenfieldCsv,GreenfieldCsvNav } from './greenfield-csv';
 import { LegacyVehicleArchive,LegacyVehicleNav } from './legacy-vehicle-archive';
 import { createContext, lazy, Suspense, useContext, useEffect, useLayoutEffect, useState } from "react";
@@ -344,22 +345,7 @@ function EvAssessmentRoute() {
 }
 
 function workspacePageLabel(pathname: string, siteId: string): string {
-  const path = pathname.replace(`/sites/${siteId}/`, "");
-  if (path === "today") return "Today";
-  if (path.startsWith("requests/") && path.endsWith("/reception")) return "Record vehicle visit";
-  if (path === "requests" || path.startsWith("requests/")) return "Requests and callbacks";
-  if (path === "work-orders") return "Work orders";
-  if (path.startsWith("work-orders/")) return "Work order details";
-  if (path === "sales-deliveries") return "Sales and PDI history";
-  if (path === "my-tasks") return "My assigned tasks";
-  if (path === "overview" || path === "overview/print") return "Service-centre overview";
-  if (path === "staff") return "People and roles";
-  if (path === "staff/accounts") return "Staff accounts";
-  if (path === "messages") return "Staff messages";
-  if (path === "documents") return "Documents";
-  if (path === "vehicle-learning") return "Vehicle learning";
-  if (path === "intake") return "New intake";
-  return "Workspace";
+  return workspacePage(pathname, siteId)?.[1] ?? "Workspace";
 }
 
 function ChooseWorkspace() {
@@ -756,10 +742,6 @@ function Workspace({ session }: { session: StaffSession }) {
             to={primaryPath}
             className="workspace-brand-link col-start-1 row-start-1 min-w-0 min-[900px]:max-w-full"
           >
-            {capabilities.externalOnly && <>
-              {site.roleCodes.includes("partner-administrator")&&<NavLink className="nav-link" to={`/sites/${site.id}/partner-claims`}>Partner claims</NavLink>}
-              {site.roleCodes.includes("partner-technician")&&<NavLink className="nav-link" to={`/sites/${site.id}/partner-tasks`}>My partner assignments</NavLink>}
-            </>}
             <Brand dark />
           </Link>
           <button type="button" className="workspace-collapse-toggle hidden min-[900px]:inline-flex" aria-label={navigationCollapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!navigationCollapsed} aria-controls="workspace-primary-navigation" title={navigationCollapsed ? "Expand sidebar" : "Collapse sidebar"} onClick={() => setNavigationCollapsed(value => !value)}>
@@ -781,6 +763,10 @@ function Workspace({ session }: { session: StaffSession }) {
               if ((event.target as HTMLElement).closest("a")) setMobileNavigationOpen(false);
             }}
           >
+            {capabilities.externalOnly && <>
+              {site.roleCodes.includes("partner-administrator")&&<NavLink className="nav-link" to={`/sites/${site.id}/partner-claims`}>Partner claims</NavLink>}
+              {site.roleCodes.includes("partner-technician")&&<NavLink className="nav-link" to={`/sites/${site.id}/partner-tasks`}>My partner assignments</NavLink>}
+            </>}
             {capabilities.canOpenToday && <NavLink end aria-label="Today" title="Today" to={`/sites/${site.id}/today`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}>
               <Gauge className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">Today</span>
             </NavLink>}
@@ -797,7 +783,9 @@ function Workspace({ session }: { session: StaffSession }) {
               <CarFront className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">Sales and PDI history</span>
             </NavLink>}
             {!capabilities.externalOnly&&<details open={moreOpen} onToggle={event => setMoreExpanded(event.currentTarget.open)} className="min-w-0 basis-full min-[900px]:basis-auto">
-              <summary aria-label="More sections" title="More sections" className="nav-link min-h-11 cursor-pointer list-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white [&::-webkit-details-marker]:hidden"><BookOpen className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">More sections</span></summary>
+              <summary aria-label="More sections" title="More sections" onClick={event=>{
+                if(navigationCollapsed){event.preventDefault();setNavigationCollapsed(false);setMoreExpanded(true);}
+              }} className="nav-link min-h-11 cursor-pointer list-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white [&::-webkit-details-marker]:hidden"><BookOpen className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">More sections</span></summary>
               <div className="mt-2 flex min-w-0 flex-wrap gap-2 min-[900px]:flex-col">
                 {capabilities.canOpenHeadOverview && <NavLink aria-label="Service-centre overview" title="Service-centre overview" to={`/sites/${site.id}/overview`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}><Gauge className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">Service-centre overview</span></NavLink>}
                 {capabilities.canOpenSiteActivity && <NavLink aria-label="Site activity" title="Site activity" to={`/sites/${site.id}/activity`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}><Activity className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">Site activity</span></NavLink>}
@@ -837,6 +825,7 @@ function Workspace({ session }: { session: StaffSession }) {
               {documentsPage ? "Service-centre reference" : accountOnly ? "Account access" : "Raymond Gray VMMS"}
               <span className="mx-2 text-zinc-300">/</span>{" "}
                 <span className="font-medium text-zinc-800">{workspacePageLabel(location.pathname, site.id)}</span>
+              {workspacePage(location.pathname, site.id) && <p className="mt-1 text-xs text-zinc-600">{workspacePage(location.pathname, site.id)?.[2]}</p>}
             </div>
             <div className="flex items-center gap-5">
               {session.sites.length > 1 && (
@@ -917,7 +906,7 @@ export function BackToQueue() {
   const { site } = useStaff();
   return (
     <Link
-      className="mb-5 inline-flex min-h-11 items-center gap-2 text-sm text-zinc-500 hover:text-zinc-900"
+      className="mb-5 inline-flex min-h-11 items-center gap-2 text-sm text-zinc-600 hover:text-zinc-900"
       to={`/sites/${site.id}/work-orders`}
     >
       <ArrowLeft className="size-4" aria-hidden="true" />

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   ArrowRight,
   CircleAlert,
@@ -9,7 +9,7 @@ import {
   ShieldAlert,
 } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
-import { listSchema, request, sitePath } from "../api";
+import { listSchema, request, sitePath, vehicleMatchSchema } from "../api";
 import { useStaff } from "../workspace";
 import {
   Badge,
@@ -19,6 +19,7 @@ import {
   Loading,
   PageHeading,
   dateTime,
+  useOnline,
 } from "../ui";
 
 type Queue = "all" | "operations" | "awaiting-operations" | "held" | "awaiting-lead" | "assigned" | "team-lead" | "supervisor";
@@ -38,6 +39,22 @@ export function Reception() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
+  const [vinInput, setVinInput] = useState("");
+  const [vinError, setVinError] = useState<string | null>(null);
+  const online = useOnline();
+  const vinLookup = useMutation({
+    mutationFn: (vin: string) => request(
+      `${sitePath(site.id)}/vehicles/search?${new URLSearchParams({ vin })}`,
+      vehicleMatchSchema.unwrap().array(),
+    ),
+    onSuccess: (matches) => {
+      if (matches.length === 1) {
+        setSearch(matches[0]!.vin);
+        setQuery(matches[0]!.vin);
+        setPage(1);
+      }
+    },
+  });
   const requestedQueue = searchParams.get("queue");
   const queue = requestedQueue && Object.hasOwn(queueLabels, requestedQueue)
     ? requestedQueue as Queue
@@ -59,6 +76,16 @@ export function Reception() {
     event.preventDefault();
     setQuery(search.trim());
     setPage(1);
+  }
+  function searchVin(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const vin = vinInput.trim().toUpperCase();
+    if (!/^(?:[A-HJ-NPR-Z0-9]{5}|[A-HJ-NPR-Z0-9]{17})$/.test(vin)) {
+      setVinError("Enter a full 17-character VIN or its last 5 characters.");
+      return;
+    }
+    setVinError(null);
+    vinLookup.mutate(vin);
   }
   function selectQueue(nextQueue: Queue) {
     setSearchParams((current) => {
@@ -88,6 +115,28 @@ export function Reception() {
       >
         Each vehicle visit has one work order. Add every concern from that visit to the same record.
       </PageHeading>
+      <section className="panel mb-6 p-5" aria-labelledby="work-order-vin-title">
+        <h2 id="work-order-vin-title" className="section-title">Find work orders by VIN</h2>
+        <form onSubmit={searchVin} className="mt-3 flex flex-wrap items-end gap-3">
+          <div className="min-w-0 flex-1">
+            <label htmlFor="work-order-vin">Full VIN or last 5 characters</label>
+            <input id="work-order-vin" value={vinInput} maxLength={17} autoCapitalize="characters" spellCheck={false}
+              aria-invalid={Boolean(vinError)} aria-describedby={vinError ? "work-order-vin-error" : undefined}
+              onChange={event=>{setVinInput(event.target.value);setVinError(null);vinLookup.reset();}} />
+            {vinError && <p id="work-order-vin-error" role="alert" className="mt-2 text-sm text-red-800">{vinError}</p>}
+          </div>
+          <Button type="submit" variant="secondary" disabled={!online || vinLookup.isPending}>
+            {vinLookup.isPending ? "Searching…" : "Find vehicle work orders"}
+          </Button>
+        </form>
+        {vinLookup.isError && <Failure error={vinLookup.error} retry={()=>vinLookup.mutate(vinInput.trim().toUpperCase())}/>}
+        {vinLookup.isSuccess && <p role="status" className="mt-3 text-sm text-zinc-700">
+          {vinLookup.data.length > 1 ? "More than one vehicle matches. Enter the full 17-character VIN. The work-order list is unfiltered."
+            : vinLookup.data.length === 0 ? "No vehicle matched at this service centre. The work-order list is unfiltered."
+            : "Showing work orders for the matched vehicle."}
+        </p>}
+        {!online && <p role="status" className="mt-3 text-sm text-amber-800">Reconnect to search by VIN.</p>}
+      </section>
       {orders.isPending ? (
         <Loading label="Loading work orders" />
       ) : orders.isError ? (

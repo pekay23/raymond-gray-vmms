@@ -16,6 +16,7 @@ const dateValue = z.union([z.date(), z.iso.datetime({ offset: true })])
   .transform(value => value instanceof Date ? value.toISOString() : value);
 
 export const vehicleServiceHistorySchema = z.object({
+  matchState: z.enum(['found', 'not-found', 'ambiguous']),
   vehicle: z.object({
     id: uuid,
     vin: z.string(),
@@ -87,12 +88,13 @@ export async function readVehicleServiceHistory(
       LIMIT 2`, [scope.organisationId, vin, scope.siteId]);
     if (vehicleResult.rows.length > 1) {
       await recordSensitiveRead(client, scope, 'vehicle-service-history-read-prepared', 0, requestId);
-      return vehicleServiceHistorySchema.parse({ vehicle: null, items: [], pagination: { page: 1, pageSize, totalItems: 0, totalPages: 0 } });
+      return vehicleServiceHistorySchema.parse({ matchState: 'ambiguous', vehicle: null, items: [], pagination: { page: 1, pageSize, totalItems: 0, totalPages: 0 } });
     }
     const vehicle = vehicleResult.rows[0] ?? null;
     if (!vehicle) {
       await recordSensitiveRead(client, scope, 'vehicle-service-history-read-prepared', 0, requestId);
       return vehicleServiceHistorySchema.parse({
+        matchState: 'not-found',
         vehicle: null,
         items: [],
         pagination: { page: 1, pageSize, totalItems: 0, totalPages: 0 },
@@ -148,6 +150,7 @@ export async function readVehicleServiceHistory(
       workEntries: entriesByOrder.get(uuid.parse(row.workOrderId)) ?? [],
     }));
     const result = vehicleServiceHistorySchema.parse({
+      matchState: 'found',
       vehicle,
       items,
       pagination: { page: effectivePage, pageSize, totalItems, totalPages },

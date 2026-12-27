@@ -987,8 +987,12 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
       vin:z.string().trim().toUpperCase().regex(/^(?:[A-HJ-NPR-Z0-9]{17}|[A-HJ-NPR-Z0-9]{5})$/),
       page:z.coerce.number().int().min(1).max(10000).default(1),
       pageSize:z.coerce.number().int().min(1).max(50).default(10),
+      includeMatchState:z.enum(['true','false']).default('false'),
     }).strict().parse(request.query);
-    return readVehicleServiceHistory(pool,await authorisedScope(pool,request,siteId),query.vin,request.id,query.page,query.pageSize);
+    const result=await readVehicleServiceHistory(pool,await authorisedScope(pool,request,siteId),query.vin,request.id,query.page,query.pageSize);
+    if(query.includeMatchState==='true') return result;
+    const {matchState: _matchState,...legacy}=result;
+    return legacy;
   });
   app.post('/api/v1/sites/:siteId/sales-deliveries',async request=>{
     keepDeferredModuleClosed(config,'sales');

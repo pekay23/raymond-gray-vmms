@@ -224,6 +224,7 @@ export const ownerOidcStartResponseSchema = z.object({
   }),
 });
 export const vehicleServiceHistorySchema = z.object({
+  matchState: z.enum(["found", "not-found", "ambiguous"]).optional(),
   vehicle: z.object({
     id: z.string().uuid(), vin: z.string(), registration: z.string().nullable(), make: z.string(), model: z.string(),
     variant: z.string().nullable(), powertrain: z.string().nullable(),
@@ -812,7 +813,7 @@ export async function uploadEvidenceFile(
 export const sitePath = (siteId: string) =>
   `/sites/${encodeURIComponent(siteId)}`;
 export const vehicleServiceHistoryPath = (siteId: string, vin: string, page = 1, pageSize = 10) => {
-  const query = new URLSearchParams({ vin, page: String(page), pageSize: String(pageSize) });
+  const query = new URLSearchParams({ vin, page: String(page), pageSize: String(pageSize), includeMatchState: "true" });
   return `${sitePath(siteId)}/service-history?${query}`;
 };
 export const myAssignedTasksPath = (siteId: string, query: string, page: number, pageSize: number) => {

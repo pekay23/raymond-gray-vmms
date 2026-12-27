@@ -60,6 +60,8 @@ export function Intake() {
 
 const requestIntakeSourceSchema = z.object({
   id: z.string().uuid(), version: z.number().int().positive(), status: z.string(),
+  requestKind: z.enum(["repair-maintenance","routine-maintenance","psai","service-centre-pdi","ev-assessment"]),
+  vehicleSource: z.enum(["showroom-stock","partner-garage","other","unknown"]), shippingReference: z.string().nullable(),
   sourceChannel: z.string(), concern: z.string(), reportedContactName: z.string().nullable(),
   reportedContactPhone: z.string().nullable(),
   reportedContactRelationship: z.enum(['vehicle-owner','driver','client-contact','sales-contact','other','unknown']),
@@ -72,10 +74,12 @@ function RequestIntake({requestId}:{requestId:string}) {
   const {site,session}=useStaff();
   const source=useQuery({queryKey:['request-detail',site.id,requestId],queryFn:()=>request(`${sitePath(site.id)}/service-requests/${requestId}`,requestIntakeSourceSchema)});
   const [saved]=useState(()=>loadRequestIntakeDraft(session.user.id,site.id,requestId));
+  const [reviewedVersion,setReviewedVersion]=useState<number|null>(null);
   if(source.isPending)return <Loading label="Loading request"/>;
   if(source.isError)return <Failure error={source.error} retry={()=>void source.refetch()}/>;
   if(source.data.status!=='open'&&!saved.draft)return <div className="panel p-5"><p>{source.data.status==='converted'?'This request is already linked to a job.':'This request is closed and cannot create a job.'}</p>{source.data.workOrderId&&<Link className="text-blue-700 underline" to={`/sites/${site.id}/work-orders/${source.data.workOrderId}`}>Open linked job</Link>}</div>;
-  return <IntakeForm source={{id:requestId,version:saved.draft?.requestVersion??source.data.version,concern:source.data.concern,request:source.data}}/>;
+  return <IntakeForm source={{id:requestId,version:reviewedVersion??saved.draft?.requestVersion??source.data.version,currentVersion:source.data.version,
+    onReview:()=>setReviewedVersion(source.data.version),concern:source.data.concern,request:source.data}}/>;
 }
 
 const requestRelationshipLabel: Record<z.infer<typeof requestIntakeSourceSchema>['reportedContactRelationship'], string> = {
@@ -83,7 +87,7 @@ const requestRelationshipLabel: Record<z.infer<typeof requestIntakeSourceSchema>
   'sales-contact':'Sales team contact', other:'Other', unknown:'Not known yet',
 };
 
-function IntakeForm({source}:{source?:{id:string;version:number;concern:string;request:z.infer<typeof requestIntakeSourceSchema>}}) {
+function IntakeForm({source}:{source?:{id:string;version:number;currentVersion:number;onReview:()=>void;concern:string;request:z.infer<typeof requestIntakeSourceSchema>}}) {
   const { site, session } = useStaff();
   const navigate = useNavigate();
   const client = useQueryClient();
@@ -308,6 +312,10 @@ function IntakeForm({source}:{source?:{id:string;version:number;concern:string;r
         method:"POST",commandId:commandId.current,body:source?{expectedVersion:source.version,reason:'Visit registered from request.',intake:intakeBody}:intakeBody,
       });
     },
+    onError: (error) => {
+      if (source && error instanceof ApiError && error.status === 409)
+        void client.invalidateQueries({ queryKey: ["request-detail", site.id, source.id] });
+    },
     onSuccess: (order) => {
       try {
         removeVisitDraft();
@@ -418,7 +426,7 @@ function IntakeForm({source}:{source?:{id:string;version:number;concern:string;r
   }
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if(source&&!confirmed)return;
+    if(source&&(!confirmed || source.version!==source.currentVersion))return;
     if (!fields.powertrainClass) return;
     if (selectionReview.client || (selectionIds.client && selectedClient?.id !== selectionIds.client)) {
       setSelectionMessage("Review the paying client before submitting this visit.");
@@ -467,6 +475,13 @@ function IntakeForm({source}:{source?:{id:string;version:number;concern:string;r
         <h2 id="request-arrival-title" className="text-lg font-semibold">From this customer request</h2>
         <p className="mt-1 text-sm text-zinc-600">These are reported details. Confirm the paying client, vehicle and visit contact below before creating one job.</p>
         <dl className="mt-4 grid min-w-0 gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+          <div><dt className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Requested work</dt><dd className="mt-1">{{
+            "repair-maintenance":"Repair or maintenance", "routine-maintenance":"Routine maintenance",
+            "psai":"Post-shipping acceptance inspection", "service-centre-pdi":"Service-centre pre-delivery inspection",
+            "ev-assessment":"EV assessment"
+          }[source.request.requestKind]}</dd></div>
+          {source.request.requestKind==="service-centre-pdi" && <div><dt className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Reported vehicle source</dt><dd className="mt-1">{source.request.vehicleSource.replaceAll("-"," ")}</dd></div>}
+          {source.request.shippingReference && <div><dt className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Shipping reference</dt><dd className="mt-1 break-words">{source.request.shippingReference}</dd></div>}
           <div className="min-w-0 sm:col-span-2"><dt className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Concern reported</dt><dd className="mt-1 break-words whitespace-pre-wrap">{source.request.concern}</dd></div>
           <div><dt className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Caller</dt><dd className="mt-1 break-words">{source.request.reportedContactName||'Not recorded'} · {requestRelationshipLabel[source.request.reportedContactRelationship]}</dd></div>
           <div><dt className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Caller phone</dt><dd className="mt-1 break-words">{source.request.reportedContactPhone||'Not recorded'}</dd></div>
@@ -477,8 +492,14 @@ function IntakeForm({source}:{source?:{id:string;version:number;concern:string;r
         </dl>
       </section>}
       <p className="sr-only" role="status" aria-live="polite">{selectionAnnouncement}</p>
-      <div className="grid gap-6 xl:grid-cols-3">
-        <form onSubmit={submit} className="space-y-6 xl:col-span-2">
+      <div className="mx-auto max-w-4xl space-y-5">
+        <form onSubmit={submit} className="space-y-5">
+          {source && source.version !== source.currentVersion && <div role="alert" className="error-box">
+            <p>This request changed since the draft was started. Review the current details above before continuing.</p>
+            <Button type="button" variant="secondary" className="mt-3" onClick={()=>{
+              source.onReview(); setConfirmed(false); commandId.current=crypto.randomUUID(); save.reset();
+            }}>Use reviewed request version</Button>
+          </div>}
           {source&&<label className="panel block p-4"><input type="checkbox" checked={confirmed} onChange={event=>setConfirmed(event.target.checked)} required/> I confirmed the paying client, vehicle and visit match this request</label>}
           <fieldset disabled={save.isPending} className="panel min-w-0 p-5 sm:p-6">
             <legend className="float-left mb-2 w-full text-lg font-semibold text-zinc-900">Paying client</legend>
@@ -552,7 +573,9 @@ function IntakeForm({source}:{source?:{id:string;version:number;concern:string;r
                 </Button>
                 <FormError error={suffixLookup.error}/>
                 {suffixLookup.isSuccess&&<div className="mt-3 space-y-2" role="status">
-                  {suffixLookup.data.length===0?<p className="text-sm text-zinc-600">No matches at this site. Enter the full VIN below to register a new vehicle.</p>:
+                  {suffixLookup.data.length > 1 && vinSearch.trim().length < 17 ? (
+                    <p className="text-sm font-medium text-amber-900">More than one vehicle matches. Enter the full 17-character VIN to identify the correct vehicle.</p>
+                  ) : suffixLookup.data.length===0?<p className="text-sm text-zinc-600">No matches at this site. Enter the full VIN below to register a new vehicle.</p>:
                     suffixLookup.data.map(match=><button key={match.id} type="button" className="flex min-h-11 w-full flex-wrap justify-between gap-2 rounded-lg border border-zinc-300 p-3 text-left" onClick={()=>selectVehicle(match)}>
                       <span><strong className="block">{match.make} {match.model}</strong><span className="font-mono text-xs">{match.vin} · {match.registration||"No registration"}</span></span><span className="text-sm font-semibold text-emerald-800">Select</span>
                     </button>)}
@@ -681,20 +704,6 @@ function IntakeForm({source}:{source?:{id:string;version:number;concern:string;r
                 inputMode="numeric"
                 {...input("odometerKm")}
               />
-              <Field
-                id="state-of-charge"
-                label="Battery state of charge (SOC, %)"
-                error={fieldError("socPercent")}
-                type="number"
-                min={0}
-                max={100}
-                step={1}
-                inputMode="numeric"
-                hint="Leave blank if not known or not applicable."
-                {...input("socPercent")}
-              />
-              <Field id="state-of-health" label="Battery state of health (SOH, %)" type="number" min={0} max={100} step={1} inputMode="numeric"
-                hint="Enter the measured or reported battery health. Leave blank if unavailable." {...input("sohPercent")} />
               <div className="sm:col-span-2">
                 <label htmlFor="booking-powertrain-class">Vehicle type for booking number</label>
                 <select id="booking-powertrain-class" aria-invalid={fieldError("powertrainClass") ? true : undefined} aria-describedby={fieldError("powertrainClass") ? "booking-powertrain-class-error" : undefined} required value={fields.powertrainClass} onChange={event=>update("powertrainClass",event.target.value as IntakeFields["powertrainClass"])}>
@@ -706,8 +715,6 @@ function IntakeForm({source}:{source?:{id:string;version:number;concern:string;r
                 {fieldError("powertrainClass")&&<p id="booking-powertrain-class-error" className="mt-1 text-sm font-normal text-red-800">{fieldError("powertrainClass")}</p>}
                 <p className="mt-1 text-xs leading-5 text-zinc-500">This choice appears in the booking number. Operations assigns hybrid jobs to a qualified team lead.</p>
               </div>
-              <div><label htmlFor="warranty-status">Warranty at booking</label><select id="warranty-status" aria-invalid={fieldError("warrantyStatus") ? true : undefined} aria-describedby={fieldError("warrantyStatus") ? "warranty-status-error" : undefined} value={fields.warrantyStatus} onChange={event=>update("warrantyStatus",event.target.value as IntakeFields["warrantyStatus"])}><option value="unknown">Not yet known</option><option value="not-confirmed">Not confirmed</option><option value="confirmed">Confirmed</option></select>{fieldError("warrantyStatus")&&<p id="warranty-status-error" className="mt-1 text-sm font-normal text-red-800">{fieldError("warrantyStatus")}</p>}</div>
-              {fields.warrantyStatus==="confirmed"&&<div className="sm:col-span-2"><label htmlFor="warranty-confirmation">Confirmation basis</label><textarea id="warranty-confirmation" aria-invalid={fieldError("warrantyConfirmationNote") ? true : undefined} aria-describedby={fieldError("warrantyConfirmationNote") ? "warranty-confirmation-error" : undefined} value={fields.warrantyConfirmationNote} onChange={event=>update("warrantyConfirmationNote",event.target.value)} required maxLength={500} rows={2} placeholder="Record the source checked and confirmation details." />{fieldError("warrantyConfirmationNote")&&<p id="warranty-confirmation-error" className="mt-1 text-sm font-normal text-red-800">{fieldError("warrantyConfirmationNote")}</p>}</div>}
             </div>
           </fieldset>
           <fieldset
@@ -737,7 +744,56 @@ function IntakeForm({source}:{source?:{id:string;version:number;concern:string;r
               {fieldError("complaint")&&<p id="customer-concern-error" className="mt-1 text-sm font-normal text-red-800">{fieldError("complaint")}</p>}
             </div>
           </fieldset>
-          <FormError error={save.error} />
+          <fieldset disabled={save.isPending} className="panel min-w-0 p-5 sm:p-6">
+            <legend className="float-left mb-2 w-full text-lg font-semibold text-zinc-900">Specialist and warranty details</legend>
+            <div className="clear-both space-y-4">
+              {(fields.powertrainClass === "EV" || fields.powertrainClass === "HYB" || fields.socPercent !== "" || fields.sohPercent !== "") && (
+                <details open={Boolean(initial.draft?.fields.socPercent || initial.draft?.fields.sohPercent)} className="rounded-lg border border-zinc-200 p-4">
+                  <summary className="cursor-pointer font-medium">Battery readings (if available)</summary>
+                  <div className="mt-4 grid gap-5 sm:grid-cols-2">
+              <Field
+                id="state-of-charge"
+                label="Battery state of charge (SOC, %)"
+                error={fieldError("socPercent")}
+                type="number"
+                min={0}
+                max={100}
+                step={1}
+                inputMode="numeric"
+                hint="Leave blank if not known or not applicable."
+                {...input("socPercent")}
+              />
+              <Field id="state-of-health" label="Battery state of health (SOH, %)" type="number" min={0} max={100} step={1} inputMode="numeric"
+                hint="Enter the measured or reported battery health. Leave blank if unavailable." {...input("sohPercent")} />
+                  </div>
+                </details>
+              )}
+              <div className="grid gap-5 sm:grid-cols-2">
+              <div><label htmlFor="warranty-status">Warranty at booking</label><select id="warranty-status" aria-invalid={fieldError("warrantyStatus") ? true : undefined} aria-describedby={fieldError("warrantyStatus") ? "warranty-status-error" : undefined} value={fields.warrantyStatus} onChange={event=>update("warrantyStatus",event.target.value as IntakeFields["warrantyStatus"])}><option value="unknown">Not yet known</option><option value="not-confirmed">Not confirmed</option><option value="confirmed">Confirmed</option></select>{fieldError("warrantyStatus")&&<p id="warranty-status-error" className="mt-1 text-sm font-normal text-red-800">{fieldError("warrantyStatus")}</p>}</div>
+              {fields.warrantyStatus==="confirmed"&&<div className="sm:col-span-2"><label htmlFor="warranty-confirmation">Confirmation basis</label><textarea id="warranty-confirmation" aria-invalid={fieldError("warrantyConfirmationNote") ? true : undefined} aria-describedby={fieldError("warrantyConfirmationNote") ? "warranty-confirmation-error" : undefined} value={fields.warrantyConfirmationNote} onChange={event=>update("warrantyConfirmationNote",event.target.value)} required maxLength={500} rows={2} placeholder="Record the source checked and confirmation details." />{fieldError("warrantyConfirmationNote")&&<p id="warranty-confirmation-error" className="mt-1 text-sm font-normal text-red-800">{fieldError("warrantyConfirmationNote")}</p>}</div>}
+              </div>
+            </div>
+          </fieldset>
+          <section className="panel p-5 sm:p-6" aria-labelledby="intake-review-title">
+            <h2 id="intake-review-title" className="section-title">Review visit details</h2>
+            <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+              {[
+                ["Paying client", fields.clientName],
+                ["Reported owner", fields.ownerName],
+                ["Visit contact", fields.visitContactName],
+                ["VIN", fields.vin],
+                ["Vehicle type", fields.powertrainClass],
+                ["First concern", fields.complaint],
+              ].map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-xs font-medium text-zinc-500">{label}</dt><dd className="mt-1 break-words whitespace-pre-wrap">{value || "Not entered yet"}</dd></div>)}
+            </dl>
+            <p className="mt-4 text-sm text-zinc-600">Registration creates a job for Operations review. Diagnosis and repair require their own approvals.</p>
+          </section>
+          {save.error instanceof ApiError && save.error.status === 409
+            ? <div role="alert" className="error-box"><p>{save.error.message}</p>
+                <p className="mt-2">Your entries are kept. {source
+                  ? <>Review the <Link className="underline" to={`/sites/${site.id}/requests?request=${source.id}`}>current request</Link> before continuing.</>
+                  : "Check the existing client and vehicle before retrying."}</p></div>
+            : <FormError error={save.error} />}
           <FormError error={selectionMessage ? new Error(selectionMessage) : null} />
           <FormError error={lookup.error} />
           {storageError && (
@@ -755,7 +811,7 @@ function IntakeForm({source}:{source?:{id:string;version:number;concern:string;r
               <Save className="size-4" aria-hidden="true" />
               Save in this tab
             </Button>
-            <Button type="submit" disabled={save.isPending || !online}>
+            <Button type="submit" disabled={save.isPending || !online || Boolean(source && source.version !== source.currentVersion)}>
               {save.isPending ? "Registering visit…" : "Register visit for Operations review"}
               <ArrowRight className="size-4" aria-hidden="true" />
             </Button>

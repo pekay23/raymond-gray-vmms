@@ -85,7 +85,19 @@ export function ServiceHistory() {
       {!online && searchedVin && <p className="mb-5 rounded-md border-l-2 border-amber-500 bg-amber-50 px-4 py-3 text-sm text-amber-950" role="status">Reconnect to load service history. This record is not saved on this device.</p>}
       {history.isLoading && <Loading label="Loading service history" />}
       {history.error && <Failure error={history.error} retry={() => void history.refetch()} />}
-      {history.data && !history.data.vehicle && (
+      {history.data?.matchState === "ambiguous" && (
+        <section className="panel p-5" role="status">
+          <h2 className="section-title">More than one vehicle matches</h2>
+          <p className="mt-2 text-sm text-zinc-700">Enter the full 17-character VIN to identify the correct vehicle at this service centre.</p>
+          <button type="button" className="button button-secondary mt-3" onClick={() => {
+            setVinText("");
+            setSearchedVin("");
+            setPage(1);
+            document.getElementById("service-history-vin")?.focus();
+          }}>Enter full VIN</button>
+        </section>
+      )}
+      {history.data && !history.data.vehicle && history.data.matchState !== "ambiguous" && (
         <section className="panel">
           <Empty title={searchedVin.length === 5 ? "No unique vehicle match" : "No service history found at this centre"}>
             {searchedVin.length === 5 ? "Enter the full VIN to check for a match." : "Check the VIN and try again. If the vehicle is new to this centre, start a new visit from Work orders."}

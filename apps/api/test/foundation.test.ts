@@ -4598,7 +4598,7 @@ test('sales delivery and PDI observations are role-scoped, source-attributed and
 });
 
 test('service history is workshop-role scoped, site and organisation isolated, and excludes sales purchaser claims',async()=>{
-  const vin=`WVWZZZ1JZXW${randomBytes(3).toString('hex').toUpperCase()}`;
+  const vin=`WVWZZZ${randomBytes(3).toString('hex').toUpperCase()}00001`;
   const createdA=await create(jarA,siteA,vin);assert.equal(createdA.statusCode,200,createdA.body);
   const orderA=detailSchema.parse(createdA.json());
   const salesId=randomUUID();
@@ -4618,6 +4618,7 @@ test('service history is workshop-role scoped, site and organisation isolated, a
   const response=await app.inject({url:base,headers:headers(readerJar)});
   assert.equal(response.statusCode,200,response.body);
   const history=response.json();
+  assert.equal(Object.hasOwn(history,'matchState'),false,'Legacy clients retain their original response shape.');
   assert.equal(history.vehicle.vin,vin);
   assert.equal(history.items.length,1);
   assert.equal(history.items[0].workOrderId,orderA.id);
@@ -4629,6 +4630,19 @@ test('service history is workshop-role scoped, site and organisation isolated, a
   assert.deepEqual(history.pagination,{page:1,pageSize:10,totalItems:1,totalPages:1});
   assert.equal((await admin.query(`SELECT 1 FROM sensitive_read_events WHERE organisation_id=$1 AND site_id=$2 AND actor_id=$3 AND action='vehicle-service-history-read-prepared'`,[orgA,siteA,reader])).rowCount,1);
 
+  const secondVin=vin.slice(0,10)+(vin[10]==='W'?'X':'W')+vin.slice(11);
+  const second=await create(jarA,siteA,secondVin);assert.equal(second.statusCode,200,second.body);
+  const suffix=vin.slice(-5);
+  const collision=await app.inject({url:`/api/v1/sites/${siteA}/service-history?vin=${suffix}&includeMatchState=true`,headers:headers(readerJar)});
+  assert.equal(collision.statusCode,200,collision.body);
+  assert.equal(collision.json().matchState,'ambiguous');
+  assert.equal(collision.json().vehicle,null);
+  const full=await app.inject({url:base+'&includeMatchState=true',headers:headers(readerJar)});
+  assert.equal(full.json().matchState,'found');
+  const missing=await app.inject({url:`/api/v1/sites/${siteA}/service-history?vin=00000&includeMatchState=true`,headers:headers(readerJar)});
+  assert.equal(missing.json().matchState,'not-found');
+  const invalid=await app.inject({url:`/api/v1/sites/${siteA}/service-history?vin=IOQ00`,headers:headers(readerJar)});
+  assert.equal(invalid.statusCode,400);
   const wrongSite=await app.inject({url:`/api/v1/sites/${siteA2}/service-history?vin=${vin}`,headers:headers(otherSiteJar)});
   assert.equal(wrongSite.statusCode,200,wrongSite.body);
   assert.equal(wrongSite.json().vehicle,null,'The same-organisation vehicle must not appear at a site with no service visit.');
