@@ -128,3 +128,17 @@ test('a current handoff alone cannot establish supervisor authority or clear G2'
     assert.equal(view.state,'blocked');
   }
 });
+
+test('EV readiness explicitly retains HV and equipment prerequisites',()=>{
+  const ev=projectWorkOrderCompletionReadiness({
+    currentWorkPlan:true,currentSupervisorHandoff:true,supervisorGrantCurrent:true,
+    powertrain:'EV',tasks:[],openHoldCount:0,
+  });
+  assert.match(ev.blockers.find(b=>b.code==='authority-validation-unavailable')!.message,/calibrated equipment/);
+  assert.match(ev.blockers.find(b=>b.code==='authority-validation-unavailable')!.message,/HV authority/);
+  const ice=projectWorkOrderCompletionReadiness({
+    currentWorkPlan:true,currentSupervisorHandoff:true,supervisorGrantCurrent:true,
+    powertrain:'ICE',tasks:[],openHoldCount:0,
+  });
+  assert.doesNotMatch(ice.blockers.find(b=>b.code==='authority-validation-unavailable')!.message,/HV authority/);
+});

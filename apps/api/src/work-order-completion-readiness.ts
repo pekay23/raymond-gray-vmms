@@ -152,6 +152,7 @@ export async function readWorkOrderCompletionReadiness(
     currentWorkPlan:Boolean(currentPlanId),currentSupervisorHandoff,openHoldCount,policy,
     tasks:rows.rows.map(({qualified,...task})=>task),
     missingQualifications:rows.rows.filter(row=>row.assigneeName && !matchesQualificationScope(row.qualified,vehicle,vehicleTaskClass(serviceKind))).map(row=>row.taskId),
+    powertrain:vehicle.powertrain,
   });
 }
 
@@ -160,6 +161,7 @@ export function projectWorkOrderCompletionReadiness(input:{
   policy?:{effective:boolean;evidence:boolean}|null;
   supervisorGrantCurrent?:boolean;
   missingQualifications?:string[];
+  powertrain?:string|null;
 }) {
   const tasks=taskRowsSchema.parse(input.tasks);
   const blockers:z.infer<typeof workOrderCompletionReadinessSchema>['blockers']=[];
@@ -185,7 +187,10 @@ export function projectWorkOrderCompletionReadiness(input:{
       blockers.push({code:'authority-validation-unavailable',taskId:task.taskId,
         message:`${task.reference} requires an active writable assignment and current qualification covering the powertrain, model and task class. Review any restrictions.`});
   }
-  blockers.push({code:'authority-validation-unavailable',message:'Confirm vehicle-specific instructions, execution grants, training, equipment checks and applicable HV authority before work.',taskId:null});
+  const prerequisites = input.powertrain === 'EV'
+    ? 'Confirm vehicle-specific instructions, execution grants, accepted training, calibrated equipment, pre-use checks and current HV authority before work.'
+    : 'Confirm vehicle-specific instructions, execution grants, accepted training, calibrated equipment and pre-use checks before work.';
+  blockers.push({code:'authority-validation-unavailable',message:prerequisites,taskId:null});
   if(input.currentSupervisorHandoff && input.supervisorGrantCurrent!==true)
     blockers.push({code:'authority-validation-unavailable',taskId:null,
       message:'Confirm the assigned Supervisor has writable site access, matching powertrain and current technical completion authority.'});
