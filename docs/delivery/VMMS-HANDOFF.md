@@ -2,16 +2,16 @@
 
 ## Start here
 
-**P05 is in progress. The required isolated integration checks are blocked in this sandbox.**
+**P05, P06 and P07 remain in progress.** The owner authorised continuing with P06 and P07 while P05 integration verification is deferred.
 
 | Current checkpoint | Value |
 | --- | --- |
-| Last session | 2026-12-27 UTC. P04 remains deployed. P05 targeted unit checks passed and production evidence stays disabled. |
-| Review source | `codex/vmms-p05-evidence` in the isolated clone `/tmp/raymond-gray-vmms-p05`. Implementation commit `81eed35171a95c33bd197e04d797ffde9181221b` on P04 checkpoint `3bbb002`. |
-| Main checkout | Preserve unrelated changes in `/Users/pekay/Projects/raymond-gray-vmms`. The handoff is also updated there. Use the isolated clone for implementation and trackers. |
-| Unfinished | Real PostgreSQL, S3/ClamAV, restore, browser and safety-denial integration checks. P05-DEC-SAFETY is in progress. BR-04, BR-05 and BR-12 remain unverified. |
-| First action | On an authorized host with loopback listeners and PostgreSQL shared memory, run the isolated P05 checks in the evidence report. Verify controlled procedures, competence, equipment, HV and independent inspection denials. |
-| Release gate | No deployment or production data changes this session. Production evidence remains disabled. Owner approvals for storage, scanning, retention, recovery and operational authority remain open. |
+| Last session | 2026-12-27 UTC. P06 rate resolution and snapshot helpers and P07 direct pricing were implemented. |
+| Review source | `codex/vmms-p06-p07` in the isolated clone `/tmp/raymond-gray-vmms-p05`. Commits `25961c4` and `79ce91e` follow the P05 checkpoint. |
+| Main checkout | Preserve unrelated working changes in `/Users/pekay/Projects/raymond-gray-vmms`. The handoff is also updated there. |
+| Unfinished | P05 real-service proof, P06 financial policy and database verification, P07 migration 380, joint intake and import verification. |
+| First action | On an authorised isolated test host, run the PostgreSQL migration and restricted-role proofs and P07 persistence fixture. Then verify P06 approved rate boundaries and P07 joint retries, import reconciliation and browser flows. |
+| Release gate | No production change. Migration 380 and all grants and rates require separate review. Production remains at the last verified 174-entry ledger. |
 
 ### Deferred staff and device acceptance
 
@@ -87,18 +87,19 @@ The owner will arrange guided staff testing once the remaining system workflows 
 
 ### P06 — Ghana policy and service pricing
 
-- [ ] Reconcile the [Ghana proposal](../decisions/ghana-policy-proposal-2026-12-24.md), [activation conditions](../decisions/ghana-production-readiness.md), December pricing examples and owner decisions. Ask Samuel about unresolved differences including tariffs and remuneration caps.
-- [ ] Make values manually configurable with effective dates, currency, precision, version history, independent approval, conflict checks and snapshots. Include labour, callout packages, attendance, included time, equipment, diagnostics, parts, payer terms, tax, levies, refund windows, cancellations, credit notes, thresholds and payroll rules.
+- [ ] Reconcile and approve the complete Ghana policy, including component allocation and statutory treatment. Owner-selected draft tariffs and payroll caps are recorded in the proposal.
+- [ ] Verify effective versions, independent approval, conflicts, precision and immutable billing snapshots in PostgreSQL. The rate resolver and snapshot helper passed synthetic unit checks. The snapshot helper is not yet wired to a billing command.
 
-**Exit** — Reproduce approved examples and boundary cases with synthetic policies. Verify missing, conflicting and expired policy denials and unchanged historical calculations. Keep unconfirmed Ghana statutory values in draft.
+**Exit pending** — Complete the financial policy matrix and database checks. Keep unconfirmed values in draft.
 
 ### P07 — Direct Vehicle Services intake and historical records
 
-- [ ] VMMS owns requests, retries, references, operational records, private tracking and approved pricing. Vehicle Services connects directly. RG Platform redirects users and preserves authorized legacy access. Reconcile older platform transfer code and failed-transfer visibility without creating a second booking path.
-- [ ] Verify signed requests, structured journey fields, site mapping, stable clientRequestId, concurrent replay, changed-payload rejection, outage recovery, safe public status and unavailable pricing. Document exact endpoints and grants.
-- [ ] Validate [greenfield CSV setup](../import/greenfield/v1/README.md), historical archive import, duplicate detection, quarantine, independent reconciliation and retention. Preserve unverified historical facts.
+- [ ] Verify signed intake, stable references, concurrent replay, changed payload, outage recovery and private tracking across both services.
+- [x] Add a signed direct pricing endpoint with a separate current grant and approved public tariff filtering. Synthetic route checks passed.
+- [ ] Verify migration 380, restricted runtime access and actual approved-rate filtering on PostgreSQL.
+- [ ] Validate greenfield CSV setup, historical archive import, quarantine, independent reconciliation and retention. Coordinate the RG Platform redirect and legacy access with its owner.
 
-**Exit** — Joint synthetic browser and HTTP tests produce one operational record and stable private tracking through retries. Validate import counts and rejected rows. Record any hosted activation dependency.
+**Exit pending** — Joint synthetic browser and HTTP checks and import reconciliation must pass. Record hosted activation dependencies.
 
 ### P08 — Workshop operations, partners and G1–G4
 
@@ -409,3 +410,12 @@ Append one compact entry per session here. Keep earlier entries. The top checkpo
 - Targeted API units passed 21/21 and 13/13. Gate guidance passed 1/1. Typechecks, builds, traceability, docs and phase-index checks passed. The web suite had 12/57 failures from denied loopback listeners. Scanner tests had 9/10 failures for the same reason. PostgreSQL initdb failed with shmget permission denied. Real storage, scanner, database and browser acceptance remain unverified.
 - The documentation checkpoint updates `docs/delivery/tasks.json`, `docs/delivery/implementation-tracker.md`, `docs/verification/phase-acceptance-index.json`, `docs/delivery/decisions.tsv`, `docs/verification/p05-evidence-technical-readiness-2026-12-27.md` and this handoff. No requirement was marked verified. Production deployment, migrations, records, credentials and notifications were untouched.
 - Next agent — resume P05 in the isolated clone. Follow the P05 report and existing evidence contracts. Use a disposable PostgreSQL cluster and the isolated evidence compose profile on an authorized test host. Run the full API/web, real scanner/storage, restore and browser checks. Resolve failures, confirm operational restrictions and record evidence. Keep production disabled and seek owner approval for outstanding operational controls. Advance only after the P05 exit checks pass.
+
+### 2026-12-27 UTC — P06 and P07 partial implementation
+
+- The owner requested P06 then P07 with P05 integration checks deferred. P05 remains open and production safety/evidence restrictions remain in force.
+- Commit `25961c4` adds rate resolution and serializable source snapshots in `apps/api/src/service-pricing.ts` and tests in `apps/api/test/service-pricing.test.ts`. Snapshot integration into a billing command remains open.
+- Commit `79ce91e` adds direct signed pricing, the separately scoped grant and migration 380. It updates the migration manifest, checksum, candidate preflight, migration runner, rate read, direct route, route and persistence tests, three database/Workerd proof scripts and the direct contract document. See `git show --stat 79ce91e` for exact paths.
+- The final targeted API run passed 28/28, including the additional routine tariff example. Typechecks, builds, manifest/checksum checks, docs and traceability passed. Migration SQL and integration fixtures remain unexecuted because PostgreSQL shared memory and loopback listeners are denied in this sandbox.
+- The documentation checkpoint updates this handoff, tasks, generated tracker and phase index, decision log and the P06/P07 verification report. No requirement was marked verified. The production database, credentials, rates, grants, data and deployments were untouched.
+- Next agent — run the P06/P07 report’s isolated PostgreSQL and restricted-role tests, including migration 380 and published-rate filtering. Complete financial decisions with Finance, joint service retry and historical import reconciliation. Retain P05’s outstanding checks and do not deploy until the exact release is approved.

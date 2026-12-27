@@ -19071,6 +19071,7 @@
         "P04-SHELL-ROUTES",
         "P04-VIN-LOOKUP",
         "P06-DEC-POLICY",
+        "P07-DIRECT-PRICING",
         "P08-DEC-OPERATIONS",
         "P09-DEC-FINANCE",
         "P10-DEC-HR",
@@ -19840,6 +19841,7 @@
           "P04-SHELL-ROUTES",
           "P04-VIN-LOOKUP",
           "P06-DEC-POLICY",
+        "P07-DIRECT-PRICING",
           "P08-DEC-OPERATIONS",
           "P09-DEC-FINANCE",
           "P10-DEC-HR",
@@ -30287,6 +30289,34 @@
       "blockedBy": []
     },
     {
+      "id": "P07-DIRECT-PRICING",
+      "title": "Verify direct Vehicle Services public tariff access",
+      "kind": "task",
+      "workType": "verification",
+      "phase": "2-core-workflow",
+      "deliveryPhase": "P07",
+      "parentId": "E02",
+      "dependencies": [],
+      "requirementIds": [],
+      "sourceRefs": [],
+      "status": "in-progress",
+      "acceptance": [
+        "Verify signed direct pricing with separate current grant, site isolation, approved public rates only and unavailable results. Prove migration 380 and runtime privileges on disposable PostgreSQL."
+      ],
+      "evidence": [
+        "docs/verification/p06-p07-policy-intake-2026-12-27.md"
+      ],
+      "testReferences": [
+        "apps/api/test/vehicle-services-pricing-route.test.ts",
+        "apps/api/test/vehicle-services-booking-persistence.integration.ts"
+      ],
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "blockedBy": []
+    },
+    {
       "id": "P06-DEC-POLICY",
       "title": "Reconcile December tariffs and configurable commercial policy",
       "kind": "task",
@@ -30303,11 +30333,11 @@
         "Pekay-16Dec:6",
         "Ghana-proposal:2026-12-24"
       ],
-      "status": "planned",
+      "status": "in-progress",
       "acceptance": [
         "Verify the owner-selected draft tariffs of GHS 400 repair and GHS 650 roadside with the first hour included, effective versions, independent approval and historical snapshots. Finance must resolve component allocation and statutory policy before activation."
       ],
-      "evidence": [],
+      "evidence": ["docs/verification/p06-p07-policy-intake-2026-12-27.md"],
       "testReferences": [
         "apps/api/test/service-pricing.test.ts"
       ],
@@ -30315,7 +30345,8 @@
         "role": "implementation-agent",
         "person": null
       },
-      "blockedBy": []
+      "blockedBy": [],
+      "statusNote": "Synthetic rate selection and snapshot checks passed. Financial activation and database concurrency remain unverified."
     },
     {
       "id": "P08-DEC-OPERATIONS",
@@ -30962,21 +30993,21 @@
     }
   ],
   "counts": {
-    "tasks": 769,
+    "tasks": 770,
     "epics": 22,
     "byStatus": {
       "configuration-required": 19,
       "deferred": 12,
       "implemented": 13,
-      "in-progress": 130,
+      "in-progress": 132,
       "not-applicable": 1,
-      "planned": 469,
+      "planned": 468,
       "verified": 125
     },
     "byPhase": {
       "0-discovery": 20,
       "1-foundation": 137,
-      "2-core-workflow": 112,
+      "2-core-workflow": 113,
       "3-safety-qa": 149,
       "4-commercial": 123,
       "4-parts-finance": 1,
