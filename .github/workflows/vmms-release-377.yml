@@ -42,6 +42,13 @@ jobs:
       - name: Upload and verify inactive versions
         id: upload
         run: node scripts/vmms-release-377.mjs upload
+      - name: Correct legacy runtime ledger privileges
+        env:
+          MIGRATION_DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
+          VMMS_MIGRATION_BRANCH_ID: br-ancient-fire-bjnkcr4r
+        run: |
+          node --import tsx scripts/vmms-release-377-db-check.mjs prepare
+          node --import tsx scripts/vmms-release-377-db-check.mjs before-strict
       - name: Activate compatible API bridge
         env:
           VMMS_RELEASE_API_VERSION: ${{ steps.upload.outputs.api }}

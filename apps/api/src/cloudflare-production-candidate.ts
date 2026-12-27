@@ -54,21 +54,21 @@ export default{
       (EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='work_orders'
         AND column_name='soh_percent' AND data_type='integer' AND is_nullable='YES')) =
         ((SELECT count(*) FROM public.schema_migrations)=172) AS battery_column,
-      (CASE WHEN (SELECT count(*) FROM public.schema_migrations)=172 THEN
-      has_column_privilege(current_user,'public.vehicles','registration','UPDATE') AND
-      has_column_privilege(current_user,'public.vehicles','make','UPDATE') AND
-      has_column_privilege(current_user,'public.vehicles','model','UPDATE') AND
-      has_column_privilege(current_user,'public.vehicles','variant','UPDATE') AND
-      has_column_privilege(current_user,'public.vehicles','powertrain','UPDATE') AND
-      NOT has_column_privilege(current_user,'public.vehicles','vin','UPDATE') AND
-      NOT has_column_privilege(current_user,'public.vehicles','customer_id','UPDATE')
-      ELSE NOT has_column_privilege(current_user,'public.vehicles','registration','UPDATE')
-        AND NOT has_column_privilege(current_user,'public.vehicles','make','UPDATE')
-        AND NOT has_column_privilege(current_user,'public.vehicles','model','UPDATE')
-        AND NOT has_column_privilege(current_user,'public.vehicles','variant','UPDATE')
-        AND NOT has_column_privilege(current_user,'public.vehicles','powertrain','UPDATE')
-        AND NOT has_column_privilege(current_user,'public.vehicles','vin','UPDATE')
-        AND NOT has_column_privilege(current_user,'public.vehicles','customer_id','UPDATE') END) AS correction_privileges,
+      (NOT has_column_privilege(current_user,'public.vehicles','id','UPDATE')
+       AND NOT has_column_privilege(current_user,'public.vehicles','organisation_id','UPDATE')
+       AND NOT has_column_privilege(current_user,'public.vehicles','vin','UPDATE')
+       AND NOT has_column_privilege(current_user,'public.vehicles','customer_id','UPDATE')
+       AND ((has_column_privilege(current_user,'public.vehicles','registration','UPDATE') AND
+             has_column_privilege(current_user,'public.vehicles','make','UPDATE') AND
+             has_column_privilege(current_user,'public.vehicles','model','UPDATE') AND
+             has_column_privilege(current_user,'public.vehicles','variant','UPDATE') AND
+             has_column_privilege(current_user,'public.vehicles','powertrain','UPDATE'))
+        OR ((SELECT count(*) FROM public.schema_migrations)=171 AND
+             NOT has_column_privilege(current_user,'public.vehicles','registration','UPDATE') AND
+             NOT has_column_privilege(current_user,'public.vehicles','make','UPDATE') AND
+             NOT has_column_privilege(current_user,'public.vehicles','model','UPDATE') AND
+             NOT has_column_privilege(current_user,'public.vehicles','variant','UPDATE') AND
+             NOT has_column_privilege(current_user,'public.vehicles','powertrain','UPDATE')))) AS correction_privileges,
       has_function_privilege(current_user,'public.lock_membership(uuid,uuid)','EXECUTE') AND
       has_function_privilege(current_user,'public.lock_vehicle_operation_grant(text)','EXECUTE') AND
       has_function_privilege(current_user,'public.lock_vehicle_payroll_grant(text)','EXECUTE') AND

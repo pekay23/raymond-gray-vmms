@@ -8,6 +8,7 @@ import {join,resolve} from 'node:path';
 import {spawn} from 'node:child_process';
 import {pipeline} from 'node:stream/promises';
 import pg from 'pg';
+import {prepareReleasePrivileges} from './vmms-release-377-privileges.mjs';
 import {migrationPlan,assertReviewedManifest} from '../apps/api/dist/migration-plan.js';
 import {productionLedger} from '../apps/api/dist/cloudflare-production-ledger.js';
 import {detail} from '../apps/api/dist/workshop.js';
@@ -80,6 +81,17 @@ try{
     await owner.query(row.statement);
   }
   await owner.query('GRANT SELECT ON public.schema_migrations TO vmms_cf_runtime');
+  // Rehearse the exact production ACL repair in a transaction on synthetic data.
+  const repair=await owner.connect();
+  try{
+    await repair.query('BEGIN');
+    await repair.query('GRANT INSERT,UPDATE,DELETE ON public.schema_migrations TO vmms_cf_runtime');
+    await repair.query('GRANT UPDATE ON public.vehicles TO vmms_cf_runtime');
+    await repair.query('REVOKE EXECUTE ON FUNCTION public.lock_vehicle_operation_grant(text),public.lock_vehicle_payroll_grant(text),public.lock_vehicle_payroll_approve_grant() FROM vmms_cf_runtime');
+    await prepareReleasePrivileges(repair,{ledger_readonly:false,vehicle_table_update:true});
+    await repair.query('ROLLBACK');
+  }catch(e){await repair.query('ROLLBACK');throw e;}finally{repair.release();}
+
   runtime=new pg.Pool({connectionString:url(source,'vmms_cf_runtime','synthetic-p02-only')});
   const applied=async()=> (await owner.query('SELECT name FROM public.schema_migrations ORDER BY name COLLATE "C"')).rows.map(r=>r.name);
   assert.deepEqual(migrationPlan(files,await applied()),[upgrade]);

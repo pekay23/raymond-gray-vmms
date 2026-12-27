@@ -72,6 +72,9 @@ try{
  const check=async(mode,path,status,predicate)=>{const r=await fetch(new URL('/'+mode+path,origin),{signal:AbortSignal.timeout(20000)});let json=await r.json();assert.equal(r.status,status,mode+' '+path);assert.ok(predicate(json));};
  // The same bridge serves the deployed 171 ledger and the upgraded 172 ledger.
  await check('valid',requestPath,200,x=>x.status==='ready');
+ await owner.query('GRANT UPDATE (registration,make,model,variant,powertrain) ON public.vehicles TO vmms_cf_runtime');
+ await check('valid',requestPath,200,x=>x.status==='ready');
+ await owner.query('REVOKE UPDATE (registration,make,model,variant,powertrain) ON public.vehicles FROM vmms_cf_runtime');
  const upgrade='377_vehicle_intake_battery_and_corrections.sql';
  const c377=await owner.connect();try{await c377.query('BEGIN');await c377.query(await readFile(new URL(upgrade,dir),'utf8'));await c377.query('INSERT INTO schema_migrations(name) VALUES($1)',[upgrade]);await c377.query('COMMIT');}catch(e){await c377.query('ROLLBACK');throw e;}finally{c377.release();}
  names.push(upgrade);
