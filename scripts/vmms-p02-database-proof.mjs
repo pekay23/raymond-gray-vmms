@@ -10,6 +10,7 @@ import {pipeline} from 'node:stream/promises';
 import pg from 'pg';
 import {migrationPlan,assertReviewedManifest} from '../apps/api/dist/migration-plan.js';
 import {productionLedger} from '../apps/api/dist/cloudflare-production-ledger.js';
+import {detail} from '../apps/api/dist/workshop.js';
 const grantQuery="SELECT format('GRANT %s ON %s %I.%I TO vmms_cf_runtime;',a.privilege_type,CASE c.relkind WHEN 'S' THEN 'SEQUENCE' ELSE 'TABLE' END,n.nspname,c.relname) AS statement,a.is_grantable,a.privilege_type FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace CROSS JOIN LATERAL aclexplode(c.relacl) a WHERE n.nspname='public' AND c.relkind IN ('r','p','v','m','S','f') AND a.grantee=(SELECT oid FROM pg_roles WHERE rolname='vmms_runtime') UNION ALL SELECT format('GRANT %s (%I) ON TABLE %I.%I TO vmms_cf_runtime;',a.privilege_type,att.attname,n.nspname,c.relname),a.is_grantable,a.privilege_type FROM pg_attribute att JOIN pg_class c ON c.oid=att.attrelid JOIN pg_namespace n ON n.oid=c.relnamespace CROSS JOIN LATERAL aclexplode(att.attacl) a WHERE n.nspname='public' AND NOT att.attisdropped AND a.grantee=(SELECT oid FROM pg_roles WHERE rolname='vmms_runtime') UNION ALL SELECT format('GRANT %s ON FUNCTION %I.%I(%s) TO vmms_cf_runtime;',a.privilege_type,n.nspname,p.proname,pg_get_function_identity_arguments(p.oid)),a.is_grantable,a.privilege_type FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace CROSS JOIN LATERAL aclexplode(p.proacl) a WHERE n.nspname='public' AND a.grantee=(SELECT oid FROM pg_roles WHERE rolname='vmms_runtime') UNION ALL SELECT format('GRANT %s ON SCHEMA %I TO vmms_cf_runtime;',a.privilege_type,n.nspname),a.is_grantable,a.privilege_type FROM pg_namespace n CROSS JOIN LATERAL aclexplode(n.nspacl) a WHERE n.nspname='public' AND a.grantee=(SELECT oid FROM pg_roles WHERE rolname='vmms_runtime') ORDER BY statement";
 const raw=process.env.VMMS_P02_DISPOSABLE_URL;
 assert.equal(process.env.VMMS_P02_DISPOSABLE,'yes','Explicit disposable cluster opt-in required.');
@@ -112,6 +113,7 @@ try{
   };
   assert.equal((await runtime.query('SELECT id FROM public.work_orders WHERE id=ANY($1::uuid[])',[orders])).rowCount,0);
   await scoped(site,async c=>{
+    const projection=await detail(c,orders[0]);assert.equal(projection.sohPercent,null);
     const visible=await c.query('SELECT id FROM public.work_orders WHERE id=ANY($1::uuid[])',[orders]);
     assert.deepEqual(visible.rows.map(r=>r.id),[orders[0]]);
     const locks=(await c.query("SELECT public.lock_membership($1,$2) AS membership,public.lock_vehicle_operation_grant('invoice.issue') AS billing,public.lock_vehicle_payroll_grant('payroll.period.read') AS payroll,public.lock_vehicle_payroll_approve_grant() AS approval",[actor,site])).rows[0];
@@ -130,6 +132,8 @@ try{
   await Promise.all([migrate(),migrate()]);
   assert.equal(await count(owner),172);
   assert.deepEqual(migrationPlan(files,await applied()),[]);
+  await owner.query('UPDATE public.work_orders SET soh_percent=75 WHERE id=$1',[orders[0]]);
+  await scoped(site,async c=>{const projection=await detail(c,orders[0]);assert.equal(projection.sohPercent,75);});
   await createDb(fresh);
   await run(process.execPath,['--import','tsx',resolve('apps/api/scripts/migrate.ts')],{
     NODE_ENV:'test',VMMS_MIGRATION_TARGET:'non-production',MIGRATION_DATABASE_URL:url(fresh),

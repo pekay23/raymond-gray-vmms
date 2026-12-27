@@ -54,6 +54,10 @@ try {
     const sql=contents.get(name)!;
     await client.query('BEGIN');
     try {
+      if (migrationTarget==='production') {
+        await client.query("SET LOCAL lock_timeout='5s'");
+        await client.query("SET LOCAL statement_timeout='60s'");
+      }
       await client.query(sql);
       await client.query('INSERT INTO public.schema_migrations(name) VALUES($1)',[name]);
       await client.query('COMMIT');

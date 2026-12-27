@@ -48,25 +48,34 @@ export default{
       NOT EXISTS(SELECT 1 FROM pg_auth_members WHERE member=(SELECT oid FROM pg_roles WHERE rolname=current_user)) AS no_role_memberships,
       has_table_privilege(current_user,'public.schema_migrations','SELECT') AND
       NOT has_table_privilege(current_user,'public.schema_migrations','INSERT,UPDATE,DELETE,TRUNCATE') AS ledger_read_only,
-      (SELECT count(*) FROM public.schema_migrations)=172 AS migrated,
-      (SELECT array_agg(name::text ORDER BY name COLLATE "C") FROM public.schema_migrations)=$1::text[] AS exact_ledger,
-      EXISTS(SELECT 1 FROM public.schema_migrations WHERE name='377_vehicle_intake_battery_and_corrections.sql') AS exact_latest,
-      EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='work_orders'
-        AND column_name='soh_percent' AND data_type='integer' AND is_nullable='YES') AS battery_column,
+      (SELECT count(*) FROM public.schema_migrations) IN (171,172) AS migrated,
+      (SELECT array_agg(name::text ORDER BY name COLLATE "C") FROM public.schema_migrations) IN ($1::text[],$2::text[]) AS exact_ledger,
+      EXISTS(SELECT 1 FROM public.schema_migrations WHERE name=CASE WHEN (SELECT count(*) FROM public.schema_migrations)=172 THEN '377_vehicle_intake_battery_and_corrections.sql' ELSE '376_system_administrator_role.sql' END) AS exact_latest,
+      (EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='work_orders'
+        AND column_name='soh_percent' AND data_type='integer' AND is_nullable='YES')) =
+        ((SELECT count(*) FROM public.schema_migrations)=172) AS battery_column,
+      (CASE WHEN (SELECT count(*) FROM public.schema_migrations)=172 THEN
       has_column_privilege(current_user,'public.vehicles','registration','UPDATE') AND
       has_column_privilege(current_user,'public.vehicles','make','UPDATE') AND
       has_column_privilege(current_user,'public.vehicles','model','UPDATE') AND
       has_column_privilege(current_user,'public.vehicles','variant','UPDATE') AND
       has_column_privilege(current_user,'public.vehicles','powertrain','UPDATE') AND
       NOT has_column_privilege(current_user,'public.vehicles','vin','UPDATE') AND
-      NOT has_column_privilege(current_user,'public.vehicles','customer_id','UPDATE') AS correction_privileges,
+      NOT has_column_privilege(current_user,'public.vehicles','customer_id','UPDATE')
+      ELSE NOT has_column_privilege(current_user,'public.vehicles','registration','UPDATE')
+        AND NOT has_column_privilege(current_user,'public.vehicles','make','UPDATE')
+        AND NOT has_column_privilege(current_user,'public.vehicles','model','UPDATE')
+        AND NOT has_column_privilege(current_user,'public.vehicles','variant','UPDATE')
+        AND NOT has_column_privilege(current_user,'public.vehicles','powertrain','UPDATE')
+        AND NOT has_column_privilege(current_user,'public.vehicles','vin','UPDATE')
+        AND NOT has_column_privilege(current_user,'public.vehicles','customer_id','UPDATE') END) AS correction_privileges,
       has_function_privilege(current_user,'public.lock_membership(uuid,uuid)','EXECUTE') AND
       has_function_privilege(current_user,'public.lock_vehicle_operation_grant(text)','EXECUTE') AND
       has_function_privilege(current_user,'public.lock_vehicle_payroll_grant(text)','EXECUTE') AND
       has_function_privilege(current_user,'public.lock_vehicle_payroll_approve_grant()','EXECUTE') AS financial_lock_access,
       (SELECT count(*)=4 AND bool_and(c.relrowsecurity AND c.relforcerowsecurity)
        FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
-       WHERE n.nspname='public' AND c.relname IN ('work_orders','service_requests','staff_role_placements','vehicle_services_booking_links')) AS scoped_rls_forced`,[productionLedger]);
+       WHERE n.nspname='public' AND c.relname IN ('work_orders','service_requests','staff_role_placements','vehicle_services_booking_links')) AS scoped_rls_forced`,[productionLedger,productionLedger.slice(0,-1)]);
     if(Object.values(checked.rows[0]??{}).length!==17||Object.values(checked.rows[0]).some(x=>x!==true))throw Error('Production ACL/schema gate failed.');
     await c.query('ROLLBACK');
    }catch(e){await c.query('ROLLBACK').catch(()=>undefined);throw e;}finally{c.release();}
