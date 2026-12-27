@@ -147,8 +147,11 @@ export function prepareTariffBillingSource(raw: z.input<typeof tariffBillingSour
       diagnosticMinor: input.snapshot.rate.diagnosticMinor.toString(),
     },
   });
-  if (input.evidenceId === input.payerApprovalEvidenceId) {
+  if (input.evidenceId.toLowerCase() === input.payerApprovalEvidenceId.toLowerCase()) {
     throw new Error('Customer approval needs its own accepted evidence record.');
+  }
+  if (!units.safeParse(snapshot.price.totalMinor).success) {
+    throw new Error('The derived total exceeds the billing source amount range.');
   }
   return {
     proposalId: input.proposalId,

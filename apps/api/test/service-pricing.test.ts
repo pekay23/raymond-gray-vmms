@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { randomUUID } from 'node:crypto';
+import { proposeVehicleBillingSource } from '../src/vehicle-billing-commands.js';
 import { calculatePartsPrice, calculateServicePrice, calculateServicePriceSnapshot, prepareTariffBillingSource, resolveServiceRate } from '../src/service-pricing.js';
 
 const rate = {
@@ -88,6 +89,27 @@ test('tariff billing source preserves the approved snapshot and exact derived am
  assert.equal(source.amountMinor,'55000');
  assert.equal(source.snapshot.price.versionId,rate.versionId);
  assert.equal(source.snapshot.input.rate.attendanceMinor,rate.attendanceMinor);
+});
+
+test('tariff source compares evidence UUIDs by identity and enforces the billing amount range', () => {
+  const evidenceId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const source = { proposalId: randomUUID(), workOrderId: randomUUID(), sourceRecordId: randomUUID(),
+    evidenceId, payerApprovalEvidenceId: randomUUID(), snapshot: base };
+  assert.throws(() => prepareTariffBillingSource({ ...source, payerApprovalEvidenceId: evidenceId.toUpperCase() }), /Customer approval/);
+  const snapshot = { ...base, rate: { ...rate, attendanceMinor: '999999999999999999', diagnosticMinor: '1' } };
+  assert.equal(prepareTariffBillingSource({ ...source, snapshot }).amountMinor, snapshot.rate.attendanceMinor);
+  assert.throws(() => prepareTariffBillingSource({ ...source, snapshot: {
+    ...snapshot, diagnosticRequested: true, diagnosticAuthorised: true,
+  } }), /amount range/);
+});
+
+test('billing proposal rejects case variants of the same evidence before database access', async () => {
+  const evidenceId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  await assert.rejects(proposeVehicleBillingSource(null as never, null as never, randomUUID(), {
+    proposalId: randomUUID(), workOrderId: randomUUID(), sourceRecordId: randomUUID(),
+    kind: 'authorised-attendance', currency: 'GHS', amountMinor: '40000', reason: 'Test proposal',
+    evidenceId, payerApprovalEvidenceId: evidenceId.toUpperCase(),
+  }), /Customer approval/);
 });
 
 test('tariff billing source rejects shared customer and payer evidence',()=>{

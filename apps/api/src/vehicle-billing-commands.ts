@@ -22,7 +22,7 @@ const sourceInput=z.object({
  kind:z.enum(['authorised-attendance','approved-labour','issued-part','authorised-diagnostic','approved-external']),
  sourceRecordId:uuid,currency:z.string().regex(/^[A-Z]{3}$/),amountMinor:money,
  evidenceId:uuid,payerApprovalEvidenceId:uuid,reason:z.string().trim().min(1).max(1000),
-}).strict().refine(value=>value.evidenceId!==value.payerApprovalEvidenceId,
+}).strict().refine(value=>value.evidenceId.toLowerCase()!==value.payerApprovalEvidenceId.toLowerCase(),
  {message:'Customer approval needs its own accepted evidence record.'});
 const approvalInput=z.object({proposalId:uuid,approvedSourceId:uuid,approvalReference:text}).strict();
 const resultSchema=z.object({id:uuid,state:z.enum(['approved-policy','proposed-source','approved-source'])}).strict();
@@ -116,6 +116,8 @@ export async function approveVehicleBillingSource(pool:Database,scope:Scope,comm
    const row=found.rows[0];
    if(!row) throw new ApiError(404,'PROPOSAL_NOT_FOUND','The source proposal is not available.');
    if(row.proposed_by===scope.actorId) throw new ApiError(403,'INDEPENDENT_APPROVAL_REQUIRED','A different authorised person must approve this charge.');
+   if(row.evidence_id===row.payer_approval_evidence_id)
+    throw new ApiError(409,'DISTINCT_EVIDENCE_REQUIRED','Customer approval needs its own accepted evidence record.');
    await requireEvidence(client,scope,row.evidence_id);
    await requireEvidence(client,scope,row.payer_approval_evidence_id);
    const prior=await client.query(`SELECT id FROM public.vehicle_billing_approved_sources
