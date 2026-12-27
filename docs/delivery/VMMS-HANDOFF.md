@@ -2,16 +2,16 @@
 
 ## Start here
 
-**P05, P06 and P07 remain in progress.** The owner authorised continuing with P06 and P07 while P05 integration verification is deferred.
+**P05–P09 remain in progress.** The owner requested sequential work from P08 onward. P05–P07 integration checks remain open, and P08/P09 have partial software evidence only.
 
 | Current checkpoint | Value |
 | --- | --- |
-| Last session | 2026-12-27 UTC. P06 rate resolution and snapshot helpers and P07 direct pricing were implemented. |
-| Review source | `codex/vmms-p06-p07` in the isolated clone `/tmp/raymond-gray-vmms-p05`. Commits `25961c4` and `79ce91e` follow the P05 checkpoint. |
+| Last session | 2026-12-27 UTC. Added workshop guidance, partner claim conflict handling and locked G5 handover checks. |
+| Review source | `codex/vmms-p06-p07` in `/tmp/raymond-gray-vmms-p05`. P08/P09 changes are uncommitted in this checkout. Prior commits include `25961c4`, `79ce91e` and `67f0192`. |
 | Main checkout | Preserve unrelated working changes in `/Users/pekay/Projects/raymond-gray-vmms`. The handoff is also updated there. |
-| Unfinished | P05 real-service proof, P06 financial policy and database verification, P07 migration 380, joint intake and import verification. |
-| First action | On an authorised isolated test host, run the PostgreSQL migration and restricted-role proofs and P07 persistence fixture. Then verify P06 approved rate boundaries and P07 joint retries, import reconciliation and browser flows. |
-| Release gate | No production change. Migration 380 and all grants and rates require separate review. Production remains at the last verified 174-entry ledger. |
+| Unfinished | P05 real-service proof, P06 financial policy and billing snapshots, P07 migration 380 and joint import checks, P08 workshop/partner journeys, P09 PostgreSQL and finance reconciliation. |
+| First action | On an authorised isolated test host, run migration 381 and restricted-role proofs, then the P08 workshop and partner journeys. See the P08/P09 report for exact checks. Keep P10 gated until P08/P09 acceptance passes. |
+| Release gate | No production change. Migrations 380–381 and grants and rates require separate review. Production remains at the last verified 174-entry ledger. |
 
 ### Deferred staff and device acceptance
 
@@ -419,3 +419,48 @@ Append one compact entry per session here. Keep earlier entries. The top checkpo
 - The final targeted API run passed 28/28, including the additional routine tariff example. Typechecks, builds, manifest/checksum checks, docs and traceability passed. Migration SQL and integration fixtures remain unexecuted because PostgreSQL shared memory and loopback listeners are denied in this sandbox.
 - The documentation checkpoint updates this handoff, tasks, generated tracker and phase index, decision log and the P06/P07 verification report. No requirement was marked verified. The production database, credentials, rates, grants, data and deployments were untouched.
 - Next agent — run the P06/P07 report’s isolated PostgreSQL and restricted-role tests, including migration 380 and published-rate filtering. Complete financial decisions with Finance, joint service retry and historical import reconciliation. Retain P05’s outstanding checks and do not deploy until the exact release is approved.
+
+### 2026-12-27 UTC — additional P05–P07 verification
+
+- Targeted API tests for disabled production evidence, pricing calculations and direct booking contracts passed 16/16. API and web typechecks passed using the existing main-checkout web dependencies linked into the isolated checkout. This does not establish a clean lockfile install. An offline install attempt failed because the package cache was outside the writable sandbox.
+- CodeGraph sync and affected-test selection completed. The existing local Graphify graph was queried without a model backend.
+- The existing uncommitted change to `apps/api/test/vehicle-services-booking-persistence.integration.ts` adds function privilege and cross-site assertions and corrects the booking fixture. It is preserved for review and has not been run against PostgreSQL. No new commit was created.
+- PostgreSQL, real storage/scanning, restore, browser and joint-service acceptance remain unverified in this session. Previous attempts encountered sandbox permission denials. P06 billing snapshot integration and owner-approved financial policy remain open. P07 historical reconciliation and coordinated service integration remain open.
+- No production deployment, data, credentials, grants, migrations or notifications changed. No phase or requirement was marked complete.
+- Next agent — on an approved execution host, run the disposable PostgreSQL migration 380 and restricted-role booking fixture, then the isolated storage/scanner and restore proofs. Review P06 financial decisions with the owner before implementing any unresolved billing policy. Run joint P07 retry and import reconciliation checks. Record actual outcomes here before advancing.
+
+### 2026-12-27 UTC — P08/P09 partial implementation and verification
+
+- The owner requested completing phases one by one from P08. P08 and P09 remain open. P10 onward has not been started in this session.
+- Updated current workshop gate guidance and duplicate partner-claim conflict handling. Corrected G5 release-version handling, shared locks, grant checks, duplicate handover and net settlement. Added candidate migration 381 with scoped grant locking and invoice visibility. Multiple invoices and guarantees remain subject to review.
+- Focused gate, G5, billing and readiness tests passed 19/19 using synthetic data. API typecheck, docs and traceability checks, phase index, 176 migration checksums, proof-script syntax and diff checks passed. PostgreSQL, RLS, race, real-service and browser acceptance remain unverified. See [P08/P09 evidence](../verification/p08-p09-operations-finance-2026-12-27.md).
+- Changed source, tests, migration and proof scripts are visible in `git status --short` in the isolated checkout. Trackers and this handoff were updated. Implementation commit `58a7ce2` records the reviewed source changes. No deployment was made. The pre-existing P07 fixture change remains uncommitted.
+- Next agent — run the disposable PostgreSQL proofs through migration 381 on an approved host. Verify P08 assignment conflicts, partner isolation, current scope and independent release, then P09 net settlement, refund/hold races, duplicate handover, financial documents and browser screens. Fix failures and record evidence before advancing to P10. Preserve P05–P07 open checks and obtain owner decisions for live financial rules. Do not deploy or change production data.
+
+Implementation files in `58a7ce2`
+
+- `apps/api/migrations/381_vehicle_g5_handover_grant.sql`
+- `apps/api/scripts/migrate.ts`
+- `apps/api/src/cloudflare-production-candidate.ts`
+- `apps/api/src/cloudflare-production-ledger.ts`
+- `apps/api/src/migration-checksums.ts`
+- `apps/api/src/partner-claims.ts`
+- `apps/api/src/vehicle-g5-handover.ts`
+- `apps/api/src/workshop.ts`
+- `apps/api/test/foundation.test.ts`
+- `apps/api/test/vehicle-g5-handover.test.ts`
+- `apps/api/test/workshop-gate-guidance.test.ts`
+- `scripts/vmms-p01-workerd-proof.mjs`
+- `scripts/vmms-p02-database-proof.mjs`
+- `scripts/vmms-p03-restricted-migration-proof.mjs`
+
+Documentation checkpoint files
+
+- `docs/delivery/VMMS-HANDOFF.md`
+- `docs/delivery/tasks.json`
+- `docs/delivery/implementation-tracker.md`
+- `docs/delivery/decisions.tsv`
+- `docs/verification/phase-acceptance-index.json`
+- `docs/verification/p08-p09-operations-finance-2026-12-27.md`
+
+The documentation checkpoint follows the implementation commit. The isolated uncommitted `apps/api/test/vehicle-services-booking-persistence.integration.ts` is preserved separately.

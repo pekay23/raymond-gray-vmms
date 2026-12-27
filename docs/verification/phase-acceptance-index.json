@@ -21,7 +21,8 @@
       "verificationTasks": [
         "CHECK-BR-01",
         "S-004",
-        "P08-DEC-OPERATIONS"
+        "P08-DEC-OPERATIONS",
+        "P08-GATE-AND-CLAIM-CONFLICT"
       ],
       "unassignedCheck": [],
       "tasks": [
@@ -30,7 +31,8 @@
         "S-001",
         "S-002",
         "S-004",
-        "P08-DEC-OPERATIONS"
+        "P08-DEC-OPERATIONS",
+        "P08-GATE-AND-CLAIM-CONFLICT"
       ]
     },
     {
@@ -54,13 +56,15 @@
       ],
       "verificationTasks": [
         "CHECK-BR-02",
-        "P08-DEC-OPERATIONS"
+        "P08-DEC-OPERATIONS",
+        "P08-GATE-AND-CLAIM-CONFLICT"
       ],
       "unassignedCheck": [],
       "tasks": [
         "BUILD-BR-02",
         "CHECK-BR-02",
-        "P08-DEC-OPERATIONS"
+        "P08-DEC-OPERATIONS",
+        "P08-GATE-AND-CLAIM-CONFLICT"
       ]
     },
     {
@@ -119,7 +123,8 @@
         "CHECK-BR-04",
         "P08-DEC-OPERATIONS",
         "P12-DEC-EV",
-        "P05-DEC-SAFETY"
+        "P05-DEC-SAFETY",
+        "P08-GATE-AND-CLAIM-CONFLICT"
       ],
       "unassignedCheck": [],
       "tasks": [
@@ -127,7 +132,8 @@
         "CHECK-BR-04",
         "P08-DEC-OPERATIONS",
         "P12-DEC-EV",
-        "P05-DEC-SAFETY"
+        "P05-DEC-SAFETY",
+        "P08-GATE-AND-CLAIM-CONFLICT"
       ]
     },
     {
@@ -153,7 +159,8 @@
         "CHECK-R-M-0133-HOLD-RESOLUTION-001",
         "P08-DEC-OPERATIONS",
         "P12-DEC-EV",
-        "P05-DEC-SAFETY"
+        "P05-DEC-SAFETY",
+        "P08-GATE-AND-CLAIM-CONFLICT"
       ],
       "unassignedCheck": [],
       "tasks": [
@@ -165,7 +172,8 @@
         "CHECK-R-M-0133-HOLD-RESOLUTION-001",
         "P08-DEC-OPERATIONS",
         "P12-DEC-EV",
-        "P05-DEC-SAFETY"
+        "P05-DEC-SAFETY",
+        "P08-GATE-AND-CLAIM-CONFLICT"
       ]
     },
     {
@@ -214,14 +222,16 @@
       "verificationTasks": [
         "CHECK-BR-07",
         "P09-DEC-FINANCE",
-        "P12-DEC-EV"
+        "P12-DEC-EV",
+        "P09-G5-LOCKED-HANDOVER"
       ],
       "unassignedCheck": [],
       "tasks": [
         "BUILD-BR-07",
         "CHECK-BR-07",
         "P09-DEC-FINANCE",
-        "P12-DEC-EV"
+        "P12-DEC-EV",
+        "P09-G5-LOCKED-HANDOVER"
       ]
     },
     {
@@ -269,13 +279,15 @@
       ],
       "verificationTasks": [
         "CHECK-BR-09",
-        "P09-DEC-FINANCE"
+        "P09-DEC-FINANCE",
+        "P09-G5-LOCKED-HANDOVER"
       ],
       "unassignedCheck": [],
       "tasks": [
         "BUILD-BR-09",
         "CHECK-BR-09",
-        "P09-DEC-FINANCE"
+        "P09-DEC-FINANCE",
+        "P09-G5-LOCKED-HANDOVER"
       ]
     },
     {
@@ -323,14 +335,16 @@
       ],
       "verificationTasks": [
         "CHECK-BR-11",
-        "P08-DEC-OPERATIONS"
+        "P08-DEC-OPERATIONS",
+        "P08-GATE-AND-CLAIM-CONFLICT"
       ],
       "unassignedCheck": [],
       "tasks": [
         "BUILD-BR-11",
         "CHECK-BR-11",
         "DESIGN-PARTS-FOUNDATION-001",
-        "P08-DEC-OPERATIONS"
+        "P08-DEC-OPERATIONS",
+        "P08-GATE-AND-CLAIM-CONFLICT"
       ]
     },
     {
@@ -412,7 +426,8 @@
         "P11-DEC-PAYROLL",
         "P03-DEC-ACCESS",
         "P03-SITE-ACCESS",
-        "P03-ROLE-COVERAGE"
+        "P03-ROLE-COVERAGE",
+        "P09-G5-LOCKED-HANDOVER"
       ],
       "unassignedCheck": [],
       "tasks": [
@@ -423,7 +438,8 @@
         "P11-DEC-PAYROLL",
         "P03-DEC-ACCESS",
         "P03-SITE-ACCESS",
-        "P03-ROLE-COVERAGE"
+        "P03-ROLE-COVERAGE",
+        "P09-G5-LOCKED-HANDOVER"
       ]
     },
     {
@@ -6652,7 +6668,8 @@
         "P08-DEC-OPERATIONS",
         "P03-DEC-ACCESS",
         "P03-MANAGEMENT-PLACEMENT",
-        "P03-RECENT-MFA"
+        "P03-RECENT-MFA",
+        "P08-GATE-AND-CLAIM-CONFLICT"
       ],
       "unassignedCheck": [],
       "tasks": [
@@ -6670,7 +6687,8 @@
         "P08-DEC-OPERATIONS",
         "P03-DEC-ACCESS",
         "P03-MANAGEMENT-PLACEMENT",
-        "P03-RECENT-MFA"
+        "P03-RECENT-MFA",
+        "P08-GATE-AND-CLAIM-CONFLICT"
       ]
     },
     {
@@ -6688,13 +6706,15 @@
       "uat": [],
       "verificationTasks": [
         "CHECK-USER-029",
-        "P09-DEC-FINANCE"
+        "P09-DEC-FINANCE",
+        "P09-G5-LOCKED-HANDOVER"
       ],
       "unassignedCheck": [],
       "tasks": [
         "BUILD-USER-029",
         "CHECK-USER-029",
-        "P09-DEC-FINANCE"
+        "P09-DEC-FINANCE",
+        "P09-G5-LOCKED-HANDOVER"
       ]
     },
     {
@@ -6976,7 +6996,8 @@
         "CHECK-USER-027-REVIEW-RESPONSE-001",
         "CHECK-USER-039-TASK-REVIEW-QUEUE-001",
         "CHECK-USER-039-CLOSEOUT-PATH-001",
-        "P08-DEC-OPERATIONS"
+        "P08-DEC-OPERATIONS",
+        "P08-GATE-AND-CLAIM-CONFLICT"
       ],
       "unassignedCheck": [],
       "tasks": [
@@ -7009,7 +7030,8 @@
         "BUILD-USER-039-CLOSEOUT-PATH-001",
         "BUILD-USER-039-COMPLETION-READINESS-001",
         "CHECK-USER-039-CLOSEOUT-PATH-001",
-        "P08-DEC-OPERATIONS"
+        "P08-DEC-OPERATIONS",
+        "P08-GATE-AND-CLAIM-CONFLICT"
       ]
     },
     {
@@ -7182,7 +7204,8 @@
         "CHECK-USER-044-FINANCE-DRAFT-REGISTRY-001",
         "CHECK-USER-044-FINANCE-DRAFT-UI-001",
         "CHECK-USER-044-INVOICE-PREVIEW-001",
-        "P09-DEC-FINANCE"
+        "P09-DEC-FINANCE",
+        "P09-G5-LOCKED-HANDOVER"
       ],
       "unassignedCheck": [],
       "tasks": [
@@ -7198,7 +7221,8 @@
         "BUILD-USER-044-INVOICE-PREVIEW-001",
         "CHECK-USER-044-INVOICE-PREVIEW-001",
         "CONFIG-USER-047-PDI-FEE-001",
-        "P09-DEC-FINANCE"
+        "P09-DEC-FINANCE",
+        "P09-G5-LOCKED-HANDOVER"
       ]
     },
     {
@@ -22765,7 +22789,7 @@
     {
       "id": "P08-DEC-OPERATIONS",
       "phase": "P08",
-      "status": "planned",
+      "status": "in-progress",
       "owner": {
         "role": "implementation-agent",
         "person": null
@@ -22805,7 +22829,7 @@
     {
       "id": "P09-DEC-FINANCE",
       "phase": "P09",
-      "status": "planned",
+      "status": "in-progress",
       "owner": {
         "role": "implementation-agent",
         "person": null
@@ -22990,6 +23014,83 @@
         "apps/api/test/evidence-production-disabled.test.ts",
         "apps/api/test/work-order-completion-readiness.test.ts",
         "apps/web/src/safety-gate-guidance.test.ts"
+      ],
+      "unassignedCheck": []
+    },
+    {
+      "id": "P08-GATE-AND-CLAIM-CONFLICT",
+      "phase": "P08",
+      "status": "in-progress",
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "requirements": [
+        "BR-01",
+        "BR-02",
+        "BR-04",
+        "BR-05",
+        "BR-11",
+        "USER-027",
+        "USER-039"
+      ],
+      "sourceRefs": [
+        "Pekay-7Dec:1-2,20-25",
+        "Pekay-16Dec:1-5,7,9-12"
+      ],
+      "verificationTasks": [
+        "P08-GATE-AND-CLAIM-CONFLICT"
+      ],
+      "requirementChecks": [
+        "CHECK-USER-039-SOURCE-REPORT-001",
+        "CHECK-USER-039-TASK-EVIDENCE-001",
+        "TASK-PROGRESS-001",
+        "VR-BR-01",
+        "VR-BR-02",
+        "VR-BR-04",
+        "VR-BR-05",
+        "VR-BR-11"
+      ],
+      "testReferences": [
+        "apps/api/test/workshop-gate-guidance.test.ts",
+        "apps/api/test/foundation.test.ts"
+      ],
+      "unassignedCheck": []
+    },
+    {
+      "id": "P09-G5-LOCKED-HANDOVER",
+      "phase": "P09",
+      "status": "in-progress",
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "requirements": [
+        "BR-07",
+        "BR-09",
+        "BR-14",
+        "USER-029",
+        "USER-044"
+      ],
+      "sourceRefs": [
+        "Pekay-7Dec:9-10,26-28,31",
+        "Pekay-Finance:1-11",
+        "Pekay-16Dec:6,8"
+      ],
+      "verificationTasks": [
+        "P09-G5-LOCKED-HANDOVER"
+      ],
+      "requirementChecks": [
+        "BUILD-USER-044-INVOICE-PREVIEW-001",
+        "CHECK-USER-044-FINANCE-DRAFT-UI-001",
+        "CHECK-USER-044-INVOICE-PREVIEW-001",
+        "CHECK-USER-044-INVOICE-RECEIPT-001",
+        "VR-BR-07",
+        "VR-BR-09",
+        "VR-BR-14"
+      ],
+      "testReferences": [
+        "apps/api/test/vehicle-g5-handover.test.ts"
       ],
       "unassignedCheck": []
     }

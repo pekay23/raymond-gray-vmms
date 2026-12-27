@@ -19073,7 +19073,9 @@
         "P06-DEC-POLICY",
         "P07-DIRECT-PRICING",
         "P08-DEC-OPERATIONS",
+        "P08-GATE-AND-CLAIM-CONFLICT",
         "P09-DEC-FINANCE",
+        "P09-G5-LOCKED-HANDOVER",
         "P10-DEC-HR",
         "P11-DEC-PAYROLL",
         "P12-DEC-EV",
@@ -19843,7 +19845,9 @@
           "P06-DEC-POLICY",
         "P07-DIRECT-PRICING",
           "P08-DEC-OPERATIONS",
+        "P08-GATE-AND-CLAIM-CONFLICT",
           "P09-DEC-FINANCE",
+        "P09-G5-LOCKED-HANDOVER",
           "P10-DEC-HR",
           "P11-DEC-PAYROLL",
           "P12-DEC-EV",
@@ -30370,11 +30374,13 @@
         "Pekay-7Dec:1-2,20-25",
         "Pekay-16Dec:1-5,7,9-12"
       ],
-      "status": "planned",
+      "status": "in-progress",
       "acceptance": [
         "Exercise assignment conflicts, partner isolation, recovery, separate consent, safety holds and independent release."
       ],
-      "evidence": [],
+      "evidence": [
+        "docs/verification/p08-p09-operations-finance-2026-12-27.md"
+      ],
       "testReferences": [
         "apps/api/test/technician-reservations.test.ts",
         "apps/api/test/vehicle-closeout-postgres.test.ts"
@@ -30406,11 +30412,13 @@
         "Pekay-Finance:1-11",
         "Pekay-16Dec:6,8"
       ],
-      "status": "planned",
+      "status": "in-progress",
       "acceptance": [
         "Reconcile source-linked costs, invoices, receipts, refunds, journals and G5 with synthetic policies; obtain Finance approval for live rules."
       ],
-      "evidence": [],
+      "evidence": [
+        "docs/verification/p08-p09-operations-finance-2026-12-27.md"
+      ],
       "testReferences": [
         "apps/api/test/vehicle-billing-postgres.test.ts",
         "apps/api/test/vehicle-closeout-postgres.test.ts"
@@ -30990,26 +30998,102 @@
         "person": null
       },
       "blockedBy": []
+    },
+    {
+      "id": "P08-GATE-AND-CLAIM-CONFLICT",
+      "title": "Verify workshop gate guidance and duplicate partner claims",
+      "kind": "task",
+      "workType": "verification",
+      "phase": "3-safety-qa",
+      "deliveryPhase": "P08",
+      "parentId": "E04",
+      "dependencies": [],
+      "requirementIds": [
+        "BR-01",
+        "BR-02",
+        "BR-04",
+        "BR-05",
+        "BR-11",
+        "USER-027",
+        "USER-039"
+      ],
+      "sourceRefs": [
+        "Pekay-7Dec:1-2,20-25",
+        "Pekay-16Dec:1-5,7,9-12"
+      ],
+      "status": "in-progress",
+      "acceptance": [
+        "Verify scoped gate guidance and duplicate claim conflicts with synthetic PostgreSQL and API tests."
+      ],
+      "evidence": [
+        "docs/verification/p08-p09-operations-finance-2026-12-27.md"
+      ],
+      "testReferences": [
+        "apps/api/test/workshop-gate-guidance.test.ts",
+        "apps/api/test/foundation.test.ts"
+      ],
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "blockedBy": []
+    },
+    {
+      "id": "P09-G5-LOCKED-HANDOVER",
+      "title": "Verify locked G5 handover and net settlement",
+      "kind": "task",
+      "workType": "verification",
+      "phase": "4-commercial",
+      "deliveryPhase": "P09",
+      "parentId": "E10",
+      "dependencies": [],
+      "requirementIds": [
+        "BR-07",
+        "BR-09",
+        "BR-14",
+        "USER-029",
+        "USER-044"
+      ],
+      "sourceRefs": [
+        "Pekay-7Dec:9-10,26-28,31",
+        "Pekay-Finance:1-11",
+        "Pekay-16Dec:6,8"
+      ],
+      "status": "in-progress",
+      "acceptance": [
+        "Verify G5 grant locking, current release, net settlement and competing handovers on restricted PostgreSQL."
+      ],
+      "evidence": [
+        "docs/verification/p08-p09-operations-finance-2026-12-27.md"
+      ],
+      "testReferences": [
+        "apps/api/test/vehicle-g5-handover.test.ts"
+      ],
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "blockedBy": []
     }
   ],
   "counts": {
-    "tasks": 770,
+    "tasks": 772,
     "epics": 22,
     "byStatus": {
       "configuration-required": 19,
       "deferred": 12,
       "implemented": 13,
-      "in-progress": 132,
+      "in-progress": 136,
       "not-applicable": 1,
-      "planned": 468,
+      "planned": 466,
       "verified": 125
     },
     "byPhase": {
       "0-discovery": 20,
       "1-foundation": 137,
       "2-core-workflow": 113,
-      "3-safety-qa": 149,
-      "4-commercial": 123,
+      "3-safety-qa": 150,
+      "4-commercial": 124,
       "4-parts-finance": 1,
       "5-governance": 37,
       "6-historical-import": 33,
