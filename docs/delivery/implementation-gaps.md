@@ -19,7 +19,7 @@ No new missing core implementation was established for these four phases during 
 
 ## P05 · Effective procedures and evidence
 
-**Confirmed integration gap.** In `apps/api/src/work-order-completion-readiness.ts` the projection unconditionally adds missing effective instructions and authority validation. Connect it to current approved vehicle/task instructions, competence, grant validity, equipment readiness and HV restrictions. Return specific blockers for missing or expired records. Keep drafts ineligible. Coordinate the same facts with P08 command enforcement. Start with P05-DEC-SAFETY and BR-04, BR-05, BR-12.
+**Partially implemented in cfd6aeb.** The readiness projection now evaluates approved class policies, document windows, policy evidence and current assignee qualifications. Test the SQL on restricted PostgreSQL. Connect vehicle-specific applicability, signed execution grants, training, calibration and pre-use records, and HV restrictions. Keep unknowns blocked. Coordinate with the P08 command checks. Start with P05-DEC-SAFETY and BR-04, BR-05, BR-12.
 
 **Activation boundary.** `apps/api/src/evidence.ts` deliberately disables production services. Inspect the existing storage and scanner adapters, quarantine, retry and restore paths before adding code. Preserve the production guard pending approval.
 

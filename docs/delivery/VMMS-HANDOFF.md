@@ -2,17 +2,17 @@
 
 ## Start here
 
-**Implementation first.** Read the [phase implementation backlog](implementation-gaps.md) before scheduling more verification. Begin with the P05 readiness projection, then the P06 billing integration. Earlier acceptance work stays open.
+**Implementation first.** Read the [phase implementation backlog](implementation-gaps.md) before scheduling more verification. Resume P05 vehicle-specific readiness before P06 billing integration. Earlier acceptance work stays open.
 
 **P05–P13 remain open.** The owner requested starting P10–P13 while earlier acceptance checks remain open. P10–P13 have initial software evidence only.
 
 | Current checkpoint | Value |
 | --- | --- |
-| Last session | 2026-12-27 UTC. Audited implementation coverage for P01–P13 against candidate 9140ea8. |
+| Last session | 2026-12-27 UTC. P05 class policy and qualification projection implemented in cfd6aeb. |
 | Review source | `codex/vmms-p06-p07` in `/tmp/raymond-gray-vmms-p05`. Implementation commits include `58a7ce2` and `0e44010`. |
 | Main checkout | Preserve unrelated working changes in `/Users/pekay/Projects/raymond-gray-vmms`. The handoff is also updated there. |
 | Unfinished | P05–P09 integration and policy checks remain open. P10 HR isolation and offboarding, P11 corrections and posting, P12 insurer and signed report journeys, and P13 full acceptance remain open. |
-| First action | Trace the unconditional instruction and authority blockers in apps/api/src/work-order-completion-readiness.ts to their approved sources and implement the P05 projection. Keep missing authority blocked. |
+| First action | Resume P05. Exercise the policy and qualification reads under restricted PostgreSQL, then connect vehicle-specific instructions, execution authority, training, equipment and HV eligibility. |
 | Release gate | No production change. Migrations 380–381 and grants and rates require separate review. Production remains at the last verified 174-entry ledger. |
 
 ### Deferred staff and device acceptance
@@ -508,3 +508,10 @@ Documentation checkpoint files
 - [Implementation backlog](implementation-gaps.md) separates confirmed gaps, investigation leads, verification and approvals. All 283 nonterminal implementation ticket IDs were indexed once. No phase or requirement status changed.
 - Changed only this handoff and docs/delivery/implementation-gaps.md in the documentation checkpoint following 9140ea8. Preserved the existing uncommitted P07 fixture. No application test, deployment or production change. Existing approvals remain outstanding.
 - Next agent should implement the P05 readiness work above. Use the backlog for later phases and keep each acceptance decision independent.
+
+### 2026-12-27 UTC — P05 readiness projection
+
+- [x] Added service-class policy, controlled revision, accepted policy evidence and latest assignee qualification checks to the readiness view. Synthetic checks passed. The view remains blocked and cannot issue approval.
+- Commit `cfd6aeb` changes `apps/api/src/vehicle-task-class.ts`, `vehicle-closeout-commands.ts`, `workshop.ts`, `work-order-completion-readiness.ts` in the same directory and `apps/api/test/work-order-completion-readiness.test.ts`. Documentation checkpoint updates this handoff and implementation-gaps.md. The pre-existing P07 fixture edit is unchanged.
+- 14/14 tests passed across work-order completion readiness, vehicle closeout readiness, workshop guidance and disabled production evidence. API typecheck and diff checks passed. The adapter test checks argument binding only. SQL, restricted-role visibility and browser rendering remain unverified.
+- Next agent should test approved, expired and withdrawn documents, missing evidence, superseded qualifications and cross-site denial on disposable PostgreSQL. Then complete the remaining P05 checks in the backlog. Preserve independent G2 and sign-off controls. Storage, scanning, restore and operational approvals remain open. No deployment, production changes or phase advancement.
