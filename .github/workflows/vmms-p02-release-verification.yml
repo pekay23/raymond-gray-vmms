@@ -7,6 +7,32 @@ permissions:
 env:
   NODE_VERSION: '24'
 jobs:
+  public-endpoint-diagnostics:
+    name: Inspect public endpoint responses from hosted runner
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Classify public responses without credentials
+        run: |
+          node --input-type=module <<'JS'
+          for (const agent of ['default', 'VMMS-Release-Verification/1.0']) {
+            for (const path of ['/api/v1/health', '/api/v1/session']) {
+              try {
+                const r = await fetch('https://vmms.raymond-gray.org' + path, {
+                  redirect: 'manual',
+                  ...(agent === 'default' ? {} : {headers: {'User-Agent': agent}}),
+                  signal: AbortSignal.timeout(15000)
+                });
+                console.log(JSON.stringify({agent, path, status: r.status,
+                  server: r.headers.get('server'), mitigated: r.headers.get('cf-mitigated'),
+                  contentType: r.headers.get('content-type'), ray: r.headers.get('cf-ray')}));
+                await r.body?.cancel();
+              } catch (e) { console.log(JSON.stringify({agent, path, error: e.name})); }
+            }
+          }
+          JS
   review-worker-candidate:
     name: Validate production Worker candidate without deployment
     runs-on: ubuntu-latest
