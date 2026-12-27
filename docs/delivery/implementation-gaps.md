@@ -25,7 +25,7 @@ No new missing core implementation was established for these four phases during 
 
 ## P06 · Pricing into billing
 
-**Confirmed gap.** `resolveServiceRate` and `calculateServicePriceSnapshot` in `apps/api/src/service-pricing.ts` have no other API source callers. `proposeVehicleBillingSource` in `vehicle-billing-commands.ts` accepts an amount. For tariff-derived charges, load the authorised visit, time, consent and unique effective rate on the server. Persist the calculation and source revision atomically with the charge. Preserve earlier prices on later rate changes. Reject conflicts and unapproved rounding. Leave statutory rules and component allocation with Finance. Track P06-DEC-POLICY.
+**Partially implemented in 9186922.** `prepareTariffBillingSource` now derives an exact authorised-attendance amount and immutable price snapshot from one approved effective rate, while requiring separate customer and payer evidence IDs. It deliberately does not post a charge or infer tax, payer, rounding or statutory policy. The remaining integration work is to load the authorised visit, time, consent and unique effective rate from server records inside the billing command, then persist the snapshot atomically with independent approval. Preserve historical prices and reject conflicts or unapproved rounding. Track P06-DEC-POLICY.
 
 ## P07 · Direct intake and history
 

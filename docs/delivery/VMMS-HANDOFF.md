@@ -527,3 +527,9 @@ Documentation checkpoint files
 - Commit `51637f8` keeps calibration, pre-use equipment, training and HV authorization visible as explicit fail-closed prerequisites. EV work receives HV-specific guidance. The current schema has no authoritative equipment, calibration, pre-use or HV permit records, so no readiness clearance was added.
 - Eight focused readiness tests passed. API typecheck and diff checks passed. PostgreSQL, RLS and browser verification remain unverified. Commit `f950a86` records the implementation-backlog clarification. No production changes occurred.
 - Next agent should either implement an owner-approved contract for these missing records or retain the blockers and proceed to the remaining P05 storage, scanning and restore work. Do not infer technical authority from learning records or from a Supervisor grant.
+
+### 2026-12-27 UTC — P06 tariff source preparation
+
+- Commit `9186922` adds `prepareTariffBillingSource` in `apps/api/src/service-pricing.ts`. It resolves no database records and creates no charge. It derives an exact amount from one approved effective rate and preserves the complete price snapshot for later independent billing approval. Shared customer and payer evidence IDs are rejected.
+- 10/10 service-pricing tests passed. API typecheck, CodeGraph sync, affected-test selection and diff checks passed. PostgreSQL and billing-command integration remain unverified and unimplemented. No rates, tax rules, payer terms or production records were changed.
+- Next agent should connect this helper to an authorised server-side visit/time/consent query only after the existing billing command contract and Finance decisions support it. Keep unresolved policy, rounding and statutory treatment blocked. P05 remains open.
