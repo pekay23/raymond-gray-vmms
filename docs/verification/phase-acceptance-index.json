@@ -22941,7 +22941,7 @@
     {
       "id": "P05-DEC-SAFETY",
       "phase": "P05",
-      "status": "planned",
+      "status": "in-progress",
       "owner": {
         "role": "implementation-agent",
         "person": null
@@ -22966,7 +22966,10 @@
       ],
       "testReferences": [
         "apps/api/test/evidence-scanner.test.ts",
-        "apps/api/test/ev-assessment.test.ts"
+        "apps/api/test/ev-assessment.test.ts",
+        "apps/api/test/evidence-production-disabled.test.ts",
+        "apps/api/test/work-order-completion-readiness.test.ts",
+        "apps/web/src/safety-gate-guidance.test.ts"
       ],
       "unassignedCheck": []
     }

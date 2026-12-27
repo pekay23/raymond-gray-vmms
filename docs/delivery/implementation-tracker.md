@@ -17,9 +17,9 @@ The product goal remains open until the specification, approved rollout scope, o
 | Tasks including epics | configuration-required | 19 |
 | Tasks including epics | deferred | 12 |
 | Tasks including epics | implemented | 13 |
-| Tasks including epics | in-progress | 129 |
+| Tasks including epics | in-progress | 130 |
 | Tasks including epics | not-applicable | 1 |
-| Tasks including epics | planned | 470 |
+| Tasks including epics | planned | 469 |
 | Tasks including epics | verified | 125 |
 
 ## Next delivery: Single-site workshop operations pilot
@@ -552,7 +552,7 @@ Deferred after the workshop operations pilot:
 | BUILD-USER-047-INSPECTION-TYPES-001 | Handle PSAI and Service Centre PDI as distinct workshop jobs | planned | DESIGN-USER-047-INTAKE-001, BUILD-USER-047-REQUEST-ENTRY-001 | docs/architecture/service-request-types-and-inspections.md, docs/architecture/work-order-checklists.md, docs/operations/forms/pdi-and-maintenance-checklist-draft.md |
 | P08-DEC-OPERATIONS | Verify December workshop and partner journeys | planned |  |  |
 | P12-DEC-EV | Verify standalone EV and insurer assessment journeys | planned |  |  |
-| P05-DEC-SAFETY | Verify December technical evidence and safety readiness | planned |  |  |
+| P05-DEC-SAFETY | Verify December technical evidence and safety readiness | in-progress |  | docs/verification/p05-evidence-technical-readiness-2026-12-27.md |
 
 ## 4-commercial
 

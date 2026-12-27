@@ -30613,20 +30613,26 @@
         "Pekay-16Dec:5",
         "Pekay-EV:3,6"
       ],
-      "status": "planned",
+      "status": "in-progress",
       "acceptance": [
         "Prove evidence quarantine, current procedures, technical competence and independent inspection deny unsafe release. Keep real evidence acceptance disabled pending approval."
       ],
-      "evidence": [],
+      "evidence": [
+        "docs/verification/p05-evidence-technical-readiness-2026-12-27.md"
+      ],
       "testReferences": [
         "apps/api/test/evidence-scanner.test.ts",
-        "apps/api/test/ev-assessment.test.ts"
+        "apps/api/test/ev-assessment.test.ts",
+        "apps/api/test/evidence-production-disabled.test.ts",
+        "apps/api/test/work-order-completion-readiness.test.ts",
+        "apps/web/src/safety-gate-guidance.test.ts"
       ],
       "owner": {
         "role": "implementation-agent",
         "person": null
       },
-      "blockedBy": []
+      "blockedBy": [],
+      "statusNote": "Disabled-mode and safety projection unit checks passed. Real storage, scanner, PostgreSQL denial and restore checks remain unverified in this session."
     },
     {
       "id": "P01-SOURCE-ROUTING",
@@ -30962,9 +30968,9 @@
       "configuration-required": 19,
       "deferred": 12,
       "implemented": 13,
-      "in-progress": 129,
+      "in-progress": 130,
       "not-applicable": 1,
-      "planned": 470,
+      "planned": 469,
       "verified": 125
     },
     "byPhase": {

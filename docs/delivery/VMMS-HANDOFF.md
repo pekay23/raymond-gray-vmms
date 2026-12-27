@@ -2,16 +2,16 @@
 
 ## Start here
 
-**P04 software acceptance passed locally. P05 is next.**
+**P05 is in progress. The required isolated integration checks are blocked in this sandbox.**
 
 | Current checkpoint | Value |
 | --- | --- |
-| Last session | 2026-12-27 UTC. Verified P04 locally and deployed the reviewed API and frontend to production. |
-| Review branch | `codex/vmms-p04-live-release` in `/tmp/raymond-gray-vmms-p04-live-release`. Release source `83032a3d4ab3d849d76651751b576598ea5b9835` on deployed P03 baseline `d16aa3d`. |
-| Main checkout | `/Users/pekay/Projects/raymond-gray-vmms` contains unrelated working changes. Preserve them. Use the isolated review worktree. |
-| Last completed phase | P04 local software checks and production routing smoke. Staff UAT and physical camera checks remain open. |
-| First action | Resume P05. Read the evidence and technical-readiness checklist below, the controlled procedure and evidence contracts, and affected requirements and tasks. Verify disabled-mode denials before configuring isolated test storage and scanning. |
-| Release gate | P04 API and web are deployed at 100%. No migrations or production records were changed in this release. Identity activation, recipient process, sender and recovery approvals remain open. |
+| Last session | 2026-12-27 UTC. P04 remains deployed. P05 targeted unit checks passed and production evidence stays disabled. |
+| Review source | `codex/vmms-p05-evidence` in the isolated clone `/tmp/raymond-gray-vmms-p05`. Implementation commit `81eed35171a95c33bd197e04d797ffde9181221b` on P04 checkpoint `3bbb002`. |
+| Main checkout | Preserve unrelated changes in `/Users/pekay/Projects/raymond-gray-vmms`. The handoff is also updated there. Use the isolated clone for implementation and trackers. |
+| Unfinished | Real PostgreSQL, S3/ClamAV, restore, browser and safety-denial integration checks. P05-DEC-SAFETY is in progress. BR-04, BR-05 and BR-12 remain unverified. |
+| First action | On an authorized host with loopback listeners and PostgreSQL shared memory, run the isolated P05 checks in the evidence report. Verify controlled procedures, competence, equipment, HV and independent inspection denials. |
+| Release gate | No deployment or production data changes this session. Production evidence remains disabled. Owner approvals for storage, scanning, retention, recovery and operational authority remain open. |
 
 ### Deferred staff and device acceptance
 
@@ -81,8 +81,9 @@ The owner will arrange guided staff testing once the remaining system workflows 
 
 - [ ] Verify isolated storage and malware scanning with real test services. Cover scan failure, timeout, quarantine, retry, accepted evidence linkage, access auditing, retention and restore. Keep production acceptance disabled until approved.
 - [ ] Provide clear blocked states and identify every dependent action. Configure reviewed procedure versions, equipment, staff competency, training and HV restrictions. Keep unapproved procedures in draft.
+- [x] Targeted disabled-mode and safety projection unit checks, gate guidance, typechecks and builds passed. See [P05 evidence](../verification/p05-evidence-technical-readiness-2026-12-27.md).
 
-**Exit** — Prove disabled-mode denials and isolated positive and negative evidence journeys. List operational restrictions and outstanding approvals for G1–G5 and EV.
+**Exit pending** — Prove disabled-mode denials and isolated positive and negative evidence journeys. List operational restrictions and outstanding approvals for G1–G5 and EV. Do not advance to P06 until acceptance checks pass.
 
 ### P06 — Ghana policy and service pricing
 
@@ -400,3 +401,11 @@ Append one compact entry per session here. Keep earlier entries. The top checkpo
 - Production checks passed for homepage and signed-out HTML, JavaScript and CSS assets, ready JSON health, anonymous session, shared Auth MFA redirect and direct API denial. Release script verified active versions and bindings. No production migration, data writes, credential changes or notifications were performed.
 - Disposable PostgreSQL 17 API tests passed 236 with one real S3/ClamAV skip. Web tests passed 56. Typecheck, builds, browser/axe and zoom proofs passed. Real authenticated staff workflows and physical camera UAT remain unverified. The previous P03 rollback versions are API `4fc4a3bf-8723-404e-8b88-dc27ea1837d9` and web `f06ac45e-e5cf-422d-8e59-8772f70ddfa8`.
 - Changed release files are listed by `git diff --name-only d16aa3d..83032a3`. This documentation checkpoint adds P04 tracker and evidence updates. Next agent should begin P05 using the checklist above and preserve the live release and unrelated main checkout changes. Obtain approvals before activating real evidence storage or scanning.
+
+### 2026-12-27 UTC — P05 partial verification
+
+- Implementation commit `81eed35171a95c33bd197e04d797ffde9181221b` in `/tmp/raymond-gray-vmms-p05` adds the production evidence boundary, early upload denial and G1–G5 next-action guidance. No new visual direction was introduced.
+- Changed `apps/api/src/cloudflare-api.ts`, `apps/api/src/evidence-worker.ts`, `apps/api/src/evidence.ts`, `apps/api/src/routes.ts`, `apps/api/test/evidence-production-disabled.test.ts`, `apps/web/package.json`, `apps/web/src/pages/work-order.tsx`, `apps/web/src/safety-gate-guidance.ts` and `apps/web/src/safety-gate-guidance.test.ts`.
+- Targeted API units passed 21/21 and 13/13. Gate guidance passed 1/1. Typechecks, builds, traceability, docs and phase-index checks passed. The web suite had 12/57 failures from denied loopback listeners. Scanner tests had 9/10 failures for the same reason. PostgreSQL initdb failed with shmget permission denied. Real storage, scanner, database and browser acceptance remain unverified.
+- The documentation checkpoint updates `docs/delivery/tasks.json`, `docs/delivery/implementation-tracker.md`, `docs/verification/phase-acceptance-index.json`, `docs/delivery/decisions.tsv`, `docs/verification/p05-evidence-technical-readiness-2026-12-27.md` and this handoff. No requirement was marked verified. Production deployment, migrations, records, credentials and notifications were untouched.
+- Next agent — resume P05 in the isolated clone. Follow the P05 report and existing evidence contracts. Use a disposable PostgreSQL cluster and the isolated evidence compose profile on an authorized test host. Run the full API/web, real scanner/storage, restore and browser checks. Resolve failures, confirm operational restrictions and record evidence. Keep production disabled and seek owner approval for outstanding operational controls. Advance only after the P05 exit checks pass.
