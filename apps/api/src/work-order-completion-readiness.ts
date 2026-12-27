@@ -1,3 +1,4 @@
+import { vehicleTaskClass } from './vehicle-task-class.js';
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
 import { type Scope } from './db.js';
@@ -15,12 +16,39 @@ export async function readWorkOrderCompletionReadiness(
   client:PoolClient,
   scope:Scope,
   workOrderId:string,
+  serviceKind:string,
   currentPlanId:string|null,
   currentSupervisorHandoff:boolean,
   openHoldCount:number,
 ) {
+  // Use the same class and revision windows as closeout without taking command locks.
+  const policies=await client.query(`
+    SELECT p.required_qualification_code AS code,
+      EXISTS (SELECT 1 FROM public.evidence_records e WHERE e.organisation_id=p.organisation_id
+        AND e.site_id=p.site_id AND e.id=p.evidence_id AND e.scan_state='accepted') AS evidence,
+      NOT EXISTS (
+        SELECT 1 FROM unnest(ARRAY[p.instruction_revision_id,p.inspection_schedule_revision_id]) AS required(rev)
+        WHERE required.rev IS NOT NULL AND NOT EXISTS (
+          SELECT 1 FROM public.controlled_document_revisions d
+          WHERE d.organisation_id=p.organisation_id AND d.site_id=p.site_id AND d.id=required.rev
+            AND d.status='effective' AND d.effective_from<=statement_timestamp()
+            AND (d.effective_until IS NULL OR d.effective_until>statement_timestamp())
+        )
+      ) AS effective
+    FROM public.vehicle_technical_policy_packages p
+    WHERE p.organisation_id=$1 AND p.site_id=$2 AND p.task_class=$3 AND p.state='approved'`,
+    [scope.organisationId,scope.siteId,vehicleTaskClass(serviceKind)]);
+  const policy=policies.rows.length===1
+    ? z.object({code:z.string().min(1),effective:z.boolean(),evidence:z.boolean()}).parse(policies.rows[0])
+    : null;
   const rows=currentPlanId?await client.query(`
     SELECT task.id AS "taskId",'T'||lpad(task.ordinal::text,2,'0') AS reference,task.title,
+      coalesce((SELECT q.state='accepted' AND q.valid_from<=statement_timestamp()
+          AND (q.valid_until IS NULL OR q.valid_until>statement_timestamp())
+        FROM public.staff_qualifications q
+        WHERE q.organisation_id=planned.organisation_id AND q.site_id=planned.site_id
+          AND q.staff_user_id=current_assignment.assignee_user_id AND q.qualification_code=$5
+        ORDER BY q.qualification_revision DESC,q.id LIMIT 1),false) AS qualified,
       assignee.display_name AS "assigneeName",
       coalesce(entries.entry_count,0)::int AS "workEntryCount",
       coalesce(entries.done_count,0)::int AS "completedActionCount",
@@ -88,14 +116,18 @@ export async function readWorkOrderCompletionReadiness(
     WHERE planned.organisation_id=$1 AND planned.site_id=$2 AND planned.work_order_id=$3
       AND planned.work_plan_revision_id=$4
     ORDER BY planned.line_number
-  `,[scope.organisationId,scope.siteId,workOrderId,currentPlanId]):{rows:[]};
+  `,[scope.organisationId,scope.siteId,workOrderId,currentPlanId,policy?.code??null]):{rows:[]};
   return projectWorkOrderCompletionReadiness({
-    currentWorkPlan:Boolean(currentPlanId),currentSupervisorHandoff,openHoldCount,tasks:rows.rows,
+    currentWorkPlan:Boolean(currentPlanId),currentSupervisorHandoff,openHoldCount,policy,
+    tasks:rows.rows.map(({qualified,...task})=>task),
+    missingQualifications:rows.rows.filter(row=>row.assigneeName && row.qualified!==true).map(row=>row.taskId),
   });
 }
 
 export function projectWorkOrderCompletionReadiness(input:{
   currentWorkPlan:boolean;currentSupervisorHandoff:boolean;openHoldCount:number;tasks:unknown;
+  policy?:{effective:boolean;evidence:boolean}|null;
+  missingQualifications?:string[];
 }) {
   const tasks=taskRowsSchema.parse(input.tasks);
   const blockers:z.infer<typeof workOrderCompletionReadinessSchema>['blockers']=[];
@@ -109,11 +141,20 @@ export function projectWorkOrderCompletionReadiness(input:{
     if(task.checklistNeedsReviewCount>0) blockers.push({code:'task-checklist-review-required',message:`${task.reference} has ${task.checklistNeedsReviewCount} checklist outcome${task.checklistNeedsReviewCount===1?'':'s'} awaiting a separate review.`,taskId:task.taskId});
   }
   if(input.openHoldCount>0) blockers.push({code:'open-hold',message:`${input.openHoldCount} work-order hold${input.openHoldCount===1?' is':'s are'} still open.`,taskId:null});
-  // These remain explicit until an effective G2/policy resolver and G3 command exist.
+  // A class policy cannot establish G2 consent, equipment readiness or HV authority.
   blockers.push({code:'effective-g2-scope-unavailable',message:'The current scope response does not authorize technical work; effective G2 approval is not available.',taskId:null});
-  blockers.push({code:'effective-task-instructions-unavailable',message:'No approved, effective instruction package is available for this vehicle and work scope.',taskId:null});
-  blockers.push({code:'authority-validation-unavailable',message:'This view does not verify current task-execution grants or qualifications. Recorded task notes are not proof of authorized completion.',taskId:null});
-  blockers.push({code:'signoff-command-unavailable',message:'Supervisor technical completion is not yet enabled. This readiness view does not sign off the work.',taskId:null});
+  const policy=input.policy;
+  if(!policy?.effective || !policy.evidence) blockers.push({code:'effective-task-instructions-unavailable',
+    message:!policy?'Select an approved policy for this service class.':
+      !policy.effective?'The instruction or inspection schedule is not effective. Review the controlled revisions.':
+      'Accepted evidence for the approved policy is unavailable.',taskId:null});
+  if(policy) for(const task of tasks){
+    if(task.assigneeName && (!input.missingQualifications || input.missingQualifications.includes(task.taskId)))
+      blockers.push({code:'authority-validation-unavailable',taskId:task.taskId,
+        message:`${task.reference} needs a current accepted qualification for the assigned technician.`});
+  }
+  blockers.push({code:'authority-validation-unavailable',message:'Confirm vehicle-specific instructions, execution grants, training, equipment checks and applicable HV authority before work.',taskId:null});
+  blockers.push({code:'signoff-command-unavailable',message:'This checklist cannot sign off work. Technical completion requires a separate authorised Supervisor decision.',taskId:null});
   return workOrderCompletionReadinessSchema.parse({currentWorkPlan:input.currentWorkPlan,currentSupervisorHandoff:input.currentSupervisorHandoff,
     openHoldCount:input.openHoldCount,tasks,blockers,state:'blocked'});
 }

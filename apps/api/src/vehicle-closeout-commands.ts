@@ -1,3 +1,4 @@
+import { vehicleTaskClass } from './vehicle-task-class.js';
 import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
@@ -19,10 +20,7 @@ async function currentWork(client:PoolClient,scope:Scope,id:string,expectedVersi
   if(!row.rowCount)throw new ApiError(404,'NOT_FOUND','Work order not found.');
   const work=z.object({version:z.number().int().positive(),service_kind:z.string()}).parse(row.rows[0]);
   if(work.version!==expectedVersion)throw new ApiError(409,'STALE_VERSION','Refresh the work order.');
-  const taskClass=work.service_kind==='routine-maintenance'?'routine-service'
-    :work.service_kind==='repair-maintenance'?'repair'
-    :work.service_kind==='ev-assessment'?'ev-assessment'
-    :work.service_kind==='psai'||work.service_kind==='service-centre-pdi'?'inspection':null;
+  const taskClass=vehicleTaskClass(work.service_kind);
   if(!taskClass)throw new ApiError(409,'CLOSEOUT_POLICY_REQUIRED','This service has no supported technical policy.');
   return {work,taskClass};
 }

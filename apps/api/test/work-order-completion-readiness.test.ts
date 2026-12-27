@@ -64,3 +64,40 @@ test('readiness reports all task-specific issues without losing assignment and w
   assert.ok(result.blockers.some(blocker => blocker.code === 'supervisor-handoff-required'));
   assert.ok(result.blockers.some(blocker => blocker.code === 'open-hold'));
 });
+
+test('policy evidence and controlled revisions are independent of assignment and consent',()=>{
+  const base={currentWorkPlan:true,currentSupervisorHandoff:true,openHoldCount:0,tasks:[task()]};
+  for(const policy of [{effective:false,evidence:true},{effective:true,evidence:false}]){
+    const result=projectWorkOrderCompletionReadiness({...base,policy,missingQualifications:[taskId]});
+    const instruction=result.blockers.find(b=>b.code==='effective-task-instructions-unavailable');
+    assert.match(instruction!.message,policy.effective?/evidence/:/schedule/);
+    assert.ok(result.blockers.some(b=>b.taskId===taskId && b.code==='authority-validation-unavailable'));
+  }
+  const result=projectWorkOrderCompletionReadiness({...base,policy:{effective:true,evidence:true},missingQualifications:[]});
+  assert.equal(result.state,'blocked');
+  assert.ok(!result.blockers.some(b=>b.taskId || b.code==='effective-task-instructions-unavailable'));
+  for(const code of ['effective-g2-scope-unavailable','authority-validation-unavailable','signoff-command-unavailable'])
+    assert.ok(result.blockers.some(b=>b.code===code));
+});
+
+test('scoped readiness binds the service class and omits private qualification fields',async()=>{
+  const {readWorkOrderCompletionReadiness}=await import('../src/work-order-completion-readiness.js');
+  const scope={organisationId:'org',siteId:'site',actorId:'actor'};
+  for(const [kind,expected] of [['repair-maintenance','repair'],['psai','inspection'],['service-centre-pdi','inspection'],
+    ['routine-maintenance','routine-service'],['ev-assessment','ev-assessment'],['unknown',null]] as const){
+    const client={query:async(sql:string,args:unknown[])=>{
+      if(sql.includes('vehicle_technical_policy_packages')){
+        assert.deepEqual(args,['org','site',expected]);
+        return {rows:expected?[{code:'QUAL',effective:true,evidence:true}]:[]};
+      }
+      assert.deepEqual(args,['org','site','order','plan',expected?'QUAL':null]);
+      return {rows:[{...task(),qualified:false}]};
+    }};
+    const result=await readWorkOrderCompletionReadiness(client as unknown as import('pg').PoolClient,
+      scope,'order',kind,'plan',true,1);
+    assert.ok(result.blockers.some(b=>b.code==='open-hold'));
+    assert.equal(result.blockers.some(b=>b.taskId===taskId),!!expected);
+    assert.equal(result.blockers.some(b=>b.code==='effective-task-instructions-unavailable'),!expected);
+    assert.deepEqual(result.tasks,[task()]);
+  }
+});
