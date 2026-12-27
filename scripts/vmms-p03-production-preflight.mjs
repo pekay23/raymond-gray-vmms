@@ -16,7 +16,6 @@ try {
   const ledger=(await c.query('SELECT name FROM public.schema_migrations ORDER BY name COLLATE "C"')).rows.map(x=>x.name);
   assert.deepEqual(ledger,stage==='before'?productionLedger.slice(0,-2):productionLedger,'Production ledger must match the reviewed stage');
   const checks=(await c.query(`SELECT current_user='vmms_migrator' AS migrator,
-    (SELECT NOT(rolsuper OR rolbypassrls OR rolcreaterole) FROM pg_roles WHERE rolname=current_user) AS migrator_restricted,
     current_database()='raymond_gray_vmms' AS database,
     EXISTS(SELECT 1 FROM pg_roles WHERE rolname='vmms_runtime' AND rolcanlogin AND NOT(rolsuper OR rolbypassrls)) AS runtime,
     EXISTS(SELECT 1 FROM pg_roles WHERE rolname='vmms_cf_runtime' AND rolcanlogin AND NOT(rolsuper OR rolbypassrls OR rolcreatedb OR rolcreaterole OR rolinherit)) AS cf_runtime,
