@@ -1060,7 +1060,8 @@
       "verificationTasks": [
         "CHECK-R-M-0017",
         "CHECK-QUEUE-TECH-SEARCH-001",
-        "S-005"
+        "S-005",
+        "P04-SHELL-ROUTES"
       ],
       "unassignedCheck": [],
       "tasks": [
@@ -1069,7 +1070,8 @@
         "CHECK-R-M-0017",
         "BUILD-QUEUE-TECH-SEARCH-001",
         "CHECK-QUEUE-TECH-SEARCH-001",
-        "S-005"
+        "S-005",
+        "P04-SHELL-ROUTES"
       ]
     },
     {
@@ -3199,12 +3201,14 @@
         "AT-01"
       ],
       "verificationTasks": [
-        "CHECK-R-M-0129"
+        "CHECK-R-M-0129",
+        "P04-VIN-LOOKUP"
       ],
       "unassignedCheck": [],
       "tasks": [
         "BUILD-R-M-0129",
-        "CHECK-R-M-0129"
+        "CHECK-R-M-0129",
+        "P04-VIN-LOOKUP"
       ]
     },
     {
@@ -4442,7 +4446,8 @@
       "uat": [],
       "verificationTasks": [
         "CHECK-R-M-0181",
-        "CHECK-R-M-0181-TASK-PROGRESS-REPORT"
+        "CHECK-R-M-0181-TASK-PROGRESS-REPORT",
+        "P04-SHELL-ROUTES"
       ],
       "unassignedCheck": [],
       "tasks": [
@@ -4450,7 +4455,8 @@
         "BUILD-R-M-0181",
         "CHECK-R-M-0181",
         "BUILD-R-M-0181-TASK-PROGRESS-REPORT",
-        "CHECK-R-M-0181-TASK-PROGRESS-REPORT"
+        "CHECK-R-M-0181-TASK-PROGRESS-REPORT",
+        "P04-SHELL-ROUTES"
       ]
     },
     {
@@ -22707,30 +22713,6 @@
         "CHECK-PILOT-MODULE-GATES-001"
       ],
       "testReferences": [],
-      "unassignedCheck": []
-    },
-    {
-      "id": "P04-DEC-INTAKE",
-      "phase": "P04",
-      "status": "planned",
-      "owner": {
-        "role": "implementation-agent",
-        "person": null
-      },
-      "requirements": [
-        "USER-026",
-        "USER-038"
-      ],
-      "sourceRefs": [
-        "Pekay-7Dec:4"
-      ],
-      "verificationTasks": [
-        "P04-DEC-INTAKE"
-      ],
-      "requirementChecks": [],
-      "testReferences": [
-        "apps/api/test/foundation.test.ts"
-      ],
       "unassignedCheck": []
     },
     {

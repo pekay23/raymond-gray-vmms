@@ -2385,7 +2385,8 @@
         "docs/verification/checks/queue-pagination-and-sidebar-2026-11-09.md",
         "docs/verification/checks/queue-pagination-browser-2026-11-09.md",
         "docs/verification/checks/role-queue-zoom-2026-11-11.md",
-        "docs/verification/checks/accessible-workflows-2026-11-12.md"
+        "docs/verification/checks/accessible-workflows-2026-11-12.md",
+        "docs/verification/p04-portal-reception-2026-12-27.md"
       ],
       "owner": {
         "role": "implementation-agent",
@@ -7445,7 +7446,8 @@
         "docs/architecture/vehicle-identity-and-history.md",
         "apps/api/migrations/016_vehicle_variant_powertrain.sql",
         "apps/api/test/foundation.test.ts",
-        "docs/verification/browser/results.json"
+        "docs/verification/browser/results.json",
+        "docs/verification/p04-portal-reception-2026-12-27.md"
       ],
       "owner": {
         "role": "implementation-agent",
@@ -10339,7 +10341,8 @@
         "apps/web/src/pages/print-task-progress-report.tsx",
         "docs/architecture/data-export-and-reporting.md",
         "docs/verification/task-progress-report-2026-11-13.md",
-        "docs/verification/task-progress-report-2026-11-13/results.json"
+        "docs/verification/task-progress-report-2026-11-13/results.json",
+        "docs/verification/p04-portal-reception-2026-12-27.md"
       ],
       "owner": {
         "role": "implementation-agent",
@@ -15463,7 +15466,8 @@
         "apps/api/src/workshop.ts",
         "apps/web/src/pages/intake.tsx",
         "apps/api/test/foundation.test.ts",
-        "apps/api/migrations/018_client_booking_references.sql"
+        "apps/api/migrations/018_client_booking_references.sql",
+        "docs/verification/p04-portal-reception-2026-12-27.md"
       ],
       "owner": {
         "role": "implementation-agent",
@@ -16330,7 +16334,8 @@
         "docs/verification/checks/service-request-command-recovery-2026-11-13.md",
         "docs/verification/checks/service-request-correction-concurrency-2026-11-13.md",
         "docs/verification/checks/service-request-close-reopen-2026-11-13.md",
-        "docs/verification/service-request-arrival-conversion-2026-11-13.md"
+        "docs/verification/service-request-arrival-conversion-2026-11-13.md",
+        "docs/verification/p04-portal-reception-2026-12-27.md"
       ],
       "owner": {
         "role": "implementation-agent",

@@ -2,16 +2,16 @@
 
 ## Start here
 
-**P03 software acceptance passed locally. P04 is next.**
+**P04 software acceptance passed locally. P05 is next.**
 
 | Current checkpoint | Value |
 | --- | --- |
-| Last session | 2026-12-27 UTC. Verified staff enrollment, controlled identity lifecycle, role boundaries and scoped access. |
-| Review branch | `codex/vmms-p03-isolated` in `/tmp/raymond-gray-vmms-p03`. Implementation `f44aa6c`; the following documentation commit records this checkpoint. No push or deployment. |
-| Main checkout | `/Users/pekay/Projects/raymond-gray-vmms` contains unrelated working changes. Preserve them. This handoff points to the isolated review branch. |
-| Last completed phase | P03 local software checks. Live identity activation and release remain unapproved. |
-| First action | Open the review worktree and read the P04 checklist below. Inventory routes by persona and shared layout, then verify intake and VIN lookup acceptance. Work only on P04 and update this same handoff. |
-| Release gate | Production remains on the verified 377 release, with 172 ledger entries. Migrations 378 and 379 and the P03 candidate are unreleased. Obtain owner approval for the exact release, worker credentials, recipient process, sender, recovery and rollback plan. |
+| Last session | 2026-12-27 UTC. Verified P04 locally and deployed the reviewed API and frontend to production. |
+| Review branch | `codex/vmms-p04-live-release` in `/tmp/raymond-gray-vmms-p04-live-release`. Release source `83032a3d4ab3d849d76651751b576598ea5b9835` on deployed P03 baseline `d16aa3d`. |
+| Main checkout | `/Users/pekay/Projects/raymond-gray-vmms` contains unrelated working changes. Preserve them. Use the isolated review worktree. |
+| Last completed phase | P04 local software checks and production routing smoke. Staff UAT and physical camera checks remain open. |
+| First action | Resume P05. Read the evidence and technical-readiness checklist below, the controlled procedure and evidence contracts, and affected requirements and tasks. Verify disabled-mode denials before configuring isolated test storage and scanning. |
+| Release gate | P04 API and web are deployed at 100%. No migrations or production records were changed in this release. Identity activation, recipient process, sender and recovery approvals remain open. |
 
 ### Reusable prompt for each new session
 
@@ -62,11 +62,12 @@
 
 ### P04 — Shared portal layout, reception and vehicle lookup
 
-- [ ] Inventory every route by persona, including owner, external, print and restricted views. Apply shared controls, page purpose, clear labels, primary actions, review summaries and loading, empty, blocked, offline, conflict and retry states. Preserve approved branding. Check the logo and chevron in both sidebar states.
-- [ ] Restructure intake on one page. Separate payer, reported owner, contact, vehicle, visit concern and specialist/warranty details. Distinguish required, optional, unknown and inapplicable values. Reveal conditional fields as needed. Preserve drafts, linked requests, error focus and safety messaging.
-- [ ] Verify full VIN and last-five search in service history and relevant vehicle/work-order lookups. Show a clear full-VIN prompt for collisions. Require the complete VIN for registration. Test leading zeros, invalid input, no result, multiple matches and site isolation.
+- [x] Inventory workspace, owner, partner, restricted and print routes. Add shared page labels and purposes. Verify sidebar logo, collapse, expansion and keyboard access.
+- [x] Restructure intake into one page with separate payer, reported owner, contact, vehicle, concern and specialist details. Preserve drafts and request context. Review changed request versions before retrying.
+- [x] Verify full VIN and last-five lookup, collision prompts, leading zeros, invalid input, no results and site isolation. Registration requires the complete VIN.
+- [x] Verify new and returning vehicles, request conversion, draft recovery, offline blocking, keyboard access, mobile, tablet, desktop and actual 200% and 400% Chromium zoom.
 
-**Exit** — Browser-test new and returning vehicles, request conversion, draft recovery and keyboard navigation. Capture mobile, tablet, desktop, 200% and 400% zoom and accessibility results. Track remaining page-specific fixes under their phase.
+**Exit verified locally** — See [P04 evidence and route inventory](../verification/p04-portal-reception-2026-12-27.md). PostgreSQL API tests passed 236 with one existing real-service skip, web tests passed 56, and browser, axe, typecheck, build and traceability checks passed. The route sweep used unavailable API responses and does not establish every restricted business workflow. Staff UAT and physical camera verification remain open. Production routing smoke passed as recorded below.
 
 ### P05 — Evidence and technical readiness
 
@@ -355,3 +356,39 @@ Append one compact entry per session here. Keep earlier entries. The top checkpo
 - `scripts/vmms-release-377-privileges.mjs`
 - `scripts/vmms-release-377.mjs`
 - `docs/delivery/VMMS-HANDOFF.md` — this checkpoint.
+
+
+### 2026-12-27 UTC — P04 local acceptance complete
+
+- Implemented the shared route descriptions, corrected partner navigation placement and compact sidebar behavior, and improved the intake review and conditional specialist fields. Request conversion displays the requested work and preserves drafts across a stale-version review.
+- Service history now distinguishes ambiguous suffixes from no match. The new web client opts into `includeMatchState=true` and older clients retain their response shape. Review API-first release ordering before deployment.
+- PostgreSQL 17 API suite passed 236 of 237 with one existing real S3/ClamAV test skipped. A focused rerun passed the deterministic leading-zero VIN collision case. Web passed 56 of 56. Typecheck, builds, documentation checks, traceability, phase index and diff checks passed. The build reports a large-chunk warning.
+- Browser proofs passed five viewport profiles, 35 workspace route labels, owner empty and partner isolation, eight persona navigation profiles, and actual 200% and 400% Chromium zoom. Intake axe checks reported zero violations. Route sweep used synthetic 503 responses. See [P04 evidence](../verification/p04-portal-reception-2026-12-27.md).
+- P04-DEC-INTAKE, P04-SHELL-ROUTES and P04-VIN-LOOKUP are verified. Requirement statuses remain independent. Full staff UAT, hosted checks and physical camera testing remain open. No production data, migration, deployment or permissions changed.
+- Implementation commit `998cbe8` changed `apps/api/src/routes.ts`, `apps/api/src/service-history.ts`, `apps/api/test/foundation.test.ts`, `apps/web/package.json`, `apps/web/src/api.ts`, `apps/web/src/pages/intake.tsx`, `apps/web/src/pages/reception.tsx`, `apps/web/src/pages/service-history.tsx`, `apps/web/src/styles.css`, `apps/web/src/workspace.tsx`, `apps/web/src/workspace-pages.ts`, `apps/web/src/workspace-pages.test.ts`, and the three `scripts/vmms-p04-*-proof.mjs` files.
+- The following documentation commit updates this handoff, `docs/delivery/decisions.tsv`, `docs/delivery/implementation-tracker.md`, `docs/delivery/tasks.json`, `docs/requirements/requirements.json`, `docs/verification/phase-acceptance-index.json` and `docs/verification/p04-portal-reception-2026-12-27.md`.
+- Next agent — start P05 on this review branch. Read the P05 checklist, `P05-DEC-SAFETY`, the evidence service contracts and controlled procedure decisions. Run the disabled-service denial tests first. Inventory isolated storage and scanner configuration without exposing secrets. Exercise scan failure, timeout, quarantine, retry, linkage, access audit and restore only against authorized isolated services. Keep unapproved procedures and HV restrictions fail-closed. Record missing service approvals and stop after P05 or its verified blocker. Do not deploy or advance beyond P05 in that session.
+
+### 2026-12-27 UTC — P03 production release verified
+
+- Production deployed exact source `d16aa3d040ecb480ad8111e1dc8b200ddfd32c99` from `codex/vmms-p03-release`. [Hosted verification](https://github.com/pekay23/raymond-gray-vmms/actions/runs/52081131735) and [release](https://github.com/pekay23/raymond-gray-vmms/actions/runs/52081494442) passed. The release includes only the isolated P03 work. P04 remains unreleased.
+- The first attempt [failed](https://github.com/pekay23/raymond-gray-vmms/actions/runs/52079863207) on function grant permissions. Its migration transaction rolled back at 172 entries. The previous API was restored and health verified. Grants now precede ownership transfers and session functions are replaced under their owner. A disposable PostgreSQL 17 test with a restricted NOINHERIT migrator passed 172→174 and verified runtime function grants.
+- Production preflight passed at 172 and postflight passed at 174. Migrations 378 and 379 applied. API version `4fc4a3bf-8723-404e-8b88-dc27ea1837d9` and web version `f06ac45e-e5cf-422d-8e59-8772f70ddfa8` each have 100% traffic. Independent public checks returned health 200 JSON ready, session 200 unauthenticated, and OIDC 302 to `https://auth.raymond-gray.org` requesting MFA. The protected direct API returned 403 as configured. Hosted smoke encountered the Cloudflare challenge, so local smoke supplied the public evidence.
+- Full hosted application checks, restricted migration proof, bridge and final Workerd proofs passed. Earlier local PostgreSQL API suite passed 236/237 with one optional S3/ClamAV test skipped, and web passed 55/55. Live authenticated staff enrollment and staff UAT remain unverified.
+- No real invitations, staff accounts, business records or notifications were created by the release. The schema migration updated the approved role-placement configuration. Production identity worker credentials, sender, recipient verification, recovery ceremony and operational approvals remain pending. Keep the worker disabled until those approvals and checks are complete.
+- Release commits after `c5836e8` are `235a460`, `00f8dbd`, `1c4f183` and `d16aa3d`. The earlier verification-only commit is `3006e55`. No P04 code was deployed.
+- Changed files in the release series
+  - `.github/workflows/vmms-p03-release-verification.yml`, `.github/workflows/vmms-release-p03.yml`
+  - `apps/api/migrations/378_staff_site_access_lifecycle.sql`, `apps/api/migrations/379_staff_verified_enrollment.sql`, `apps/api/src/migration-checksums.ts`
+  - `apps/api/src/routes.ts`, `apps/api/src/staff-account-admin.ts`, `apps/api/test/foundation.test.ts`, `apps/web/src/pages/staff-accounts.tsx`
+  - `scripts/build-p03-release-bridge.mjs`, `scripts/vmms-p01-workerd-proof.mjs`, `scripts/vmms-p03-production-preflight.mjs`, `scripts/vmms-p03-restricted-migration-proof.mjs`, `scripts/vmms-release-p03.mjs`
+  - `docs/delivery/VMMS-HANDOFF.md` records this release.
+- Next agent — preserve the isolated P04 worktree and reconcile the P03 release fixes before any P04 deployment. Recheck API-first compatibility against the live 174 ledger and obtain review of the exact P04 release. Continue the documented P05 local work only on its own branch after inspecting current changes. Leave identity activation and staff UAT open until evidence and approvals exist.
+
+### 2026-12-27 UTC — P04 production deployment
+
+- Owner requested deployment. Production had advanced to P03 while the release was being prepared. Rebased the reviewed P04 code onto production source `d16aa3d`, preserving the existing migration and security baseline. Release source `eecf407` plus asset routing fix `83032a3d4ab3d849d76651751b576598ea5b9835` contains the deployed code.
+- API Worker `e4a90580-6f3b-4679-98d3-f1af0bb1e7d6` and web Worker `3eb5f3f7-2d50-4a02-804e-83c7abd11070` are active at 100%. The first web version `515dd271-cfb1-4f7a-abe0-2405599bb07b` returned 404 at the homepage. Corrected the asset directory to `dist/client`, deployed web only and verified the corrected version.
+- Production checks passed for homepage and signed-out HTML, JavaScript and CSS assets, ready JSON health, anonymous session, shared Auth MFA redirect and direct API denial. Release script verified active versions and bindings. No production migration, data writes, credential changes or notifications were performed.
+- Disposable PostgreSQL 17 API tests passed 236 with one real S3/ClamAV skip. Web tests passed 56. Typecheck, builds, browser/axe and zoom proofs passed. Real authenticated staff workflows and physical camera UAT remain unverified. The previous P03 rollback versions are API `4fc4a3bf-8723-404e-8b88-dc27ea1837d9` and web `f06ac45e-e5cf-422d-8e59-8772f70ddfa8`.
+- Changed release files are listed by `git diff --name-only d16aa3d..83032a3`. This documentation checkpoint adds P04 tracker and evidence updates. Next agent should begin P05 using the checklist above and preserve the live release and unrelated main checkout changes. Obtain approvals before activating real evidence storage or scanning.

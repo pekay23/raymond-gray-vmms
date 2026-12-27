@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-11-20",
+  "updatedAt": "2026-12-27",
   "goal": "Complete the authoritative VMMS requirements, historical import and agreed platform rollout with exercised product behaviour, security, recovery, staff acceptance and management operational approval.",
   "statusRule": "Verified requires reviewed acceptance evidence. Dependencies and completionGate requirements must be verified or explicitly owner-approved not applicable. Planned/deferred/configuration-required work never satisfies closure. Epic rollups require all applicable children; user-facing source scenarios require their own evidence.",
   "deliveryFocus": {
@@ -19068,6 +19068,8 @@
         "BUILD-GREENFIELD-SETUP-001",
         "CHECK-GREENFIELD-SETUP-001",
         "P04-DEC-INTAKE",
+        "P04-SHELL-ROUTES",
+        "P04-VIN-LOOKUP",
         "P06-DEC-POLICY",
         "P08-DEC-OPERATIONS",
         "P09-DEC-FINANCE",
@@ -19835,6 +19837,8 @@
           "BUILD-GREENFIELD-SETUP-001",
           "CHECK-GREENFIELD-SETUP-001",
           "P04-DEC-INTAKE",
+          "P04-SHELL-ROUTES",
+          "P04-VIN-LOOKUP",
           "P06-DEC-POLICY",
           "P08-DEC-OPERATIONS",
           "P09-DEC-FINANCE",
@@ -30202,13 +30206,79 @@
       "sourceRefs": [
         "Pekay-7Dec:4"
       ],
-      "status": "planned",
+      "status": "verified",
       "acceptance": [
         "Verify payer, reported owner, contact, vehicle and requested work remain distinct."
       ],
-      "evidence": [],
+      "evidence": [
+        "docs/verification/p04-portal-reception-2026-12-27.md"
+      ],
       "testReferences": [
-        "apps/api/test/foundation.test.ts"
+        "apps/api/test/foundation.test.ts",
+        "scripts/vmms-p04-browser-proof.mjs"
+      ],
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "blockedBy": []
+    },
+    {
+      "id": "P04-VIN-LOOKUP",
+      "title": "Verify site-scoped VIN lookup and collision handling",
+      "kind": "task",
+      "workType": "verification",
+      "phase": "2-core-workflow",
+      "deliveryPhase": "P04",
+      "parentId": "E02",
+      "dependencies": [],
+      "requirementIds": [
+        "R-M-0129"
+      ],
+      "sourceRefs": [],
+      "status": "verified",
+      "acceptance": [
+        "Verify full VIN and suffix lookup, leading zeros, invalid input, collisions, no match and site isolation. Require a complete VIN for registration."
+      ],
+      "evidence": [
+        "docs/verification/p04-portal-reception-2026-12-27.md"
+      ],
+      "testReferences": [
+        "apps/api/test/foundation.test.ts",
+        "scripts/vmms-p04-browser-proof.mjs"
+      ],
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "blockedBy": []
+    },
+    {
+      "id": "P04-SHELL-ROUTES",
+      "title": "Verify shared workspace routes and persona navigation",
+      "kind": "task",
+      "workType": "verification",
+      "phase": "2-core-workflow",
+      "deliveryPhase": "P04",
+      "parentId": "E02",
+      "dependencies": [],
+      "requirementIds": [
+        "R-M-0017",
+        "R-M-0181"
+      ],
+      "sourceRefs": [],
+      "status": "verified",
+      "acceptance": [
+        "Inventory workspace, owner, partner, restricted and print routes. Verify shared labels, sidebar, responsive reflow and keyboard access."
+      ],
+      "evidence": [
+        "docs/verification/p04-portal-reception-2026-12-27.md"
+      ],
+      "testReferences": [
+        "apps/web/src/workspace-pages.test.ts",
+        "scripts/vmms-p04-route-proof.mjs",
+        "scripts/vmms-p04-zoom-proof.mjs",
+        "scripts/workspace-navigation-browser.mjs"
       ],
       "owner": {
         "role": "implementation-agent",
@@ -30886,7 +30956,7 @@
     }
   ],
   "counts": {
-    "tasks": 767,
+    "tasks": 769,
     "epics": 22,
     "byStatus": {
       "configuration-required": 19,
@@ -30894,13 +30964,13 @@
       "implemented": 13,
       "in-progress": 129,
       "not-applicable": 1,
-      "planned": 471,
-      "verified": 122
+      "planned": 470,
+      "verified": 125
     },
     "byPhase": {
       "0-discovery": 20,
       "1-foundation": 137,
-      "2-core-workflow": 110,
+      "2-core-workflow": 112,
       "3-safety-qa": 149,
       "4-commercial": 123,
       "4-parts-finance": 1,
