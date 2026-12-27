@@ -2,17 +2,17 @@
 
 ## Start here
 
-**Implementation first.** Read the [phase implementation backlog](implementation-gaps.md) before scheduling more verification. Resume P05 vehicle-specific readiness before P06 billing integration. Earlier acceptance work stays open.
+**Implementation first.** Resume P06 in the isolated checkout. See [implementation gaps](implementation-gaps.md). P05 acceptance remains open.
 
 **P05–P13 remain open.** The owner requested starting P10–P13 while earlier acceptance checks remain open. P10–P13 have initial software evidence only.
 
 | Current checkpoint | Value |
 | --- | --- |
-| Last session | P05 qualification scope and Supervisor completion grant projection in bb7e1e9. |
+| Last session | P06 billing validation in 2d2f6b3 on the isolated branch. The rollout checkout has the older five-test pricing suite. |
 | Review source | `codex/vmms-p06-p07` in `/tmp/raymond-gray-vmms-p05`. Implementation commits include `58a7ce2` and `0e44010`. |
 | Main checkout | Preserve unrelated working changes in `/Users/pekay/Projects/raymond-gray-vmms`. The handoff is also updated there. |
 | Unfinished | P05–P09 integration and policy checks remain open. P10 HR isolation and offboarding, P11 corrections and posting, P12 insurer and signed report journeys, and P13 full acceptance remain open. |
-| First action | P05 — inspect the controlled training, equipment, calibration and HV sources. Implement scoped prerequisites where approved contracts exist and document missing contracts. Test the new reads on isolated restricted PostgreSQL. |
+| First action | Run the restricted PostgreSQL billing and foundation suites on a disposable host. Test approval of a legacy proposal with duplicate evidence. Confirm the authorised visit, approved time and consent records with Finance before connecting tariff pricing. |
 | Release gate | No production change. Migrations 380–381 and grants and rates require separate review. Production remains at the last verified 174-entry ledger. |
 
 ### Deferred staff and device acceptance
@@ -529,6 +529,14 @@ Documentation checkpoint files
 - Next agent should either implement an owner-approved contract for these missing records or retain the blockers and proceed to the remaining P05 storage, scanning and restore work. Do not infer technical authority from learning records or from a Supervisor grant.
 
 ### 2026-12-27 UTC — P06 tariff source preparation
+
+#### Follow-up checkpoint after 53ba67c
+
+- [x] Commit 2d2f6b3 in /tmp/raymond-gray-vmms-p05 updated apps/api/src/service-pricing.ts, apps/api/src/vehicle-billing-commands.ts and apps/api/test/service-pricing.test.ts. Reject UUID case variants for duplicate evidence and totals outside the existing 18-digit contract. Added an approval guard for stored duplicates. Updated this handoff in both checkouts. Preserved the P07 fixture.
+- 12/12 focused tests, API typecheck, project status, phase index, traceability and diff checks passed. With database URLs unset for isolation, foundation failed during URL validation and billing PostgreSQL skipped. Docker socket access denied. Approval guard, concurrency and rollback remain unverified.
+- P06 remains open. Migration 059 records activity without approved billable minutes. Migration 222 lacks a tariff snapshot. The generic proposal still takes supplied amounts. Confirm service mapping, payer evidence and precision rules, then derive amounts from scoped records and persist an immutable rate snapshot atomically. Finance and release approvals remain outstanding. No deployment or production changes.
+
+#### Earlier helper work
 
 - Commit `9186922` adds `prepareTariffBillingSource` in `apps/api/src/service-pricing.ts`. It resolves no database records and creates no charge. It derives an exact amount from one approved effective rate and preserves the complete price snapshot for later independent billing approval. Shared customer and payer evidence IDs are rejected.
 - 10/10 service-pricing tests passed. API typecheck, CodeGraph sync, affected-test selection and diff checks passed. PostgreSQL and billing-command integration remain unverified and unimplemented. No rates, tax rules, payer terms or production records were changed.
