@@ -54,9 +54,11 @@ export async function submitPartnerClaim(pool:Database,scope:Scope,key:string,ra
     throw new ApiError(409,'RESERVATION_NOT_CLAIMABLE','A released reservation matching the agreement is required.');
    await client.query("INSERT INTO aggregate_roots(id,organisation_id,site_id,aggregate_type) VALUES($1,$2,$3,'partner-claim')",
     [body.claimId,scope.organisationId,scope.siteId]);
-   await client.query(`INSERT INTO partner_claims(id,organisation_id,site_id,agreement_id,reservation_id,
-     amount_minor,currency_code,state,version,submitted_by) VALUES($1,$2,$3,$4,$5,$6,$7,'submitted',1,$8)`,
+   const inserted=await client.query(`INSERT INTO partner_claims(id,organisation_id,site_id,agreement_id,reservation_id,
+     amount_minor,currency_code,state,version,submitted_by) VALUES($1,$2,$3,$4,$5,$6,$7,'submitted',1,$8)
+     ON CONFLICT (organisation_id,site_id,reservation_id) DO NOTHING RETURNING id`,
      [body.claimId,scope.organisationId,scope.siteId,body.agreementId,body.reservationId,body.amountMinor,body.currency,scope.actorId]);
+   if(!inserted.rowCount) throw new ApiError(409,'RESERVATION_ALREADY_CLAIMED','This reservation already has a claim. Review the existing claim.');
    return {aggregateId:body.claimId,aggregateType:'partner-claim',version:1,previous:{},
     next:{id:body.claimId,version:1,state:'submitted'},reason:body.reason};
   },project:async(_c,m)=>response.parse(m.next)});

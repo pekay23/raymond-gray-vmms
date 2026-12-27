@@ -18,13 +18,56 @@ const summarySql = `SELECT w.id,w.reference,w.version,w.created_at AS "createdAt
   AND NOT EXISTS(SELECT 1 FROM work_order_hold_resolutions r WHERE r.organisation_id=x.organisation_id AND r.site_id=x.site_id AND r.work_order_id=x.work_order_id AND r.hold_id=x.id)) AS "openHoldCount"
 FROM work_orders w LEFT JOIN parties p ON p.id=w.client_party_id AND p.organisation_id=w.organisation_id JOIN vehicles v ON v.id=w.vehicle_id`;
 
-const gates = [
-  {code:'G1',label:'Reception',state:'pending',missing:['Custody acknowledgement','Condition photographs','Safety triage and complete intake evidence']},
-  {code:'G2',label:'Authorised scope',state:'pending',missing:['Diagnostic consent','Versioned scope and named approvals']},
-  {code:'G3',label:'Technical completion',state:'pending',missing:['Current technician privileges','Execution and test evidence','Technician declaration']},
-  {code:'G4',label:'Quality and technical release',state:'pending',missing:['Independent inspection where required','Resolved safety holds','Named technical release']},
-  {code:'G5',label:'Commercial closure',state:'pending',missing:['Technical release','Approved payer and commercial disposition','Handover acknowledgement']},
-];
+/**
+ * Guidance describes recorded observations and outstanding decisions. A note or
+ * payer response cannot establish a gate. The existing gate contract remains
+ * pending until an authoritative gate decision is available.
+ */
+export function projectWorkshopGateGuidance(input:{
+  intakeFacts:{id:string;supersedesFactId:string|null;fact:{kind:string}}[];
+  openHoldCount:number;
+  currentWorkPlan:boolean;
+  currentSupervisorHandoff:boolean;
+  latestScopeResponses:{kind:'diagnosis'|'repair';decision:'approved'|'declined'|null}[];
+}) {
+  const superseded=new Set(input.intakeFacts.map(fact=>fact.supersedesFactId).filter(Boolean));
+  const kinds=new Set(input.intakeFacts.filter(fact=>!superseded.has(fact.id)).map(fact=>fact.fact.kind));
+  const response=(kind:'diagnosis'|'repair')=>input.latestScopeResponses.find(item=>item.kind===kind)?.decision;
+  const consentGuidance=(kind:'diagnosis'|'repair',label:string)=>{
+    const decision=response(kind);
+    if(decision==='approved') return `${label} response recorded; separate effective technical authorisation is required`;
+    if(decision==='declined') return `${label} declined; prepare a revised proposal before seeking approval`;
+    return `Record ${label.toLowerCase()} for the exact versioned scope`;
+  };
+  return [
+    {code:'G1',label:'Reception',state:'pending' as const,missing:[
+      kinds.has('custody-observation')?'Verify custody acknowledgement against the recorded observation':'Record and verify custody acknowledgement',
+      kinds.has('condition-observation')?'Verify condition photographs and intake evidence':'Record condition observations and required photographs',
+      kinds.has('safety-observation')?'Verify safety triage and any escalation':'Record and verify safety triage',
+    ]},
+    {code:'G2',label:'Authorised scope',state:'pending' as const,missing:[
+      consentGuidance('diagnosis','Diagnostic consent'),
+      consentGuidance('repair','Repair approval'),
+      'Confirm effective technical authorisation separately for each scope',
+    ]},
+    {code:'G3',label:'Technical completion',state:'pending' as const,missing:[
+      ...(!input.currentWorkPlan?['Prepare a current work plan']:[]),
+      ...(!input.currentSupervisorHandoff?['Hand the current plan to a Supervisor']:[]),
+      'Verify current technician privileges, instructions and execution evidence',
+      'Obtain the authorised technical completion declaration',
+    ]},
+    {code:'G4',label:'Quality and technical release',state:'pending' as const,missing:[
+      ...(input.openHoldCount>0?[`Resolve ${input.openHoldCount} open safety hold${input.openHoldCount===1?'':'s'}`]:[]),
+      'Confirm independent inspection where required',
+      'Obtain named technical release for the current work order',
+    ]},
+    {code:'G5',label:'Commercial closure',state:'pending' as const,missing:[
+      'Confirm current technical release',
+      'Resolve approved payer and commercial disposition',
+      'Record handover acknowledgement',
+    ]},
+  ];
+}
 
 export async function detail(client: PoolClient, id: string): Promise<WorkOrderDetail> {
   const found = await client.query(`${summarySql} WHERE w.id=$1`,[id]);
@@ -207,6 +250,23 @@ export async function detail(client: PoolClient, id: string): Promise<WorkOrderD
     nullif(current_setting('app.actor_id',true),'')::uuid AS "actorId"`)).rows[0]);
   const completionReadiness=await readWorkOrderCompletionReadiness(client,sessionScope,id,
     workPlan?.isCurrent===true?workPlan.id:null,supervisorHandoff?.isCurrent===true,summary.openHoldCount);
+  // A newer proposal supersedes the earlier scope even when it is a different
+  // kind. Never interpret a historical response as approval of the new scope.
+  const scopeResponse=await client.query(`SELECT revision.requested_kind AS kind,response.decision
+    FROM public.work_order_scope_revisions revision
+    LEFT JOIN public.work_order_scope_payer_responses response
+      ON response.organisation_id=revision.organisation_id AND response.site_id=revision.site_id
+      AND response.work_order_id=revision.work_order_id AND response.scope_revision_id=revision.id
+    WHERE revision.organisation_id=$1 AND revision.site_id=$2 AND revision.work_order_id=$3
+    ORDER BY revision.revision DESC LIMIT 1`,[sessionScope.organisationId,sessionScope.siteId,id]);
+  const latestScopeResponses=z.array(z.object({
+    kind:z.enum(['diagnosis','repair']),decision:z.enum(['approved','declined']).nullable(),
+  })).parse(scopeResponse.rows);
+  const gates=projectWorkshopGateGuidance({
+    intakeFacts:detailSchema.shape.intakeFacts.parse(intakeFacts.rows),
+    openHoldCount:summary.openHoldCount,currentWorkPlan:completionReadiness.currentWorkPlan,
+    currentSupervisorHandoff:completionReadiness.currentSupervisorHandoff,latestScopeResponses,
+  });
   return detailSchema.parse({...summary,...extra,canReviewOperations,canResolveHolds,operationsReview,teamLeadAssignment,supervisorHandoff,workPlan,canPrepareWorkPlan,workPlanBlockReason,workflowContext,closeoutPath,completionReadiness,vehicleHistory:historyItems,complaints:complaints.rows,tasks:tasks.rows,holds:holds.rows,evidence:evidence.rows,diagnosticFindings:diagnosticFindings.rows,intakeFacts:intakeFacts.rows,history:history.rows,gates});
 }
 

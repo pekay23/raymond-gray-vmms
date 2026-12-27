@@ -5289,6 +5289,8 @@ test('partner claims isolate named managers and require independent review and v
   const input={claimId:claim,agreementId:agreement,reservationId:reservation,amountMinor:'5000',currency:'GHS',reason:'Synthetic claim'};
   const submitted=await submitPartnerClaim(runtime,scope,randomUUID(),input);
   assert.equal(submitted.state,'submitted');
+  await assert.rejects(submitPartnerClaim(runtime,scope,randomUUID(),{...input,claimId:randomUUID()}),
+    (error:unknown)=>error instanceof ApiError && error.code==='RESERVATION_ALREADY_CLAIMED');
   await assert.rejects(submitPartnerClaim(runtime,{...scope,actorId:operatorA},randomUUID(),{...input,claimId:randomUUID()}));
   assert.equal((await listPartnerClaims(runtime,{...scope,actorId:operatorA})).items.length,0);
   for(const [actor,capability] of [[operatorA,'partner.claim.review'],[workerA,'partner.claim.settle']] as const)
@@ -5777,3 +5779,4 @@ test('P03 partner personas are isolated and management and audit roles retain se
   const financial=await app.inject({url:base+'/vehicle-finance-report',headers:headers(await signIn('p03-persona-other'))});
   assert.equal(financial.statusCode,403,financial.body);
 });
+import { ApiError } from '../src/errors.js';

@@ -48,9 +48,9 @@ export default{
       NOT EXISTS(SELECT 1 FROM pg_auth_members WHERE member=(SELECT oid FROM pg_roles WHERE rolname=current_user)) AS no_role_memberships,
       has_table_privilege(current_user,'public.schema_migrations','SELECT') AND
       NOT has_table_privilege(current_user,'public.schema_migrations','INSERT,UPDATE,DELETE,TRUNCATE') AS ledger_read_only,
-      (SELECT count(*) FROM public.schema_migrations)=175 AS migrated,
+      (SELECT count(*) FROM public.schema_migrations)=176 AS migrated,
       (SELECT array_agg(name::text ORDER BY name COLLATE "C") FROM public.schema_migrations)=$1::text[] AS exact_ledger,
-      EXISTS(SELECT 1 FROM public.schema_migrations WHERE name='380_vehicle_services_pricing_grant.sql') AS exact_latest,
+      EXISTS(SELECT 1 FROM public.schema_migrations WHERE name='381_vehicle_g5_handover_grant.sql') AS exact_latest,
       EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='work_orders'
         AND column_name='soh_percent' AND data_type='integer' AND is_nullable='YES') AS battery_column,
       has_column_privilege(current_user,'public.vehicles','registration','UPDATE') AND
@@ -64,6 +64,7 @@ export default{
       has_function_privilege(current_user,'public.record_staff_session_mfa(text,timestamptz)','EXECUTE') AND
       has_function_privilege(current_user,'public.change_staff_site_access(uuid,integer,boolean,boolean)','EXECUTE') AND
       has_function_privilege(current_user,'public.lock_membership(uuid,uuid)','EXECUTE') AND
+      has_function_privilege(current_user,'public.lock_vehicle_g5_grant()','EXECUTE') AND
       has_function_privilege(current_user,'public.lock_vehicle_operation_grant(text)','EXECUTE') AND
       has_function_privilege(current_user,'public.lock_vehicle_payroll_grant(text)','EXECUTE') AND
       has_function_privilege(current_user,'public.lock_vehicle_payroll_approve_grant()','EXECUTE') AS financial_lock_access,

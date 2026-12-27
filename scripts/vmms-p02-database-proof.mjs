@@ -66,11 +66,11 @@ try{
   await createDb(source);owner=connect(source);
   const dir=new URL('../apps/api/migrations/',import.meta.url);
   const files=(await readdir(dir)).filter(x=>x.endsWith('.sql')).sort();
-  assertReviewedManifest(files,productionLedger);assert.equal(files.length,175);
-  assert.equal(files.at(-4),'377_vehicle_intake_battery_and_corrections.sql');
-  assert.equal(files.at(-1),'380_vehicle_services_pricing_grant.sql');
+  assertReviewedManifest(files,productionLedger);assert.equal(files.length,176);
+  assert.equal(files.at(-5),'377_vehicle_intake_battery_and_corrections.sql');
+  assert.equal(files.at(-1),'381_vehicle_g5_handover_grant.sql');
   await owner.query('CREATE TABLE public.schema_migrations(name text PRIMARY KEY,applied_at timestamptz NOT NULL DEFAULT now())');
-  for(const name of files.slice(0,-4)){
+  for(const name of files.slice(0,-5)){
     const c=await owner.connect();
     try{await c.query('BEGIN');await c.query(await readFile(new URL(name,dir),'utf8'));await c.query('INSERT INTO public.schema_migrations(name) VALUES($1)',[name]);await c.query('COMMIT');}
     catch(e){await c.query('ROLLBACK');throw Error('Baseline migration '+name+' failed: '+e.message);}
@@ -151,7 +151,7 @@ try{
     NODE_ENV:'test',VMMS_MIGRATION_TARGET:'non-production',MIGRATION_DATABASE_URL:url(source),
   });
   await Promise.all([migrate(),migrate()]);
-  assert.equal(await count(owner),175);
+  assert.equal(await count(owner),176);
   assert.deepEqual(migrationPlan(files,await applied()),[]);
   await owner.query('UPDATE public.work_orders SET soh_percent=75 WHERE id=$1',[orders[0]]);
   await scoped(site,async c=>{const projection=await detail(c,orders[0]);assert.equal(projection.sohPercent,75);});
@@ -161,7 +161,7 @@ try{
   });
   const freshOwner=connect(fresh);
   try{
-    assert.equal(await count(freshOwner),175);
+    assert.equal(await count(freshOwner),176);
     const freshLedger=(await freshOwner.query('SELECT name FROM public.schema_migrations ORDER BY name COLLATE "C"')).rows.map(r=>r.name);
     assert.deepEqual(freshLedger,files);
     const freshSchema=(await freshOwner.query("SELECT has_column_privilege('vmms_runtime','public.vehicles','registration','UPDATE') AS correction, to_regprocedure('public.lock_membership(uuid,uuid)') IS NOT NULL AS membership")).rows[0];
@@ -181,6 +181,7 @@ try{
     NOT has_column_privilege(current_user,'public.staff_users','password_hash','SELECT') AS no_hash,
     has_function_privilege(current_user,'public.lock_membership(uuid,uuid)','EXECUTE') AS membership,
     has_function_privilege(current_user,'public.lock_vehicle_operation_grant(text)','EXECUTE') AS billing,
+    has_function_privilege(current_user,'public.lock_vehicle_g5_grant()','EXECUTE') AS g5,
     has_function_privilege(current_user,'public.lock_vehicle_payroll_grant(text)','EXECUTE') AS payroll,
     has_function_privilege(current_user,'public.lock_vehicle_payroll_approve_grant()','EXECUTE') AS approval,
     NOT has_table_privilege(current_user,'public.schema_migrations','INSERT,UPDATE,DELETE,TRUNCATE') AS ledger_read_only
@@ -202,7 +203,7 @@ try{
   // A post-upgrade write shows why rollback requires a write freeze or reconciliation.
   await owner.query("UPDATE public.vehicles SET registration='P02-002' WHERE id=$1",[vehicle]);
   await pgTool('pg_dump',source,undefined,createWriteStream(afterFile));
-  for(const [name,file,expected] of [[pre,beforeFile,171],[post,afterFile,175]]){
+  for(const [name,file,expected] of [[pre,beforeFile,171],[post,afterFile,176]]){
     await createDb(name);await pgTool('pg_restore',name,createReadStream(file));
     const restored=connect(name);
     try{
@@ -211,16 +212,16 @@ try{
       try{
         const ledger=(await restoredRuntime.query('SELECT name FROM public.schema_migrations ORDER BY name COLLATE "C"')).rows.map(r=>r.name);
         assert.equal(ledger.length,expected);
-        // The deployed 171-only gate accepts the pre-upgrade restore and rejects 175.
-        assert.equal(JSON.stringify(ledger)===JSON.stringify(files.slice(0,-4)),expected===171);
-        assert.equal(JSON.stringify(ledger)===JSON.stringify(files),expected===175);
+        // The deployed 171-only gate accepts the pre-upgrade restore and rejects 176.
+        assert.equal(JSON.stringify(ledger)===JSON.stringify(files.slice(0,-5)),expected===171);
+        assert.equal(JSON.stringify(ledger)===JSON.stringify(files),expected===176);
       }finally{await restoredRuntime.end();}
       const row=(await restored.query('SELECT vin,registration FROM public.vehicles WHERE id=$1',[vehicle])).rows[0];
-      assert.deepEqual(row,{vin:'WVWZZZ1JZXW000002',registration:expected===175?'P02-002':'P02-001'});
+      assert.deepEqual(row,{vin:'WVWZZZ1JZXW000002',registration:expected===176?'P02-002':'P02-001'});
       const has=(await restored.query("SELECT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='work_orders' AND column_name='soh_percent') AS present")).rows[0].present;
-      assert.equal(has,expected===175);
+      assert.equal(has,expected===176);
       const acl=(await restored.query("SELECT has_column_privilege('vmms_cf_runtime','public.vehicles','registration','UPDATE') AS can_correct")).rows[0].can_correct;
-      assert.equal(acl,expected===175);
+      assert.equal(acl,expected===176);
     }finally{await restored.end();}
   }
   // A same-count substitution and a missing middle entry are rejected by the planner.
@@ -230,7 +231,7 @@ try{
   await owner.query("UPDATE schema_migrations SET name='999_synthetic_unknown.sql' WHERE name=$1",[files[20]]);
   try{await assert.rejects(migrate,/unknown migration/);}
   finally{await owner.query("UPDATE schema_migrations SET name=$1 WHERE name='999_synthetic_unknown.sql'",[files[20]]);}
-  assert.equal(await count(owner),175);
+  assert.equal(await count(owner),176);
   // Rehearse a rollback into the canonical database name on this disposable cluster.
   // The post-upgrade write is absent after restoring the earlier snapshot.
   await runtime.end();runtime=undefined;await owner.end();owner=undefined;
@@ -243,14 +244,14 @@ try{
     const identity=(await rollbackRuntime.query('SELECT current_user AS role,current_database() AS db')).rows[0];
     assert.deepEqual(identity,{role:'vmms_cf_runtime',db:source});
     const rollbackLedger=(await rollbackRuntime.query('SELECT name FROM public.schema_migrations ORDER BY name COLLATE "C"')).rows.map(r=>r.name);
-    assert.deepEqual(rollbackLedger,files.slice(0,-4));
+    assert.deepEqual(rollbackLedger,files.slice(0,-5));
     const restored=(await admin.query('SELECT 1')).rowCount;assert.equal(restored,1);
   }finally{await rollbackRuntime.end();}
   const rollbackOwner=connect(source);
   try{
     assert.equal((await rollbackOwner.query('SELECT registration FROM public.vehicles WHERE id=$1',[vehicle])).rows[0].registration,'P02-001');
   }finally{await rollbackOwner.end();}
-  console.log(JSON.stringify({postgres:17,baseline:171,upgraded:175,baselineGrants:grants.length,restrictedRoleChecks:Object.keys(privileges).length,forcedRlsTables:rls.length,structureChecks:Object.keys(structures).length,concurrentMigrators:2,freshInstall:175,scopedReadsAndLocks:true,restoreBefore:171,restoreAfter:175,canonicalRollback:171,postUpgradeWriteRequiresReconciliation:true,syntheticRecordPreserved:true,productionTouched:false}));
+  console.log(JSON.stringify({postgres:17,baseline:171,upgraded:176,baselineGrants:grants.length,restrictedRoleChecks:Object.keys(privileges).length,forcedRlsTables:rls.length,structureChecks:Object.keys(structures).length,concurrentMigrators:2,freshInstall:176,scopedReadsAndLocks:true,restoreBefore:171,restoreAfter:176,canonicalRollback:171,postUpgradeWriteRequiresReconciliation:true,syntheticRecordPreserved:true,productionTouched:false}));
 }finally{
   await runtime?.end();await owner?.end();
   for(const name of dbs.reverse())await admin.query('DROP DATABASE "'+name+'" WITH (FORCE)').catch(e=>console.error('Cleanup database failed:',name,e.code));
