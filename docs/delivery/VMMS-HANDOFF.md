@@ -13,6 +13,14 @@
 | First action | Resume P05. Read the evidence and technical-readiness checklist below, the controlled procedure and evidence contracts, and affected requirements and tasks. Verify disabled-mode denials before configuring isolated test storage and scanning. |
 | Release gate | P04 API and web are deployed at 100%. No migrations or production records were changed in this release. Identity activation, recipient process, sender and recovery approvals remain open. |
 
+### Deferred staff and device acceptance
+
+The owner will arrange guided staff testing once the remaining system workflows are ready. Schedule this during P13 before final acceptance. Keep these checks open until staff actually perform them. They do not block continued software work on P05 onward.
+
+- [ ] Guided staff UAT — the owner and assistant walk each relevant staff and partner persona through its permitted workflows using approved test accounts and test records. Check intake, returning vehicles and VIN collisions, navigation, permissions and blocked actions. Record tester, date, device, outcome and issues without sensitive data.
+- [ ] Physical camera checks — on representative staff phones and tablets, verify camera permission, capture, preview, upload, denial and retry in the intended intake workflow. Record device/browser and results. Use approved test images and keep production evidence controls intact.
+- [ ] Review findings with the owner, fix defects, retest and record sign-off before closing the corresponding acceptance items. Keep automated results separate from staff sign-off.
+
 ### Reusable prompt for each new session
 
 > Work in the Raymond Gray VMMS monorepo. Read AGENTS.md and docs/delivery/VMMS-HANDOFF.md. Resume the phase and first unfinished item in Start here. Check the actual files and evidence before repeating work. Implement, test and fix that phase only. Preserve unrelated work. Ask Samuel about conflicting choices. Before stopping, update this same handoff in place with results, incomplete items, blockers and the exact next action. Advance only when the phase passes its exit checks. Then stop for the next session.
@@ -128,7 +136,7 @@
 
 ### P13 — Full acceptance, release and operations
 
-- [ ] Close outstanding route and requirement gaps. Run clean installs, builds, typechecks, unit/API, real PostgreSQL, RLS, concurrency, storage, scanning, accessibility, responsive browser, offline and direct booking suites on one candidate. Perform staff and external-role UAT. Record failures and skips individually.
+- [ ] Close outstanding route and requirement gaps. Run clean installs, builds, typechecks, unit/API, real PostgreSQL, RLS, concurrency, storage, scanning, accessibility, responsive browser, offline and direct booking suites on one candidate. Perform guided staff and external-role UAT and physical camera checks as deferred above. Record failures and skips individually.
 - [ ] Update requirements, tasks, matrix, delivery decisions and runbooks for onboarding, configuration, incident response, backup, restore and rollback. Confirm all five briefs and additional Pekay sources have a disposition and evidence.
 - [ ] Review the exact diff and secrets scan. Commit and push authorized work, verify GitHub Actions, deploy the approved Cloudflare candidate and smoke-test the routed versions, MFA, authenticated reads and applicable workflows. Preserve supported rollback versions. Record test link, commit, CI run and deployed IDs.
 
