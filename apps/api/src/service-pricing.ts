@@ -88,3 +88,29 @@ export function calculatePartsPrice(raw: PartsPriceInput) {
     sellingPriceMinor: (cost + markup).toString(),
   };
 }
+
+/** Resolve exactly one approved version at the authorisation instant. */
+export function resolveServiceRate(
+  candidates: ServiceRateInput[],
+  service: ServiceRateInput['service'],
+  currencyCode: string,
+  authorisedAt: string,
+): ServiceRateInput {
+  const at = Date.parse(instant.parse(authorisedAt));
+  const matching = candidates.map(candidate => serviceRateSchema.parse(candidate)).filter(rate =>
+    rate.service === service && rate.currency === currencyCode && rate.state === 'approved' &&
+    Date.parse(rate.effectiveFrom) <= at && (rate.effectiveUntil === null || at < Date.parse(rate.effectiveUntil)));
+  if (matching.length !== 1) throw new Error('Exactly one approved effective rate is required.');
+  const rate = matching[0]!;
+  return { ...rate, attendanceMinor: rate.attendanceMinor.toString(), hourlyMinor: rate.hourlyMinor.toString(),
+    diagnosticMinor: rate.diagnosticMinor.toString() };
+}
+
+/** Capture the source values and inputs alongside the result for an immutable billing record. */
+export function calculateServicePriceSnapshot(raw: ServicePriceInput) {
+  const input = servicePriceInputSchema.parse(raw);
+  const rate: ServiceRateInput = { ...input.rate, attendanceMinor: input.rate.attendanceMinor.toString(),
+    hourlyMinor: input.rate.hourlyMinor.toString(), diagnosticMinor: input.rate.diagnosticMinor.toString() };
+  const snapshotInput = { ...input, rate };
+  return { schemaVersion: 1 as const, input: snapshotInput, price: calculateServicePrice(snapshotInput) };
+}

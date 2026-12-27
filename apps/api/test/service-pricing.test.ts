@@ -49,3 +49,34 @@ test('parts markup includes associated expenses and preserves exact cost', () =>
   });
   assert.throws(() => calculatePartsPrice({ currency:'GHS', partsCostMinor:'1', associatedExpensesMinor:'0', markupBasisPoints:1000, rounding:'exact' }));
 });
+
+import { resolveServiceRate, calculateServicePriceSnapshot } from '../src/service-pricing.js';
+
+test('rate resolution rejects missing, conflicting, expired and differently denominated versions', () => {
+  const end = '2027-01-01T00:00:00Z';
+  const bounded = { ...rate, effectiveUntil: end };
+  assert.equal(resolveServiceRate([bounded], rate.service, 'GHS', rate.effectiveFrom).versionId, rate.versionId);
+  assert.throws(() => resolveServiceRate([bounded], rate.service, 'GHS', end));
+  assert.throws(() => resolveServiceRate([bounded], rate.service, 'USD', base.authorisedAt));
+  assert.throws(() => resolveServiceRate([{ ...bounded, state:'draft' }], rate.service, 'GHS', base.authorisedAt));
+  assert.throws(() => resolveServiceRate([bounded, { ...bounded, versionId:'00000000-0000-4000-8000-000000000002' }],
+    rate.service, 'GHS', base.authorisedAt));
+});
+
+test('a price snapshot retains the authorised source values when a later rate changes', () => {
+  const snapshot = calculateServicePriceSnapshot({ ...base, actualMinutes:120, authorisedAdditionalMinutes:60 });
+  const later = { ...rate, hourlyMinor:'35000' };
+  assert.equal(snapshot.price.totalMinor, '70000');
+  assert.equal(snapshot.input.rate.hourlyMinor, '30000');
+  assert.equal(calculateServicePrice({ ...snapshot.input, rate:later }).totalMinor, '75000');
+  assert.deepEqual(JSON.parse(JSON.stringify(snapshot)), snapshot);
+});
+
+test('draft Ghana routine tariff example remains a synthetic calculation', () => {
+  const routine = { ...rate, service:'routine-service' as const, attendanceMinor:'25000' };
+  const result = calculateServicePrice({ ...base, rate:routine, actualMinutes:120,
+    authorisedAdditionalMinutes:60, diagnosticRequested:true, diagnosticAuthorised:true });
+  assert.equal(result.totalMinor,'115000');
+  assert.equal(result.additionalLabourMinor,'30000');
+  assert.equal(result.diagnosticMinor,'60000');
+});
