@@ -19,7 +19,7 @@ No new missing core implementation was established for these four phases during 
 
 ## P05 · Effective procedures and evidence
 
-**Partially implemented in cfd6aeb.** The readiness projection now evaluates approved class policies, document windows, policy evidence and current assignee qualifications. Test the SQL on restricted PostgreSQL. Connect vehicle-specific applicability, signed execution grants, training, calibration and pre-use records, and HV restrictions. Keep unknowns blocked. Coordinate with the P08 command checks. Start with P05-DEC-SAFETY and BR-04, BR-05, BR-12.
+**Partially implemented in cfd6aeb.** The readiness projection now evaluates approved class policies, document windows, policy evidence and current assignee qualifications. Commit bb7e1e9 adds exact powertrain, model and service-class qualification scope, restrictions, writable membership and assigned Supervisor completion grant checks in the projection. Test the SQL on restricted PostgreSQL. Review command parity and connect system-specific instructions, signed execution grants, training, calibration and pre-use records, and HV restrictions. Supervisor completion authority cannot substitute for technician execution authority. Keep unknowns blocked. Coordinate with the P08 command checks. Start with P05-DEC-SAFETY and BR-04, BR-05, BR-12.
 
 **Activation boundary.** `apps/api/src/evidence.ts` deliberately disables production services. Inspect the existing storage and scanner adapters, quarantine, retry and restore paths before adding code. Preserve the production guard pending approval.
 
