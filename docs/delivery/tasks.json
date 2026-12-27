@@ -141,7 +141,10 @@
         ],
         "requireAllApplicableChildren": true,
         "notApplicableRequiresOwnerDecision": true
-      }
+      },
+      "testReferences": [
+        "scripts/test-traceability.py"
+      ]
     },
     {
       "id": "E01",
@@ -254,7 +257,8 @@
           "BUILD-MANAGED-IDP-001",
           "CHECK-MANAGED-IDP-001",
           "BUILD-MANAGED-AUTH-001",
-          "CHECK-MANAGED-AUTH-001"
+          "CHECK-MANAGED-AUTH-001",
+          "P03-DEC-ACCESS"
         ],
         "requireAllApplicableChildren": true,
         "notApplicableRequiresOwnerDecision": true
@@ -306,7 +310,8 @@
           "S-003",
           "S-004",
           "S-005",
-          "S-006"
+          "S-006",
+          "P04-DEC-INTAKE"
         ],
         "requireAllApplicableChildren": true,
         "notApplicableRequiresOwnerDecision": true
@@ -428,7 +433,9 @@
           "CHECK-R-M-0136",
           "CHECK-R-M-0143",
           "CHECK-R-M-0165",
-          "CHECK-R-M-0167"
+          "CHECK-R-M-0167",
+          "P08-DEC-OPERATIONS",
+          "P12-DEC-EV"
         ],
         "requireAllApplicableChildren": true,
         "notApplicableRequiresOwnerDecision": true
@@ -478,7 +485,8 @@
           "BUILD-R-M-0133",
           "CHECK-R-M-0133",
           "BUILD-R-M-0229",
-          "CHECK-R-M-0229"
+          "CHECK-R-M-0229",
+          "P05-DEC-SAFETY"
         ],
         "requireAllApplicableChildren": true,
         "notApplicableRequiresOwnerDecision": true
@@ -644,7 +652,8 @@
           "CHECK-R-M-0144",
           "BUILD-R-M-0230",
           "CHECK-R-M-0230",
-          "O-003"
+          "O-003",
+          "P10-DEC-HR"
         ],
         "requireAllApplicableChildren": true,
         "notApplicableRequiresOwnerDecision": true
@@ -762,7 +771,10 @@
           "CHECK-R-M-0171",
           "O-007",
           "BUILD-R-M-0145",
-          "CHECK-R-M-0145"
+          "CHECK-R-M-0145",
+          "P06-DEC-POLICY",
+          "P09-DEC-FINANCE",
+          "P11-DEC-PAYROLL"
         ],
         "requireAllApplicableChildren": true,
         "notApplicableRequiresOwnerDecision": true
@@ -878,7 +890,10 @@
           "CHECK-MANAGED-EVIDENCE-001",
           "BUILD-MANAGED-JOBS-001",
           "CHECK-MANAGED-JOBS-001",
-          "CHECK-MANAGED-CUTOVER-001"
+          "CHECK-MANAGED-CUTOVER-001",
+          "P01-RELEASE-RECONCILE",
+          "P01-SOURCE-ROUTING",
+          "P01-MIGRATOR-REMEDIATION"
         ],
         "requireAllApplicableChildren": true,
         "notApplicableRequiresOwnerDecision": true
@@ -1029,7 +1044,8 @@
           "CHECK-USER-019",
           "G-004",
           "CHECK-USER-020",
-          "CHECK-USER-021"
+          "CHECK-USER-021",
+          "P13-DEC-ACCEPTANCE"
         ],
         "requireAllApplicableChildren": true,
         "notApplicableRequiresOwnerDecision": true
@@ -19050,7 +19066,23 @@
         "BUILD-PILOT-MODULE-GATES-001",
         "CHECK-PILOT-MODULE-GATES-001",
         "BUILD-GREENFIELD-SETUP-001",
-        "CHECK-GREENFIELD-SETUP-001"
+        "CHECK-GREENFIELD-SETUP-001",
+        "P04-DEC-INTAKE",
+        "P06-DEC-POLICY",
+        "P08-DEC-OPERATIONS",
+        "P09-DEC-FINANCE",
+        "P10-DEC-HR",
+        "P11-DEC-PAYROLL",
+        "P12-DEC-EV",
+        "P03-DEC-ACCESS",
+        "P13-DEC-ACCEPTANCE",
+        "P01-RELEASE-RECONCILE",
+        "P05-DEC-SAFETY",
+        "P01-SOURCE-ROUTING",
+        "P01-MIGRATOR-REMEDIATION",
+        "P02-MIGRATION-GUARD",
+        "P02-RUNTIME-BOUNDARIES",
+        "P02-RESTORE-REHEARSAL"
       ],
       "requirementIds": [
         "USER-009"
@@ -19796,7 +19828,23 @@
           "BUILD-PILOT-MODULE-GATES-001",
           "CHECK-PILOT-MODULE-GATES-001",
           "BUILD-GREENFIELD-SETUP-001",
-          "CHECK-GREENFIELD-SETUP-001"
+          "CHECK-GREENFIELD-SETUP-001",
+          "P04-DEC-INTAKE",
+          "P06-DEC-POLICY",
+          "P08-DEC-OPERATIONS",
+          "P09-DEC-FINANCE",
+          "P10-DEC-HR",
+          "P11-DEC-PAYROLL",
+          "P12-DEC-EV",
+          "P03-DEC-ACCESS",
+          "P13-DEC-ACCEPTANCE",
+          "P01-RELEASE-RECONCILE",
+          "P05-DEC-SAFETY",
+          "P01-SOURCE-ROUTING",
+          "P01-MIGRATOR-REMEDIATION",
+          "P02-MIGRATION-GUARD",
+          "P02-RUNTIME-BOUNDARIES",
+          "P02-RESTORE-REHEARSAL"
         ],
         "requiredRequirementIds": [
           "AT-01",
@@ -30127,10 +30175,543 @@
         "role": "implementation-agent",
         "person": null
       }
+    },
+    {
+      "id": "P04-DEC-INTAKE",
+      "title": "Verify December booking fields and distinct visit identities",
+      "kind": "task",
+      "workType": "verification",
+      "phase": "2-core-workflow",
+      "deliveryPhase": "P04",
+      "parentId": "E02",
+      "dependencies": [],
+      "requirementIds": [
+        "USER-026",
+        "USER-038"
+      ],
+      "sourceRefs": [
+        "Pekay-7Dec:4"
+      ],
+      "status": "planned",
+      "acceptance": [
+        "Verify payer, reported owner, contact, vehicle and requested work remain distinct."
+      ],
+      "evidence": [],
+      "testReferences": [
+        "apps/api/test/foundation.test.ts"
+      ],
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "blockedBy": []
+    },
+    {
+      "id": "P06-DEC-POLICY",
+      "title": "Reconcile December tariffs and configurable commercial policy",
+      "kind": "task",
+      "workType": "verification",
+      "phase": "4-commercial",
+      "deliveryPhase": "P06",
+      "parentId": "E10",
+      "dependencies": [],
+      "requirementIds": [
+        "BR-14"
+      ],
+      "sourceRefs": [
+        "Pekay-7Dec:3,5-8,32",
+        "Pekay-16Dec:6",
+        "Ghana-proposal:2026-12-24"
+      ],
+      "status": "planned",
+      "acceptance": [
+        "Verify the owner-selected draft tariffs of GHS 400 repair and GHS 650 roadside with the first hour included, effective versions, independent approval and historical snapshots. Finance must resolve component allocation and statutory policy before activation."
+      ],
+      "evidence": [],
+      "testReferences": [
+        "apps/api/test/service-pricing.test.ts"
+      ],
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "blockedBy": []
+    },
+    {
+      "id": "P08-DEC-OPERATIONS",
+      "title": "Verify December workshop and partner journeys",
+      "kind": "task",
+      "workType": "verification",
+      "phase": "3-safety-qa",
+      "deliveryPhase": "P08",
+      "parentId": "E04",
+      "dependencies": [],
+      "requirementIds": [
+        "BR-01",
+        "BR-02",
+        "BR-04",
+        "BR-05",
+        "BR-11",
+        "USER-027",
+        "USER-039"
+      ],
+      "sourceRefs": [
+        "Pekay-7Dec:1-2,20-25",
+        "Pekay-16Dec:1-5,7,9-12"
+      ],
+      "status": "planned",
+      "acceptance": [
+        "Exercise assignment conflicts, partner isolation, recovery, separate consent, safety holds and independent release."
+      ],
+      "evidence": [],
+      "testReferences": [
+        "apps/api/test/technician-reservations.test.ts",
+        "apps/api/test/vehicle-closeout-postgres.test.ts"
+      ],
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "blockedBy": []
+    },
+    {
+      "id": "P09-DEC-FINANCE",
+      "title": "Verify December job costing and operational finance",
+      "kind": "task",
+      "workType": "verification",
+      "phase": "4-commercial",
+      "deliveryPhase": "P09",
+      "parentId": "E10",
+      "dependencies": [],
+      "requirementIds": [
+        "BR-07",
+        "BR-09",
+        "BR-14",
+        "USER-029",
+        "USER-044"
+      ],
+      "sourceRefs": [
+        "Pekay-7Dec:9-10,26-28,31",
+        "Pekay-Finance:1-11",
+        "Pekay-16Dec:6,8"
+      ],
+      "status": "planned",
+      "acceptance": [
+        "Reconcile source-linked costs, invoices, receipts, refunds, journals and G5 with synthetic policies; obtain Finance approval for live rules."
+      ],
+      "evidence": [],
+      "testReferences": [
+        "apps/api/test/vehicle-billing-postgres.test.ts",
+        "apps/api/test/vehicle-closeout-postgres.test.ts"
+      ],
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "blockedBy": []
+    },
+    {
+      "id": "P10-DEC-HR",
+      "title": "Verify private employee lifecycle and HR records",
+      "kind": "task",
+      "workType": "verification",
+      "phase": "1-foundation",
+      "deliveryPhase": "P10",
+      "parentId": "E08",
+      "dependencies": [],
+      "requirementIds": [
+        "BR-03",
+        "USER-034"
+      ],
+      "sourceRefs": [
+        "Pekay-7Dec:16,19"
+      ],
+      "status": "planned",
+      "acceptance": [
+        "Verify employment and payroll dates, private document access, attendance, leave and offboarding with independent decisions."
+      ],
+      "evidence": [],
+      "testReferences": [
+        "apps/api/test/foundation.test.ts"
+      ],
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "blockedBy": []
+    },
+    {
+      "id": "P11-DEC-PAYROLL",
+      "title": "Complete December remuneration posting and correction proof",
+      "kind": "task",
+      "workType": "verification",
+      "phase": "4-commercial",
+      "deliveryPhase": "P11",
+      "parentId": "E10",
+      "dependencies": [],
+      "requirementIds": [
+        "BR-14"
+      ],
+      "sourceRefs": [
+        "Pekay-7Dec:11-15,17-18",
+        "Pekay-Finance:5,7,11",
+        "Pekay-16Dec:3,6"
+      ],
+      "status": "planned",
+      "acceptance": [
+        "Prove source-linked top-ups, corrections and reversals post once with separate approval. Verify configurable draft base GHS 1,500, top-up ceiling GHS 3,500 and maximum total GHS 5,000, including changes proposed by authorized Finance or administrators, independent approval and historical snapshots. Reconcile statutory inputs before activation."
+      ],
+      "evidence": [],
+      "testReferences": [
+        "apps/api/test/vehicle-payroll-postgres.test.ts",
+        "apps/api/test/remuneration-simulation.test.ts"
+      ],
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "blockedBy": []
+    },
+    {
+      "id": "P12-DEC-EV",
+      "title": "Verify standalone EV and insurer assessment journeys",
+      "kind": "task",
+      "workType": "verification",
+      "phase": "3-safety-qa",
+      "deliveryPhase": "P12",
+      "parentId": "E04",
+      "dependencies": [],
+      "requirementIds": [
+        "BR-04",
+        "BR-05",
+        "BR-07"
+      ],
+      "sourceRefs": [
+        "Pekay-EV:1-6"
+      ],
+      "status": "planned",
+      "acceptance": [
+        "Prove standalone signed assessment, restricted sharing, insurer decisions and post-repair report bound to current release."
+      ],
+      "evidence": [],
+      "testReferences": [
+        "apps/api/test/ev-assessment.test.ts",
+        "apps/api/test/ev-report-document.test.ts"
+      ],
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "blockedBy": []
+    },
+    {
+      "id": "P03-DEC-ACCESS",
+      "title": "Verify December access and partner confidentiality",
+      "kind": "task",
+      "workType": "verification",
+      "phase": "1-foundation",
+      "deliveryPhase": "P03",
+      "parentId": "E01",
+      "dependencies": [],
+      "requirementIds": [
+        "BR-03",
+        "BR-14",
+        "USER-027"
+      ],
+      "sourceRefs": [
+        "Pekay-7Dec:19,29-30",
+        "Pekay-16Dec:2-3,7",
+        "Pekay-EV:5"
+      ],
+      "status": "planned",
+      "acceptance": [
+        "Verify named grants, separate partner scopes, financial self-approval denial and audit access."
+      ],
+      "evidence": [],
+      "testReferences": [
+        "apps/api/test/local-identity-link.test.ts",
+        "apps/api/test/foundation.test.ts"
+      ],
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "blockedBy": []
+    },
+    {
+      "id": "P13-DEC-ACCEPTANCE",
+      "title": "Complete December acceptance and release evidence",
+      "kind": "task",
+      "workType": "verification",
+      "phase": "6-launch",
+      "deliveryPhase": "P13",
+      "parentId": "E14",
+      "dependencies": [],
+      "requirementIds": [
+        "AT-16",
+        "AT-19",
+        "AT-20"
+      ],
+      "sourceRefs": [
+        "Pekay-7Dec:33-36",
+        "Pekay-16Dec:10-12",
+        "Pekay-Finance:11",
+        "Pekay-EV:6"
+      ],
+      "status": "planned",
+      "acceptance": [
+        "Capture source scenario results, restore and rollback, staff UAT and explicit owner dispositions on one candidate."
+      ],
+      "evidence": [],
+      "testReferences": [
+        "apps/api/test/vehicle-billing-postgres.test.ts",
+        "apps/api/test/vehicle-payroll-postgres.test.ts"
+      ],
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "blockedBy": []
+    },
+    {
+      "id": "P01-RELEASE-RECONCILE",
+      "title": "Reconcile production release and credential remediation",
+      "kind": "task",
+      "workType": "verification",
+      "phase": "6-launch",
+      "deliveryPhase": "P01",
+      "parentId": "E12",
+      "dependencies": [],
+      "requirementIds": [
+        "USER-046",
+        "AT-20"
+      ],
+      "sourceRefs": [
+        "user-hosting-choice-2026-11-08"
+      ],
+      "status": "verified",
+      "acceptance": [
+        "Verify candidate provenance, restricted ingress, credential rotation, authenticated site access, sign-out and rollback compatibility."
+      ],
+      "evidence": [
+        "docs/delivery/VMMS-HANDOFF.md",
+        "docs/verification/phase-acceptance-index.json"
+      ],
+      "testReferences": [
+        "apps/web/src/worker.test.ts",
+        "scripts/check-production-worker-config.test.mjs",
+        "scripts/vmms-p01-live-baseline-proof.mjs"
+      ],
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "blockedBy": []
+    },
+    {
+      "id": "P05-DEC-SAFETY",
+      "title": "Verify December technical evidence and safety readiness",
+      "kind": "task",
+      "workType": "verification",
+      "phase": "3-safety-qa",
+      "deliveryPhase": "P05",
+      "parentId": "E05",
+      "dependencies": [],
+      "requirementIds": [
+        "BR-04",
+        "BR-05",
+        "BR-12"
+      ],
+      "sourceRefs": [
+        "Pekay-7Dec:7,25",
+        "Pekay-16Dec:5",
+        "Pekay-EV:3,6"
+      ],
+      "status": "planned",
+      "acceptance": [
+        "Prove evidence quarantine, current procedures, technical competence and independent inspection deny unsafe release. Keep real evidence acceptance disabled pending approval."
+      ],
+      "evidence": [],
+      "testReferences": [
+        "apps/api/test/evidence-scanner.test.ts",
+        "apps/api/test/ev-assessment.test.ts"
+      ],
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "blockedBy": []
+    },
+    {
+      "id": "P01-SOURCE-ROUTING",
+      "title": "Route outstanding source and tracker acceptance to delivery phases",
+      "requirementIds": [
+        "AT-16",
+        "AT-19",
+        "AT-20"
+      ],
+      "sourceRefs": [
+        "Pekay-7Dec:33-36",
+        "Pekay-16Dec:10-12",
+        "Pekay-Finance:11",
+        "Pekay-EV:6"
+      ],
+      "acceptance": [
+        "Map outstanding records to phase, owner and declared acceptance checks, with executable starting tests for December source sections."
+      ],
+      "evidence": [
+        "docs/verification/vehicle-operations-acceptance-matrix.md",
+        "docs/verification/phase-acceptance-index.json",
+        "scripts/build-phase-acceptance-index.py"
+      ],
+      "testReferences": [
+        "scripts/build-phase-acceptance-index.py",
+        "scripts/test-traceability.py"
+      ],
+      "kind": "task",
+      "workType": "verification",
+      "phase": "6-launch",
+      "deliveryPhase": "P01",
+      "parentId": "E12",
+      "dependencies": [],
+      "status": "verified",
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "blockedBy": []
+    },
+    {
+      "id": "P01-MIGRATOR-REMEDIATION",
+      "title": "Remediate exposed production migration credential",
+      "requirementIds": [
+        "AT-20"
+      ],
+      "sourceRefs": [
+        "user-hosting-choice-2026-11-08"
+      ],
+      "acceptance": [
+        "Inventory known consumers, obtain owner authorization, rotate the production migrator credential, update authorized consumers and verify connectivity without recording secrets."
+      ],
+      "evidence": [
+        "docs/delivery/VMMS-HANDOFF.md"
+      ],
+      "testReferences": [],
+      "kind": "task",
+      "workType": "verification",
+      "phase": "6-launch",
+      "deliveryPhase": "P01",
+      "parentId": "E12",
+      "dependencies": [],
+      "status": "verified",
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "blockedBy": []
+    },
+    {
+      "id": "P02-MIGRATION-GUARD",
+      "title": "Verify reviewed migration files and exact ledger transitions",
+      "kind": "task",
+      "workType": "verification",
+      "phase": "1-foundation",
+      "deliveryPhase": "P02",
+      "parentId": "E12",
+      "dependencies": [],
+      "requirementIds": [
+        "AT-20"
+      ],
+      "sourceRefs": [
+        "user-hosting-choice-2026-11-08"
+      ],
+      "status": "verified",
+      "acceptance": [
+        "Reject modified SQL, missing, unknown and duplicate ledger entries. Rehearse concurrent migrators and fresh installation through 377."
+      ],
+      "evidence": [
+        "docs/delivery/VMMS-HANDOFF.md"
+      ],
+      "testReferences": [
+        "apps/api/test/migration-upgrade.test.ts"
+      ],
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "blockedBy": []
+    },
+    {
+      "id": "P02-RUNTIME-BOUNDARIES",
+      "title": "Verify restricted database roles and site isolation",
+      "kind": "task",
+      "workType": "verification",
+      "phase": "1-foundation",
+      "deliveryPhase": "P02",
+      "parentId": "E12",
+      "dependencies": [
+        "P02-MIGRATION-GUARD"
+      ],
+      "requirementIds": [
+        "AT-20"
+      ],
+      "sourceRefs": [
+        "user-hosting-choice-2026-11-08"
+      ],
+      "status": "verified",
+      "acceptance": [
+        "Exercise the actual restricted billing and payroll pool, membership and authority locks, forced RLS, valid indexes and triggers, and fail-closed preflight."
+      ],
+      "evidence": [
+        "docs/delivery/VMMS-HANDOFF.md"
+      ],
+      "testReferences": [
+        "apps/api/test/vehicle-billing-postgres.test.ts",
+        "apps/api/test/vehicle-payroll-postgres.test.ts"
+      ],
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "blockedBy": []
+    },
+    {
+      "id": "P02-RESTORE-REHEARSAL",
+      "title": "Rehearse logical restore and pre-write rollback on PostgreSQL",
+      "kind": "task",
+      "workType": "verification",
+      "phase": "1-foundation",
+      "deliveryPhase": "P02",
+      "parentId": "E12",
+      "dependencies": [
+        "P02-MIGRATION-GUARD",
+        "P02-RUNTIME-BOUNDARIES"
+      ],
+      "requirementIds": [
+        "AT-20"
+      ],
+      "sourceRefs": [
+        "user-hosting-choice-2026-11-08"
+      ],
+      "status": "verified",
+      "acceptance": [
+        "Restore pre-upgrade and post-upgrade dumps with ACLs and synthetic records. Restore the canonical name to the 171 baseline and demonstrate that post-upgrade writes require reconciliation."
+      ],
+      "evidence": [
+        "docs/delivery/VMMS-HANDOFF.md"
+      ],
+      "testReferences": [
+        "apps/api/test/migration-upgrade.test.ts"
+      ],
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "blockedBy": []
     }
   ],
   "counts": {
-    "tasks": 746,
+    "tasks": 762,
     "epics": 22,
     "byStatus": {
       "configuration-required": 19,
@@ -30138,19 +30719,19 @@
       "implemented": 13,
       "in-progress": 129,
       "not-applicable": 1,
-      "planned": 462,
-      "verified": 110
+      "planned": 472,
+      "verified": 116
     },
     "byPhase": {
       "0-discovery": 20,
-      "1-foundation": 127,
-      "2-core-workflow": 109,
-      "3-safety-qa": 146,
-      "4-commercial": 120,
+      "1-foundation": 132,
+      "2-core-workflow": 110,
+      "3-safety-qa": 149,
+      "4-commercial": 123,
       "4-parts-finance": 1,
       "5-governance": 37,
       "6-historical-import": 33,
-      "6-launch": 127,
+      "6-launch": 131,
       "7-platforms": 26
     }
   },
