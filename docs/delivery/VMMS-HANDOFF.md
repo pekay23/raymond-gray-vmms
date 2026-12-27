@@ -2,7 +2,7 @@
 
 ## Start here
 
-**P03 software acceptance passed locally. P04 is next.**
+**P03 production release verified. P04 is available on its separate review branch.**
 
 | Current checkpoint | Value |
 | --- | --- |
@@ -11,7 +11,7 @@
 | Main checkout | `/Users/pekay/Projects/raymond-gray-vmms` contains unrelated working changes. Preserve them. This handoff points to the isolated review branch. |
 | Last completed phase | P03 local software checks. Live identity activation and release remain unapproved. |
 | First action | Open the review worktree and read the P04 checklist below. Inventory routes by persona and shared layout, then verify intake and VIN lookup acceptance. Work only on P04 and update this same handoff. |
-| Release gate | Production remains on the verified 377 release, with 172 ledger entries. Migrations 378 and 379 and the P03 candidate are unreleased. Obtain owner approval for the exact release, worker credentials, recipient process, sender, recovery and rollback plan. |
+| Release gate | P03 deployed with 174 ledger entries. Identity worker activation, recipient process, sender, recovery and staff UAT remain subject to approval and verification. |
 
 ### Reusable prompt for each new session
 
@@ -355,3 +355,19 @@ Append one compact entry per session here. Keep earlier entries. The top checkpo
 - `scripts/vmms-release-377-privileges.mjs`
 - `scripts/vmms-release-377.mjs`
 - `docs/delivery/VMMS-HANDOFF.md` — this checkpoint.
+
+### 2026-12-27 UTC — P03 production release verified
+
+- Production deployed exact source `d16aa3d040ecb480ad8111e1dc8b200ddfd32c99` from `codex/vmms-p03-release`. [Hosted verification](https://github.com/pekay23/raymond-gray-vmms/actions/runs/52081131735) and [release](https://github.com/pekay23/raymond-gray-vmms/actions/runs/52081494442) passed. The release includes only the isolated P03 work. P04 remains unreleased.
+- The first attempt [failed](https://github.com/pekay23/raymond-gray-vmms/actions/runs/52079863207) on function grant permissions. Its migration transaction rolled back at 172 entries. The previous API was restored and health verified. Grants now precede ownership transfers and session functions are replaced under their owner. A disposable PostgreSQL 17 test with a restricted NOINHERIT migrator passed 172→174 and verified runtime function grants.
+- Production preflight passed at 172 and postflight passed at 174. Migrations 378 and 379 applied. API version `4fc4a3bf-8723-404e-8b88-dc27ea1837d9` and web version `f06ac45e-e5cf-422d-8e59-8772f70ddfa8` each have 100% traffic. Independent public checks returned health 200 JSON ready, session 200 unauthenticated, and OIDC 302 to `https://auth.raymond-gray.org` requesting MFA. The protected direct API returned 403 as configured. Hosted smoke encountered the Cloudflare challenge, so local smoke supplied the public evidence.
+- Full hosted application checks, restricted migration proof, bridge and final Workerd proofs passed. Earlier local PostgreSQL API suite passed 236/237 with one optional S3/ClamAV test skipped, and web passed 55/55. Live authenticated staff enrollment and staff UAT remain unverified.
+- No real invitations, staff accounts, business records or notifications were created by the release. The schema migration updated the approved role-placement configuration. Production identity worker credentials, sender, recipient verification, recovery ceremony and operational approvals remain pending. Keep the worker disabled until those approvals and checks are complete.
+- Release commits after `c5836e8` are `235a460`, `00f8dbd`, `1c4f183` and `d16aa3d`. The earlier verification-only commit is `3006e55`. No P04 code was deployed.
+- Changed files in the release series
+  - `.github/workflows/vmms-p03-release-verification.yml`, `.github/workflows/vmms-release-p03.yml`
+  - `apps/api/migrations/378_staff_site_access_lifecycle.sql`, `apps/api/migrations/379_staff_verified_enrollment.sql`, `apps/api/src/migration-checksums.ts`
+  - `apps/api/src/routes.ts`, `apps/api/src/staff-account-admin.ts`, `apps/api/test/foundation.test.ts`, `apps/web/src/pages/staff-accounts.tsx`
+  - `scripts/build-p03-release-bridge.mjs`, `scripts/vmms-p01-workerd-proof.mjs`, `scripts/vmms-p03-production-preflight.mjs`, `scripts/vmms-p03-restricted-migration-proof.mjs`, `scripts/vmms-release-p03.mjs`
+  - `docs/delivery/VMMS-HANDOFF.md` records this release.
+- Next agent — preserve the isolated P04 worktree and reconcile the P03 release fixes before any P04 deployment. Recheck API-first compatibility against the live 174 ledger and obtain review of the exact P04 release. Continue the documented P05 local work only on its own branch after inspecting current changes. Leave identity activation and staff UAT open until evidence and approvals exist.
