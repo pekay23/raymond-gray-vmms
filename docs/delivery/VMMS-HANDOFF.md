@@ -2,16 +2,16 @@
 
 ## Start here
 
-**P03 remains in progress — shared Auth, staff lifecycle, roles and RLS. Do not advance to P04.**
+**P03 software acceptance passed locally. P04 is next.**
 
 | Current checkpoint | Value |
 | --- | --- |
-| Last session | 2026-12-27 UTC. Management placement, site access and recent MFA controls implemented and locally verified. |
-| Review branch | `codex/vmms-p03-isolated` in `/tmp/raymond-gray-vmms-p03`, implementation commit `88a5a32`, based on P02 `27d8b88`. The documentation commit follows it on the same branch. No push or deployment. |
-| Main checkout | `/Users/pekay/Projects/raymond-gray-vmms` contains unrelated work. Preserve it; use the review branch for the implementation. Its handoff points here. |
-| Last completed phase | P02. P03 acceptance is incomplete; production remains unchanged. |
-| First action | Open `docs/architecture/shared-identity.md`, `apps/api/src/staff-account-worker.ts`, `apps/api/src/oidc-login.ts` and the P03 tasks. Implement P03-IDENTITY-CLAIM with a reviewed provider-bound claim, collision and replay handling, bootstrap, suspension, unlink and recovery. Resolve the shared Auth adapter and delivery contract with the identity owner before enabling it. Then complete P03-ROLE-COVERAGE and P03-DEC-ACCESS with persona and grant tests. Repeat P03 exit checks before advancing. |
-| Release gate | Migrations 377 and 378 are unreleased. Production still requires a reviewed compatible release, backup and reconciliation plan and explicit approval. No production action was taken. |
+| Last session | 2026-12-27 UTC. Verified staff enrollment, controlled identity lifecycle, role boundaries and scoped access. |
+| Review branch | `codex/vmms-p03-isolated` in `/tmp/raymond-gray-vmms-p03`. Implementation `f44aa6c`; the following documentation commit records this checkpoint. No push or deployment. |
+| Main checkout | `/Users/pekay/Projects/raymond-gray-vmms` contains unrelated working changes. Preserve them. This handoff points to the isolated review branch. |
+| Last completed phase | P03 local software checks. Live identity activation and release remain unapproved. |
+| First action | Open the review worktree and read the P04 checklist below. Inventory routes by persona and shared layout, then verify intake and VIN lookup acceptance. Work only on P04 and update this same handoff. |
+| Release gate | Production remains on the verified 377 release, with 172 ledger entries. Migrations 378 and 379 and the P03 candidate are unreleased. Obtain owner approval for the exact release, worker credentials, recipient process, sender, recovery and rollback plan. |
 
 ### Reusable prompt for each new session
 
@@ -53,13 +53,12 @@
 
 ### P03 — Shared Auth, staff lifecycle, roles and RLS
 
-Verified locally: P03-MANAGEMENT-PLACEMENT, P03-SITE-ACCESS and P03-RECENT-MFA. The three exit items below remain open until all their acceptance checks pass.
+- [x] Verify audited Operator onboarding, provider-bound subject lookup, recent MFA, collision and replay denial, explicit activation, suspension, unlink, recovery, session revocation and controlled first setup.
+- [x] Map requested personas and independent grants. Verify partner isolation, financial self-approval denial, expired grants and scoped audit access.
+- [x] Support combined internal roles and separate assignments. Head and System Administrator may appoint other people to management roles. Operator placement remains separately controlled.
+- [x] Exercise allowed and denied actions through the synthetic browser, API and restricted PostgreSQL. Document onboarding and offboarding.
 
-- [ ] Complete audited operator onboarding beyond the request queue. Verify subject lookup, recent MFA, issuer/subject linking, collisions, replacement, suspension, unlink, recovery and session revocation. Cover first administrator setup. Never link by email alone.
-- [ ] Map screens, commands and grants for system administrator, managing director, general manager, Head of Service Centre, VMMS Operator, supervisor, team lead, inspector, service advisor, dispatcher, technician, EV/HV specialist, HR, payroll preparer and approver, billing, finance approver, auditor, vehicle owner, partner administrator and technician, insurer and integration service.
-- [ ] Support combined lean staffing and separate future assignments. Resolve Head versus administrator role-placement authority with Samuel. Preserve individual accountability, independent approvals and separate machine credentials.
-
-**Exit** — Test allowed and denied actions through UI, API and restricted PostgreSQL for wrong site, wrong organisation, expired grants, stale sessions and self-approval. Document onboarding and offboarding.
+**Exit verified locally** — See [P03 evidence](../verification/p03-staff-access-2026-12-27.md), [staff access matrix](../architecture/staff-access-matrix.md) and [owner runbook](../architecture/staff-identity-owner-runbook.md). The three previously open P03 tasks are verified. USER-032 remains in progress for production approvals and activation.
 
 ### P04 — Shared portal layout, reception and vehicle lookup
 
@@ -267,46 +266,92 @@ Append one compact entry per session here. Keep earlier entries. The top checkpo
 - No production data, flags, migrations or deployments changed. The new CI job and its Docker-based client path have not run on hosted CI. Production migration and deployment require separate approval, a reviewed exact SHA and a compatible rollback plan. The live 171-only API cannot serve against 172. A restore after writes requires reconciliation and owner approval.
 - Resume P03 in `codex/vmms-p02-foundations` at the documentation commit following `a4f9d00`. The branch includes the current tracker and handoff. Read the P03 checklist and shared identity contracts, inspect current implementation, then run authorized and denied identity/site tests on disposable PostgreSQL. Stop after P03 and update this same handoff.
 
+### 2026-12-27 UTC — central logout fix deployed
+
+- The approved Vercel deployment did not affect the routed Auth service. It was rolled back to `dpl_Dgwz3DkXjjtp48dMsjf4ZUhEW9A6` after live verification failed. The routed service is the existing Cloudflare Worker.
+- Auth [PR 69](https://github.com/pekay23/raymond-gray-auth/pull/69) merged as `0d2a14991974aec0c401320891d21443bed5c0e3`. [Production workflow](https://github.com/pekay23/raymond-gray-auth/actions/runs/52029514877) passed and deployed Worker version `a4eb1296-fecb-4f3a-b4fb-2f0135688e9d` at 100%. Rollback reference is `290bf4a7-22a4-4861-8ff0-0054dfe660e3`.
+- The live browser received the scoped CSP allowing the VMMS origin. A confirmation reached the VMMS signed-out page with `central=unavailable` after a previously used flow. A fresh sign-in and logout was required to verify the callback end to end.
+- Auth and VMMS health returned 200; direct VMMS API returned 403. Hosted lint, unit, security, browser, staging verification and Docker build passed. Local Worker/policy tests 8/8 and Chrome regression 1/1 passed. No database, credential or DNS changes.
+- Live verification passed. The owner completed MFA and reached the authenticated VMMS workspace. Sign out opened the shared Auth confirmation. One confirmation returned to `/signed-out` with “You’re signed out” and no `central=unavailable` warning. This verifies the browser return flow. Independent inspection of the central session store was not performed.
+- P01 remains closed. No further action is required for this logout check. P02 work remains separate. The next phase owner should use the P02 handoff entry for its remaining release approvals and checks.
+
 
 ### 2026-12-27 UTC — P03 partial implementation, Codex
 
-- Review branch `codex/vmms-p03-isolated`, implementation `88a5a32`. P03 remains open. Head and System Administrator may appoint each other and other existing roles for other people. Neither may elevate themselves to management or place Operator. Operator is the developer and has a separate controlled bootstrap; use synthetic role rehearsals for development. System Administrator may request accounts for Head appointments; a request does not place a role or grant authority.
-- Added site access changes with revisions, audit, session invalidation and protected accounts; recent signed MFA is required for sensitive commands when production MFA assurance is enabled. Added site activity UI, role boundary documentation, and migration 378 with restricted grants. No technical, inspection or financial grants are implied by role placement.
-- Full `bun run test` on disposable PostgreSQL 17: API 233 passed, 0 failed, 1 skipped (real S3/ClamAV); web 54 passed. An initial run failed two account requests because the new column lacked INSERT privilege; corrected migration grants and reran successfully. Typecheck, API build, web Cloudflare build, API/web Wrangler dry runs, docs:test, docs:check, phase index check and git diff --check passed.
-- `scripts/vmms-p02-database-proof.mjs`: fresh 173, upgrade 171→173, 464 baseline grants, 11 restricted-role checks, forced RLS, two concurrent migrators and actual restore passed. Post-upgrade writes require reconciliation. `scripts/vmms-p01-workerd-proof.mjs`: 173 exact migrations, restricted runtime, ingress, synthetic MFA and site isolation passed; API bundle SHA256 `b68de97efc57cb44ec2de17a87e9dd2d394263f0f25cd02e2df5b09cc97af2c5`.
-- `scripts/vmms-p03-browser-proof.mjs`: two synthetic browser profiles, site suspension and zero accessibility violations. CodeGraph local sync and affected-test selection passed; local Graphify queried without an external backend. No hosted or real shared Auth enrollment was verified.
-- P03-IDENTITY-CLAIM remains open: the existing provisioning worker has no configured shared Auth adapter or verified subject claim; bootstrap, collision, replacement, unlink and recovery are not complete. The identity owner must confirm the provider enrollment/claim and recovery contract. P03-ROLE-COVERAGE and P03-DEC-ACCESS remain open: the persona matrix is an inventory, and complete distinct persona/partner/payer and financial denial evidence is still required. Do not mark requirements or P03 complete from these partial checks.
-- No deployment, production migration, flags, credentials or production records changed. Migration and release approval remain outstanding. Next agent: follow Start here, implement and test the claim on disposable services, then close persona and grant checks. Update this same handoff and advance only after P03 exit evidence passes.
-- Changed files in `88a5a32`:
-- `apps/api/migrations/378_staff_site_access_lifecycle.sql`
+- Implementation `88a5a32` and full handoff `efd18f7` on `codex/vmms-p03-isolated` in `/tmp/raymond-gray-vmms-p03`. See that handoff for changed files, test evidence and remaining tasks. Main checkout working changes were preserved.
+- Head and System Administrator may appoint each other and other existing roles for other people. Neither may elevate themselves to management or place Operator. Operator remains separately controlled. System Administrator may request accounts for Head appointments; requests do not grant roles or signed authority.
+- Full disposable PostgreSQL suite: API 233 passed, 1 real S3/ClamAV skip; web 54 passed. PostgreSQL migration/restore and Workerd proofs passed, as did synthetic browser accessibility, typecheck, builds and documentation checks. The first suite found a missing column grant; corrected and reran successfully.
+- P03-IDENTITY-CLAIM, P03-ROLE-COVERAGE and P03-DEC-ACCESS remain open. Shared Auth enrollment/claim and recovery contract needs identity owner review; persona and grant acceptance remains incomplete. No deployment, production migration, flags or production records changed. Follow the review branch handoff for the next action.
+
+
+### 2026-12-27 UTC — P02 production release verified
+
+- The owner approved migration 377 and deployment. Released commit `ffc014df23532cc634d3955a4a72ad678d96dbe2` from `codex/vmms-release-377`. [Hosted verification](https://github.com/pekay23/raymond-gray-vmms/actions/runs/52033056555) passed all five jobs. [Production release](https://github.com/pekay23/raymond-gray-vmms/actions/runs/52033626343) passed all steps.
+- The direct migration connection was verified against the production Neon branch and database. Updated the GitHub migration secret to the direct endpoint. The first release attempts stopped before writes. The release corrected the runtime ledger write grants, narrowed vehicle updates to descriptive columns, and granted the three required authority lock functions. These changes were rehearsed on disposable PostgreSQL.
+- The bridge API was activated before migration 377. The production ledger moved from 171 to 172 entries. Active API is `76dbf707-5abc-4b84-9182-f677fa59f592` and web is `9368715f-5c1a-4e99-9f59-669de1e5fe40`, both at 100%. No business records were changed by the release.
+- Hosted public requests received a Cloudflare challenge. Hosted checks verified deployment versions and database state, and independent local live smoke verified canonical health 200, anonymous session, direct API 403 and the shared Auth MFA redirect. A fresh authenticated browser session and operational acceptance were not verified in this release. AT-20 remains open for that work.
+- The previous API rejects ledger 172. Keep the bridge API available for recovery. Do not restore a pre-migration snapshot after writes without reconciling them and obtaining approval. The P03 migration and work remain isolated and were not deployed.
+- Release changes are in the commits `6eabf79`, `03180fa`, `ba4e715` and `ffc014d` on the release branch. Changed files since P02 are `.github/workflows/vmms-p02-release-verification.yml`, `.github/workflows/vmms-release-377.yml`, `apps/api/scripts/migrate.ts`, `apps/api/src/cloudflare-production-candidate.ts`, `apps/api/src/workshop.ts`, `scripts/vmms-p01-workerd-proof.mjs`, `scripts/vmms-p02-database-proof.mjs`, `scripts/vmms-release-377-db-check.mjs`, `scripts/vmms-release-377-privileges.mjs` and `scripts/vmms-release-377.mjs`. This handoff and the decision log record the release.
+- Next action — resume P03 in `/tmp/raymond-gray-vmms-p03` after inspecting its current uncommitted work. Reconcile the released bridge and privilege changes into the P03 worktree without overwriting its migration 378 or staff changes. Continue P03-IDENTITY-CLAIM after the identity owner reviews enrollment and recovery, then verify P03-ROLE-COVERAGE and P03-DEC-ACCESS. Keep P04 gated.
+
+
+### 2026-12-27 UTC — P03 local acceptance complete
+
+- Implemented private shared Auth client and worker, pending enrollment reconciliation, explicit Operator activation, owner-controlled bootstrap, unlink and recovery, and isolated partner and management/audit views. Role placements remain separate from signed grants. The [verification report](../verification/p03-staff-access-2026-12-27.md) records evidence and limits.
+- Full PostgreSQL API suite passed 236 of 237 tests with one optional real S3/ClamAV test skipped. Web passed 55 of 55. Typecheck, builds, both Wrangler dry runs, docs checks, traceability, phase index and diff checks passed. Browser suspension and activation passed at 390px and 1440px with zero axe violations.
+- Disposable PostgreSQL 17 passed 171→172→174 migration, fresh install, concurrent migration and logical restore checks. The Workerd proof passed the exact 174 ledger, restricted runtime, ingress, MFA, site isolation and ACL drift checks. API bundle SHA256 `004077dfd8032d6f76c660f71d7af0044be9c9cff45261ebb6564ab9d87a7212`.
+- Preserved the previously released 377 bridge, privilege preparation and release files in this branch. The P03 release requires a separately reviewed compatible rollout and privilege check. A restore after writes requires reconciliation and owner approval.
+- No production migration, deployment, identity, invitation, credential, grant or business record was changed. Shared Auth was exercised through a synthetic HTTP fixture. Live service integration, production owner ceremony, sender, recipient verification, support and retention remain subject to identity and deployment owner approval. Hosted CI and staff UAT remain pending.
+- Next agent — use the isolated review branch at the documentation commit following `f44aa6c`. Read P04 and the affected requirements and tasks, inventory persona routes, then implement and browser-verify the P04 shared layout, intake and VIN lookup. Preserve the approved visual direction and security boundaries. Stop after P04 and update this file.
+- Changed files in `f44aa6c` include the reconciled release files and the following paths.
+- `.github/workflows/vmms-p02-release-verification.yml`
+- `.github/workflows/vmms-release-377.yml`
+- `apps/api/migrations/379_staff_verified_enrollment.sql`
+- `apps/api/package.json`
 - `apps/api/scripts/migrate.ts`
+- `apps/api/scripts/staff-identity-owner-action.ts`
 - `apps/api/src/cloudflare-production-candidate.ts`
+- `apps/api/src/cloudflare-production-config.ts`
 - `apps/api/src/cloudflare-production-ledger.ts`
 - `apps/api/src/identity.ts`
 - `apps/api/src/migration-checksums.ts`
-- `apps/api/src/oidc-client.ts`
-- `apps/api/src/oidc-login.ts`
+- `apps/api/src/partner-tasks.ts`
 - `apps/api/src/routes.ts`
 - `apps/api/src/sensitive-read-audit.ts`
+- `apps/api/src/service-requests.ts`
+- `apps/api/src/shared-auth-provisioning-client.ts`
 - `apps/api/src/staff-account-admin.ts`
+- `apps/api/src/staff-account-worker-main.ts`
+- `apps/api/src/staff-account-worker.ts`
+- `apps/api/src/staff-identity-owner-action.ts`
 - `apps/api/src/staff-site-access.ts`
+- `apps/api/src/vehicle-learning.ts`
 - `apps/api/src/workforce.ts`
+- `apps/api/src/workshop.ts`
 - `apps/api/test/foundation.test.ts`
-- `apps/api/test/oidc-client.test.ts`
 - `apps/web/src/api.ts`
 - `apps/web/src/pages/staff-accounts.tsx`
 - `apps/web/src/pages/staff-site-access.tsx`
-- `apps/web/src/pages/workforce.tsx`
-- `apps/web/src/ui.tsx`
+- `apps/web/src/partner-tasks.tsx`
+- `apps/web/src/workspace-navigation.test.ts`
+- `apps/web/src/workspace-navigation.ts`
 - `apps/web/src/workspace.tsx`
 - `docs/architecture/operator-account-administration.md`
+- `docs/architecture/shared-auth-provisioning-contract.md`
+- `docs/architecture/shared-auth-provisioning.md`
 - `docs/architecture/staff-access-matrix.md`
+- `docs/architecture/staff-identity-owner-runbook.md`
 - `docs/decisions/review-register.md`
 - `docs/delivery/decisions.tsv`
 - `docs/delivery/implementation-tracker.md`
 - `docs/delivery/tasks.json`
+- `docs/requirements/requirements.json`
+- `docs/verification/p03-staff-access-2026-12-27.md`
 - `docs/verification/phase-acceptance-index.json`
 - `scripts/vmms-p01-workerd-proof.mjs`
 - `scripts/vmms-p02-database-proof.mjs`
 - `scripts/vmms-p03-browser-proof.mjs`
-- `docs/delivery/VMMS-HANDOFF.md` (this checkpoint).
+- `scripts/vmms-release-377-db-check.mjs`
+- `scripts/vmms-release-377-privileges.mjs`
+- `scripts/vmms-release-377.mjs`
+- `docs/delivery/VMMS-HANDOFF.md` — this checkpoint.
