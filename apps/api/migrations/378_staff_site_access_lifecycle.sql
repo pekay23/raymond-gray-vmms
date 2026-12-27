@@ -19,6 +19,18 @@ CREATE POLICY identity_functions_update_memberships ON public.memberships
 GRANT vmms_identity_function_owner TO CURRENT_USER;
 GRANT CREATE ON SCHEMA public TO vmms_identity_function_owner;
 
+-- Replace these functions as their owner even when the migrator uses NOINHERIT.
+DO $ownership$ BEGIN
+  IF (SELECT proowner=(SELECT oid FROM pg_roles WHERE rolname=current_user) FROM pg_proc
+      WHERE oid='public.current_staff_session_sites(text)'::regprocedure) THEN
+    ALTER FUNCTION public.current_staff_session_sites(text) OWNER TO vmms_identity_function_owner;
+  END IF;
+  IF (SELECT proowner=(SELECT oid FROM pg_roles WHERE rolname=current_user) FROM pg_proc
+      WHERE oid='public.current_staff_site_access(text,uuid)'::regprocedure) THEN
+    ALTER FUNCTION public.current_staff_site_access(text,uuid) OWNER TO vmms_identity_function_owner;
+  END IF;
+END $ownership$;
+SET LOCAL ROLE vmms_identity_function_owner;
 CREATE OR REPLACE FUNCTION public.current_staff_session_sites(p_token_hash text)
 RETURNS TABLE(site_id uuid,organisation_id uuid,site_name text,site_code text,site_time_zone text,can_write boolean)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $function$
@@ -45,6 +57,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $function$
     AND session.expires_at>transaction_timestamp()
     AND (m.access_valid_after IS NULL OR session.created_at>m.access_valid_after)
 $function$;
+
+SET LOCAL ROLE NONE;
 
 -- Only the server's verified OIDC exchange may record the provider's MFA time.
 ALTER TABLE public.staff_sessions ADD COLUMN mfa_verified_at timestamptz;

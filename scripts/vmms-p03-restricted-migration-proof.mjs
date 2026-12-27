@@ -31,7 +31,7 @@ try {
   }catch(e){await c.query('ROLLBACK');throw Error(name+': '+e.message);}finally{c.release();}
  };
  for(const name of productionLedger.slice(0,-2)) await apply(owner,name);
- await owner.query("CREATE ROLE vmms_migrator LOGIN PASSWORD 'synthetic-p03-migrator' NOSUPERUSER NOCREATEDB NOCREATEROLE INHERIT NOBYPASSRLS");
+ await owner.query("CREATE ROLE vmms_migrator LOGIN PASSWORD 'synthetic-p03-migrator' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS");
  // Transfer only application objects. The bootstrap superuser also owns system objects.
  await owner.query('ALTER DATABASE raymond_gray_vmms OWNER TO vmms_migrator');
  await owner.query('ALTER SCHEMA public OWNER TO vmms_migrator');
@@ -48,7 +48,7 @@ try {
  await owner.query('GRANT vmms_identity_function_owner,vmms_staff_account_function_owner TO vmms_migrator WITH ADMIN OPTION');
  migrator=new pg.Pool({connectionString:migratorUrl.toString()});
  const role=(await migrator.query('SELECT rolsuper,rolinherit,rolbypassrls,rolcreaterole FROM pg_roles WHERE rolname=current_user')).rows[0];
- assert.deepEqual(role,{rolsuper:false,rolinherit:true,rolbypassrls:false,rolcreaterole:false});
+ assert.deepEqual(role,{rolsuper:false,rolinherit:false,rolbypassrls:false,rolcreaterole:false});
  for(const name of productionLedger.slice(-2)) await apply(migrator,name);
  assert.equal((await migrator.query('SELECT count(*)::int AS n FROM public.schema_migrations')).rows[0].n,174);
  const grants=(await owner.query(`SELECT bool_and(has_function_privilege('vmms_cf_runtime',f,'EXECUTE')) AS allowed
