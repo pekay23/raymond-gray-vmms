@@ -6,13 +6,13 @@
 
 | Current checkpoint | Value |
 | --- | --- |
-| Last session | 2026-12-26 UTC. P02 passed on disposable PostgreSQL 17.12 and Workerd. No production migration or deployment. |
-| Main checkout | `/Users/pekay/Projects/raymond-gray-vmms` on `codex/vmms-cloudflare-rollout` at `404dd9b` plus existing working changes and current handoff/tracker updates. Preserve it and the recovery worktree. |
-| P02 implementation | `codex/vmms-p02-foundations` at `a4f9d00b565c8d200da0a95a34aba5245d8d40ef` in `/tmp/raymond-gray-vmms-p02`, based on P01 candidate `f2f52cd`. The same Git repository contains the commit. |
-| P01 baseline | Live web `34165fec-3570-43b2-9057-a0a20ebcf7f2`, API `763309df-4882-4902-ab8d-9f57a07bd527`, 171 migrations through 376. Prior P01 smoke and limitations are in the session log. |
-| Release gate | Migration 377 remains unapproved for production. The deployed 171-only API rejects 172. Restore of the 171 snapshot was rehearsed before writes; later writes require reconciliation. A compatible release sequence, write freeze or reconciliation, backup and explicit owner approval remain required. |
-| First action | In the P02 branch inspect `docs/architecture/shared-identity.md`, `docs/architecture/operator-account-administration.md`, and the P03 checklist. Use CodeGraph on the main index for targeted navigation, then inspect the branch's current source. Map onboarding, identity collisions and revocation before implementing and testing P03. |
-| Last completed phase | P02 — disposable migration, privilege, RLS and restore foundations. P03 has not started. |
+| Last session | 2026-12-27 UTC. Approved P02 production release verified. |
+| Release | `ffc014df23532cc634d3955a4a72ad678d96dbe2` on `codex/vmms-release-377`. See the release log below. |
+| Production | Ledger 172 through 377. API `76dbf707-5abc-4b84-9182-f677fa59f592`, web `9368715f-5c1a-4e99-9f59-669de1e5fe40`. |
+| Next phase | P03 remains incomplete in `/tmp/raymond-gray-vmms-p03`. Preserve its existing work. |
+| First action | Reconcile the released bridge with the isolated P03 work, then resume P03-IDENTITY-CLAIM and its remaining acceptance checks. |
+| Release gate | Migration 378 remains unreleased. P03 and P04 require their own acceptance and release review. |
+
 
 ### Reusable prompt for each new session
 
@@ -265,3 +265,14 @@ Append one compact entry per session here. Keep earlier entries. The top checkpo
 - Updated this handoff, `docs/delivery/tasks.json`, `docs/delivery/implementation-tracker.md`, `docs/delivery/decisions.tsv` and `docs/verification/phase-acceptance-index.json` in the main checkout. P02-MIGRATION-GUARD, P02-RUNTIME-BOUNDARIES and P02-RESTORE-REHEARSAL are verified. AT-20 remains open for live release and operational acceptance.
 - No production data, flags, migrations or deployments changed. The new CI job and its Docker-based client path have not run on hosted CI. Production migration and deployment require separate approval, a reviewed exact SHA and a compatible rollback plan. The live 171-only API cannot serve against 172. A restore after writes requires reconciliation and owner approval.
 - Resume P03 in `codex/vmms-p02-foundations` at the documentation commit following `a4f9d00`. The branch includes the current tracker and handoff. Read the P03 checklist and shared identity contracts, inspect current implementation, then run authorized and denied identity/site tests on disposable PostgreSQL. Stop after P03 and update this same handoff.
+
+
+### 2026-12-27 UTC — P02 production release verified
+
+- The owner approved migration 377 and deployment. Released commit `ffc014df23532cc634d3955a4a72ad678d96dbe2` from `codex/vmms-release-377`. [Hosted verification](https://github.com/pekay23/raymond-gray-vmms/actions/runs/52033056555) passed all five jobs. [Production release](https://github.com/pekay23/raymond-gray-vmms/actions/runs/52033626343) passed all steps.
+- The direct migration connection was verified against the production Neon branch and database. Updated the GitHub migration secret to the direct endpoint. The first release attempts stopped before writes. The release corrected the runtime ledger write grants, narrowed vehicle updates to descriptive columns, and granted the three required authority lock functions. These changes were rehearsed on disposable PostgreSQL.
+- The bridge API was activated before migration 377. The production ledger moved from 171 to 172 entries. Active API is `76dbf707-5abc-4b84-9182-f677fa59f592` and web is `9368715f-5c1a-4e99-9f59-669de1e5fe40`, both at 100%. No business records were changed by the release.
+- Hosted public requests received a Cloudflare challenge. Hosted checks verified deployment versions and database state, and independent local live smoke verified canonical health 200, anonymous session, direct API 403 and the shared Auth MFA redirect. A fresh authenticated browser session and operational acceptance were not verified in this release. AT-20 remains open for that work.
+- The previous API rejects ledger 172. Keep the bridge API available for recovery. Do not restore a pre-migration snapshot after writes without reconciling them and obtaining approval. The P03 migration and work remain isolated and were not deployed.
+- Release changes are in the commits `6eabf79`, `03180fa`, `ba4e715` and `ffc014d` on the release branch. Changed files since P02 are `.github/workflows/vmms-p02-release-verification.yml`, `.github/workflows/vmms-release-377.yml`, `apps/api/scripts/migrate.ts`, `apps/api/src/cloudflare-production-candidate.ts`, `apps/api/src/workshop.ts`, `scripts/vmms-p01-workerd-proof.mjs`, `scripts/vmms-p02-database-proof.mjs`, `scripts/vmms-release-377-db-check.mjs`, `scripts/vmms-release-377-privileges.mjs` and `scripts/vmms-release-377.mjs`. This handoff and the decision log record the release.
+- Next action — resume P03 in `/tmp/raymond-gray-vmms-p03` after inspecting its current uncommitted work. Reconcile the released bridge and privilege changes into the P03 worktree without overwriting its migration 378 or staff changes. Continue P03-IDENTITY-CLAIM after the identity owner reviews enrollment and recovery, then verify P03-ROLE-COVERAGE and P03-DEC-ACCESS. Keep P04 gated.
