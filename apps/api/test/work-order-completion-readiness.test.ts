@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { projectWorkOrderCompletionReadiness } from '../src/work-order-completion-readiness.js';
+import { matchesQualificationScope, projectWorkOrderCompletionReadiness } from '../src/work-order-completion-readiness.js';
 
 const taskId = '00000000-0000-4000-8000-000000000001';
 
@@ -86,6 +86,10 @@ test('scoped readiness binds the service class and omits private qualification f
   for(const [kind,expected] of [['repair-maintenance','repair'],['psai','inspection'],['service-centre-pdi','inspection'],
     ['routine-maintenance','routine-service'],['ev-assessment','ev-assessment'],['unknown',null]] as const){
     const client={query:async(sql:string,args:unknown[])=>{
+      if(sql.includes('work_order_supervisor_handoffs')){
+        assert.deepEqual(args,['org','site','order','plan','EV','supervisor']);
+        return {rows:[{authorised:true}]};
+      }
       if(sql.includes('vehicle_technical_policy_packages')){
         assert.deepEqual(args,['org','site',expected]);
         return {rows:expected?[{code:'QUAL',effective:true,evidence:true}]:[]};
@@ -94,10 +98,33 @@ test('scoped readiness binds the service class and omits private qualification f
       return {rows:[{...task(),qualified:false}]};
     }};
     const result=await readWorkOrderCompletionReadiness(client as unknown as import('pg').PoolClient,
-      scope,'order',kind,'plan',true,1);
+      scope,'order',kind,'plan',true,1,{powertrain:'EV',model:'Example'},'supervisor');
     assert.ok(result.blockers.some(b=>b.code==='open-hold'));
     assert.equal(result.blockers.some(b=>b.taskId===taskId),!!expected);
     assert.equal(result.blockers.some(b=>b.code==='effective-task-instructions-unavailable'),!expected);
     assert.deepEqual(result.tasks,[task()]);
+  }
+});
+
+test('qualification coverage requires exact vehicle and task scope without unresolved restrictions',()=>{
+  const vehicle={powertrain:'EV',model:'Example'};
+  const scope={powertrains:['EV'],models:['Example'],classes:['repair'],restrictions:[]};
+  assert.equal(matchesQualificationScope(scope,vehicle,'repair'),true);
+  for(const change of [{powertrains:[]},{powertrains:['ICE']},{models:[]},{models:['Other']},
+    {classes:[]},{classes:['diagnostic']},{restrictions:['supervision']},{restrictions:null}])
+    assert.equal(matchesQualificationScope({...scope,...change},vehicle,'repair'),false);
+  assert.equal(matchesQualificationScope(null,vehicle,'repair'),false);
+  assert.equal(matchesQualificationScope(scope,{...vehicle,model:null},'repair'),false);
+  assert.equal(matchesQualificationScope(scope,{...vehicle,powertrain:null},'repair'),false);
+  assert.equal(matchesQualificationScope(scope,vehicle,null),false);
+});
+
+test('a current handoff alone cannot establish supervisor authority or clear G2',()=>{
+  for(const grant of [true,false]){
+    const view=projectWorkOrderCompletionReadiness({currentWorkPlan:true,currentSupervisorHandoff:true,
+      supervisorGrantCurrent:grant,tasks:[],openHoldCount:0});
+    assert.equal(view.blockers.some(b=>b.message.includes('assigned Supervisor')), !grant);
+    assert.ok(view.blockers.some(b=>b.code==='effective-g2-scope-unavailable'));
+    assert.equal(view.state,'blocked');
   }
 });

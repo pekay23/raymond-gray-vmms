@@ -11,6 +11,16 @@ const taskRowsSchema = z.array(z.object({
   checklistOutcomeCount:z.number().int().nonnegative(),checklistNeedsReviewCount:z.number().int().nonnegative(),
 }).strict());
 
+type VehicleScope={powertrain:string|null;model:string|null};
+export function matchesQualificationScope(raw:unknown,vehicle:VehicleScope,taskClass:string|null){
+  const parsed=z.object({powertrains:z.array(z.string()),models:z.array(z.string()),
+    classes:z.array(z.string()),restrictions:z.array(z.unknown()).max(0)}).safeParse(raw);
+  return parsed.success && !!vehicle.model?.trim() && !!taskClass &&
+    !!vehicle.powertrain && ['ICE','EV','HYB'].includes(vehicle.powertrain) &&
+    parsed.data.powertrains.includes(vehicle.powertrain) && parsed.data.models.includes(vehicle.model) &&
+    parsed.data.classes.includes(taskClass);
+}
+
 /** Read-only operational checklist. These counts never imply approval or sign-off. */
 export async function readWorkOrderCompletionReadiness(
   client:PoolClient,
@@ -20,6 +30,8 @@ export async function readWorkOrderCompletionReadiness(
   currentPlanId:string|null,
   currentSupervisorHandoff:boolean,
   openHoldCount:number,
+  vehicle:VehicleScope,
+  supervisorId:string|null,
 ) {
   // Use the same class and revision windows as closeout without taking command locks.
   const policies=await client.query(`
@@ -43,12 +55,16 @@ export async function readWorkOrderCompletionReadiness(
     : null;
   const rows=currentPlanId?await client.query(`
     SELECT task.id AS "taskId",'T'||lpad(task.ordinal::text,2,'0') AS reference,task.title,
-      coalesce((SELECT q.state='accepted' AND q.valid_from<=statement_timestamp()
+      (SELECT CASE WHEN q.state='accepted' AND q.valid_from<=statement_timestamp()
+          AND assignee.active AND EXISTS (SELECT 1 FROM public.memberships m
+            WHERE m.user_id=q.staff_user_id AND m.site_id=q.site_id AND m.active AND m.can_write)
           AND (q.valid_until IS NULL OR q.valid_until>statement_timestamp())
+          THEN jsonb_build_object('powertrains',q.powertrain_classes,'models',q.vehicle_models,
+            'classes',q.task_classes,'restrictions',q.restrictions) END
         FROM public.staff_qualifications q
         WHERE q.organisation_id=planned.organisation_id AND q.site_id=planned.site_id
           AND q.staff_user_id=current_assignment.assignee_user_id AND q.qualification_code=$5
-        ORDER BY q.qualification_revision DESC,q.id LIMIT 1),false) AS qualified,
+        ORDER BY q.qualification_revision DESC,q.id LIMIT 1) AS qualified,
       assignee.display_name AS "assigneeName",
       coalesce(entries.entry_count,0)::int AS "workEntryCount",
       coalesce(entries.done_count,0)::int AS "completedActionCount",
@@ -117,16 +133,32 @@ export async function readWorkOrderCompletionReadiness(
       AND planned.work_plan_revision_id=$4
     ORDER BY planned.line_number
   `,[scope.organisationId,scope.siteId,workOrderId,currentPlanId,policy?.code??null]):{rows:[]};
+  const supervisor=currentSupervisorHandoff && currentPlanId && supervisorId ? await client.query(`
+    SELECT coalesce((SELECT g.revoked_at IS NULL AND g.valid_from<=statement_timestamp()
+        AND (g.valid_until IS NULL OR g.valid_until>statement_timestamp())
+      FROM public.staff_authority_grants g
+      WHERE g.organisation_id=h.organisation_id AND g.site_id=h.site_id
+        AND g.staff_user_id=h.supervisor_user_id AND g.capability='work-order.complete-technical'
+      ORDER BY g.grant_revision DESC LIMIT 1),false)
+      AND u.active AND m.active AND m.can_write AND h.powertrain_class=$5 AND h.supervisor_user_id=$6 AS authorised
+    FROM public.work_order_supervisor_handoffs h
+    JOIN public.staff_users u ON u.id=h.supervisor_user_id
+    LEFT JOIN public.memberships m ON m.site_id=h.site_id AND m.user_id=h.supervisor_user_id
+    WHERE h.organisation_id=$1 AND h.site_id=$2 AND h.work_order_id=$3 AND h.work_plan_revision_id=$4
+    ORDER BY h.created_at DESC,h.id DESC LIMIT 1`,
+    [scope.organisationId,scope.siteId,workOrderId,currentPlanId,vehicle.powertrain,supervisorId]):null;
   return projectWorkOrderCompletionReadiness({
+    supervisorGrantCurrent:supervisor?.rows[0]?.authorised===true,
     currentWorkPlan:Boolean(currentPlanId),currentSupervisorHandoff,openHoldCount,policy,
     tasks:rows.rows.map(({qualified,...task})=>task),
-    missingQualifications:rows.rows.filter(row=>row.assigneeName && row.qualified!==true).map(row=>row.taskId),
+    missingQualifications:rows.rows.filter(row=>row.assigneeName && !matchesQualificationScope(row.qualified,vehicle,vehicleTaskClass(serviceKind))).map(row=>row.taskId),
   });
 }
 
 export function projectWorkOrderCompletionReadiness(input:{
   currentWorkPlan:boolean;currentSupervisorHandoff:boolean;openHoldCount:number;tasks:unknown;
   policy?:{effective:boolean;evidence:boolean}|null;
+  supervisorGrantCurrent?:boolean;
   missingQualifications?:string[];
 }) {
   const tasks=taskRowsSchema.parse(input.tasks);
@@ -151,9 +183,12 @@ export function projectWorkOrderCompletionReadiness(input:{
   if(policy) for(const task of tasks){
     if(task.assigneeName && (!input.missingQualifications || input.missingQualifications.includes(task.taskId)))
       blockers.push({code:'authority-validation-unavailable',taskId:task.taskId,
-        message:`${task.reference} needs a current accepted qualification for the assigned technician.`});
+        message:`${task.reference} requires an active writable assignment and current qualification covering the powertrain, model and task class. Review any restrictions.`});
   }
   blockers.push({code:'authority-validation-unavailable',message:'Confirm vehicle-specific instructions, execution grants, training, equipment checks and applicable HV authority before work.',taskId:null});
+  if(input.currentSupervisorHandoff && input.supervisorGrantCurrent!==true)
+    blockers.push({code:'authority-validation-unavailable',taskId:null,
+      message:'Confirm the assigned Supervisor has writable site access, matching powertrain and current technical completion authority.'});
   blockers.push({code:'signoff-command-unavailable',message:'This checklist cannot sign off work. Technical completion requires a separate authorised Supervisor decision.',taskId:null});
   return workOrderCompletionReadinessSchema.parse({currentWorkPlan:input.currentWorkPlan,currentSupervisorHandoff:input.currentSupervisorHandoff,
     openHoldCount:input.openHoldCount,tasks,blockers,state:'blocked'});

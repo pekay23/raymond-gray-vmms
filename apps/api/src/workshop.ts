@@ -249,7 +249,8 @@ export async function detail(client: PoolClient, id: string): Promise<WorkOrderD
     nullif(current_setting('app.site_id',true),'')::uuid AS "siteId",
     nullif(current_setting('app.actor_id',true),'')::uuid AS "actorId"`)).rows[0]);
   const completionReadiness=await readWorkOrderCompletionReadiness(client,sessionScope,id,extra.serviceKind,
-    workPlan?.isCurrent===true?workPlan.id:null,supervisorHandoff?.isCurrent===true,summary.openHoldCount);
+    workPlan?.isCurrent===true?workPlan.id:null,supervisorHandoff?.isCurrent===true,summary.openHoldCount,
+    {powertrain:extra.powertrainClass,model:extra.vehicle.model},supervisorHandoff?.supervisorUserId??null);
   // A newer proposal supersedes the earlier scope even when it is a different
   // kind. Never interpret a historical response as approval of the new scope.
   const scopeResponse=await client.query(`SELECT revision.requested_kind AS kind,response.decision
