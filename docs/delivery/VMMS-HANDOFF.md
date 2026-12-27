@@ -521,3 +521,9 @@ Documentation checkpoint files
 - [x] Synthetic checks for exact powertrain, model and service task class, empty scope, null powertrain, restrictions and Supervisor grant guidance. API typecheck and 16/16 focused readiness, closeout, guidance and production evidence denial tests passed after correcting nullable powertrain handling.
 - Commit `bb7e1e9` changed `apps/api/src/work-order-completion-readiness.ts`, `apps/api/src/workshop.ts` and `apps/api/test/work-order-completion-readiness.test.ts`. Documentation checkpoint changes only this handoff and `docs/delivery/implementation-gaps.md`. P07 fixture edit preserved.
 - The projection checks writable membership and latest Supervisor completion authority. It cannot grant execution or clear G2. SQL, RLS and browser behavior remain unverified. The command path still needs independent review for scope parity. No production changes or approvals. P05 remains open. Follow First action above.
+
+### 2026-12-27 UTC — P05 equipment and HV prerequisite guidance
+
+- Commit `51637f8` keeps calibration, pre-use equipment, training and HV authorization visible as explicit fail-closed prerequisites. EV work receives HV-specific guidance. The current schema has no authoritative equipment, calibration, pre-use or HV permit records, so no readiness clearance was added.
+- Eight focused readiness tests passed. API typecheck and diff checks passed. PostgreSQL, RLS and browser verification remain unverified. Commit `f950a86` records the implementation-backlog clarification. No production changes occurred.
+- Next agent should either implement an owner-approved contract for these missing records or retain the blockers and proceed to the remaining P05 storage, scanning and restore work. Do not infer technical authority from learning records or from a Supervisor grant.
