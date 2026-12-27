@@ -30,7 +30,7 @@ try {
    await c.query('INSERT INTO public.schema_migrations(name) VALUES($1)',[name]);await c.query('COMMIT');
   }catch(e){await c.query('ROLLBACK');throw Error(name+': '+e.message);}finally{c.release();}
  };
- for(const name of productionLedger.slice(0,-2)) await apply(owner,name);
+ for(const name of productionLedger.slice(0,-3)) await apply(owner,name);
  await owner.query("CREATE ROLE vmms_migrator LOGIN PASSWORD 'synthetic-p03-migrator' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS");
  // Transfer only application objects. The bootstrap superuser also owns system objects.
  await owner.query('ALTER DATABASE raymond_gray_vmms OWNER TO vmms_migrator');
@@ -49,12 +49,12 @@ try {
  migrator=new pg.Pool({connectionString:migratorUrl.toString()});
  const role=(await migrator.query('SELECT rolsuper,rolinherit,rolbypassrls,rolcreaterole FROM pg_roles WHERE rolname=current_user')).rows[0];
  assert.deepEqual(role,{rolsuper:false,rolinherit:false,rolbypassrls:false,rolcreaterole:false});
- for(const name of productionLedger.slice(-2)) await apply(migrator,name);
- assert.equal((await migrator.query('SELECT count(*)::int AS n FROM public.schema_migrations')).rows[0].n,174);
+ for(const name of productionLedger.slice(-3)) await apply(migrator,name);
+ assert.equal((await migrator.query('SELECT count(*)::int AS n FROM public.schema_migrations')).rows[0].n,175);
  const grants=(await owner.query(`SELECT bool_and(has_function_privilege('vmms_cf_runtime',f,'EXECUTE')) AS allowed
   FROM unnest(ARRAY['public.record_staff_session_mfa(text,timestamptz)'::regprocedure,
    'public.staff_session_has_recent_mfa(text,uuid)'::regprocedure,'public.change_staff_site_access(uuid,integer,boolean,boolean)'::regprocedure,
    'public.activate_verified_staff_account(uuid,integer)'::regprocedure,'public.my_partner_reservations()'::regprocedure]) f`)).rows[0];
  assert.equal(grants.allowed,true);
- console.log('Restricted P03 migration proof passed: 172 to 174, runtime grants verified.');
+ console.log('Restricted P03 migration proof passed: 172 to 175, runtime grants verified.');
 } finally {await migrator?.end();await owner.end();}

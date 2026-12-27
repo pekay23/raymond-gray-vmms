@@ -173,5 +173,6 @@ export const productionLedger = [
   "376_system_administrator_role.sql",
   "377_vehicle_intake_battery_and_corrections.sql",
   "378_staff_site_access_lifecycle.sql",
-  "379_staff_verified_enrollment.sql"
+  "379_staff_verified_enrollment.sql",
+  "380_vehicle_services_pricing_grant.sql"
 ] as const;

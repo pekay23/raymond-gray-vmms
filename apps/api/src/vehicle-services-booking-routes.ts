@@ -4,8 +4,9 @@ import type { Config } from './config.js';
 import type { Database,Scope } from './db.js';
 import { ApiError } from './errors.js';
 import { deliveryHeadersSchema,verifyBookingDelivery } from './platform-booking-envelope.js';
-import { vehicleServicesBookingPaths,vehicleServicesBookingSchema,vehicleServicesTrackingSchema } from './vehicle-services-booking-contract.js';
+import { vehicleServicesBookingPaths,vehicleServicesBookingSchema,vehicleServicesTrackingSchema,vehicleServicesPricingSchema } from './vehicle-services-booking-contract.js';
 import { acceptVehicleServicesBooking } from './vehicle-services-booking-intake.js';
+import { readPublishedVehicleRates } from './vehicle-service-rates.js';
 import { readVehicleServicesBookingTracking } from './vehicle-services-booking-tracking.js';
 
 const integrationConfigSchema=z.object({
@@ -52,6 +53,12 @@ export function registerVehicleServicesBookingRoutes(app:FastifyInstance,pool:Da
     const {scope,headers,decoded}=authenticatedPayload(request,config,paths.intake,12000);
     const result=await acceptVehicleServicesBooking(pool,scope,headers.deliveryId,headers.bodyDigest,vehicleServicesBookingSchema.parse(decoded));
     return reply.header('Cache-Control','no-store').code(result.outcome==='created'?201:200).send(result);
+  });
+  app.post(paths.pricing,{bodyLimit:2048,logLevel:'silent'},async(request,reply)=>{
+    const {scope,decoded}=authenticatedPayload(request,config,paths.pricing,1000);
+    vehicleServicesPricingSchema.parse(decoded);
+    const result=await readPublishedVehicleRates(pool,scope,'vehicle-services');
+    return reply.header('Cache-Control','no-store').send(result);
   });
   app.post(paths.tracking,{bodyLimit:4096,logLevel:'silent'},async(request,reply)=>{
     const {scope,decoded}=authenticatedPayload(request,config,paths.tracking,3000);

@@ -48,9 +48,9 @@ export default{
       NOT EXISTS(SELECT 1 FROM pg_auth_members WHERE member=(SELECT oid FROM pg_roles WHERE rolname=current_user)) AS no_role_memberships,
       has_table_privilege(current_user,'public.schema_migrations','SELECT') AND
       NOT has_table_privilege(current_user,'public.schema_migrations','INSERT,UPDATE,DELETE,TRUNCATE') AS ledger_read_only,
-      (SELECT count(*) FROM public.schema_migrations)=174 AS migrated,
+      (SELECT count(*) FROM public.schema_migrations)=175 AS migrated,
       (SELECT array_agg(name::text ORDER BY name COLLATE "C") FROM public.schema_migrations)=$1::text[] AS exact_ledger,
-      EXISTS(SELECT 1 FROM public.schema_migrations WHERE name='379_staff_verified_enrollment.sql') AS exact_latest,
+      EXISTS(SELECT 1 FROM public.schema_migrations WHERE name='380_vehicle_services_pricing_grant.sql') AS exact_latest,
       EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='work_orders'
         AND column_name='soh_percent' AND data_type='integer' AND is_nullable='YES') AS battery_column,
       has_column_privilege(current_user,'public.vehicles','registration','UPDATE') AND

@@ -80,9 +80,9 @@ export async function readVehicleRates(db:Database,s:Scope) {
   return {items:r.rows,actions};
  });
 }
-export async function readPublishedVehicleRates(db:Database,s:Scope) {
+export async function readPublishedVehicleRates(db:Database,s:Scope,channel:'platform'|'vehicle-services'='platform') {
  return scoped(db,s,async c=>{
-  await requireActiveReadMembership(c,s);await grant(c,'platform.pricing.read');
+  await requireActiveReadMembership(c,s);await grant(c,channel==='platform'?'platform.pricing.read':'vehicle-services.pricing.read');
   const r=await c.query(`SELECT v.id AS "versionId",v.service_code AS service,v.currency_code AS currency,
     v.attendance_minor::text AS "attendanceMinor",v.included_minutes AS "includedMinutes",
     v.additional_hour_minor::text AS "hourlyMinor",v.diagnostic_minor::text AS "diagnosticMinor",

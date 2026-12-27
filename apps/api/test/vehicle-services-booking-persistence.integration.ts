@@ -9,6 +9,7 @@ import { acceptPlatformBooking } from '../src/platform-booking-intake.js';
 import { digestBookingBody,bookingSignature } from '../src/platform-booking-envelope.js';
 import { createApp } from '../src/routes.js';
 import type { Config } from '../src/config.js';
+import { proposeVehicleRate, decideVehicleRate } from '../src/vehicle-service-rates.js';
 import { vehicleServicesBookingPaths } from '../src/vehicle-services-booking-contract.js';
 
 // Standalone deliberate fixture: run only in an isolated source copy with an explicitly empty .env.
@@ -166,7 +167,31 @@ test('direct intake migration, grants, isolation and durable retry',async()=>{
       assert.equal((await app.inject(signed({...tracking,bookingReference:'RGVS-99999'},paths.tracking))).statusCode,404);
       assert.equal((await app.inject(signed({...tracking,bookingReference:'RGV-00001'},paths.tracking))).statusCode,400);
       assert.equal((await app.inject(signed({...tracking,requestId:result.requestId},paths.tracking))).statusCode,400);
-      assert.equal((await app.inject(signed({},paths.pricing))).statusCode,404);
+      assert.equal((await app.inject(signed({},paths.pricing))).statusCode,403);
+      await owner.query("INSERT INTO staff_authority_grants(id,organisation_id,site_id,staff_user_id,capability,grant_revision,granted_by,basis_reference,valid_from) VALUES($1,$2,$3,$4,'vehicle-services.pricing.read',1,$4,'Synthetic grant',now()-interval '1 minute')",[randomUUID(),org,site,actor]);
+      const pricing=await app.inject(signed({},paths.pricing));
+      assert.equal(pricing.statusCode,200);
+      assert.equal(pricing.headers['cache-control'],'no-store');
+      assert.deepEqual(pricing.json(),{available:false,rates:[]});
+      assert.equal((await app.inject(signed({includeDrafts:true},paths.pricing))).statusCode,400);
+      assert.equal((await app.inject(signed({},paths.pricing,randomUUID(),paths.tracking))).statusCode,401);
+      for (const [staff, capability] of [[actor,'finance.rate-card.prepare'],[actor,'finance.rate-card.approve'],[legacyActor,'finance.rate-card.approve']] as const) {
+        await owner.query("INSERT INTO staff_authority_grants(id,organisation_id,site_id,staff_user_id,capability,grant_revision,granted_by,basis_reference,valid_from) VALUES($1,$2,$3,$4,$5,1,$4,'Synthetic grant',now()-interval '1 minute')",
+          [randomUUID(),org,site,staff,capability]);
+      }
+      const proposalId=randomUUID();
+      await proposeVehicleRate(runtime,scope,proposalId,{service:'repair-callout',currency:'GHS',
+        effectiveFrom:new Date(Date.now()-60000).toISOString(),effectiveUntil:null,attendanceMinor:'40000',
+        includedMinutes:60,hourlyMinor:'30000',diagnosticMinor:'60000',approvalSourceReference:'Synthetic reference'});
+      const beforeApproval=await app.inject(signed({},paths.pricing));
+      assert.deepEqual(beforeApproval.json(),{available:false,rates:[]});
+      await assert.rejects(decideVehicleRate(runtime,scope,randomUUID(),proposalId,{approved:true,publicVisible:true,reason:'Synthetic review'}),/Independent/);
+      await decideVehicleRate(runtime,legacyScope,randomUUID(),proposalId,{approved:true,publicVisible:true,reason:'Synthetic review'});
+      const published=await app.inject(signed({},paths.pricing));
+      assert.equal(published.statusCode,200);
+      assert.equal(published.json().rates.length,1);
+      assert.equal(published.json().rates[0].versionId,proposalId);
+      assert.equal(published.json().rates[0].attendanceMinor,'40000');
     });
     await owner.query("INSERT INTO staff_authority_grants(id,organisation_id,site_id,staff_user_id,capability,grant_revision,granted_by,basis_reference,valid_from) VALUES($1,$2,$3,$4,'vehicle-services.booking.tracking',1,$4,'Synthetic grant',now()-interval '1 minute')",[randomUUID(),org,otherSite,actor]);
     await withApp({...directConfig,VEHICLE_SERVICES_INTAKE_SITE_ID:otherSite},async app=>{
@@ -174,6 +199,6 @@ test('direct intake migration, grants, isolation and durable retry',async()=>{
     });
     const httpLinks=await owner.query('SELECT count(*)::int AS n FROM vehicle_services_booking_links WHERE external_booking_id=$1',[httpBooking.bookingId]);
     assert.equal(httpLinks.rows[0].n,1);
-    console.log('Actual registered HTTP routes: config/key/grant/isolation denial, signed concurrent intake, conflict, scoped redacted tracking and disabled pricing passed.');
+    console.log('Actual registered HTTP routes: config/key/grant/isolation denial, signed concurrent intake, conflict, scoped redacted tracking and separately granted empty pricing passed.');
   } finally { await runtime.end(); await owner.end(); }
 });
