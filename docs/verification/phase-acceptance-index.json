@@ -90,7 +90,8 @@
         "P10-DEC-HR",
         "P03-DEC-ACCESS",
         "P03-SITE-ACCESS",
-        "P03-ROLE-COVERAGE"
+        "P03-ROLE-COVERAGE",
+        "P10-HR-SELF-ACCESS"
       ],
       "unassignedCheck": [],
       "tasks": [
@@ -99,7 +100,8 @@
         "P10-DEC-HR",
         "P03-DEC-ACCESS",
         "P03-SITE-ACCESS",
-        "P03-ROLE-COVERAGE"
+        "P03-ROLE-COVERAGE",
+        "P10-HR-SELF-ACCESS"
       ]
     },
     {
@@ -124,7 +126,8 @@
         "P08-DEC-OPERATIONS",
         "P12-DEC-EV",
         "P05-DEC-SAFETY",
-        "P08-GATE-AND-CLAIM-CONFLICT"
+        "P08-GATE-AND-CLAIM-CONFLICT",
+        "P12-REPORT-INTEGRITY"
       ],
       "unassignedCheck": [],
       "tasks": [
@@ -133,7 +136,8 @@
         "P08-DEC-OPERATIONS",
         "P12-DEC-EV",
         "P05-DEC-SAFETY",
-        "P08-GATE-AND-CLAIM-CONFLICT"
+        "P08-GATE-AND-CLAIM-CONFLICT",
+        "P12-REPORT-INTEGRITY"
       ]
     },
     {
@@ -160,7 +164,8 @@
         "P08-DEC-OPERATIONS",
         "P12-DEC-EV",
         "P05-DEC-SAFETY",
-        "P08-GATE-AND-CLAIM-CONFLICT"
+        "P08-GATE-AND-CLAIM-CONFLICT",
+        "P12-REPORT-INTEGRITY"
       ],
       "unassignedCheck": [],
       "tasks": [
@@ -173,7 +178,8 @@
         "P08-DEC-OPERATIONS",
         "P12-DEC-EV",
         "P05-DEC-SAFETY",
-        "P08-GATE-AND-CLAIM-CONFLICT"
+        "P08-GATE-AND-CLAIM-CONFLICT",
+        "P12-REPORT-INTEGRITY"
       ]
     },
     {
@@ -223,7 +229,8 @@
         "CHECK-BR-07",
         "P09-DEC-FINANCE",
         "P12-DEC-EV",
-        "P09-G5-LOCKED-HANDOVER"
+        "P09-G5-LOCKED-HANDOVER",
+        "P12-REPORT-INTEGRITY"
       ],
       "unassignedCheck": [],
       "tasks": [
@@ -231,7 +238,8 @@
         "CHECK-BR-07",
         "P09-DEC-FINANCE",
         "P12-DEC-EV",
-        "P09-G5-LOCKED-HANDOVER"
+        "P09-G5-LOCKED-HANDOVER",
+        "P12-REPORT-INTEGRITY"
       ]
     },
     {
@@ -427,7 +435,8 @@
         "P03-DEC-ACCESS",
         "P03-SITE-ACCESS",
         "P03-ROLE-COVERAGE",
-        "P09-G5-LOCKED-HANDOVER"
+        "P09-G5-LOCKED-HANDOVER",
+        "P11-PAYABLE-INTEGRITY"
       ],
       "unassignedCheck": [],
       "tasks": [
@@ -439,7 +448,8 @@
         "P03-DEC-ACCESS",
         "P03-SITE-ACCESS",
         "P03-ROLE-COVERAGE",
-        "P09-G5-LOCKED-HANDOVER"
+        "P09-G5-LOCKED-HANDOVER",
+        "P11-PAYABLE-INTEGRITY"
       ]
     },
     {
@@ -6228,14 +6238,16 @@
         "VERIFY-AT-16",
         "O-014",
         "P13-DEC-ACCEPTANCE",
-        "P01-SOURCE-ROUTING"
+        "P01-SOURCE-ROUTING",
+        "P13-CANDIDATE-EVIDENCE"
       ],
       "unassignedCheck": [],
       "tasks": [
         "VERIFY-AT-16",
         "O-014",
         "P13-DEC-ACCEPTANCE",
-        "P01-SOURCE-ROUTING"
+        "P01-SOURCE-ROUTING",
+        "P13-CANDIDATE-EVIDENCE"
       ]
     },
     {
@@ -6295,7 +6307,8 @@
         "S-004",
         "CHECK-SEC-IDENTITY-DB-001",
         "P13-DEC-ACCEPTANCE",
-        "P01-SOURCE-ROUTING"
+        "P01-SOURCE-ROUTING",
+        "P13-CANDIDATE-EVIDENCE"
       ],
       "unassignedCheck": [],
       "tasks": [
@@ -6307,7 +6320,8 @@
         "BUILD-SEC-IDENTITY-DB-001",
         "CHECK-SEC-IDENTITY-DB-001",
         "P13-DEC-ACCEPTANCE",
-        "P01-SOURCE-ROUTING"
+        "P01-SOURCE-ROUTING",
+        "P13-CANDIDATE-EVIDENCE"
       ]
     },
     {
@@ -6340,7 +6354,8 @@
         "P01-MIGRATOR-REMEDIATION",
         "P02-MIGRATION-GUARD",
         "P02-RUNTIME-BOUNDARIES",
-        "P02-RESTORE-REHEARSAL"
+        "P02-RESTORE-REHEARSAL",
+        "P13-CANDIDATE-EVIDENCE"
       ],
       "unassignedCheck": [],
       "tasks": [
@@ -6357,7 +6372,8 @@
         "P01-MIGRATOR-REMEDIATION",
         "P02-MIGRATION-GUARD",
         "P02-RUNTIME-BOUNDARIES",
-        "P02-RESTORE-REHEARSAL"
+        "P02-RESTORE-REHEARSAL",
+        "P13-CANDIDATE-EVIDENCE"
       ]
     },
     {
@@ -6835,7 +6851,8 @@
       "uat": [],
       "verificationTasks": [
         "CHECK-ORG-001",
-        "P10-DEC-HR"
+        "P10-DEC-HR",
+        "P10-HR-SELF-ACCESS"
       ],
       "unassignedCheck": [],
       "tasks": [
@@ -6846,7 +6863,8 @@
         "CHECK-ORG-001",
         "AUTH-013",
         "AUTH-015",
-        "P10-DEC-HR"
+        "P10-DEC-HR",
+        "P10-HR-SELF-ACCESS"
       ]
     },
     {
@@ -22867,7 +22885,7 @@
     {
       "id": "P10-DEC-HR",
       "phase": "P10",
-      "status": "planned",
+      "status": "in-progress",
       "owner": {
         "role": "implementation-agent",
         "person": null
@@ -22894,7 +22912,7 @@
     {
       "id": "P11-DEC-PAYROLL",
       "phase": "P11",
-      "status": "planned",
+      "status": "in-progress",
       "owner": {
         "role": "implementation-agent",
         "person": null
@@ -22922,7 +22940,7 @@
     {
       "id": "P12-DEC-EV",
       "phase": "P12",
-      "status": "planned",
+      "status": "in-progress",
       "owner": {
         "role": "implementation-agent",
         "person": null
@@ -22952,7 +22970,7 @@
     {
       "id": "P13-DEC-ACCEPTANCE",
       "phase": "P13",
-      "status": "planned",
+      "status": "in-progress",
       "owner": {
         "role": "implementation-agent",
         "person": null
@@ -23091,6 +23109,121 @@
       ],
       "testReferences": [
         "apps/api/test/vehicle-g5-handover.test.ts"
+      ],
+      "unassignedCheck": []
+    },
+    {
+      "id": "P10-HR-SELF-ACCESS",
+      "phase": "P10",
+      "status": "in-progress",
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "requirements": [
+        "BR-03",
+        "USER-034"
+      ],
+      "sourceRefs": [
+        "Pekay-7Dec:16,19"
+      ],
+      "verificationTasks": [
+        "P10-HR-SELF-ACCESS"
+      ],
+      "requirementChecks": [
+        "VR-BR-03",
+        "VR-USER-034"
+      ],
+      "testReferences": [
+        "apps/api/test/vehicle-hr.test.ts"
+      ],
+      "unassignedCheck": []
+    },
+    {
+      "id": "P11-PAYABLE-INTEGRITY",
+      "phase": "P11",
+      "status": "in-progress",
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "requirements": [
+        "BR-14"
+      ],
+      "sourceRefs": [
+        "Pekay-7Dec:11-15,17-18",
+        "Pekay-Finance:5,7,11",
+        "Pekay-16Dec:3,6"
+      ],
+      "verificationTasks": [
+        "P11-PAYABLE-INTEGRITY"
+      ],
+      "requirementChecks": [
+        "VR-BR-14"
+      ],
+      "testReferences": [
+        "apps/api/test/vehicle-payroll-payables.test.ts"
+      ],
+      "unassignedCheck": []
+    },
+    {
+      "id": "P12-REPORT-INTEGRITY",
+      "phase": "P12",
+      "status": "in-progress",
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "requirements": [
+        "BR-04",
+        "BR-05",
+        "BR-07"
+      ],
+      "sourceRefs": [
+        "Pekay-EV:1-6"
+      ],
+      "verificationTasks": [
+        "P12-REPORT-INTEGRITY"
+      ],
+      "requirementChecks": [
+        "VR-BR-04",
+        "VR-BR-05",
+        "VR-BR-07"
+      ],
+      "testReferences": [
+        "apps/api/test/ev-report-integrity.test.ts"
+      ],
+      "unassignedCheck": []
+    },
+    {
+      "id": "P13-CANDIDATE-EVIDENCE",
+      "phase": "P13",
+      "status": "in-progress",
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "requirements": [
+        "AT-16",
+        "AT-19",
+        "AT-20"
+      ],
+      "sourceRefs": [
+        "Pekay-7Dec:33-36",
+        "Pekay-16Dec:10-12",
+        "Pekay-Finance:11",
+        "Pekay-EV:6"
+      ],
+      "verificationTasks": [
+        "P13-CANDIDATE-EVIDENCE"
+      ],
+      "requirementChecks": [
+        "VR-AT-16",
+        "VR-AT-19",
+        "VR-AT-20"
+      ],
+      "testReferences": [
+        "scripts/release-evidence.test.mjs"
       ],
       "unassignedCheck": []
     }

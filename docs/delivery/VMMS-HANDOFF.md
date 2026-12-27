@@ -2,15 +2,15 @@
 
 ## Start here
 
-**P05–P09 remain in progress.** The owner requested sequential work from P08 onward. P05–P07 integration checks remain open, and P08/P09 have partial software evidence only.
+**P05–P13 remain open.** The owner requested starting P10–P13 while earlier acceptance checks remain open. P10–P13 have initial software evidence only.
 
 | Current checkpoint | Value |
 | --- | --- |
-| Last session | 2026-12-27 UTC. Added workshop guidance, partner claim conflict handling and locked G5 handover checks. |
-| Review source | `codex/vmms-p06-p07` in `/tmp/raymond-gray-vmms-p05`. P08/P09 changes are uncommitted in this checkout. Prior commits include `25961c4`, `79ce91e` and `67f0192`. |
+| Last session | 2026-12-27 UTC. Started P10 HR, P11 payroll, P12 EV and P13 candidate evidence checks. |
+| Review source | `codex/vmms-p06-p07` in `/tmp/raymond-gray-vmms-p05`. Implementation commits include `58a7ce2` and `0e44010`. |
 | Main checkout | Preserve unrelated working changes in `/Users/pekay/Projects/raymond-gray-vmms`. The handoff is also updated there. |
-| Unfinished | P05 real-service proof, P06 financial policy and billing snapshots, P07 migration 380 and joint import checks, P08 workshop/partner journeys, P09 PostgreSQL and finance reconciliation. |
-| First action | On an authorised isolated test host, run migration 381 and restricted-role proofs, then the P08 workshop and partner journeys. See the P08/P09 report for exact checks. Keep P10 gated until P08/P09 acceptance passes. |
+| Unfinished | P05–P09 integration and policy checks remain open. P10 HR isolation and offboarding, P11 corrections and posting, P12 insurer and signed report journeys, and P13 full acceptance remain open. |
+| First action | On an authorised isolated test host, verify P10 self and reviewer access, revoked membership and offboarding. Continue with P11 correction and posting proofs, P12 insurer journeys and P13 candidate acceptance. See the P10–P13 report. |
 | Release gate | No production change. Migrations 380–381 and grants and rates require separate review. Production remains at the last verified 174-entry ledger. |
 
 ### Deferred staff and device acceptance
@@ -464,3 +464,39 @@ Documentation checkpoint files
 - `docs/verification/p08-p09-operations-finance-2026-12-27.md`
 
 The documentation checkpoint follows the implementation commit. The isolated uncommitted `apps/api/test/vehicle-services-booking-persistence.integration.ts` is preserved separately.
+
+### 2026-12-27 UTC — P10–P13 started
+
+- P10 adds synthetic HR self-access and denial tests. Migration 231 already provides the self-profile policy. The proposed duplicate migration was omitted after reviewing the existing permissive policies.
+- P11 validates exact nonnegative PostgreSQL amounts and gross limits. Existing posting includes top-ups; corrected statements still require reconciliation.
+- P12 checks stored report digest, signature and key fingerprint before preparing assessment and post-repair downloads. This establishes internal consistency only.
+- P13 adds candidate hashing and a release-evidence checker for missing, stale, failed, duplicate or mismatched commands and logs. Existing results failed the new check as expected. The full run remains pending.
+- Fourteen focused API tests and two release-evidence tests passed. API typecheck, docs, traceability, phase index, script syntax and diff checks passed. CodeGraph and local code-only Graphify were refreshed.
+- No PostgreSQL, browser, real signing, restore, staff UAT, device or deployment proof was obtained. No phase or requirement was marked verified. Production data and configuration remain untouched.
+- Implementation commit `0e44010` contains the source and test changes. Documentation updates follow in the checkpoint commit. The pre-existing P07 fixture change remains uncommitted.
+- Next agent — follow the First action above and the [P10–P13 report](../verification/p10-p13-start-2026-12-27.md). Keep P05–P09 open, obtain real test evidence and owner decisions, and do not release production changes without approval.
+
+Implementation files in `0e44010`
+
+- `apps/api/src/ev-assessment-case.ts`
+- `apps/api/src/ev-assessment-decisions.ts`
+- `apps/api/src/ev-report-document.ts`
+- `apps/api/src/vehicle-payroll-payables.ts`
+- `apps/api/test/ev-report-integrity.test.ts`
+- `apps/api/test/vehicle-hr.test.ts`
+- `apps/api/test/vehicle-payroll-payables.test.ts`
+- `package.json`
+- `scripts/check-release-evidence.mjs`
+- `scripts/release-checks.mjs`
+- `scripts/release-evidence-fingerprint.mjs`
+- `scripts/release-evidence.test.mjs`
+- `scripts/verify.mjs`
+
+Documentation checkpoint files
+
+- `docs/delivery/VMMS-HANDOFF.md`
+- `docs/delivery/tasks.json`
+- `docs/delivery/implementation-tracker.md`
+- `docs/delivery/decisions.tsv`
+- `docs/verification/phase-acceptance-index.json`
+- `docs/verification/p10-p13-start-2026-12-27.md`

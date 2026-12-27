@@ -19077,10 +19077,14 @@
         "P09-DEC-FINANCE",
         "P09-G5-LOCKED-HANDOVER",
         "P10-DEC-HR",
+        "P10-HR-SELF-ACCESS",
         "P11-DEC-PAYROLL",
+        "P11-PAYABLE-INTEGRITY",
         "P12-DEC-EV",
+        "P12-REPORT-INTEGRITY",
         "P03-DEC-ACCESS",
         "P13-DEC-ACCEPTANCE",
+        "P13-CANDIDATE-EVIDENCE",
         "P01-RELEASE-RECONCILE",
         "P05-DEC-SAFETY",
         "P01-SOURCE-ROUTING",
@@ -19849,10 +19853,14 @@
           "P09-DEC-FINANCE",
         "P09-G5-LOCKED-HANDOVER",
           "P10-DEC-HR",
+        "P10-HR-SELF-ACCESS",
           "P11-DEC-PAYROLL",
+        "P11-PAYABLE-INTEGRITY",
           "P12-DEC-EV",
+        "P12-REPORT-INTEGRITY",
           "P03-DEC-ACCESS",
           "P13-DEC-ACCEPTANCE",
+        "P13-CANDIDATE-EVIDENCE",
           "P01-RELEASE-RECONCILE",
           "P05-DEC-SAFETY",
           "P01-SOURCE-ROUTING",
@@ -30445,11 +30453,13 @@
       "sourceRefs": [
         "Pekay-7Dec:16,19"
       ],
-      "status": "planned",
+      "status": "in-progress",
       "acceptance": [
         "Verify employment and payroll dates, private document access, attendance, leave and offboarding with independent decisions."
       ],
-      "evidence": [],
+      "evidence": [
+        "docs/verification/p10-p13-start-2026-12-27.md"
+      ],
       "testReferences": [
         "apps/api/test/foundation.test.ts"
       ],
@@ -30476,11 +30486,13 @@
         "Pekay-Finance:5,7,11",
         "Pekay-16Dec:3,6"
       ],
-      "status": "planned",
+      "status": "in-progress",
       "acceptance": [
         "Prove source-linked top-ups, corrections and reversals post once with separate approval. Verify configurable draft base GHS 1,500, top-up ceiling GHS 3,500 and maximum total GHS 5,000, including changes proposed by authorized Finance or administrators, independent approval and historical snapshots. Reconcile statutory inputs before activation."
       ],
-      "evidence": [],
+      "evidence": [
+        "docs/verification/p10-p13-start-2026-12-27.md"
+      ],
       "testReferences": [
         "apps/api/test/vehicle-payroll-postgres.test.ts",
         "apps/api/test/remuneration-simulation.test.ts"
@@ -30508,11 +30520,13 @@
       "sourceRefs": [
         "Pekay-EV:1-6"
       ],
-      "status": "planned",
+      "status": "in-progress",
       "acceptance": [
         "Prove standalone signed assessment, restricted sharing, insurer decisions and post-repair report bound to current release."
       ],
-      "evidence": [],
+      "evidence": [
+        "docs/verification/p10-p13-start-2026-12-27.md"
+      ],
       "testReferences": [
         "apps/api/test/ev-assessment.test.ts",
         "apps/api/test/ev-report-document.test.ts"
@@ -30583,11 +30597,13 @@
         "Pekay-Finance:11",
         "Pekay-EV:6"
       ],
-      "status": "planned",
+      "status": "in-progress",
       "acceptance": [
         "Capture source scenario results, restore and rollback, staff UAT and explicit owner dispositions on one candidate."
       ],
-      "evidence": [],
+      "evidence": [
+        "docs/verification/p10-p13-start-2026-12-27.md"
+      ],
       "testReferences": [
         "apps/api/test/vehicle-billing-postgres.test.ts",
         "apps/api/test/vehicle-payroll-postgres.test.ts"
@@ -31074,30 +31090,164 @@
         "person": null
       },
       "blockedBy": []
+    },
+    {
+      "id": "P10-HR-SELF-ACCESS",
+      "title": "Verify private HR self-access and isolation",
+      "kind": "task",
+      "workType": "verification",
+      "phase": "1-foundation",
+      "deliveryPhase": "P10",
+      "parentId": "E08",
+      "dependencies": [],
+      "requirementIds": [
+        "BR-03",
+        "USER-034"
+      ],
+      "sourceRefs": [
+        "Pekay-7Dec:16,19"
+      ],
+      "status": "in-progress",
+      "acceptance": [
+        "Prove self-profile access, reviewer isolation and revoked membership on restricted PostgreSQL."
+      ],
+      "evidence": [
+        "docs/verification/p10-p13-start-2026-12-27.md"
+      ],
+      "testReferences": [
+        "apps/api/test/vehicle-hr.test.ts"
+      ],
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "blockedBy": []
+    },
+    {
+      "id": "P11-PAYABLE-INTEGRITY",
+      "title": "Verify exact payroll payable amounts",
+      "kind": "task",
+      "workType": "verification",
+      "phase": "4-commercial",
+      "deliveryPhase": "P11",
+      "parentId": "E10",
+      "dependencies": [],
+      "requirementIds": [
+        "BR-14"
+      ],
+      "sourceRefs": [
+        "Pekay-7Dec:11-15,17-18",
+        "Pekay-Finance:5,7,11",
+        "Pekay-16Dec:3,6"
+      ],
+      "status": "in-progress",
+      "acceptance": [
+        "Verify exact amounts, source reconciliation and concurrent payable posting on PostgreSQL."
+      ],
+      "evidence": [
+        "docs/verification/p10-p13-start-2026-12-27.md"
+      ],
+      "testReferences": [
+        "apps/api/test/vehicle-payroll-payables.test.ts"
+      ],
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "blockedBy": []
+    },
+    {
+      "id": "P12-REPORT-INTEGRITY",
+      "title": "Verify stored EV report integrity",
+      "kind": "task",
+      "workType": "verification",
+      "phase": "3-safety-qa",
+      "deliveryPhase": "P12",
+      "parentId": "E04",
+      "dependencies": [],
+      "requirementIds": [
+        "BR-04",
+        "BR-05",
+        "BR-07"
+      ],
+      "sourceRefs": [
+        "Pekay-EV:1-6"
+      ],
+      "status": "in-progress",
+      "acceptance": [
+        "Verify signed report integrity and authorized downloads through both report workflows."
+      ],
+      "evidence": [
+        "docs/verification/p10-p13-start-2026-12-27.md"
+      ],
+      "testReferences": [
+        "apps/api/test/ev-report-integrity.test.ts"
+      ],
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "blockedBy": []
+    },
+    {
+      "id": "P13-CANDIDATE-EVIDENCE",
+      "title": "Verify candidate-bound release evidence",
+      "kind": "task",
+      "workType": "verification",
+      "phase": "6-launch",
+      "deliveryPhase": "P13",
+      "parentId": "E14",
+      "dependencies": [],
+      "requirementIds": [
+        "AT-16",
+        "AT-19",
+        "AT-20"
+      ],
+      "sourceRefs": [
+        "Pekay-7Dec:33-36",
+        "Pekay-16Dec:10-12",
+        "Pekay-Finance:11",
+        "Pekay-EV:6"
+      ],
+      "status": "in-progress",
+      "acceptance": [
+        "Verify evidence matches the exact candidate and all required checks and logs before release review."
+      ],
+      "evidence": [
+        "docs/verification/p10-p13-start-2026-12-27.md"
+      ],
+      "testReferences": [
+        "scripts/release-evidence.test.mjs"
+      ],
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "blockedBy": []
     }
   ],
   "counts": {
-    "tasks": 772,
+    "tasks": 776,
     "epics": 22,
     "byStatus": {
       "configuration-required": 19,
       "deferred": 12,
       "implemented": 13,
-      "in-progress": 136,
+      "in-progress": 144,
       "not-applicable": 1,
-      "planned": 466,
+      "planned": 462,
       "verified": 125
     },
     "byPhase": {
       "0-discovery": 20,
-      "1-foundation": 137,
+      "1-foundation": 138,
       "2-core-workflow": 113,
-      "3-safety-qa": 150,
-      "4-commercial": 124,
+      "3-safety-qa": 151,
+      "4-commercial": 125,
       "4-parts-finance": 1,
       "5-governance": 37,
       "6-historical-import": 33,
-      "6-launch": 131,
+      "6-launch": 132,
       "7-platforms": 26
     }
   },
