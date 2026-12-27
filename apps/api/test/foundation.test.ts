@@ -5568,3 +5568,194 @@ test('P03 staff changes require recent verified MFA when shared Auth assurance i
     assert.equal(fresh.statusCode,200,fresh.body);
   } finally {await secure.close();}
 });
+
+test('P03 verified shared Auth enrollment requires an Operator approval and preserves identity boundaries',async()=>{
+  const {processNextStaffAccountProvisioningRequest,reconcileNextStaffEnrollment}=await import('../src/staff-account-worker.js');
+  const {SharedAuthProvisioningClient}=await import('../src/shared-auth-provisioning-client.js');
+  const login='vmms_p03_worker_'+randomBytes(6).toString('hex');
+  const password='synthetic-p03-worker-only';
+  await owner.query(`CREATE ROLE "${login}" LOGIN INHERIT PASSWORD '${password}' NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS`);
+  await owner.query(`GRANT vmms_staff_account_worker TO "${login}"`);
+  const workerUrl=new URL(testRuntimeUrl);workerUrl.username=login;workerUrl.password=password;
+  const worker=makePool(workerUrl.toString());
+  const operator=await signIn('test-operator-a');
+  const path=`/api/v1/sites/${siteA}/staff/account-provisioning-requests`;
+  let stage:'queued'|'invitation_sent'|'enrolled'='queued';
+  let operation='';
+  const calls:string[]=[];
+  const adapter=new SharedAuthProvisioningClient({
+    endpoint:'https://synthetic-auth.example.test',identityIssuer:config.OIDC_ISSUER,accessToken:async()=>'synthetic-token',
+    fetch:async(input,init)=>{
+      const url=new URL(String(input));
+      assert.equal(new Headers(init?.headers).get('authorization'),'Bearer synthetic-token');
+      if(init?.method==='POST') {
+        const body=JSON.parse(String(init.body)) as {operationId:string};
+        operation=body.operationId;
+        assert.equal(new Headers(init.headers).get('idempotency-key'),operation);
+      } else assert.equal(url.pathname,'/internal/v1/vmms/invitations/'+operation);
+      calls.push(init?.method??'GET');
+      return Response.json({operationId:operation,state:stage,expiresAt:new Date(Date.now()+3600000).toISOString(),resendCount:0,
+        ...(stage==='enrolled'?{identity:{issuer:config.OIDC_ISSUER,subject:'synthetic-p03-enrolled'}}:{})});
+    },
+  });
+  try {
+    // Other fixture requests belong to earlier tests and must not be claimed here.
+    await admin.query("UPDATE staff_account_provisioning_requests SET retry_at=now()+interval '1 day'");
+    const created=await app.inject({method:'POST',url:path,headers:headers(operator),payload:{
+      email:'enrollment-p03@example.test',displayName:'Synthetic Enrolled',siteAccess:'write-enabled',reason:'Synthetic enrollment.',
+    }});
+    assert.equal(created.statusCode,200,created.body);
+    const id=created.json().id as string;
+    assert.equal(await processNextStaffAccountProvisioningRequest(worker,adapter,{retryDelaySeconds:1}),true);
+    assert.equal((await admin.query('SELECT state,remote_state FROM staff_account_provisioning_requests WHERE id=$1',[id])).rows[0]?.remote_state,'queued');
+    const activatePath=path+'/'+id+'/activate';
+    const denied=await app.inject({method:'POST',url:activatePath,headers:headers(operator),payload:{expectedVersion:1,reason:'Too early.'}});
+    assert.equal(denied.statusCode,409,denied.body);
+    stage='invitation_sent';
+    await admin.query('UPDATE staff_account_provisioning_requests SET retry_at=now() WHERE id=$1',[id]);
+    assert.equal(await processNextStaffAccountProvisioningRequest(worker,adapter),true);
+    stage='enrolled';
+    assert.equal(await reconcileNextStaffEnrollment(worker,adapter),true);
+    const listed=await app.inject({url:path,headers:headers(operator)});
+    assert.equal(listed.statusCode,200,listed.body);
+    const request=listed.json().requests.find((item:{id:string})=>item.id===id);
+    assert.equal(request.remoteState,'enrolled');
+    await assert.rejects(runtime.query('SELECT * FROM staff_verified_enrollments'),/permission denied/i);
+    await assert.rejects(worker.query('SELECT * FROM staff_verified_enrollments'),/permission denied/i);
+    const nonOperator=await app.inject({method:'POST',url:activatePath,headers:headers(jarA),payload:{expectedVersion:request.revision,reason:'Denied.'}});
+    assert.equal(nonOperator.statusCode,403,nonOperator.body);
+    const command=randomUUID(),payload={expectedVersion:request.revision,reason:'Verified synthetic enrollment.'};
+    const activated=await app.inject({method:'POST',url:activatePath,headers:headers(operator,command),payload});
+    assert.equal(activated.statusCode,200,activated.body);
+    const staff=activated.json().staffUserId as string;
+    const replay=await app.inject({method:'POST',url:activatePath,headers:headers(operator,command),payload});
+    assert.equal(replay.statusCode,200,replay.body);
+    assert.deepEqual(replay.json(),activated.json());
+    const stale=await app.inject({method:'POST',url:activatePath,headers:headers(operator),payload});
+    assert.equal(stale.statusCode,409,stale.body);
+    assert.equal((await admin.query('SELECT count(*)::int n FROM staff_role_placements WHERE staff_user_id=$1',[staff])).rows[0]?.n,0);
+    assert.equal((await admin.query('SELECT count(*)::int n FROM memberships WHERE user_id=$1 AND site_id=$2',[staff,siteA])).rows[0]?.n,1);
+    assert.equal((await admin.query('SELECT subject FROM staff_identities WHERE staff_user_id=$1',[staff])).rows[0]?.subject,'synthetic-p03-enrolled');
+    assert.deepEqual(calls,['POST','POST','GET']);
+    const provider:OidcProvider={...testOidcProvider,async exchangeAuthorizationCode(input){
+      return {...await testOidcProvider.exchangeAuthorizationCode(input),subject:'synthetic-p03-enrolled'};
+    }};
+    const secure=await createApp(config,makePool(testRuntimeUrl.toString()),provider);
+    try {
+      const jar:Record<string,string>={};
+      const start=await secure.inject({url:'/api/v1/auth/oidc/start'});
+      const state=new URL(start.headers.location!).searchParams.get('state');assert.ok(state);
+      updateCookies(jar,start.headers['set-cookie']);
+      const callback=await secure.inject({url:`/api/v1/auth/oidc/callback?state=${encodeURIComponent(state)}&code=synthetic-code`,
+        headers:{cookie:Object.entries(jar).map(([k,v])=>`${k}=${v}`).join('; ')}});
+      assert.equal(callback.statusCode,302,callback.body);updateCookies(jar,callback.headers['set-cookie']);
+      const session=await secure.inject({url:'/api/v1/session',headers:headers(jar)});
+      assert.equal(session.json().user.id,staff);
+      assert.deepEqual(session.json().sites[0].roleCodes,[]);
+    } finally {await secure.close();}
+  } finally {
+    await worker.end();
+    await owner.query(`DROP ROLE "${login}"`);
+  }
+});
+
+test('P03 deployment owner bootstrap and recovery are one time, scoped and revoke sessions',async()=>{
+  const {runStaffIdentityOwnerAction,verifyOwnerActionIdentity}=await import('../src/staff-identity-owner-action.js');
+  const {generateKeyPair,SignJWT,createLocalJWKSet,exportJWK}=await import('jose');
+  const keys=await generateKeyPair('RS256');
+  const jwk=await exportJWK(keys.publicKey);
+  const verifier=createLocalJWKSet({keys:[{...jwk,kid:'synthetic',alg:'RS256'}]});
+  const now=Math.floor(Date.now()/1000);
+  const token=async(subject:string,authTime=now)=>new SignJWT({auth_time:authTime,acr:'urn:raymond-gray:auth:mfa',amr:['mfa']})
+    .setProtectedHeader({alg:'RS256',kid:'synthetic'}).setIssuer(config.OIDC_ISSUER).setAudience(config.OIDC_CLIENT_ID)
+    .setSubject(subject).setIssuedAt(now).setExpirationTime(now+300).sign(keys.privateKey);
+  const verify=async(subject:string)=>verifyOwnerActionIdentity(await token(subject),config.OIDC_ISSUER,config.OIDC_CLIENT_ID,verifier);
+  await assert.rejects(verifyOwnerActionIdentity(await token('old',now-600),config.OIDC_ISSUER,config.OIDC_CLIENT_ID,verifier));
+  await assert.rejects(verifyOwnerActionIdentity(await token('wrong'),config.OIDC_ISSUER,'wrong-audience',verifier));
+  const org=randomUUID(),site=randomUUID();
+  await admin.query('INSERT INTO organisations(id,name) VALUES($1,$2)',[org,'Synthetic bootstrap organisation']);
+  await admin.query('INSERT INTO sites(id,organisation_id,code,name) VALUES($1,$2,$3,$4)',[site,org,'BOOT','Synthetic bootstrap site']);
+  const base={organisationId:org,siteId:site,evidenceReference:'synthetic-owner-approval'};
+  const operatorAction={...base,action:'bootstrap-operator' as const,operationId:randomUUID(),displayName:'Synthetic Operator'};
+  await assert.rejects(runStaffIdentityOwnerAction(runtime,operatorAction,await verify('operator')));
+  const operator=await runStaffIdentityOwnerAction(admin,operatorAction,await verify('operator'));
+  await assert.rejects(runStaffIdentityOwnerAction(admin,operatorAction,await verify('operator')));
+  await assert.rejects(runStaffIdentityOwnerAction(admin,{...operatorAction,operationId:randomUUID()},await verify('other')));
+  const head=await runStaffIdentityOwnerAction(admin,{...base,action:'bootstrap-head',operationId:randomUUID(),displayName:'Synthetic Head'},await verify('head'));
+  assert.notEqual(head.staffUserId,operator.staffUserId);
+  await admin.query(`INSERT INTO staff_sessions(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '1 hour')`,['a'.repeat(64),head.staffUserId]);
+  const recovered=await runStaffIdentityOwnerAction(admin,{...base,action:'recover-identity',operationId:randomUUID(),staffUserId:head.staffUserId},await verify('new-head'));
+  assert.equal(recovered.staffUserId,head.staffUserId);
+  assert.equal((await admin.query('SELECT 1 FROM staff_sessions WHERE user_id=$1',[head.staffUserId])).rowCount,0);
+  assert.equal((await admin.query('SELECT subject FROM staff_identities WHERE staff_user_id=$1',[head.staffUserId])).rows[0]?.subject,'new-head');
+  assert.equal((await admin.query('SELECT count(*)::int n FROM staff_identity_owner_actions WHERE site_id=$1',[site])).rows[0]?.n,3);
+  await assert.rejects(runStaffIdentityOwnerAction(admin,{...base,action:'recover-identity',operationId:randomUUID(),staffUserId:head.staffUserId},await verify('operator')));
+  await runStaffIdentityOwnerAction(admin,{...base,action:'unlink-identity',operationId:randomUUID(),staffUserId:head.staffUserId},await verify('deployment-owner'));
+  assert.equal((await admin.query('SELECT 1 FROM staff_identities WHERE staff_user_id=$1',[head.staffUserId])).rowCount,0);
+  assert.equal((await admin.query('SELECT active FROM memberships WHERE user_id=$1 AND site_id=$2',[head.staffUserId,site])).rows[0]?.active,false);
+  await runStaffIdentityOwnerAction(admin,{...base,action:'recover-identity',operationId:randomUUID(),staffUserId:head.staffUserId,restoreAccess:true},await verify('restored-head'));
+  assert.equal((await admin.query('SELECT active FROM memberships WHERE user_id=$1 AND site_id=$2',[head.staffUserId,site])).rows[0]?.active,true);
+});
+
+test('P03 partner personas are isolated and management and audit roles retain separate grants',async()=>{
+  const technician=randomUUID(),partner=randomUUID(),manager=randomUUID(),auditor=randomUUID(),other=randomUUID();
+  for(const [id,name] of [[technician,'tech'],[partner,'partner'],[manager,'manager'],[auditor,'auditor'],[other,'other']] as const) {
+    await admin.query(`INSERT INTO staff_users(id,username,display_name,password_hash)
+      SELECT $1,$2,$3,password_hash FROM staff_users WHERE id=$4`,[id,'p03-persona-'+name,'Synthetic '+name,actorA]);
+    await admin.query('INSERT INTO memberships(user_id,site_id,can_write) VALUES($1,$2,true)',[id,siteA]);
+  }
+  const place=async(id:string,roleCode:string)=>app.inject({method:'POST',url:`/api/v1/sites/${siteA}/staff/role-placements`,
+    headers:headers(jarA),payload:{staffUserId:id,roleCode,expectedVersion:0,reason:'Synthetic persona test.'}});
+  for(const [id,role] of [[technician,'partner-technician'],[partner,'partner-administrator'],[manager,'managing-director'],
+    [auditor,'auditor'],[other,'payroll-approver']] as const) {
+    const response=await place(id,role);assert.equal(response.statusCode,200,response.body);
+  }
+  for(const role of ['general-manager','dispatcher','ev-hv-specialist','hr','payroll-preparer','billing','finance-approver']) {
+    const response=await place(other,role);assert.equal(response.statusCode,200,response.body);
+  }
+  const mixed=await place(technician,'service-advisor');assert.equal(mixed.statusCode,409,mixed.body);
+  const person=randomUUID(),otherPerson=randomUUID(),aff=randomUUID(),otherAff=randomUUID(),reservation=randomUUID();
+  const customer=randomUUID(),vehicle=randomUUID(),visit=randomUUID(),workOrder=randomUUID();
+  await admin.query('INSERT INTO customers(id,organisation_id,name,phone,email) VALUES($1,$2,$3,$4,$5)',
+    [customer,orgA,'Synthetic partner client','0000000000','synthetic@example.test']);
+  await admin.query('INSERT INTO vehicles(id,organisation_id,customer_id,vin,registration,make,model) VALUES($1,$2,$3,$4,$5,$6,$7)',
+    [vehicle,orgA,customer,randomBytes(9).toString('hex').slice(0,17).toUpperCase(),'TEST','Synthetic','Test']);
+  await admin.query('INSERT INTO visits(id,organisation_id,site_id,vehicle_id) VALUES($1,$2,$3,$4)',[visit,orgA,siteA,vehicle]);
+  await admin.query("INSERT INTO aggregate_roots(id,organisation_id,site_id,aggregate_type) VALUES($1,$2,$3,'work-order')",[workOrder,orgA,siteA]);
+  await admin.query('INSERT INTO work_orders(id,organisation_id,site_id,visit_id,customer_id,vehicle_id,reference,odometer_km) VALUES($1,$2,$3,$4,$5,$6,$7,0)',
+    [workOrder,orgA,siteA,visit,customer,vehicle,'TEST-'+workOrder]);
+  await admin.query('INSERT INTO technician_people(id,staff_user_id) VALUES($1,$2),($3,$4)',[person,technician,otherPerson,other]);
+  await admin.query(`INSERT INTO technician_affiliations(id,organisation_id,site_id,person_id,capacity,approval_state,effective_from,approved_by,approval_reference)
+    VALUES($1,$2,$3,$4,'facility-affiliated','approved',now()-interval '1 day',$5,'synthetic'),
+    ($6,$2,$3,$7,'facility-affiliated','approved',now()-interval '1 day',$5,'synthetic')`,[aff,orgA,siteA,person,actorA,otherAff,otherPerson]);
+  for(const [id,p,a] of [[reservation,person,aff],[randomUUID(),otherPerson,otherAff]] as const) {
+    await admin.query(`INSERT INTO technician_reservations(id,organisation_id,site_id,person_id,affiliation_id,work_order_id,
+      engagement_capacity,contracting_party_id,payee_kind,payee_reference,reserved_interval,state,created_by)
+      VALUES($1,$2,$3,$4,$5,$6,'facility-affiliated',$2,'facility','synthetic',
+      tstzrange(now()+interval '1 day',now()+interval '2 days','[)'),'confirmed',$7)`,
+    [id,orgA,siteA,p,a,workOrder,actorA]);
+  }
+  const techJar=await signIn('p03-persona-tech'),partnerJar=await signIn('p03-persona-partner');
+  const base=`/api/v1/sites/${siteA}`;
+  const tasks=await app.inject({url:base+'/partner-tasks',headers:headers(techJar)});
+  assert.equal(tasks.statusCode,200,tasks.body);assert.deepEqual(tasks.json().items.map((x:{id:string})=>x.id),[reservation]);
+  for(const url of [base+'/work-orders',base+'/partner-claims',base+'/staff/account-provisioning-requests']) {
+    const denied=await app.inject({url,headers:headers(techJar)});assert.equal(denied.statusCode,403,denied.body);
+  }
+  const partnerTasks=await app.inject({url:base+'/partner-tasks',headers:headers(partnerJar)});
+  assert.equal(partnerTasks.statusCode,403,partnerTasks.body);
+  const managerJar=await signIn('p03-persona-manager');
+  assert.equal((await app.inject({url:base+'/workforce/overview',headers:headers(managerJar)})).statusCode,200);
+  assert.equal((await app.inject({url:base+'/staff/organogram',headers:headers(managerJar)})).statusCode,403);
+  const auditorJar=await signIn('p03-persona-auditor');
+  assert.equal((await app.inject({url:base+'/workforce/activity',headers:headers(auditorJar)})).statusCode,403);
+  await admin.query(`INSERT INTO staff_authority_grants(id,organisation_id,site_id,staff_user_id,capability,grant_revision,granted_by,basis_reference,valid_from)
+    VALUES($1,$2,$3,$4,'audit.site.read',1,$5,'synthetic',now()-interval '1 day')`,[randomUUID(),orgA,siteA,auditor,actorA]);
+  assert.equal((await app.inject({url:base+'/workforce/activity',headers:headers(auditorJar)})).statusCode,200);
+  await admin.query(`INSERT INTO staff_authority_grants(id,organisation_id,site_id,staff_user_id,capability,grant_revision,granted_by,basis_reference,valid_from,valid_until)
+    VALUES($1,$2,$3,$4,'audit.site.read',2,$5,'expired synthetic',now()-interval '2 days',now()-interval '1 day')`,
+    [randomUUID(),orgA,siteA,auditor,actorA]);
+  assert.equal((await app.inject({url:base+'/workforce/activity',headers:headers(auditorJar)})).statusCode,403);
+  const financial=await app.inject({url:base+'/vehicle-finance-report',headers:headers(await signIn('p03-persona-other'))});
+  assert.equal(financial.statusCode,403,financial.body);
+});

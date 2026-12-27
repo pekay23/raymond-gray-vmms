@@ -10,17 +10,17 @@ The product goal remains open until the specification, approved rollout scope, o
 | --- | --- | ---: |
 | Requirements | configuration-required | 10 |
 | Requirements | deferred | 1 |
-| Requirements | in-progress | 55 |
+| Requirements | in-progress | 56 |
 | Requirements | not-applicable | 1 |
-| Requirements | planned | 187 |
+| Requirements | planned | 186 |
 | Requirements | verified | 6 |
 | Tasks including epics | configuration-required | 19 |
 | Tasks including epics | deferred | 12 |
 | Tasks including epics | implemented | 13 |
-| Tasks including epics | in-progress | 132 |
+| Tasks including epics | in-progress | 129 |
 | Tasks including epics | not-applicable | 1 |
 | Tasks including epics | planned | 471 |
-| Tasks including epics | verified | 119 |
+| Tasks including epics | verified | 122 |
 
 ## Next delivery: Single-site workshop operations pilot
 
@@ -273,15 +273,15 @@ Deferred after the workshop operations pilot:
 | BUILD-MANAGED-AUTH-001 | Build the Vercel shared auth site and managed provisioning adapter | planned | CHECK-MANAGED-IDP-001 |  |
 | CHECK-MANAGED-AUTH-001 | Verify shared auth sessions, provisioning, recovery and revocation | planned | BUILD-MANAGED-AUTH-001 |  |
 | P10-DEC-HR | Verify private employee lifecycle and HR records | planned |  |  |
-| P03-DEC-ACCESS | Verify December access and partner confidentiality | in-progress |  | docs/architecture/staff-access-matrix.md |
+| P03-DEC-ACCESS | Verify December access and partner confidentiality | verified |  | docs/verification/p03-staff-access-2026-12-27.md, docs/architecture/staff-access-matrix.md, docs/architecture/staff-identity-owner-runbook.md |
 | P02-MIGRATION-GUARD | Verify reviewed migration files and exact ledger transitions | verified |  | docs/delivery/VMMS-HANDOFF.md |
 | P02-RUNTIME-BOUNDARIES | Verify restricted database roles and site isolation | verified | P02-MIGRATION-GUARD | docs/delivery/VMMS-HANDOFF.md |
 | P02-RESTORE-REHEARSAL | Rehearse logical restore and pre-write rollback on PostgreSQL | verified | P02-MIGRATION-GUARD, P02-RUNTIME-BOUNDARIES | docs/delivery/VMMS-HANDOFF.md |
 | P03-MANAGEMENT-PLACEMENT | Verify Head and System Administrator role placement | verified |  | docs/delivery/VMMS-HANDOFF.md |
 | P03-SITE-ACCESS | Verify site access changes and account activity | verified |  | docs/delivery/VMMS-HANDOFF.md |
 | P03-RECENT-MFA | Verify recent MFA for staff access commands | verified |  | docs/delivery/VMMS-HANDOFF.md |
-| P03-IDENTITY-CLAIM | Implement reviewed enrollment claim and staff bootstrap | in-progress |  |  |
-| P03-ROLE-COVERAGE | Complete persona and grant coverage | in-progress |  |  |
+| P03-IDENTITY-CLAIM | Implement reviewed enrollment claim and staff bootstrap | verified |  | docs/verification/p03-staff-access-2026-12-27.md, docs/architecture/staff-access-matrix.md, docs/architecture/staff-identity-owner-runbook.md |
+| P03-ROLE-COVERAGE | Complete persona and grant coverage | verified |  | docs/verification/p03-staff-access-2026-12-27.md, docs/architecture/staff-access-matrix.md, docs/architecture/staff-identity-owner-runbook.md |
 
 ## 2-core-workflow
 
@@ -1182,7 +1182,7 @@ See [the complete requirement data](../requirements/requirements.json) for accep
 | USER-029 | Block vehicle departure without settlement or an authorised guarantee | FINANCE | planned | user-service-operations-2026-11-08 |
 | USER-030 | Remove synthetic records from the operational rollout before pilot | OPERATIONS | planned | user-live-data-and-test-cleanup-2026-11-08 |
 | USER-031 | Use clear, plain language in labels and descriptions | PLATFORMS | in-progress | user-request-2026-11-09-plain-language |
-| USER-032 | Limit the VMMS Operator to account administration | SECURITY | planned | user-operator-account-boundary-2026-11-09 |
+| USER-032 | Limit the VMMS Operator to account administration | SECURITY | in-progress | user-operator-account-boundary-2026-11-09 |
 | USER-033 | Keep approved procedures in a staff-only digital library | SECURITY | planned | user-staff-procedure-library-2026-11-09 |
 | USER-034 | Support combined staff roles and a service-centre reporting hierarchy | CORE | in-progress | user-workforce-organogram-2026-11-09 |
 | USER-035 | Let service advisors scan a vehicle VIN with the camera | M02 | in-progress | user-request-2026-11-11-vehicle-scan |

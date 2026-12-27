@@ -30433,16 +30433,20 @@
         "Pekay-16Dec:2-3,7",
         "Pekay-EV:5"
       ],
-      "status": "in-progress",
+      "status": "verified",
       "acceptance": [
         "Verify named grants, separate partner scopes, financial self-approval denial and audit access."
       ],
       "evidence": [
-        "docs/architecture/staff-access-matrix.md"
+        "docs/verification/p03-staff-access-2026-12-27.md",
+        "docs/architecture/staff-access-matrix.md",
+        "docs/architecture/staff-identity-owner-runbook.md"
       ],
       "testReferences": [
-        "apps/api/test/local-identity-link.test.ts",
-        "apps/api/test/foundation.test.ts"
+        "apps/api/test/foundation.test.ts",
+        "apps/api/test/vehicle-payroll-postgres.test.ts",
+        "scripts/vmms-p03-browser-proof.mjs",
+        "apps/web/src/workspace-navigation.test.ts"
       ],
       "owner": {
         "role": "implementation-agent",
@@ -30824,13 +30828,20 @@
         "USER-032"
       ],
       "sourceRefs": [],
-      "status": "in-progress",
+      "status": "verified",
       "acceptance": [
         "Verify provider subject and intended request, reject collisions and replay, create scoped membership only after approval, and rehearse bootstrap and recovery."
       ],
-      "evidence": [],
+      "evidence": [
+        "docs/verification/p03-staff-access-2026-12-27.md",
+        "docs/architecture/staff-access-matrix.md",
+        "docs/architecture/staff-identity-owner-runbook.md"
+      ],
       "testReferences": [
-        "apps/api/test/local-identity-link.test.ts"
+        "apps/api/test/foundation.test.ts",
+        "apps/api/test/vehicle-payroll-postgres.test.ts",
+        "scripts/vmms-p03-browser-proof.mjs",
+        "apps/web/src/workspace-navigation.test.ts"
       ],
       "owner": {
         "role": "implementation-agent",
@@ -30852,13 +30863,20 @@
         "BR-14"
       ],
       "sourceRefs": [],
-      "status": "in-progress",
+      "status": "verified",
       "acceptance": [
         "Verify all requested personas, separate partner and payer scopes, financial self approval denial, expired grants and audit access."
       ],
-      "evidence": [],
+      "evidence": [
+        "docs/verification/p03-staff-access-2026-12-27.md",
+        "docs/architecture/staff-access-matrix.md",
+        "docs/architecture/staff-identity-owner-runbook.md"
+      ],
       "testReferences": [
-        "apps/api/test/foundation.test.ts"
+        "apps/api/test/foundation.test.ts",
+        "apps/api/test/vehicle-payroll-postgres.test.ts",
+        "scripts/vmms-p03-browser-proof.mjs",
+        "apps/web/src/workspace-navigation.test.ts"
       ],
       "owner": {
         "role": "implementation-agent",
@@ -30874,10 +30892,10 @@
       "configuration-required": 19,
       "deferred": 12,
       "implemented": 13,
-      "in-progress": 132,
+      "in-progress": 129,
       "not-applicable": 1,
       "planned": 471,
-      "verified": 119
+      "verified": 122
     },
     "byPhase": {
       "0-discovery": 20,

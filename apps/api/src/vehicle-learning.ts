@@ -234,7 +234,7 @@ async function requireAfterSalesRole(client: PoolClient, scope: Scope, lock = fa
     WHERE p.organisation_id=$1 AND p.site_id=$2 AND p.staff_user_id=$3
       AND p.state='active' AND p.role_code=ANY($4::text[])
     ${lock ? 'FOR SHARE OF p' : ''}`,
-  [scope.organisationId, scope.siteId, scope.actorId, afterSalesRoleCodes]);
+  [scope.organisationId, scope.siteId, scope.actorId, [...afterSalesRoleCodes,'ev-hv-specialist']]);
   if (!result.rowCount) {
     throw new ApiError(403, 'AFTER_SALES_ROLE_REQUIRED', 'Vehicle learning is available to active after-sales staff only.');
   }

@@ -48,9 +48,9 @@ export default{
       NOT EXISTS(SELECT 1 FROM pg_auth_members WHERE member=(SELECT oid FROM pg_roles WHERE rolname=current_user)) AS no_role_memberships,
       has_table_privilege(current_user,'public.schema_migrations','SELECT') AND
       NOT has_table_privilege(current_user,'public.schema_migrations','INSERT,UPDATE,DELETE,TRUNCATE') AS ledger_read_only,
-      (SELECT count(*) FROM public.schema_migrations)=173 AS migrated,
+      (SELECT count(*) FROM public.schema_migrations)=174 AS migrated,
       (SELECT array_agg(name::text ORDER BY name COLLATE "C") FROM public.schema_migrations)=$1::text[] AS exact_ledger,
-      EXISTS(SELECT 1 FROM public.schema_migrations WHERE name='378_staff_site_access_lifecycle.sql') AS exact_latest,
+      EXISTS(SELECT 1 FROM public.schema_migrations WHERE name='379_staff_verified_enrollment.sql') AS exact_latest,
       EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='work_orders'
         AND column_name='soh_percent' AND data_type='integer' AND is_nullable='YES') AS battery_column,
       has_column_privilege(current_user,'public.vehicles','registration','UPDATE') AND
@@ -67,10 +67,15 @@ export default{
       has_function_privilege(current_user,'public.lock_vehicle_operation_grant(text)','EXECUTE') AND
       has_function_privilege(current_user,'public.lock_vehicle_payroll_grant(text)','EXECUTE') AND
       has_function_privilege(current_user,'public.lock_vehicle_payroll_approve_grant()','EXECUTE') AS financial_lock_access,
+      has_function_privilege(current_user,'public.activate_verified_staff_account(uuid,integer)','EXECUTE') AND
+      has_function_privilege(current_user,'public.my_partner_reservations()','EXECUTE') AND
+      NOT has_any_column_privilege(current_user,'public.staff_identity_owner_actions','SELECT,INSERT,UPDATE,REFERENCES') AND
+      NOT has_any_column_privilege(current_user,'public.staff_verified_enrollments','SELECT,INSERT,UPDATE,REFERENCES') AND
+      NOT has_any_column_privilege(current_user,'public.staff_enrollment_observations','SELECT,INSERT,UPDATE,REFERENCES') AS identity_boundaries,
       (SELECT count(*)=4 AND bool_and(c.relrowsecurity AND c.relforcerowsecurity)
        FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
        WHERE n.nspname='public' AND c.relname IN ('work_orders','service_requests','staff_role_placements','vehicle_services_booking_links')) AS scoped_rls_forced`,[productionLedger]);
-    if(Object.values(checked.rows[0]??{}).length!==17||Object.values(checked.rows[0]).some(x=>x!==true))throw Error('Production ACL/schema gate failed.');
+    if(Object.values(checked.rows[0]??{}).length!==18||Object.values(checked.rows[0]).some(x=>x!==true))throw Error('Production ACL/schema gate failed.');
     await c.query('ROLLBACK');
    }catch(e){await c.query('ROLLBACK').catch(()=>undefined);throw e;}finally{c.release();}
    if(typeof env.AUTH_PRODUCTION?.fetch!=='function')throw Error('Auth service binding is missing.');

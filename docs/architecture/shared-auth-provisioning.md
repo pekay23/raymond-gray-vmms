@@ -1,5 +1,7 @@
 # Shared identity provisioning boundary
 
+**P03 update, 27 December 2026.** The local VMMS worker, reviewed enrollment activation and controlled bootstrap, unlink and recovery are implemented and tested with synthetic identities. Production activation and shared Auth service configuration remain unapproved. See [the owner runbook](staff-identity-owner-runbook.md). Historical design notes below describe the earlier staging state.
+
 16 November 2026 target amendment: the owner rejects Railway and user-managed containers. Follow the [managed-services redesign plan](../delivery/managed-services-redesign-plan-2026-11-16.md) for the proposed replacement. The conditional Supabase/Vercel/Cloudflare recommendation supersedes earlier future-hosting assumptions; existing implementation and verification described below remain historical/current facts until migration is proved. No provider or DNS change is implied.
 
 **Status:** Synthetic Keycloak 26.8.2/PostgreSQL/Mailpit invitation staging is verified. Recipient enrollment, VMMS caller integration and production remain gated. Last reviewed 15 November 2026.

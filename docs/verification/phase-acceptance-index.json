@@ -6742,7 +6742,7 @@
     {
       "id": "USER-032",
       "phase": "P03",
-      "status": "planned",
+      "status": "in-progress",
       "owner": {
         "role": "implementation-agent",
         "person": null
@@ -22924,37 +22924,6 @@
       "unassignedCheck": []
     },
     {
-      "id": "P03-DEC-ACCESS",
-      "phase": "P03",
-      "status": "in-progress",
-      "owner": {
-        "role": "implementation-agent",
-        "person": null
-      },
-      "requirements": [
-        "BR-03",
-        "BR-14",
-        "USER-027"
-      ],
-      "sourceRefs": [
-        "Pekay-7Dec:19,29-30",
-        "Pekay-16Dec:2-3,7",
-        "Pekay-EV:5"
-      ],
-      "verificationTasks": [
-        "P03-DEC-ACCESS"
-      ],
-      "requirementChecks": [
-        "VR-BR-03",
-        "VR-BR-14"
-      ],
-      "testReferences": [
-        "apps/api/test/local-identity-link.test.ts",
-        "apps/api/test/foundation.test.ts"
-      ],
-      "unassignedCheck": []
-    },
-    {
       "id": "P13-DEC-ACCEPTANCE",
       "phase": "P13",
       "status": "planned",
@@ -23016,52 +22985,6 @@
       "testReferences": [
         "apps/api/test/evidence-scanner.test.ts",
         "apps/api/test/ev-assessment.test.ts"
-      ],
-      "unassignedCheck": []
-    },
-    {
-      "id": "P03-IDENTITY-CLAIM",
-      "phase": "P03",
-      "status": "in-progress",
-      "owner": {
-        "role": "implementation-agent",
-        "person": null
-      },
-      "requirements": [
-        "USER-032"
-      ],
-      "sourceRefs": [],
-      "verificationTasks": [],
-      "requirementChecks": [
-        "VR-USER-032"
-      ],
-      "testReferences": [
-        "apps/api/test/local-identity-link.test.ts"
-      ],
-      "unassignedCheck": []
-    },
-    {
-      "id": "P03-ROLE-COVERAGE",
-      "phase": "P03",
-      "status": "in-progress",
-      "owner": {
-        "role": "implementation-agent",
-        "person": null
-      },
-      "requirements": [
-        "BR-03",
-        "BR-14"
-      ],
-      "sourceRefs": [],
-      "verificationTasks": [
-        "P03-ROLE-COVERAGE"
-      ],
-      "requirementChecks": [
-        "VR-BR-03",
-        "VR-BR-14"
-      ],
-      "testReferences": [
-        "apps/api/test/foundation.test.ts"
       ],
       "unassignedCheck": []
     }

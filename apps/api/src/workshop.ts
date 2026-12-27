@@ -41,7 +41,7 @@ export async function detail(client: PoolClient, id: string): Promise<WorkOrderD
     w.service_source AS "serviceSource",w.shipping_reference AS "shippingReference",
     w.client_code_snapshot AS "clientCode",w.client_booking_sequence AS "clientBookingSequence",w.powertrain_class AS "powertrainClass",w.warranty_status_at_booking AS "warrantyStatusAtBooking",
     jsonb_build_object('id',v.id,'vin',v.vin,'registration',v.registration,'make',v.make,'model',v.model,'variant',v.variant,'powertrain',v.powertrain) AS vehicle,
-    w.odometer_km AS "odometerKm",w.soc_percent AS "socPercent",w.soh_percent AS "sohPercent"
+    w.odometer_km AS "odometerKm",w.soc_percent AS "socPercent",(to_jsonb(w)->>'soh_percent')::integer AS "sohPercent"
     FROM work_orders w LEFT JOIN parties cp ON cp.id=w.client_party_id AND cp.organisation_id=w.organisation_id
     JOIN visits vs ON vs.id=w.visit_id AND vs.organisation_id=w.organisation_id
     LEFT JOIN parties vc ON vc.id=vs.visit_contact_party_id AND vc.organisation_id=vs.organisation_id
@@ -410,6 +410,14 @@ export async function createIntake(pool: Database, scope: Scope, key: string, bo
       serviceSource=current.vehicleSource;
       shippingReference=current.shippingReference;
     }
+    // During the 376/377 cutover, ordinary intake remains available on both schemas.
+    // New fields must never be silently discarded before their migration is present.
+    let batteryColumn=false;
+    if(body.sohPercent!=null || (body.vehicle.kind==='existing' && body.vehicle.correction)){
+      const capability=await client.query("SELECT EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid='public.work_orders'::regclass AND attname='soh_percent' AND NOT attisdropped) AS ready");
+      if(!capability.rows[0]?.ready)throw new ApiError(503,'SCHEMA_FEATURE_NOT_READY','Battery health and vehicle corrections are awaiting the database release.');
+      batteryColumn=true;
+    }
     let vehicleId:string;
     let vehicleCorrection:unknown=null;
     if (body.vehicle.kind==='new') {
@@ -475,8 +483,10 @@ export async function createIntake(pool: Database, scope: Scope, key: string, bo
     const allocated=await client.query('SELECT public.allocate_client_booking_sequence($1,$2) AS sequence',[scope.organisationId,clientPartyId]);
     const bookingSequence=z.number().int().positive().parse(allocated.rows[0]?.sequence);
     const reference=`${body.powertrainClass}-${clientCode}-${String(bookingSequence).padStart(5,'0')}${body.warrantyStatus==='confirmed'?'W':''}`;
-    await client.query(`INSERT INTO work_orders(id,organisation_id,site_id,visit_id,customer_id,client_party_id,client_code_snapshot,client_booking_sequence,powertrain_class,warranty_status_at_booking,warranty_confirmation_note,vehicle_id,reference,odometer_km,soc_percent,service_kind,service_source,shipping_reference,soh_percent)
-      VALUES($1,$2,$3,$4,NULL,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`,[workOrderId,scope.organisationId,scope.siteId,visitId,clientPartyId,clientCode,bookingSequence,body.powertrainClass,body.warrantyStatus,body.warrantyStatus==='confirmed'?body.warrantyConfirmationNote:null,vehicleId,reference,body.odometerKm,body.socPercent,serviceKind,serviceSource,shippingReference,body.sohPercent]);
+    const orderValues:unknown[]=[workOrderId,scope.organisationId,scope.siteId,visitId,clientPartyId,clientCode,bookingSequence,body.powertrainClass,body.warrantyStatus,body.warrantyStatus==='confirmed'?body.warrantyConfirmationNote:null,vehicleId,reference,body.odometerKm,body.socPercent,serviceKind,serviceSource,shippingReference];
+    if(batteryColumn)orderValues.push(body.sohPercent);
+    await client.query(`INSERT INTO work_orders(id,organisation_id,site_id,visit_id,customer_id,client_party_id,client_code_snapshot,client_booking_sequence,powertrain_class,warranty_status_at_booking,warranty_confirmation_note,vehicle_id,reference,odometer_km,soc_percent,service_kind,service_source,shipping_reference${batteryColumn?',soh_percent':''})
+      VALUES($1,$2,$3,$4,NULL,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17${batteryColumn?',$18':''})`,orderValues);
     await client.query("INSERT INTO vehicle_owner_observations(id,organisation_id,site_id,work_order_id,vehicle_id,party_id,recorded_by) VALUES($1,$2,$3,$4,$5,$6,$7)",[ownerObservationId,scope.organisationId,scope.siteId,workOrderId,vehicleId,ownerPartyId,scope.actorId]);
     await client.query('INSERT INTO complaints(id,organisation_id,site_id,work_order_id,ordinal,wording) VALUES($1,$2,$3,$4,1,$5)',[complaintId,scope.organisationId,scope.siteId,workOrderId,body.complaint]);
     if(source){

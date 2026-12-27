@@ -204,6 +204,7 @@ export const staffAccountProvisioningRequestSchema = z.object({
   displayName:z.string(),
   siteAccess:z.enum(["read-only","write-enabled"]),
   requestedRole:z.literal("head-service-centre").nullable().optional(),
+  remoteState:z.enum(["queued","identity_created","invitation_sent","delivery_uncertain","enrolled","manual_review","expired","failed"]).nullable().optional(),
   state:z.enum(["queued","provisioning","invitation-issued","active","suspended","failed"]),
   revision:z.number().int().positive(),
   createdAt:z.string().datetime({offset:true}),

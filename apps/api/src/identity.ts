@@ -149,7 +149,7 @@ export async function logout(pool:Database,request:FastifyRequest,reply:FastifyR
   return {authenticated:false};
 }
 
-export async function authorisedScope(pool:Database,request:FastifyRequest,siteId:string,write=false,access:'workforce'|'operator-account'='workforce'):Promise<Scope> {
+export async function authorisedScope(pool:Database,request:FastifyRequest,siteId:string,write=false,access:'workforce'|'operator-account'|'partner-account'|'partner-tasks'='workforce'):Promise<Scope> {
   const person=await currentUser(pool,request);
   if (!person) throw new ApiError(401,'SESSION_REQUIRED','Sign in to continue.');
   const found=await pool.query('SELECT organisation_id AS "organisationId",can_write AS "canWrite" FROM public.current_staff_site_access($1,$2)',[person.tokenHash,siteId]);
@@ -157,6 +157,18 @@ export async function authorisedScope(pool:Database,request:FastifyRequest,siteI
   const membership=z.object({organisationId:uuid,canWrite:z.boolean()}).parse(found.rows[0]);
   if (write&&!membership.canWrite) throw new ApiError(403,'READ_ONLY','Your site membership does not permit changes.');
   const scope={actorId:person.id,organisationId:membership.organisationId,siteId};
+  if(access!=='operator-account') {
+    const roles=await scoped(pool,scope,async client=>(await client.query(`SELECT p.role_code
+      FROM public.staff_role_placements p JOIN public.staff_role_profiles r ON r.code=p.role_code AND r.active
+      WHERE p.organisation_id=$1 AND p.site_id=$2 AND p.staff_user_id=$3 AND p.state='active'`,
+    [scope.organisationId,siteId,person.id])).rows.map(row=>String(row.role_code)));
+    const external=roles.filter(role=>['partner-administrator','partner-technician'].includes(role));
+    if((access==='partner-tasks'&&!external.includes('partner-technician')) || external.length && (roles.length!==external.length
+      ||(access==='workforce')
+      ||(access==='partner-account'&&!external.includes('partner-administrator'))
+      ||(access==='partner-tasks'&&!external.includes('partner-technician'))))
+      throw new ApiError(403,'PARTNER_SCOPE_REQUIRED','This account is limited to its approved partner workspace.');
+  }
   if(access==='workforce') {
     const accountOnlyOperator=await scoped(pool,scope,async client=>{
       const current=await client.query('SELECT public.lock_membership($1,$2) AS can_write',[person.id,siteId]);

@@ -112,6 +112,17 @@ async function requireHeadRole(client: PoolClient, scope: Scope) {
   if (!allowed.rowCount) throw new ApiError(403,'ROLE_REQUIRED','A Head of Service Centre or System Administrator role is required for staff management.');
 }
 
+async function requireOverviewRole(client:PoolClient,scope:Scope) {
+  const allowed=await client.query(`SELECT 1 FROM public.staff_role_placements p
+    JOIN public.staff_role_profiles r ON r.code=p.role_code AND r.active
+    JOIN public.memberships m ON m.user_id=p.staff_user_id AND m.site_id=p.site_id AND m.active
+    JOIN public.staff_users u ON u.id=p.staff_user_id AND u.active
+    WHERE p.organisation_id=$1 AND p.site_id=$2 AND p.staff_user_id=$3 AND p.state='active'
+      AND p.role_code IN ('head-service-centre','system-administrator','managing-director','general-manager')`,
+  [scope.organisationId,scope.siteId,scope.actorId]);
+  if(!allowed.rowCount) throw new ApiError(403,'ROLE_REQUIRED','A service centre management role is required for this overview.');
+}
+
 async function requirePlacementManager(client:PoolClient,scope:Scope) {
   const found=await client.query(`SELECT p.role_code FROM public.staff_role_placements p
     JOIN public.staff_role_profiles r ON r.code=p.role_code AND r.active
@@ -138,7 +149,7 @@ function requireWritableMembership(canWrite:boolean) {
 export async function readHeadOverview(pool:Database,scope:Scope,requestId:string) {
   return scoped(pool,scope,async client=>{
     await requireActiveReadMembership(client,scope);
-    await requireHeadRole(client,scope);
+    await requireOverviewRole(client,scope);
     const snapshot=await client.query(`
       WITH work_order_totals AS MATERIALIZED (
         SELECT
@@ -305,7 +316,16 @@ export async function readHeadSiteActivity(pool:Database,scope:Scope,requestId:s
   })();
   return scoped(pool,scope,async client=>{
     await requireActiveReadMembership(client,scope);
-    await requireHeadRole(client,scope);
+    const audit=await client.query(`SELECT 1 FROM public.staff_role_placements p
+      JOIN public.staff_role_profiles r ON r.code=p.role_code AND r.active
+      JOIN LATERAL (SELECT revoked_at,valid_from,valid_until FROM public.staff_authority_grants g
+        WHERE g.organisation_id=p.organisation_id AND g.site_id=p.site_id AND g.staff_user_id=p.staff_user_id
+          AND g.capability='audit.site.read' ORDER BY grant_revision DESC LIMIT 1) g ON true
+      WHERE p.organisation_id=$1 AND p.site_id=$2 AND p.staff_user_id=$3 AND p.state='active' AND p.role_code='auditor'
+        AND g.revoked_at IS NULL AND g.valid_from<=clock_timestamp()
+        AND (g.valid_until IS NULL OR g.valid_until>clock_timestamp())`,
+    [scope.organisationId,scope.siteId,scope.actorId]);
+    if(!audit.rowCount) await requireHeadRole(client,scope);
     const rows=await client.query(`SELECT event.id,event.created_at AS "createdAt",event.event_type AS "eventType",
       event.aggregate_type AS "aggregateType",event.aggregate_version AS "aggregateVersion",
       CASE WHEN event.aggregate_type='work-order' THEN order_row.reference ELSE NULL END AS "workOrderReference",
@@ -363,6 +383,12 @@ export async function assignExistingRole(pool: Database, scope: Scope, commandId
       const profile=await client.query(`SELECT code FROM public.staff_role_profiles
         WHERE code=$1 AND active AND assignable_by_head`,[body.roleCode]);
       if (body.roleCode==='vmms-operator' || !profile.rowCount) throw new ApiError(409,'ROLE_NOT_ASSIGNABLE','Choose an active role that the Head can assign.');
+      const audience=(role:string)=>role==='vmms-operator'?'operator':['partner-administrator','partner-technician'].includes(role)?'partner':'staff';
+      const existingRoles=await client.query(`SELECT role_code FROM public.staff_role_placements
+        WHERE organisation_id=$1 AND site_id=$2 AND staff_user_id=$3 AND state='active'`,
+      [scope.organisationId,scope.siteId,body.staffUserId]);
+      if(existingRoles.rows.some(row=>audience(row.role_code)!==audience(body.roleCode)))
+        throw new ApiError(409,'ROLE_AUDIENCE_CONFLICT','Use separate accounts for Operator, partner and internal staff access.');
       const targetUser=await client.query('SELECT id FROM public.staff_users WHERE id=$1 AND active',[body.staffUserId]);
       const member=await client.query('SELECT 1 FROM public.memberships WHERE user_id=$1 AND site_id=$2 AND active',[body.staffUserId,scope.siteId]);
       if (!targetUser.rowCount||!member.rowCount) throw new ApiError(409,'STAFF_NOT_ACTIVE_AT_SITE','Choose a staff member with active access to this site.');

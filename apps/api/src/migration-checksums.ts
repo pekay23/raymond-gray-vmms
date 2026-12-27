@@ -173,4 +173,5 @@ export const migrationChecksums: Readonly<Record<string,string>> = {
   '376_system_administrator_role.sql': 'f85a7165e829d5ea1b11c22b58e00f237906ed80e9a69f88716af88f74584a35',
   '377_vehicle_intake_battery_and_corrections.sql': 'd3f046ae51c912a828d160a63c51b71dd5f3a6564dfc92f5a233720dbeaa789c',
   '378_staff_site_access_lifecycle.sql': '17f3e8b5dd489ff505e31dfc8137cbe89b965c38a71fc909269d949319828396',
+  '379_staff_verified_enrollment.sql': '93a62f1bd79aa9e7581f184f74094b388388511a79004a4434ae5e23e7013349',
 };

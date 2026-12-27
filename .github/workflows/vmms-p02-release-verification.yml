@@ -1,0 +1,157 @@
+name: VMMS 377 release verification
+on:
+  push:
+    branches: [codex/vmms-release-377]
+permissions:
+  contents: read
+env:
+  NODE_VERSION: '24'
+jobs:
+  public-endpoint-diagnostics:
+    name: Inspect public endpoint responses from hosted runner
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Classify public responses without credentials
+        run: |
+          node --input-type=module <<'JS'
+          for (const agent of ['default', 'VMMS-Release-Verification/1.0']) {
+            for (const path of ['/api/v1/health', '/api/v1/session']) {
+              try {
+                const r = await fetch('https://vmms.raymond-gray.org' + path, {
+                  redirect: 'manual',
+                  ...(agent === 'default' ? {} : {headers: {'User-Agent': agent}}),
+                  signal: AbortSignal.timeout(15000)
+                });
+                console.log(JSON.stringify({agent, path, status: r.status,
+                  server: r.headers.get('server'), mitigated: r.headers.get('cf-mitigated'),
+                  contentType: r.headers.get('content-type'), ray: r.headers.get('cf-ray')}));
+                await r.body?.cancel();
+              } catch (e) { console.log(JSON.stringify({agent, path, error: e.name})); }
+            }
+          }
+          JS
+  review-worker-candidate:
+    name: Validate production Worker candidate without deployment
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun run --filter @vmms/web cloudflare:build
+      - name: Check and package the production candidate
+        env:
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          node scripts/check-production-worker-config.mjs
+          node --test scripts/check-production-worker-config.test.mjs
+          bunx wrangler deploy --dry-run --config apps/web/wrangler.production.jsonc --env="" --outdir "$RUNNER_TEMP/vmms-worker-candidate"
+
+  review-api-candidate:
+    name: Verify private API candidate on disposable PostgreSQL and Workerd
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: fixture_owner
+          POSTGRES_PASSWORD: synthetic-vmms-incident-ci-only
+          POSTGRES_DB: raymond_gray_vmms
+        ports:
+          - 127.0.0.1:55491:5432
+        options: >-
+          --health-cmd "pg_isready -U fixture_owner -d raymond_gray_vmms" --health-interval 5s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun run --filter @vmms/web cloudflare:build
+      - name: Package and exercise isolated candidate
+        env:
+          WRANGLER_SEND_METRICS: "false"
+          VMMS_P01_DISPOSABLE: "yes"
+        run: |
+          bunx wrangler deploy --dry-run --config apps/api/wrangler.production.jsonc --outdir "$RUNNER_TEMP/vmms-api-bundle"
+          bunx wrangler deploy --dry-run --config apps/web/wrangler.production.jsonc --env="" --outdir "$RUNNER_TEMP/vmms-web-bundle"
+          npm install --prefix "$RUNNER_TEMP/vmms-p01-runtime" --ignore-scripts --no-audit --no-fund --save-exact miniflare@5.20261217.1
+          export VMMS_INCIDENT_MINIFLARE_PACKAGE="$RUNNER_TEMP/vmms-p01-runtime/package.json"
+          export VMMS_INCIDENT_FIXTURE_BUNDLE="$RUNNER_TEMP/vmms-api-bundle/cloudflare-production-candidate.js"
+          export VMMS_P01_WEB_FIXTURE_BUNDLE="$RUNNER_TEMP/vmms-web-bundle/worker.js"
+          node scripts/vmms-p01-workerd-proof.mjs
+
+
+  full-verification:
+    name: Full verification on disposable services
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_DB: vmms
+          POSTGRES_USER: vmms_owner
+          POSTGRES_PASSWORD: vmms_local_development_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U vmms_owner -d vmms"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+    env:
+      MIGRATION_DATABASE_URL: postgresql://vmms_owner:vmms_local_development_only@127.0.0.1:5432/vmms
+      DATABASE_URL: postgresql://vmms_runtime:vmms_runtime_local_development_only@127.0.0.1:5432/vmms
+      VMMS_BROWSER_CHANNEL: chromium
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Prepare isolated database and browser
+        run: |
+          psql "$MIGRATION_DATABASE_URL" -c "CREATE ROLE vmms_runtime WITH LOGIN PASSWORD 'vmms_runtime_local_development_only'; GRANT USAGE ON SCHEMA public TO vmms_runtime; ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO vmms_runtime;"
+          printf 'MIGRATION_DATABASE_URL=%s\nDATABASE_URL=%s\n' "$MIGRATION_DATABASE_URL" "$DATABASE_URL" > .env
+          bunx playwright install --with-deps chromium
+          bun run --filter @vmms/web assets:generate
+      - run: npm run verify
+
+  review-database-foundations:
+    name: Rehearse migration and restore on disposable PostgreSQL 17
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: postgres
+          POSTGRES_USER: fixture_owner
+          POSTGRES_PASSWORD: synthetic-vmms-p02-only
+        ports:
+          - 127.0.0.1:55492:5432
+        options: >-
+          --health-cmd "pg_isready -U fixture_owner -d postgres" --health-interval 5s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun run --filter @vmms/api build
+      - name: Verify upgrade, restricted roles and logical restore
+        env:
+          VMMS_P02_DISPOSABLE: "yes"
+          VMMS_P02_DISPOSABLE_URL: postgres://fixture_owner:synthetic-vmms-p02-only@127.0.0.1:55492/postgres
+          VMMS_P02_PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: node scripts/vmms-p02-database-proof.mjs

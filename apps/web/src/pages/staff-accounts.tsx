@@ -24,6 +24,40 @@ const inputSchema=z.object({
 }).strict();
 type AccountRequestInput=z.infer<typeof inputSchema>;
 
+function ActivateAccount({id,revision,name}:{id:string;revision:number;name:string}){
+  const {site}=useStaff();
+  const online=useOnline();
+  const client=useQueryClient();
+  const toast=useToast();
+  const [reason,setReason]=useState("");
+  const attempt=useRef<{key:string;reason:string;revision:number}|null>(null);
+  const activate=useMutation({
+    mutationFn:()=>{
+      if(!attempt.current||attempt.current.reason!==reason||attempt.current.revision!==revision)
+        attempt.current={key:crypto.randomUUID(),reason,revision};
+      return request(`${sitePath(site.id)}/staff/account-provisioning-requests/${id}/activate`,
+        z.object({id:z.string().uuid(),staffUserId:z.string().uuid(),revision:z.number().int().positive()}),
+        {method:"POST",commandId:attempt.current.key,body:{expectedVersion:revision,reason}});
+    },
+    onSuccess:async()=>{
+      toast("Staff site access activated.");
+      await client.invalidateQueries({queryKey:["staff-account-requests",site.id]});
+      await client.invalidateQueries({queryKey:["staff-account-audit",site.id]});
+      await client.invalidateQueries({queryKey:["staff-site-access",site.id]});
+    },
+  });
+  return <details className="mt-4">
+    <summary className="cursor-pointer font-semibold text-sky-800">Review and activate site access</summary>
+    <form className="mt-3 space-y-3" onSubmit={event=>{event.preventDefault();activate.mutate();}}>
+      <p className="text-sm text-zinc-700">Confirm the verified enrollment and requested site access for {name}. Work roles remain separate.</p>
+      <label htmlFor={`activate-reason-${id}`}>Approval reason</label>
+      <textarea id={`activate-reason-${id}`} required maxLength={500} value={reason} onChange={event=>setReason(event.target.value)}/>
+      <FormError error={activate.error}/>
+      <Button type="submit" disabled={!online||!site.canWrite||activate.isPending||!reason.trim()}>Activate access</Button>
+    </form>
+  </details>;
+}
+
 const statusLabels:Record<z.infer<typeof queuedRequestSchema>["state"],string>={
   queued:"Waiting for identity setup",
   provisioning:"Setting up sign-in",
@@ -63,7 +97,7 @@ export function StaffAccounts(){
     onSuccess:async()=>{
       attempt.current=null;
       setEmail("");setDisplayName("");setSiteAccess("read-only");setReason("");setError(null);
-      toast("Account request saved. No sign-in invitation has been sent.");
+      toast("Account request saved.");
       await client.invalidateQueries({queryKey:["staff-account-requests",site.id]});
       await client.invalidateQueries({queryKey:["staff-account-audit",site.id]});
     },
@@ -96,7 +130,7 @@ export function StaffAccounts(){
     </PageHeading>
 
     <div role="status" className="mb-6 border-l-2 border-l-amber-600 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-950">
-      These requests are stored in VMMS while the shared sign-in service is being connected. No account or invitation is created yet.
+      Requests wait for shared Auth enrollment. An Operator must review verified enrollment before activating site access.
     </div>
     {!online&&<div role="status" className="mb-6 border-l-2 border-l-amber-600 bg-amber-50 px-4 py-3 text-sm text-amber-950">{data?"You are offline. This list was loaded earlier in this tab and may be out of date; it is not saved on this device.":"Connect to submit an account request. Entries stay in this open tab and are not saved offline."}</div>}
     {!site.canWrite&&<div role="status" className="mb-6 border-l-2 border-l-zinc-500 bg-zinc-100 px-4 py-3 text-sm text-zinc-700">This account has read-only access at this site.</div>}
@@ -106,7 +140,7 @@ export function StaffAccounts(){
       <div className="panel-heading">
         <div>
           <h2 id="new-staff-request" className="section-title">Request an account</h2>
-          <p className="mt-1 text-sm text-zinc-600">{headRequestsOnly?"Request a Head appointment. The role is assigned separately after identity verification.":"This request does not assign a workshop role or send an email."}</p>
+          <p className="mt-1 text-sm text-zinc-600">{headRequestsOnly?"Request a Head appointment. The role is assigned separately after identity verification.":"The shared Auth worker handles invitations. Work roles are assigned separately."}</p>
         </div>
       </div>
       <form onSubmit={submit} className="space-y-5 p-5 sm:p-6">
@@ -166,6 +200,10 @@ export function StaffAccounts(){
             {item.requestedRole==="head-service-centre"&&<span>Requested Head appointment</span>}
             <span>Requested {dateTime(item.createdAt, site.timeZone)}</span>
           </div>
+          {item.remoteState==="delivery_uncertain"&&<p className="mt-2 text-sm text-amber-800">Delivery needs review in shared Auth.</p>}
+          {item.remoteState==="manual_review"&&<p className="mt-2 text-sm text-amber-800">Identity conflict needs review.</p>}
+          {item.state==="invitation-issued"&&item.remoteState==="enrolled"&&site.roleCodes.includes("vmms-operator")&&
+            <ActivateAccount id={item.id} revision={item.revision} name={item.displayName}/>}
         </li>)}
       </ul>}
       {data&&data.totalPages>1&&<nav className="mt-5 flex flex-wrap items-center justify-between gap-3" aria-label="Account request pages">

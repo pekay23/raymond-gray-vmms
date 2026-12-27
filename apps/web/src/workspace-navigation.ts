@@ -13,6 +13,7 @@ const workOrderRoleCodes = [
 ] as const;
 
 const vehicleLearningRoleCodes = [
+  "ev-hv-specialist",
   ...workOrderRoleCodes,
   "finance-billing",
   "compliance-records-hr",
@@ -52,7 +53,8 @@ const systemAdministratorRoleCodes = [
 export function workspaceCapabilities(site: Pick<Site, "roleCodes" | "canWrite">) {
   const roles = new Set(site.roleCodes);
   const isSystemAdministrator = systemAdministratorRoleCodes.some((role) => roles.has(role));
-  const hasStaffRole = site.roleCodes.some((role) => role !== "vmms-operator");
+  const externalOnly = site.roleCodes.some(role=>["partner-administrator","partner-technician"].includes(role));
+  const hasStaffRole = site.roleCodes.some((role) => !["vmms-operator","partner-administrator","partner-technician"].includes(role));
   const hasWorkOrderRole = isSystemAdministrator || workOrderRoleCodes.some((role) => roles.has(role));
   const canViewVehicleHistory = isSystemAdministrator || vehicleHistoryRoleCodes.some((role) => roles.has(role));
   const hasOperatorRole = roles.has("vmms-operator");
@@ -60,6 +62,7 @@ export function workspaceCapabilities(site: Pick<Site, "roleCodes" | "canWrite">
 
   return {
     hasStaffRole,
+    externalOnly,
     hasWorkOrderRole,
     isSystemAdministrator,
     canOpenToday: hasStaffRole || isSystemAdministrator,
@@ -69,7 +72,8 @@ export function workspaceCapabilities(site: Pick<Site, "roleCodes" | "canWrite">
     canOpenSalesDeliveries: pilotModules.salesDeliveries && canViewVehicleHistory,
     canOpenServiceHistory: isSystemAdministrator || serviceHistoryRoleCodes.some((role) => roles.has(role)),
     canOpenMyTasks: roles.has("technician-engineer-trainee"),
-    canOpenHeadOverview: isSystemAdministrator || roles.has("head-service-centre"),
+    canOpenHeadOverview: isSystemAdministrator || ["head-service-centre","managing-director","general-manager"].some(role=>roles.has(role)),
+    canOpenSiteActivity: isSystemAdministrator || roles.has("head-service-centre") || roles.has("auditor"),
     canManageTeam: isSystemAdministrator || roles.has("head-service-centre"),
     canSendStaffMessages: isSystemAdministrator || roles.has("head-service-centre"),
     canManageStaffAccounts: hasOperatorRole || isSystemAdministrator,
@@ -122,6 +126,7 @@ export function todayWorkQueues(roleCodes: readonly string[]): TodayWorkQueue[] 
 
 export function workspaceHomePath(site: Site): string {
   const capabilities = workspaceCapabilities(site);
+  if (capabilities.externalOnly) return `/sites/${site.id}/${site.roleCodes.includes("partner-administrator")?"partner-claims":"partner-tasks"}`;
   if (capabilities.operatorOnly) return `/sites/${site.id}/staff/accounts`;
   return `/sites/${site.id}/today`;
 }

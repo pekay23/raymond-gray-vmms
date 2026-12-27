@@ -84,10 +84,10 @@ export async function readStaffAccountAudit(pool:Database,scope:Scope,requestId:
       u.display_name AS "actorName",e.aggregate_version AS version
       FROM public.domain_events e JOIN public.staff_users u ON u.id=e.actor_id
       WHERE e.organisation_id=$1 AND e.site_id=$2
-        AND e.event_type IN ('staff-account.provisioning-requested','staff-account.site-access-changed')
+        AND e.event_type IN ('staff-account.provisioning-requested','staff-account.site-access-changed','staff-account.activated')
       ORDER BY e.created_at DESC,e.id DESC LIMIT $3 OFFSET $4`,
     [scope.organisationId,scope.siteId,size+1,(n-1)*size]);
-    const schema=z.object({id:uuid,eventType:z.enum(['staff-account.provisioning-requested','staff-account.site-access-changed']),
+    const schema=z.object({id:uuid,eventType:z.enum(['staff-account.provisioning-requested','staff-account.site-access-changed','staff-account.activated']),
       createdAt:z.union([z.date(),z.iso.datetime({offset:true})]).transform(v=>v instanceof Date?v.toISOString():v),
       actorName:z.string(),version:z.number().int().positive()}).strict();
     const items=rows.rows.slice(0,size).map(row=>schema.parse(row));

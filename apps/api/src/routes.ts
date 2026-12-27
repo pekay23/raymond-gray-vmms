@@ -69,7 +69,8 @@ import { createWorkOrderScopeProposal, readWorkOrderScopeProposals, scopeProposa
 import { payerScopeResponseInputSchema, recordPayerScopeResponse } from './work-order-scope-responses.js';
 import { assignExistingRole, endRolePlacement, readHeadOverview, readHeadSiteActivity, readSiteOrganogram } from './workforce.js';
 import { changeStaffSiteAccess, listStaffSiteAccess, readStaffAccountAudit } from './staff-site-access.js';
-import { listStaffAccountProvisioningRequests, requestStaffAccountProvisioning, staffAccountProvisioningRequestInputSchema } from './staff-account-admin.js';
+import { activateStaffAccount, listStaffAccountProvisioningRequests, requestStaffAccountProvisioning, staffAccountProvisioningRequestInputSchema } from './staff-account-admin.js';
+import { readMyPartnerTasks } from './partner-tasks.js';
 import { listStaffMessages, markStaffMessageRead, sendStaffMessage } from './staff-messages.js';
 import { listControlledDocuments, prepareControlledDocumentDownload } from './controlled-documents.js';
 import { assignWorkPlanTasks, readTaskAllocations, taskAllocationCommandSchema } from './work-order-task-allocations.js';
@@ -529,12 +530,17 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
   });
   app.get('/api/v1/sites/:siteId/partner-claims',async request=>{
     const {siteId}=z.object({siteId:uuid}).parse(request.params);
-    return listPartnerClaims(pool,await authorisedScope(pool,request,siteId,false));
+    return listPartnerClaims(pool,await authorisedScope(pool,request,siteId,false,'partner-account'));
   });
   app.post('/api/v1/sites/:siteId/partner-claims',async(request,reply)=>{
     const {siteId}=z.object({siteId:uuid}).parse(request.params);
-    const scope=await authorisedScope(pool,request,siteId,true);
+    const scope=await authorisedScope(pool,request,siteId,true,'partner-account');
     return reply.code(201).send(await submitPartnerClaim(pool,scope,uuid.parse(request.headers['idempotency-key']),request.body));
+  });
+  app.get('/api/v1/sites/:siteId/partner-tasks',async request=>{
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    const scope=await authorisedScope(pool,request,siteId,false,'partner-tasks');
+    return readMyPartnerTasks(pool,scope,request.id);
   });
   app.post('/api/v1/sites/:siteId/partner-claims/:claimId/review',async request=>{
     const {siteId,claimId}=z.object({siteId:uuid,claimId:uuid}).parse(request.params);
@@ -1276,6 +1282,13 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
     const {siteId}=z.object({siteId:uuid}).parse(request.params);
     const scope=await authorisedScope(pool,request,siteId,true,'operator-account');
     return requestStaffAccountProvisioning(pool,scope,uuid.parse(request.headers['idempotency-key']),staffAccountProvisioningRequestInputSchema.parse(request.body));
+  });
+  app.post('/api/v1/sites/:siteId/staff/account-provisioning-requests/:requestId/activate',async request=>{
+    requireCsrf(request,config);
+    await requireRecentStaffMfa(pool,request,config);
+    const {siteId,requestId}=z.object({siteId:uuid,requestId:uuid}).parse(request.params);
+    return activateStaffAccount(pool,await authorisedScope(pool,request,siteId,true,'operator-account'),
+      uuid.parse(request.headers['idempotency-key']),requestId,request.body);
   });
   app.get('/api/v1/sites/:siteId/staff/messages',async(request,reply)=>{
     const {siteId}=z.object({siteId:uuid}).parse(request.params);

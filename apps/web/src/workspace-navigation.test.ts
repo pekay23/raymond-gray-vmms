@@ -136,3 +136,23 @@ test("Today builds the right work previews for combined workshop roles", () => {
   assert.deepEqual(todayWorkQueues(["ev-team-lead"]).map(({ key }) => key), ["team-lead", "task-reviews", "diagnostic-reviews", "checklist-reviews"]);
   assert.deepEqual(todayWorkQueues(["vmms-operator"]), []);
 });
+
+test("P03 partner and management destinations stay separate", () => {
+  for (const [role, destination] of [["partner-administrator","partner-claims"],["partner-technician","partner-tasks"]]) {
+    const partner=site([role!]);
+    const capabilities=workspaceCapabilities(partner);
+    assert.equal(capabilities.externalOnly,true);
+    assert.equal(capabilities.canOpenToday,false);
+    assert.equal(capabilities.canOpenWorkOrders,false);
+    assert.equal(capabilities.canManageStaffAccounts,false);
+    assert.equal(workspaceHomePath(partner),`/sites/${partner.id}/${destination}`);
+  }
+  for (const role of ["managing-director","general-manager"]) {
+    const capabilities=workspaceCapabilities(site([role]));
+    assert.equal(capabilities.canOpenHeadOverview,true);
+    assert.equal(capabilities.canManageTeam,false);
+    assert.equal(capabilities.canManageStaffAccounts,false);
+  }
+  assert.equal(workspaceCapabilities(site(["auditor"])).canOpenSiteActivity,true);
+  assert.equal(workspaceCapabilities(site(["ev-hv-specialist"])).canOpenVehicleLearning,true);
+});

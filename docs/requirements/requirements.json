@@ -15889,14 +15889,14 @@
         "status": "resolved-for-build",
         "reference": "REV-040"
       },
-      "status": "planned",
+      "status": "in-progress",
       "gapTreatment": {
         "implementationMode": "new-system",
         "decisionReference": "USER-001",
         "referenceAudit": "docs/discovery/legacy-portal-audit.md",
         "note": "The portal is reference-only. Preserve the approved account boundary and implement it in the new VMMS."
       },
-      "statusNote": "Owner approved a separate Operator account-administration role and Head of Service Centre / Operations Admin role. Operator manages account lifecycle; Head may assign existing role profiles. Shared auth provisioning, audit, bootstrap and security verification remain open."
+      "statusNote": "P03 local synthetic checks verify reviewed issuer/subject activation, Operator separation, audited site access, bootstrap, unlink and recovery. Production identity service, recipient verification, sender and deployment approvals remain outstanding. See docs/verification/p03-staff-access-2026-12-27.md."
     },
     {
       "id": "USER-033",
@@ -20000,8 +20000,8 @@
       "WORKSHOP": 1
     },
     "byStatus": {
-      "planned": 187,
-      "in-progress": 55,
+      "planned": 186,
+      "in-progress": 56,
       "verified": 6,
       "configuration-required": 10,
       "not-applicable": 1,

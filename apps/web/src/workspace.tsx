@@ -8,6 +8,7 @@ import { VehicleHr,VehicleRefunds,VehicleManagementLedger,VehicleFinanceWorkflow
 import { EvAssessment } from './ev-assessment';
 import { VehicleFinanceReport } from './vehicle-finance-report';
 import { PartnerClaims, PartnerClaimsNav } from './partner-claims';
+import { PartnerTasks } from './partner-tasks';
 import type { ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -301,6 +302,7 @@ function StaffWorkspace({ staff }: { staff: StaffSession }) {
         <Route path="ev-assessments/:caseId" element={<EvAssessmentRoute />} />
         <Route path="vehicle-finance-report" element={<VehicleFinanceReport />} />
         <Route path="partner-claims" element={<PartnerClaims />} />
+        <Route path="partner-tasks" element={<PartnerTasks />} />
         <Route path="finance-setup" element={<WorkspaceAccess allow="canOpenFinanceSetup"><FinanceSetup /></WorkspaceAccess>} />
         <Route path="sales-deliveries" element={<WorkspaceAccess allow="canOpenSalesDeliveries"><SalesDeliveries /></WorkspaceAccess>} />
         <Route path="work-orders/:orderId/print" element={<WorkspaceAccess allow="canOpenWorkOrders"><PrintWorkOrder /></WorkspaceAccess>} />
@@ -720,6 +722,10 @@ function Workspace({ session }: { session: StaffSession }) {
   const documentsPath = `/sites/${site.id}/documents`;
   const documentsPage = location.pathname === documentsPath;
   const primaryPath = workspaceHomePath(site);
+  if (capabilities.externalOnly && ![
+    ...(site.roleCodes.includes("partner-administrator")?[ `/sites/${site.id}/partner-claims` ]:[]),
+    ...(site.roleCodes.includes("partner-technician")?[ `/sites/${site.id}/partner-tasks` ]:[]),
+  ].includes(location.pathname)) return <Navigate to={primaryPath} replace />;
   const moreOpen = moreExpanded || location.pathname.includes("/overview") || location.pathname.includes("/activity") || location.pathname.includes("/my-tasks") || documentsPage || location.pathname.includes("/staff") || location.pathname.includes("/messages") || location.pathname.includes("/finance-setup");
   if (accountOnly && location.pathname !== accountPath && location.pathname !== `${accountPath}/` && !documentsPage) {
     return <Navigate to={accountPath} replace />;
@@ -750,6 +756,10 @@ function Workspace({ session }: { session: StaffSession }) {
             to={primaryPath}
             className="workspace-brand-link col-start-1 row-start-1 min-w-0 min-[900px]:max-w-full"
           >
+            {capabilities.externalOnly && <>
+              {site.roleCodes.includes("partner-administrator")&&<NavLink className="nav-link" to={`/sites/${site.id}/partner-claims`}>Partner claims</NavLink>}
+              {site.roleCodes.includes("partner-technician")&&<NavLink className="nav-link" to={`/sites/${site.id}/partner-tasks`}>My partner assignments</NavLink>}
+            </>}
             <Brand dark />
           </Link>
           <button type="button" className="workspace-collapse-toggle hidden min-[900px]:inline-flex" aria-label={navigationCollapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!navigationCollapsed} aria-controls="workspace-primary-navigation" title={navigationCollapsed ? "Expand sidebar" : "Collapse sidebar"} onClick={() => setNavigationCollapsed(value => !value)}>
@@ -786,11 +796,11 @@ function Workspace({ session }: { session: StaffSession }) {
             {capabilities.canOpenSalesDeliveries && <NavLink aria-label="Sales and PDI history" title="Sales and PDI history" to={`/sites/${site.id}/sales-deliveries`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}>
               <CarFront className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">Sales and PDI history</span>
             </NavLink>}
-            <details open={moreOpen} onToggle={event => setMoreExpanded(event.currentTarget.open)} className="min-w-0 basis-full min-[900px]:basis-auto">
+            {!capabilities.externalOnly&&<details open={moreOpen} onToggle={event => setMoreExpanded(event.currentTarget.open)} className="min-w-0 basis-full min-[900px]:basis-auto">
               <summary aria-label="More sections" title="More sections" className="nav-link min-h-11 cursor-pointer list-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white [&::-webkit-details-marker]:hidden"><BookOpen className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">More sections</span></summary>
               <div className="mt-2 flex min-w-0 flex-wrap gap-2 min-[900px]:flex-col">
                 {capabilities.canOpenHeadOverview && <NavLink aria-label="Service-centre overview" title="Service-centre overview" to={`/sites/${site.id}/overview`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}><Gauge className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">Service-centre overview</span></NavLink>}
-                {capabilities.canOpenHeadOverview && <NavLink aria-label="Site activity" title="Site activity" to={`/sites/${site.id}/activity`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}><Activity className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">Site activity</span></NavLink>}
+                {capabilities.canOpenSiteActivity && <NavLink aria-label="Site activity" title="Site activity" to={`/sites/${site.id}/activity`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}><Activity className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">Site activity</span></NavLink>}
                 {capabilities.canOpenMyTasks && <NavLink aria-label="My assigned tasks" title="My assigned tasks" to={`/sites/${site.id}/my-tasks`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}><ClipboardCheck className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">My assigned tasks</span></NavLink>}
                 {capabilities.canOpenDocuments && <NavLink aria-label="Documents" title="Documents" to={documentsPath} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}><BookOpen className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">Documents</span></NavLink>}
                 {capabilities.canOpenVehicleLearning && <NavLink aria-label="Vehicle learning" title="Vehicle learning" to={`/sites/${site.id}/vehicle-learning`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}><BookOpen className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">Vehicle learning</span></NavLink>}
@@ -811,7 +821,7 @@ function Workspace({ session }: { session: StaffSession }) {
                 {capabilities.canSendStaffMessages && <NavLink aria-label="Staff messages" title="Staff messages" to={`/sites/${site.id}/messages`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}><MessageSquareText className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">Staff messages</span></NavLink>}
                 {capabilities.canManageStaffAccounts && <NavLink aria-label="Staff accounts" title="Staff accounts" to={accountPath} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}><UserRoundPlus className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">Staff accounts</span></NavLink>}
               </div>
-            </details>
+            </details>}
           </nav>
           <div className="workspace-sidebar-account col-start-3 row-start-1 mt-0 min-w-0 min-[900px]:mt-auto min-[900px]:w-full min-[900px]:shrink-0 min-[900px]:border-t min-[900px]:border-slate-700 min-[900px]:pt-5">
             <p className="workspace-user-name hidden text-sm font-medium text-slate-100 min-[900px]:block">

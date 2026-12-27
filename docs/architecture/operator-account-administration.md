@@ -1,5 +1,7 @@
 # VMMS Operator account administration
 
+**P03 update, 27 December 2026.** The local VMMS worker, reviewed enrollment activation and controlled bootstrap, unlink and recovery are implemented and tested with synthetic identities. Production activation and shared Auth service configuration remain unapproved. See [the owner runbook](staff-identity-owner-runbook.md). Historical design notes below describe the earlier staging state.
+
 **Owner update, 27 December 2026:** The Head and System Administrator may appoint each other and assign existing operational roles to other staff. The System Administrator may request staff accounts for Head appointments. Operator placement remains controlled separately. See [staff access and placement](staff-access-matrix.md) for the current boundary and remaining work.
 
 Status: implementation contract for the local VMMS account workflow. The role split is accepted. Identity-provider enrollment, contact delivery and production operations still need review.

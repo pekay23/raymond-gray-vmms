@@ -91,3 +91,7 @@ The owner selected a GHS 1,500 technician base, GHS 3,500 top-up ceiling and GHS
 ### P03 owner clarification, 27 December 2026
 
 The Head and System Administrator may assign each other and existing operational roles to other employed staff. Neither may appoint themselves to management. The System Administrator may request accounts for Head appointments. Operator is the developer account; its placement remains controlled separately. Use synthetic role rehearsals for developer access to protected workflows. No role supplies signed authority. See [staff access matrix](../architecture/staff-access-matrix.md). Identity claim, bootstrap and production enrollment remain open.
+
+### P03 local verification, 27 December 2026
+
+The VMMS worker and reviewed activation, controlled bootstrap, unlink and recovery passed synthetic local checks. The production decisions in REV-043 and REV-045 remain open, including service credential and network ownership, recipient verification, sender, retention, support, exact recovery approvals and deployment. See [P03 verification](../verification/p03-staff-access-2026-12-27.md) and [owner runbook](../architecture/staff-identity-owner-runbook.md).

@@ -27,7 +27,9 @@ const accountRequestSchema = z.object({
 }).strict();
 
 const accountRequestListSchema = z.object({
-  requests: z.array(accountRequestSchema.extend({email:z.email()})),
+  requests: z.array(accountRequestSchema.extend({email:z.email(),
+    remoteState:z.enum(['queued','identity_created','invitation_sent','delivery_uncertain','enrolled','manual_review','expired','failed']).nullable(),
+  })),
   page: z.number().int().positive(),
   pageSize: z.number().int().positive(),
   totalCount: z.number().int().nonnegative(),
@@ -148,7 +150,7 @@ export async function listStaffAccountProvisioningRequests(
       WHERE organisation_id=$1 AND site_id=$2`,[scope.organisationId,scope.siteId]);
     const totalCount=(count.rows[0] as {total:number}).total;
     const found=await client.query(`SELECT id,email,display_name AS "displayName",site_access AS "siteAccess",
-      requested_role_code AS "requestedRole",state,revision,created_at AS "createdAt"
+      requested_role_code AS "requestedRole",remote_state AS "remoteState",state,revision,created_at AS "createdAt"
       FROM public.staff_account_provisioning_requests
       WHERE organisation_id=$1 AND site_id=$2
       ORDER BY created_at DESC,id DESC LIMIT $3 OFFSET $4`,
@@ -165,3 +167,43 @@ export async function listStaffAccountProvisioningRequests(
 }
 
 export const staffAccountProvisioningRequestInputSchema=requestInputSchema;
+
+/** Activate only the subject observed by the private Auth worker, after an Operator review. */
+export async function activateStaffAccount(pool:Database,scope:Scope,commandId:string,requestId:string,input:unknown) {
+  const id=uuid.parse(requestId);
+  const body=z.object({expectedVersion:z.number().int().positive(),reason:z.string().trim().min(1).max(500)}).strict().parse(input);
+  const response=z.object({id:uuid,staffUserId:uuid,revision:z.number().int().positive()}).strict();
+  return runStaffCommand(pool,{
+    scope,commandId,operation:'staff-account.activated',targetAggregateId:id,payload:body,responseSchema:response,
+    lockSerializationRoots:client=>lockAdvisoryRoots(client,[`workforce:${scope.organisationId}:${scope.siteId}`]),
+    authorize:async(client,membership)=>{
+      requireWritableMembership(membership.canWrite);
+      const manager=await requireAccountRequestManager(client,scope);
+      if(manager!=='operator') throw new ApiError(403,'OPERATOR_REQUIRED','Only the VMMS Operator can activate staff access.');
+    },
+    apply:async client=>{
+      const current=await client.query(`SELECT state,revision,remote_state FROM public.staff_account_provisioning_requests
+        WHERE organisation_id=$1 AND site_id=$2 AND id=$3`,[scope.organisationId,scope.siteId,id]);
+      const row=current.rows[0] as {state:string;revision:number;remote_state:string|null}|undefined;
+      if(!row) throw new ApiError(404,'ACCOUNT_REQUEST_NOT_FOUND','This account request is unavailable at this site.');
+      if(row.revision!==body.expectedVersion||row.state!=='invitation-issued')
+        throw new ApiError(409,'STALE_VERSION','The account request changed. Refresh and review it.');
+      if(row.remote_state!=='enrolled') throw new ApiError(409,'ENROLLMENT_REQUIRED','Wait for verified enrollment before activating access.');
+      let staffUserId:string;
+      try {
+        const result=await client.query('SELECT public.activate_verified_staff_account($1,$2) AS id',[id,body.expectedVersion]);
+        staffUserId=uuid.parse(result.rows[0]?.id);
+      } catch(error) {
+        const code=(error as {code?:string}).code;
+        if(code==='23505') throw new ApiError(409,'IDENTITY_CONFLICT','This identity is already linked. Use the reviewed recovery process.');
+        if(code==='40001') throw new ApiError(409,'STALE_VERSION','The account request changed. Refresh and review it.');
+        if(code==='42501') throw new ApiError(403,'ENROLLMENT_REQUIRED','Verified enrollment and Operator access are required.');
+        throw error;
+      }
+      const next={id,staffUserId,revision:row.revision+1};
+      return {aggregateId:id,aggregateType:'staff-account-provisioning',version:next.revision,
+        previous:{state:row.state,revision:row.revision},next:{state:'active',...next},reason:body.reason};
+    },
+    project:async(_client,mutation)=>({id,staffUserId:(mutation.next as {staffUserId:string}).staffUserId,revision:mutation.version}),
+  });
+}

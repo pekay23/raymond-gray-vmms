@@ -1,7 +1,8 @@
 import type {Config} from './config.js';
 const canonical='https://vmms.raymond-gray.org';
 const issuer='https://auth.raymond-gray.org/api/auth';
-const clientId='iWhmINEHowvMTCbzcFLfjUPkLgLeDFDr';
+export const productionVmmsClientId='iWhmINEHowvMTCbzcFLfjUPkLgLeDFDr';
+const clientId=productionVmmsClientId;
 export type ProductionIdentityEnv={
  SESSION_SECRET:string;OIDC_CLIENT_SECRET:string;OIDC_CLIENT_ID:string;OIDC_ISSUER:string; WEB_ORIGIN:string;
  OIDC_CALLBACK_URL:string;OIDC_LOGOUT_CALLBACK_URL:string;OIDC_REQUIRE_MFA_ASSURANCE:string;

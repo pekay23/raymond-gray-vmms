@@ -18,6 +18,7 @@ export type SensitiveReadAction =
   | 'ev-report-download-prepared'
   | 'platform-failed-transfers-read-prepared'
   | 'partner-claims-read-prepared'
+  | 'partner-tasks-read-prepared'
   | 'vehicle-finance-report-read-prepared'
   | 'work-order-queue-read-prepared'
   | 'vehicle-lookup-read-prepared'

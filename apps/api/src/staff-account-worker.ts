@@ -18,12 +18,17 @@ const errorCode=z.enum(['provider-unavailable','identity-already-exists','provid
 export type StaffAccountProvisioningInput={operationId:string;email:string;displayName:string};
 export type StaffAccountProvisioningResult=
   |{kind:'invitation-issued';providerReference:string}
+  |{kind:'pending';state:'queued'|'identity_created'|'delivery_uncertain'}
   |{kind:'retryable-failure';errorCode:z.infer<typeof errorCode>}
   |{kind:'permanent-failure';errorCode:z.infer<typeof errorCode>};
 
 /** Adapter boundary for a private shared-identity service. Never expose it to HTTP handlers. */
 export interface StaffAccountProvisioningAdapter {
   createInvitation(input:StaffAccountProvisioningInput):Promise<StaffAccountProvisioningResult>;
+  readEnrollment?(operationId:string):Promise<{
+    state:'queued'|'identity_created'|'invitation_sent'|'delivery_uncertain'|'enrolled'|'manual_review'|'expired'|'failed';
+    identity?:{issuer:string;subject:string};
+  }>;
 }
 
 export type StaffAccountWorkerOptions={
@@ -59,9 +64,16 @@ export async function processNextStaffAccountProvisioningRequest(
 
   const parsed=z.discriminatedUnion('kind',[
     z.object({kind:z.literal('invitation-issued'),providerReference}).strict(),
+    z.object({kind:z.literal('pending'),state:z.enum(['queued','identity_created','delivery_uncertain'])}).strict(),
     z.object({kind:z.literal('retryable-failure'),errorCode}).strict(),
     z.object({kind:z.literal('permanent-failure'),errorCode}).strict(),
   ]).parse(result);
+  if(parsed.kind==='pending') {
+    const deferred=await workerPool.query('SELECT public.defer_staff_enrollment($1,$2,$3,$4) AS completed',
+      [request.request_id,request.lease_token,parsed.state,retryDelaySeconds]);
+    if(deferred.rows[0]?.completed!==true) throw new Error('The provisioning request lease is no longer current.');
+    return true;
+  }
   const completed=await workerPool.query(`SELECT public.complete_staff_account_provisioning_request(
     $1,$2,$3,$4,$5,$6,$7) AS completed`,[
     request.request_id,
@@ -73,5 +85,24 @@ export async function processNextStaffAccountProvisioningRequest(
     maxAttempts,
   ]);
   if(completed.rows[0]?.completed!==true)throw new Error('The provisioning request lease is no longer current.');
+  return true;
+}
+
+/** Reconcile one dispatched invitation. A verified subject is stored for explicit VMMS approval. */
+export async function reconcileNextStaffEnrollment(workerPool:Database,adapter:StaffAccountProvisioningAdapter) {
+  if(!adapter.readEnrollment) throw new Error('The shared Auth enrollment reader is required.');
+  const selected=await workerPool.query('SELECT * FROM public.next_staff_enrollment_observation()');
+  if(!selected.rows.length) return false;
+  const id=uuid.parse(selected.rows[0].request_id);
+  const result=await adapter.readEnrollment(id);
+  const state=z.enum(['queued','identity_created','invitation_sent','delivery_uncertain','enrolled','manual_review','expired','failed']).parse(result.state);
+  const identity=state==='enrolled'?z.object({issuer:z.string().url().max(2048),subject:z.string().min(1).max(255)}).parse(result.identity):undefined;
+  try {
+    await workerPool.query('SELECT public.observe_staff_enrollment($1,$2,$3,$4)',
+      [id,state,identity?.issuer??null,identity?.subject??null]);
+  } catch(error) {
+    if((error as {code?:string}).code!=='23505') throw error;
+    await workerPool.query('SELECT public.observe_staff_enrollment($1,$2,NULL,NULL)',[id,'manual_review']);
+  }
   return true;
 }

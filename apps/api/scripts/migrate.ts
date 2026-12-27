@@ -46,7 +46,7 @@ try {
   const pending=migrationPlan(files,ledger.rows.map(row=>row.name));
   if (migrationTarget==='production') {
     // Never initialize or repair a production database from an unknown baseline.
-    if (![171,172,173].includes(ledger.rows.length)) throw new Error('Production ledger is not a reviewed release baseline.');
+    if (![171,172,173,174].includes(ledger.rows.length)) throw new Error('Production ledger is not a reviewed release baseline.');
     const role=await client.query("SELECT rolcanlogin AND NOT(rolsuper OR rolbypassrls OR rolcreatedb OR rolcreaterole OR rolinherit) AS safe FROM pg_roles WHERE rolname='vmms_cf_runtime'");
     if (role.rows[0]?.safe!==true) throw new Error('Provision the restricted vmms_cf_runtime role before production migrations.');
   }
@@ -54,6 +54,10 @@ try {
     const sql=contents.get(name)!;
     await client.query('BEGIN');
     try {
+      if (migrationTarget==='production') {
+        await client.query("SET LOCAL lock_timeout='5s'");
+        await client.query("SET LOCAL statement_timeout='60s'");
+      }
       await client.query(sql);
       await client.query('INSERT INTO public.schema_migrations(name) VALUES($1)',[name]);
       await client.query('COMMIT');
