@@ -1,3 +1,4 @@
+import { safetyGateGuidance } from "../safety-gate-guidance";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -892,6 +893,12 @@ function Order({ order, refresh }: { order: WorkOrder; refresh: () => void }) {
                       </li>
                     ))}
                   </ul>
+                  {safetyGateGuidance(gate.code) && (
+                    <p className="mt-3 text-xs leading-5 text-zinc-700">
+                      <span className="font-semibold">Next action</span>{" "}
+                      {safetyGateGuidance(gate.code)}
+                    </p>
+                  )}
                   {gate.code === "G2" && (
                     <p className="mt-3 text-xs leading-5 text-zinc-600">
                       Diagnostic consent allows diagnosis only. It does not authorize repair, replacement parts, or additional costs.

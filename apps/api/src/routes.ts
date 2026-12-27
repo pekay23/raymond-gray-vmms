@@ -121,6 +121,10 @@ function keepDeferredModuleClosed(config: Config, module: PilotModule) {
 }
 
 export async function createApp(config:Config,pool:Database=makePool(config.DATABASE_URL),providedOidcProvider?:OidcProvider,providedEvidenceServices?:EvidenceServices,providedLogoutVerifier?:(token:string,config:Config)=>Promise<VerifiedLogout>,testCredentialPool?:Database,providedFastify?:FastifyInstance) {
+  const productionEvidenceDisabled = config.NODE_ENV === 'production' || config.VMMS_DEPLOYMENT_STAGE === 'production';
+  if (productionEvidenceDisabled && (providedEvidenceServices?.store || providedEvidenceServices?.scanner)) {
+    throw new Error('Production evidence services must remain disabled until a reviewed release.');
+  }
   const role=await pool.query('SELECT rolname,rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user');
   const runtime=z.object({rolname:z.string(),rolsuper:z.boolean(),rolbypassrls:z.boolean()}).parse(role.rows[0]);
   const owns=await pool.query("SELECT count(*)::int AS count FROM pg_tables WHERE schemaname='public' AND tableowner=current_user");
@@ -138,7 +142,7 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
   });
   await app.register(cookie,{secret:config.SESSION_SECRET});
   // Passing a service bundle transfers its lifecycle to this app, just like the pool.
-  const evidenceServices=providedEvidenceServices??createEvidenceServices();
+  const evidenceServices=providedEvidenceServices??createEvidenceServices(productionEvidenceDisabled ? { NODE_ENV: 'production' } : process.env);
   registerVehicleServicesBookingRoutes(app,pool,config);
   app.post('/api/v1/integrations/platform/vehicle-bookings',{bodyLimit:16*1024,logLevel:'silent'},async(request,reply)=>{
     const values=[config.PLATFORM_BOOKING_KEY_ID,config.PLATFORM_BOOKING_HMAC_SECRET,

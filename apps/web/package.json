@@ -7,7 +7,7 @@
     "assets:generate": "node scripts/build-images.mjs && node scripts/build-brand-images.mjs",
     "predev": "bun run assets:generate",
     "dev": "vite --host 127.0.0.1 --port 5173 --strictPort",
-    "test": "node --import ../api/node_modules/tsx/dist/loader.mjs --test src/formatting.test.ts src/vin-scanner.test.ts src/drafts.test.ts src/worker.test.ts src/service-binding-worker.test.ts src/api.test.ts src/workspace-navigation.test.ts src/workspace-pages.test.ts src/work-order-workflow-navigation.test.ts",
+    "test": "node --import ../api/node_modules/tsx/dist/loader.mjs --test src/formatting.test.ts src/vin-scanner.test.ts src/drafts.test.ts src/worker.test.ts src/service-binding-worker.test.ts src/api.test.ts src/workspace-navigation.test.ts src/workspace-pages.test.ts src/work-order-workflow-navigation.test.ts src/safety-gate-guidance.test.ts",
     "verify:workspace-navigation": "node ../../scripts/workspace-navigation-browser.mjs",
     "prebuild": "bun run assets:generate",
     "verify:responsive": "node scripts/verify-responsive.mjs",

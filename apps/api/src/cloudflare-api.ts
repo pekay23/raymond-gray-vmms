@@ -51,7 +51,7 @@ async function createRuntime(env: CloudflareApiEnv): Promise<Runtime> {
   }
   const config = configFromEnv(env);
   const pool = makePool(config.DATABASE_URL);
-  const evidence = createEvidenceServices(env as unknown as NodeJS.ProcessEnv, 'api');
+  const evidence = createEvidenceServices({ ...(env as unknown as NodeJS.ProcessEnv), NODE_ENV: 'production' }, 'api');
   try {
     const app = await createApp(config, pool, undefined, evidence);
     await app.ready();

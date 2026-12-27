@@ -13,7 +13,8 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
 }
 
 try {
+  if (!services.store || !services.scanner) throw new Error('Evidence worker requires enabled, isolated storage and scanner configuration.');
   await runEvidenceWorker(pool, services, controller.signal);
 } finally {
-  await pool.end();
+  try { await services.close(); } finally { await pool.end(); }
 }

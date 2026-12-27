@@ -126,6 +126,12 @@ export function createEvidenceServices(
   env: NodeJS.ProcessEnv = process.env,
   role: 'api' | 'worker' = 'api',
 ): EvidenceServices {
+  // Production evidence requires a separately reviewed release of the ingress,
+  // storage, scanner, retention and recovery controls. Credentials alone cannot
+  // activate it, including in the scan worker.
+  if (env.NODE_ENV === 'production' || env.VMMS_DEPLOYMENT_STAGE === 'production' || env.EVIDENCE_MODE === 'disabled') {
+    return { store: null, scanner: null, maxUploadBytes: 10 * MiB, allowedMediaTypes: new Set(), async close() {} };
+  }
   const endpoint = (env.VMMS_EVIDENCE_R2_ENDPOINT ?? env.VMMS_EVIDENCE_S3_ENDPOINT)?.trim();
   const bucket = (env.VMMS_EVIDENCE_R2_BUCKET ?? env.VMMS_EVIDENCE_S3_BUCKET)?.trim();
   const accessKeyId = (role === 'api' ? (env.VMMS_EVIDENCE_R2_ACCESS_KEY_ID ?? env.VMMS_EVIDENCE_S3_ACCESS_KEY_ID) : env.VMMS_EVIDENCE_WORKER_S3_ACCESS_KEY_ID)?.trim();
@@ -513,8 +519,8 @@ export async function uploadEvidence(
   contentLength: number,
   services: EvidenceServices,
 ): Promise<{ evidenceId: string; state: 'pending'; sha256: string; sizeBytes: number; mediaType: string }> {
-  const intent = await readIntentForUpload(pool, scope, intentId);
   if (!services.store) throw new ApiError(503, 'EVIDENCE_STORAGE_UNAVAILABLE', 'Evidence storage is not configured.');
+  const intent = await readIntentForUpload(pool, scope, intentId);
   if (!Number.isInteger(contentLength) || contentLength <= 0 || contentLength !== intent.expectedBytes || contentLength > services.maxUploadBytes) {
     body.destroy();
     throw new ApiError(413, 'EVIDENCE_SIZE_MISMATCH', 'The uploaded file size does not match the upload request.');
