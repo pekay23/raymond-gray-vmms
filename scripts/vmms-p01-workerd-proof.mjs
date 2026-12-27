@@ -25,7 +25,9 @@ try{
  const names=(await readdir(dir)).filter(x=>x.endsWith('.sql')&&!['377_vehicle_intake_battery_and_corrections.sql','378_staff_site_access_lifecycle.sql','379_staff_verified_enrollment.sql'].includes(x)).sort();assert.equal(names.length,171);
  for(const n of names){const c=await owner.connect();try{await c.query('BEGIN');await c.query(await readFile(new URL(n,dir),'utf8'));await c.query('INSERT INTO schema_migrations(name) VALUES($1)',[n]);await c.query('COMMIT')}catch(e){await c.query('ROLLBACK');throw Error('migration '+n+' failed')}finally{c.release()}}
  const grants=(await owner.query(grantQuery)).rows;for(const row of grants){assert.equal(row.is_grantable,false);assert.ok(!['TRUNCATE','CREATE'].includes(row.privilege_type));await owner.query(row.statement)}
- for(const upgrade of ['377_vehicle_intake_battery_and_corrections.sql','378_staff_site_access_lifecycle.sql','379_staff_verified_enrollment.sql']){
+ const bridgeProof=process.env.VMMS_BRIDGE_PROOF==='yes';
+ const upgrades=['377_vehicle_intake_battery_and_corrections.sql','378_staff_site_access_lifecycle.sql','379_staff_verified_enrollment.sql'];
+ for(const upgrade of (bridgeProof?upgrades.slice(0,1):upgrades)){
   const c=await owner.connect();try{await c.query('BEGIN');await c.query(await readFile(new URL(upgrade,dir),'utf8'));await c.query('INSERT INTO schema_migrations(name) VALUES($1)',[upgrade]);await c.query('COMMIT');}
   catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
   names.push(upgrade);
@@ -83,6 +85,14 @@ try{
  for(const stmt of ["INSERT INTO schema_migrations(name) VALUES('synthetic-denied.sql')","UPDATE schema_migrations SET name=name WHERE false","DELETE FROM schema_migrations WHERE false"])await assert.rejects(()=>runtime.query(stmt),e=>e.code==='42501');
 
  await check('valid',requestPath,200,x=>x.status==='ready');
+ if(bridgeProof){
+  for(const upgrade of upgrades.slice(1)){
+   const c=await owner.connect();try{await c.query('BEGIN');await c.query(await readFile(new URL(upgrade,dir),'utf8'));await c.query('INSERT INTO schema_migrations(name) VALUES($1)',[upgrade]);await c.query('COMMIT');}
+   catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}names.push(upgrade);
+   await check('valid',requestPath,200,x=>x.status==='ready');
+  }
+  await check('valid',requestPath,200,x=>x.status==='ready');
+ }
  // A matching ledger is insufficient without the reviewed correction and lock grants.
  await owner.query('REVOKE UPDATE (registration) ON public.vehicles FROM vmms_cf_runtime');
  await check('valid',requestPath,503,x=>x.error.code==='VMMS_PRODUCTION_PREFLIGHT_FAILED');
@@ -91,10 +101,12 @@ try{
  await check('valid',requestPath,503,x=>x.error.code==='VMMS_PRODUCTION_PREFLIGHT_FAILED');
  await owner.query('GRANT EXECUTE ON FUNCTION public.lock_vehicle_payroll_grant(text) TO vmms_cf_runtime');
  await check('valid',requestPath,200,x=>x.status==='ready');
+ if(!bridgeProof){
  await owner.query('GRANT SELECT ON public.staff_identity_owner_actions TO vmms_cf_runtime');
  await check('valid',requestPath,503,x=>x.error.code==='VMMS_PRODUCTION_PREFLIGHT_FAILED');
  await owner.query('REVOKE SELECT ON public.staff_identity_owner_actions FROM vmms_cf_runtime');
  await check('valid',requestPath,200,x=>x.status==='ready');
+ }
  for(const path of ['/api/v1/session','/api/v1/owner/session'])await check('valid',path,200,x=>Object.keys(x).length===1&&x.authenticated===false);
  await check('valid','/api/v1/sites/00000000-0000-4000-8000-000000000001/evidence/intents/00000000-0000-4000-8000-000000000002/content',503,x=>x.error.code==='EVIDENCE_FEATURE_DISABLED');
  // Normal signed browser-bound OAuth flow, approved subject + MFA; negative unknown subject and missing MFA.

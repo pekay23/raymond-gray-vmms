@@ -1,0 +1,88 @@
+name: VMMS P03 release verification
+on:
+  push:
+    branches: [codex/vmms-p03-release]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    services:
+      bridge-db:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: fixture_owner
+          POSTGRES_PASSWORD: synthetic-vmms-incident-ci-only
+          POSTGRES_DB: raymond_gray_vmms
+        ports: [55491:5432]
+        options: --health-cmd "pg_isready -U fixture_owner" --health-interval 3s --health-timeout 3s --health-retries 30
+      api-db:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: fixture_owner
+          POSTGRES_PASSWORD: synthetic-vmms-incident-ci-only
+          POSTGRES_DB: raymond_gray_vmms
+        ports: [55492:5432]
+        options: --health-cmd "pg_isready -U fixture_owner" --health-interval 3s --health-timeout 3s --health-retries 30
+      test-db:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: vmms_owner
+          POSTGRES_PASSWORD: vmms_local_development_only
+          POSTGRES_DB: vmms
+        ports: [55493:5432]
+        options: --health-cmd "pg_isready -U vmms_owner" --health-interval 3s --health-timeout 3s --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Fetch exact released bridge source
+        run: git fetch origin ffc014df23532cc634d3955a4a72ad678d96dbe2
+      - name: Verify application
+        env:
+          MIGRATION_DATABASE_URL: postgres://vmms_owner:vmms_local_development_only@127.0.0.1:55493/vmms
+          DATABASE_URL: postgres://vmms_runtime:vmms_runtime_local_development_only@127.0.0.1:55493/vmms
+          NODE_ENV: test
+        run: |
+          bun run typecheck
+          bun run test
+          bun run build
+          bun run docs:test
+          bun run docs:check
+          python3 scripts/build-phase-acceptance-index.py --check
+          bun run --filter @vmms/web cloudflare:build
+      - name: Exercise bridge and final API on isolated Workerd
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+          VMMS_P01_DISPOSABLE: 'yes'
+          VMMS_INCIDENT_MINIFLARE_PACKAGE: /tmp/vmms-p03-runtime/package.json
+          VMMS_INCIDENT_FIXTURE_BUNDLE: /tmp/vmms-p03-final/cloudflare-production-candidate.js
+          VMMS_P01_WEB_FIXTURE_BUNDLE: /tmp/vmms-p03-web/worker.js
+        run: |
+          npm install --prefix /tmp/vmms-p03-runtime --ignore-scripts --no-audit --no-fund --save-exact miniflare@5.20261217.1
+          bridge=$(node scripts/build-p03-release-bridge.mjs)
+          bunx wrangler deploy --dry-run --config "$bridge/apps/api/wrangler.production.jsonc" --outdir /tmp/vmms-p03-bridge
+          bunx wrangler deploy --dry-run --config apps/api/wrangler.production.jsonc --outdir /tmp/vmms-p03-final
+          bunx wrangler deploy --dry-run --config apps/web/wrangler.production.jsonc --env="" --outdir /tmp/vmms-p03-web
+          VMMS_BRIDGE_PROOF=yes VMMS_P01_PG_PORT=55491 VMMS_INCIDENT_FIXTURE_BUNDLE=/tmp/vmms-p03-bridge/cloudflare-production-candidate.js node scripts/vmms-p01-workerd-proof.mjs
+          VMMS_P01_PG_PORT=55492 node scripts/vmms-p01-workerd-proof.mjs
+  production-readonly:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Check production database without writes
+        env:
+          MIGRATION_DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
+          VMMS_MIGRATION_BRANCH_ID: br-ancient-fire-bjnkcr4r
+        run: node --import tsx scripts/vmms-p03-production-preflight.mjs
