@@ -83,7 +83,7 @@ export function StaffAccounts(){
   const path=`${sitePath(site.id)}/staff/account-provisioning-requests`;
   const requests=useQuery({
     queryKey:["staff-account-requests",site.id,page],
-    queryFn:()=>request(`${path}?page=${page}&pageSize=25`,staffAccountProvisioningRequestsSchema),
+    queryFn:()=>request(`${path}?page=${page}&pageSize=25&enrollment=1`,staffAccountProvisioningRequestsSchema),
     enabled:online,
     retry:false,
   });

@@ -20,7 +20,7 @@ const accountRequestSchema = z.object({
   id: uuid,
   displayName: z.string(),
   siteAccess: siteAccessSchema,
-  requestedRole:z.literal('head-service-centre').nullable(),
+  requestedRole:z.literal('head-service-centre').nullable().optional(),
   state: accountRequestStateSchema,
   revision: z.number().int().positive(),
   createdAt: z.union([z.date(),z.iso.datetime({offset:true})]).transform(value=>value instanceof Date?value.toISOString():value),
@@ -127,7 +127,8 @@ export async function requestStaffAccountProvisioning(
         FROM public.staff_account_provisioning_requests
         WHERE organisation_id=$1 AND site_id=$2 AND id=$3`,[scope.organisationId,scope.siteId,id]);
       if (!found.rowCount) throw new ApiError(500,'ACCOUNT_REQUEST_NOT_RECORDED','The account request could not be read after it was saved.');
-      return found.rows[0];
+      const {requestedRole,...legacy}=found.rows[0];
+      return body.requestedRole?{...legacy,requestedRole}:legacy;
     },
   });
 }

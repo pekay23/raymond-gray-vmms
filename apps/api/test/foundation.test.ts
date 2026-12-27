@@ -5616,10 +5616,14 @@ test('P03 verified shared Auth enrollment requires an Operator approval and pres
     assert.equal(await processNextStaffAccountProvisioningRequest(worker,adapter),true);
     stage='enrolled';
     assert.equal(await reconcileNextStaffEnrollment(worker,adapter),true);
-    const listed=await app.inject({url:path,headers:headers(operator)});
+    const listed=await app.inject({url:path+'?enrollment=1',headers:headers(operator)});
     assert.equal(listed.statusCode,200,listed.body);
     const request=listed.json().requests.find((item:{id:string})=>item.id===id);
     assert.equal(request.remoteState,'enrolled');
+    const legacy=await app.inject({url:path,headers:headers(operator)});
+    const legacyItem=legacy.json().requests.find((item:{id:string})=>item.id===id);
+    assert.equal('remoteState' in legacyItem,false);
+    assert.equal('requestedRole' in legacyItem,false);
     await assert.rejects(runtime.query('SELECT * FROM staff_verified_enrollments'),/permission denied/i);
     await assert.rejects(worker.query('SELECT * FROM staff_verified_enrollments'),/permission denied/i);
     const nonOperator=await app.inject({method:'POST',url:activatePath,headers:headers(jarA),payload:{expectedVersion:request.revision,reason:'Denied.'}});

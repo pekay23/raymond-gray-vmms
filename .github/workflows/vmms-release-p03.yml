@@ -1,0 +1,78 @@
+name: VMMS approved P03 production release
+on:
+  push:
+    tags: ['vmms-release-p03-*']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: vmms-production-release
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      WRANGLER_SEND_METRICS: 'false'
+      VMMS_HOSTED_PUBLIC_CHALLENGE_OK: 'yes'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+      - name: Require exact verified release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$GITHUB_REF_NAME" = "vmms-release-p03-$GITHUB_SHA"
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/vmms-p03-release-verification.yml/runs?head_sha=$GITHUB_SHA&per_page=100" |
+            jq -e --arg sha "$GITHUB_SHA" '[.workflow_runs[] | select(.head_sha==$sha and .head_branch=="codex/vmms-p03-release" and .event=="push" and .status=="completed" and .conclusion=="success")] | length > 0'
+          git fetch origin ffc014df23532cc634d3955a4a72ad678d96dbe2
+      - run: bun install --frozen-lockfile
+      - run: bun run --filter @vmms/web cloudflare:build
+      - name: Prepare isolated bridge
+        run: echo "VMMS_BRIDGE_ROOT=$(node scripts/build-p03-release-bridge.mjs)" >> "$GITHUB_ENV"
+      - name: Check live versions and database
+        env:
+          MIGRATION_DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
+          VMMS_MIGRATION_BRANCH_ID: br-ancient-fire-bjnkcr4r
+        run: |
+          node scripts/vmms-release-p03.mjs preflight
+          node --import tsx scripts/vmms-p03-production-preflight.mjs before
+      - name: Upload inactive versions
+        id: upload
+        run: node scripts/vmms-release-p03.mjs upload
+      - name: Activate compatible bridge
+        env:
+          VMMS_RELEASE_BRIDGE_VERSION: ${{ steps.upload.outputs.bridge }}
+        run: node scripts/vmms-release-p03.mjs activate-bridge "$VMMS_RELEASE_BRIDGE_VERSION"
+      - name: Apply reviewed additive migrations
+        env:
+          NODE_ENV: production
+          VMMS_MIGRATION_TARGET: production
+          VMMS_MIGRATION_BRANCH_ID: br-ancient-fire-bjnkcr4r
+          MIGRATION_DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
+          VMMS_RELEASE_BRIDGE_VERSION: ${{ steps.upload.outputs.bridge }}
+        run: |
+          node scripts/vmms-release-p03.mjs assert-bridge "$VMMS_RELEASE_BRIDGE_VERSION"
+          node --import tsx scripts/vmms-p03-production-preflight.mjs before
+          bun run --filter @vmms/api db:migrate
+          node --import tsx scripts/vmms-p03-production-preflight.mjs after
+          node scripts/vmms-release-p03.mjs assert-bridge "$VMMS_RELEASE_BRIDGE_VERSION"
+      - name: Activate final API
+        env:
+          VMMS_RELEASE_BRIDGE_VERSION: ${{ steps.upload.outputs.bridge }}
+          VMMS_RELEASE_API_VERSION: ${{ steps.upload.outputs.api }}
+        run: node scripts/vmms-release-p03.mjs activate-api "$VMMS_RELEASE_API_VERSION"
+      - name: Activate web and verify
+        env:
+          VMMS_RELEASE_API_VERSION: ${{ steps.upload.outputs.api }}
+          VMMS_RELEASE_WEB_VERSION: ${{ steps.upload.outputs.web }}
+        run: |
+          node scripts/vmms-release-p03.mjs activate-web "$VMMS_RELEASE_WEB_VERSION"
+          node scripts/vmms-release-p03.mjs smoke

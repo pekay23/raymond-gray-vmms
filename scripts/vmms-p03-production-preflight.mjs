@@ -7,12 +7,14 @@ const url=new URL(process.env.MIGRATION_DATABASE_URL??'');
 assert.ok(/^ep-wispy-butterfly-bj31itym\.(?:[a-z0-9-]+\.)+neon\.tech$/.test(url.hostname));
 assert.equal(decodeURIComponent(url.pathname),'/raymond_gray_vmms');
 const pool=new pg.Pool({connectionString:url.toString(),connectionTimeoutMillis:10000,statement_timeout:10000});
+const stage=process.argv[2]??'before';
+assert.ok(['before','after'].includes(stage));
 try {
  const c=await pool.connect();
  try {
   await c.query('BEGIN READ ONLY');
   const ledger=(await c.query('SELECT name FROM public.schema_migrations ORDER BY name COLLATE "C"')).rows.map(x=>x.name);
-  assert.deepEqual(ledger,productionLedger.slice(0,-2),'Production ledger must match the released 377 baseline');
+  assert.deepEqual(ledger,stage==='before'?productionLedger.slice(0,-2):productionLedger,'Production ledger must match the reviewed stage');
   const checks=(await c.query(`SELECT current_user='vmms_migrator' AS migrator,
     current_database()='raymond_gray_vmms' AS database,
     EXISTS(SELECT 1 FROM pg_roles WHERE rolname='vmms_runtime' AND rolcanlogin AND NOT(rolsuper OR rolbypassrls)) AS runtime,
@@ -27,7 +29,8 @@ try {
       AND NOT has_table_privilege('vmms_cf_runtime','public.schema_migrations','INSERT,UPDATE,DELETE,TRUNCATE') AS ledger_readonly,
     NOT has_column_privilege('vmms_cf_runtime','public.vehicles','vin','UPDATE')
       AND has_column_privilege('vmms_cf_runtime','public.vehicles','registration','UPDATE') AS vehicle_privileges`)).rows[0];
-  console.log(JSON.stringify({ledgerCount:ledger.length,checks}));
+  if(stage==='after') delete checks.role_admin;
+  console.log(JSON.stringify({stage,ledgerCount:ledger.length,checks}));
   assert.ok(Object.values(checks).every(x=>x===true),'Production privileges require review');
   await c.query('ROLLBACK');
  } catch(e){await c.query('ROLLBACK').catch(()=>{});throw e;} finally{c.release();}
