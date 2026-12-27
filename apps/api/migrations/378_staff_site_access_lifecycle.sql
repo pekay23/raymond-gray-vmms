@@ -70,6 +70,12 @@ RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog 
 $function$;
 REVOKE ALL ON FUNCTION public.record_staff_session_mfa(text,timestamptz),public.staff_session_has_recent_mfa(text,uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.record_staff_session_mfa(text,timestamptz),public.staff_session_has_recent_mfa(text,uuid) TO vmms_runtime;
+-- Grant runtime execution while the migrator still owns the functions.
+DO $grant$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='vmms_cf_runtime') THEN
+    GRANT EXECUTE ON FUNCTION public.record_staff_session_mfa(text,timestamptz),public.staff_session_has_recent_mfa(text,uuid) TO vmms_cf_runtime;
+  END IF;
+END $grant$;
 ALTER FUNCTION public.record_staff_session_mfa(text,timestamptz) OWNER TO vmms_identity_function_owner;
 ALTER FUNCTION public.staff_session_has_recent_mfa(text,uuid) OWNER TO vmms_identity_function_owner;
 
@@ -110,6 +116,11 @@ END
 $function$;
 REVOKE ALL ON FUNCTION public.change_staff_site_access(uuid,integer,boolean,boolean) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.change_staff_site_access(uuid,integer,boolean,boolean) TO vmms_runtime;
+DO $grant$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='vmms_cf_runtime') THEN
+    GRANT EXECUTE ON FUNCTION public.change_staff_site_access(uuid,integer,boolean,boolean) TO vmms_cf_runtime;
+  END IF;
+END $grant$;
 ALTER FUNCTION public.change_staff_site_access(uuid,integer,boolean,boolean) OWNER TO vmms_identity_function_owner;
 REVOKE CREATE ON SCHEMA public FROM vmms_identity_function_owner;
 REVOKE vmms_identity_function_owner FROM CURRENT_USER;
@@ -118,8 +129,6 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname='vmms_cf_runtime') THEN
     GRANT INSERT (requested_role_code) ON public.staff_account_provisioning_requests TO vmms_cf_runtime;
     GRANT SELECT (access_revision) ON public.memberships TO vmms_cf_runtime;
-    GRANT EXECUTE ON FUNCTION public.record_staff_session_mfa(text,timestamptz),public.staff_session_has_recent_mfa(text,uuid) TO vmms_cf_runtime;
-    GRANT EXECUTE ON FUNCTION public.change_staff_site_access(uuid,integer,boolean,boolean) TO vmms_cf_runtime;
   END IF;
 END
 $grant$;

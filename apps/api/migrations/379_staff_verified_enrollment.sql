@@ -206,6 +206,11 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
 $$;
 REVOKE ALL ON FUNCTION public.my_partner_reservations() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.my_partner_reservations() TO vmms_runtime;
+DO $$ BEGIN
+  IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname='vmms_cf_runtime') THEN
+    GRANT EXECUTE ON FUNCTION public.my_partner_reservations() TO vmms_cf_runtime;
+  END IF;
+END $$;
 ALTER FUNCTION public.my_partner_reservations() OWNER TO vmms_identity_function_owner;
 CREATE FUNCTION public.activate_verified_staff_account(p_request uuid,p_revision integer)
 RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
@@ -240,6 +245,11 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.activate_verified_staff_account(uuid,integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.activate_verified_staff_account(uuid,integer) TO vmms_runtime;
+DO $$ BEGIN
+  IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname='vmms_cf_runtime') THEN
+    GRANT EXECUTE ON FUNCTION public.activate_verified_staff_account(uuid,integer) TO vmms_cf_runtime;
+  END IF;
+END $$;
 ALTER FUNCTION public.activate_verified_staff_account(uuid,integer) OWNER TO vmms_identity_function_owner;
 REVOKE CREATE ON SCHEMA public FROM vmms_identity_function_owner;
 REVOKE vmms_identity_function_owner FROM CURRENT_USER;
@@ -247,8 +257,6 @@ DO $$ BEGIN
   IF EXISTS(SELECT 1 FROM pg_roles WHERE rolname='vmms_cf_runtime') THEN
     REVOKE ALL ON public.staff_identity_owner_actions,public.staff_verified_enrollments,
       public.staff_enrollment_observations FROM vmms_cf_runtime;
-    GRANT EXECUTE ON FUNCTION public.activate_verified_staff_account(uuid,integer) TO vmms_cf_runtime;
-    GRANT EXECUTE ON FUNCTION public.my_partner_reservations() TO vmms_cf_runtime;
   END IF;
 END $$;
 

@@ -25,6 +25,14 @@ jobs:
           POSTGRES_DB: raymond_gray_vmms
         ports: [55492:5432]
         options: --health-cmd "pg_isready -U fixture_owner" --health-interval 3s --health-timeout 3s --health-retries 30
+      restricted-db:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: fixture_owner
+          POSTGRES_PASSWORD: synthetic-p03-only
+          POSTGRES_DB: raymond_gray_vmms
+        ports: [55494:5432]
+        options: --health-cmd "pg_isready -U fixture_owner" --health-interval 3s --health-retries 30
       test-db:
         image: postgres:17-alpine
         env:
@@ -58,6 +66,11 @@ jobs:
           bun run docs:check
           python3 scripts/build-phase-acceptance-index.py --check
           bun run --filter @vmms/web cloudflare:build
+      - name: Verify restricted production migration privileges
+        env:
+          VMMS_P03_DISPOSABLE: 'yes'
+          VMMS_P03_DISPOSABLE_URL: postgres://fixture_owner:synthetic-p03-only@127.0.0.1:55494/raymond_gray_vmms
+        run: node --import tsx scripts/vmms-p03-restricted-migration-proof.mjs
       - name: Exercise bridge and final API on isolated Workerd
         env:
           WRANGLER_SEND_METRICS: 'false'
