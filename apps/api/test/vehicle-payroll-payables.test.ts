@@ -12,3 +12,13 @@ test('corrected, unbalanced and unlinked statements cannot post',()=>{
   assert.throws(()=>validatePayableStatement({...base,...change}),error=>{assert.equal((error as {code?:string}).code,code);return true;});
  assert.throws(()=>validatePayableStatement({...base,calculation_id:null}));
 });
+
+test('payable amounts require exact non-negative database integers',()=>{
+ for(const amount of [null,true,-1n,'-1','1.5',1.5,9007199254740992,'9223372036854775808'])
+  assert.throws(()=>validatePayableStatement({...base,top_up_minor:amount}));
+ assert.throws(()=>validatePayableStatement({...base,base_minor:'9223372036854775807',top_up_minor:'1'}),
+  error=>{assert.equal((error as {code?:string}).code,'STATEMENT_AMOUNT_LIMIT');return true;});
+ const maximum=validatePayableStatement({...base,base_minor:'9223372036854775806',top_up_minor:'1',
+  deductions_minor:'0',net_minor:'9223372036854775807'});
+ assert.equal(maximum.base_minor+maximum.top_up_minor,9223372036854775807n);
+});

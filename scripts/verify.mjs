@@ -1,50 +1,17 @@
 import { spawn } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { readFile, readdir, mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { resolve, relative } from 'node:path';
+import { resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import { candidateDigest, fingerprintCandidate } from './release-evidence-fingerprint.mjs';
+import { verificationCommands as commands } from './release-checks.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const output = resolve(root, 'docs/verification/checks');
-const generatedDirectoryNames = new Set(['node_modules', 'dist', '.git', '.codegraph', '.wrangler', '.vite', 'coverage', 'test-results', 'playwright-report', 'checks']);
 await mkdir(output, { recursive: true });
 
-async function fingerprint(directories) {
-  const result = [];
-  for (const directory of directories) {
-    const entries = await readdir(directory, { withFileTypes: true });
-    for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
-      if (generatedDirectoryNames.has(entry.name)) continue;
-      const path = resolve(directory, entry.name);
-      if (entry.isDirectory()) result.push(...await fingerprint([path]));
-      else if (/\.(ts|tsx|mjs|py|sql|json)$/.test(entry.name)) {
-        result.push([relative(root, path).replaceAll('\\', '/'), createHash('sha256').update(await readFile(path)).digest('hex')]);
-      }
-    }
-  }
-  return result;
-}
+const before = await fingerprintCandidate(root);
 
-const checkedSourceRoots = [resolve(root, 'apps'), resolve(root, 'scripts')];
-const before = await fingerprint(checkedSourceRoots);
-const commands = [
-  ['traceability', ['run', 'docs:check']],
-  ['traceability-tests', ['run', 'docs:test']],
-  ['historical-import-templates', ['run', 'historical:templates:check']],
-  ['historical-import-template-tests', ['run', 'historical:templates:test']],
-  ['historical-import-staging-tests', ['run', 'historical:stage:test']],
-  ['evidence-backup-package-tests', ['run', 'evidence:backup:test']],
-  ['generate-web-assets', ['run', 'assets:generate', '--workspace', '@vmms/web']],
-  ['typecheck', ['run', 'typecheck']],
-  ['build', ['run', 'build']],
-  ['cloudflare-real-api-proxy', ['run', 'verify:cloudflare-real-api-proxy']],
-  ['responsive-sign-in-images', ['run', 'verify:responsive']],
-  ['api-integration', ['test']],
-  ['evidence-browser-real-services', ['run', 'verify:evidence-browser-real']],
-  ['technician-assigned-tasks-browser', ['run', 'verify:my-assigned-tasks-browser']],
-  ['queue-pagination-browser', ['run', 'verify:queue-pagination-browser']],
-];
 const results = [];
 for (const [name, args] of commands) {
   const startedAt = new Date().toISOString();
@@ -68,7 +35,7 @@ for (const [name, args] of commands) {
   const { output: _log, ...metadata } = result;
   results.push({ ...metadata, evidence: `docs/verification/checks/${name}.log` });
 }
-const after = await fingerprint(checkedSourceRoots);
+const after = await fingerprintCandidate(root);
 const beforeByPath = new Map(before);
 const afterByPath = new Map(after);
 const changedSourcePaths = [...new Set([...beforeByPath.keys(), ...afterByPath.keys()])]
@@ -76,7 +43,7 @@ const changedSourcePaths = [...new Set([...beforeByPath.keys(), ...afterByPath.k
   .sort();
 const changedDuringChecks = changedSourcePaths.length > 0;
 const resultsPath = resolve(output, 'results.json');
-const resultsJson = JSON.stringify({ recordedAt: new Date().toISOString(), platform: process.platform, node: process.version, scope: 'Local development build and real PostgreSQL API integration; no production, provider backup/restore, device or staff UAT claim.', changedDuringChecks, changedSourcePaths, sourceHashes: after, results }, null, 2) + '\n';
+const resultsJson = JSON.stringify({ recordedAt: new Date().toISOString(), platform: process.platform, node: process.version, scope: 'Local development build and real PostgreSQL API integration; no production, provider backup/restore, device or staff UAT claim.', changedDuringChecks, changedSourcePaths, candidateFingerprint: candidateDigest(after), sourceHashes: after, results }, null, 2) + '\n';
 for (let attempt = 0; ; attempt += 1) {
   try {
     await writeFile(resultsPath, resultsJson);

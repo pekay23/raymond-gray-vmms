@@ -1,4 +1,4 @@
-import { createHash, createPrivateKey, createPublicKey, sign } from 'node:crypto';
+import { createHash, createPrivateKey, createPublicKey, sign, verify } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import PDFDocument from 'pdfkit';
@@ -29,6 +29,21 @@ function reportSigningKey() {
   const publicKeyPem=publicKey.export({type:'spki',format:'pem'}).toString();
   const keyId=createHash('sha256').update(publicKey.export({type:'spki',format:'der'})).digest('hex');
   return {key,keyId,publicKeyPem};
+}
+
+/** Check the stored artifact and its recorded signing key before preparing a download. */
+export function verifyStoredEvReport(report:{
+  pdf:Buffer;sha256:string;signature:Buffer;key_id:string;public_key_pem:string;
+}) {
+  try {
+    const key=createPublicKey(report.public_key_pem);
+    const fingerprint=createHash('sha256').update(key.export({type:'spki',format:'der'})).digest('hex');
+    if(key.asymmetricKeyType!=='ed25519' || fingerprint!==report.key_id ||
+      createHash('sha256').update(report.pdf).digest('hex')!==report.sha256 ||
+      !verify(null,report.pdf,key,report.signature)) throw new Error('Invalid artifact');
+  } catch {
+    throw new ApiError(503,'REPORT_INTEGRITY_ERROR','The report is unavailable.');
+  }
 }
 export async function createSignedEvReport(snapshot:EvReportSnapshot) {
   const {key,keyId,publicKeyPem}=reportSigningKey();

@@ -1,11 +1,10 @@
-import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import type { PoolClient } from 'pg';
 import { type Database, type Scope, scoped, uuid } from './db.js';
 import { lockWorkOrderRoot, runStaffCommand } from './commands.js';
 import { ApiError } from './errors.js';
 import { requireActiveReadMembership, recordSensitiveRead } from './sensitive-read-audit.js';
-import { createSignedPostRepairReport } from './ev-report-document.js';
+import { createSignedPostRepairReport, verifyStoredEvReport } from './ev-report-document.js';
 
 export const insurerDecisionInput=z.object({
   expectedVersion:z.number().int().positive(),issuedRevision:z.number().int().positive(),
@@ -131,7 +130,7 @@ export async function readEvPostRepairReport(pool:Database,scope:Scope,caseId:st
       WHERE organisation_id=$1 AND site_id=$2 AND case_id=$3 AND revision=$4`,[scope.organisationId,scope.siteId,caseId,revision]);
     if(!found.rowCount) throw new ApiError(404,'REPORT_NOT_FOUND','The report is unavailable.');
     const row=found.rows[0] as {pdf:Buffer;sha256:string;signature:Buffer;key_id:string;public_key_pem:string};
-    if(createHash('sha256').update(row.pdf).digest('hex')!==row.sha256) throw new ApiError(503,'REPORT_INTEGRITY_ERROR','The report is unavailable.');
+    verifyStoredEvReport(row);
     await recordSensitiveRead(client,scope,'ev-report-download-prepared',1,requestId);
     return row;
   });

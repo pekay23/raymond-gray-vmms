@@ -1,0 +1,18 @@
+export const verificationCommands = [
+  ['release-evidence-tests', ['run', 'verify:release-evidence:test']],
+  ['traceability', ['run', 'docs:check']],
+  ['traceability-tests', ['run', 'docs:test']],
+  ['historical-import-templates', ['run', 'historical:templates:check']],
+  ['historical-import-template-tests', ['run', 'historical:templates:test']],
+  ['historical-import-staging-tests', ['run', 'historical:stage:test']],
+  ['evidence-backup-package-tests', ['run', 'evidence:backup:test']],
+  ['generate-web-assets', ['run', 'assets:generate', '--workspace', '@vmms/web']],
+  ['typecheck', ['run', 'typecheck']],
+  ['build', ['run', 'build']],
+  ['cloudflare-real-api-proxy', ['run', 'verify:cloudflare-real-api-proxy']],
+  ['responsive-sign-in-images', ['run', 'verify:responsive']],
+  ['api-integration', ['test']],
+  ['evidence-browser-real-services', ['run', 'verify:evidence-browser-real']],
+  ['technician-assigned-tasks-browser', ['run', 'verify:my-assigned-tasks-browser']],
+  ['queue-pagination-browser', ['run', 'verify:queue-pagination-browser']],
+];

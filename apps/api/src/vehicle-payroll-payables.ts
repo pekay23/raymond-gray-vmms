@@ -8,13 +8,19 @@ import { ApiError } from './errors.js';
 
 const input=z.object({reason:z.string().trim().min(1).max(1000)}).strict();
 const result=z.object({periodId:uuid,postedCount:z.number().int().positive(),grossMinor:z.string(),netMinor:z.string()});
+// PostgreSQL bigint values arrive as decimal strings. Do not coerce null,
+// booleans or floating-point numbers into amounts.
+const minor=z.union([z.bigint(),z.string().regex(/^(0|[1-9][0-9]*)$/)])
+  .transform(BigInt).refine(value=>value>=0n&&value<=9223372036854775807n);
 const statement=z.object({id:uuid,employee_id:uuid,currency_code:z.string().regex(/^[A-Z]{3}$/),
-  base_minor:z.coerce.bigint(),top_up_minor:z.coerce.bigint(),deductions_minor:z.coerce.bigint(),net_minor:z.coerce.bigint(),
+  base_minor:minor,top_up_minor:minor,deductions_minor:minor,net_minor:minor,
   revision:z.number().int().positive(),calculation_id:uuid});
 
 export function validatePayableStatement(raw:unknown) {
   const row=statement.parse(raw);
   if(row.revision!==1)throw new ApiError(409,'CORRECTION_REVIEW_REQUIRED','A corrected statement requires reconciliation before payable posting.');
+  if(row.base_minor+row.top_up_minor>9223372036854775807n)
+    throw new ApiError(409,'STATEMENT_AMOUNT_LIMIT','Gross pay exceeds the payable storage limit.');
   if(row.base_minor+row.top_up_minor<row.deductions_minor||row.net_minor!==row.base_minor+row.top_up_minor-row.deductions_minor)
     throw new ApiError(409,'STATEMENT_UNBALANCED','The employee statement does not balance.');
   return row;
