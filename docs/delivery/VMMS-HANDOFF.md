@@ -2,15 +2,17 @@
 
 ## Start here
 
+**Implementation first.** Read the [phase implementation backlog](implementation-gaps.md) before scheduling more verification. Begin with the P05 readiness projection, then the P06 billing integration. Earlier acceptance work stays open.
+
 **P05–P13 remain open.** The owner requested starting P10–P13 while earlier acceptance checks remain open. P10–P13 have initial software evidence only.
 
 | Current checkpoint | Value |
 | --- | --- |
-| Last session | 2026-12-27 UTC. Started P10 HR, P11 payroll, P12 EV and P13 candidate evidence checks. |
+| Last session | 2026-12-27 UTC. Audited implementation coverage for P01–P13 against candidate 9140ea8. |
 | Review source | `codex/vmms-p06-p07` in `/tmp/raymond-gray-vmms-p05`. Implementation commits include `58a7ce2` and `0e44010`. |
 | Main checkout | Preserve unrelated working changes in `/Users/pekay/Projects/raymond-gray-vmms`. The handoff is also updated there. |
 | Unfinished | P05–P09 integration and policy checks remain open. P10 HR isolation and offboarding, P11 corrections and posting, P12 insurer and signed report journeys, and P13 full acceptance remain open. |
-| First action | On an authorised isolated test host, verify P10 self and reviewer access, revoked membership and offboarding. Continue with P11 correction and posting proofs, P12 insurer journeys and P13 candidate acceptance. See the P10–P13 report. |
+| First action | Trace the unconditional instruction and authority blockers in apps/api/src/work-order-completion-readiness.ts to their approved sources and implement the P05 projection. Keep missing authority blocked. |
 | Release gate | No production change. Migrations 380–381 and grants and rates require separate review. Production remains at the last verified 174-entry ledger. |
 
 ### Deferred staff and device acceptance
@@ -500,3 +502,9 @@ Documentation checkpoint files
 - `docs/delivery/decisions.tsv`
 - `docs/verification/phase-acceptance-index.json`
 - `docs/verification/p10-p13-start-2026-12-27.md`
+
+### 2026-12-27 UTC — Implementation audit
+
+- [Implementation backlog](implementation-gaps.md) separates confirmed gaps, investigation leads, verification and approvals. All 283 nonterminal implementation ticket IDs were indexed once. No phase or requirement status changed.
+- Changed only this handoff and docs/delivery/implementation-gaps.md in the documentation checkpoint following 9140ea8. Preserved the existing uncommitted P07 fixture. No application test, deployment or production change. Existing approvals remain outstanding.
+- Next agent should implement the P05 readiness work above. Use the backlog for later phases and keep each acceptance decision independent.
