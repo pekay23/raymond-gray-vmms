@@ -34,7 +34,7 @@ export async function startLocalClamAv() {
     const port = Number((await docker('port', name, '3310/tcp')).split(':').at(-1));
     const deadline = Date.now() + 180000;
     while (Date.now() < deadline) {
-      try { if (/^ClamAV\s/i.test(await version(port))) return { port, close }; } catch { }
+      try { if (/^ClamAV\s/i.test(await version(port))) return { port, close }; } catch { /* Scanner is still starting. */ }
       await delay(2000);
     }
     throw new Error('ClamAV did not become ready.');

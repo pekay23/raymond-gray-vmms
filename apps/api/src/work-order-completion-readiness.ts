@@ -174,7 +174,7 @@ export async function readWorkOrderCompletionReadiness(
   return projectWorkOrderCompletionReadiness({effectiveG2,
     supervisorGrantCurrent:supervisor?.rows[0]?.authorised===true,
     currentWorkPlan:Boolean(currentPlanId),currentSupervisorHandoff,openHoldCount,policy,
-    tasks:rows.rows.map(({qualified,declarationStatus,...task})=>task),
+    tasks:rows.rows.map(({qualified:_qualified,declarationStatus:_declarationStatus,...task})=>task),
     declarationStatuses:Object.fromEntries(rows.rows.map(row=>[row.taskId,row.declarationStatus??'missing'])),
     missingQualifications:rows.rows.filter(row=>row.assigneeName && !matchesQualificationScope(row.qualified,vehicle,vehicleTaskClass(serviceKind))).map(row=>row.taskId),
     powertrain:vehicle.powertrain,

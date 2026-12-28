@@ -1463,7 +1463,7 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
     const query=z.object({page:z.coerce.number().int().min(1).max(10000).default(1),pageSize:z.coerce.number().int().min(1).max(50).default(25),enrollment:z.enum(['1']).optional()}).parse(request.query);
     const result=await listStaffAccountProvisioningRequests(pool,await authorisedScope(pool,request,siteId,false,'operator-account'),request.id,query.page,query.pageSize);
     reply.header('Cache-Control','no-store');
-    return query.enrollment?result:{...result,requests:result.requests.map(({requestedRole,remoteState,...legacy})=>legacy)};
+    return query.enrollment?result:{...result,requests:result.requests.map(({requestedRole:_requestedRole,remoteState:_remoteState,...legacy})=>legacy)};
   });
   app.post('/api/v1/sites/:siteId/staff/account-provisioning-requests',async request=>{
     requireCsrf(request,config);

@@ -12,7 +12,7 @@ import {requireWorkOrderReadAccess} from './work-order-access.js';
 import {recordSensitiveRead} from './sensitive-read-audit.js';
 import {vehicleTaskClass} from './vehicle-task-class.js';
 
-const stage=z.enum(['price','dispatch']);
+
 export const g2DecisionInput=z.object({
  expectedVersion:z.number().int().positive(),scopeRevisionId:uuid,scopeDigest:z.string().regex(/^[0-9a-f]{64}$/),
  reason:z.string().trim().min(1).max(2000),equipmentEvidenceId:uuid.nullable(),
@@ -176,7 +176,7 @@ async function equipment(c:PoolClient,s:Scope,orderId:string,id:string|null) {
  if(!r.rowCount)throw new ApiError(409,'G2_EQUIPMENT_EVIDENCE_REQUIRED','Use accepted verification evidence attached to this job.');
 }
 
-export async function recordG2Decision(db:Database,s:Scope,key:string,orderId:string,kind:z.infer<typeof stage>,
+export async function recordG2Decision(db:Database,s:Scope,key:string,orderId:string,kind:"price"|"dispatch",
  body:z.infer<typeof g2DecisionInput>) {
  let authority:z.infer<typeof grantShape>;
  return runStaffCommand(db,{scope:s,commandId:key,operation:'work-order.g2-'+kind,targetAggregateId:orderId,

@@ -26,7 +26,7 @@ try {
   const c=await pool.connect();
   try{await c.query('BEGIN');await c.query(await readFile(new URL(name,dir),'utf8'));
    await c.query('INSERT INTO public.schema_migrations(name) VALUES($1)',[name]);await c.query('COMMIT');}
-  catch(e){await c.query('ROLLBACK');throw Error(name+': '+e.message);}finally{c.release();}
+  catch(e){await c.query('ROLLBACK');throw Error(name+': '+e.message,{cause:e});}finally{c.release();}
  };
  for(const name of productionLedger.slice(0,-2))await apply(owner,name);
  await owner.query("CREATE ROLE vmms_migrator LOGIN PASSWORD 'synthetic-release-only' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS");

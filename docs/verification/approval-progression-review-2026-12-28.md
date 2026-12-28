@@ -19,7 +19,7 @@ This is a local synthetic verification of the candidate based on c27e581, stacke
 - Repair invoice issuance now locks the work order and requires a current passing post-release inspection. The PostgreSQL billing test verifies premature issuance is denied.
 - The PostgreSQL billing test exercises the G5/hold race with synthetic historical records. No real financial posting or payment was performed.
 - The Cloudflare web build and API/web Wrangler production dry-runs passed without deployment.
-- No separate lint script is configured in the root package. Typechecking, builds, tests and diff checks are available.
+- `bun run lint` now runs ESLint across API, web, tests and scripts and is included in CI. The configuration documents scoped exceptions for existing platform, payroll, control-character and cleanup patterns. These exceptions remain technical debt.
 
 ## Role navigation audit
 
@@ -27,6 +27,11 @@ This is a local synthetic verification of the candidate based on c27e581, stacke
 - The audit exposed repeated denied requests from hidden navigation widgets. Navigation now uses current site-scoped permission hints before mounting protected widgets. Every destination and command retains its own server authorization. Unconfigured platform transfer review is not requested.
 - The browser check does not submit every form, prove physical device behavior, or replace owner acceptance. It uses synthetic accounts and Chrome only.
 - The latest disposable `--tests` run passed API 283 / 1 skipped and web 63. Typecheck, build, documentation checks and `git diff --check` passed. The G2 inspection and real scanner proof was rerun successfully after the navigation changes.
+
+## Lint and EV request follow-up
+
+- Lint exposed a mismatch in EV assessment request kinds. The API read projections and browser draft schema now accept the already-supported assessment category. PostgreSQL creation/read/list and browser draft round-trip regression checks passed.
+- Frozen lockfile installation, lint, typecheck, build, documentation checks, disposable `--tests` (API 283 passed / 1 skipped, web 64 passed) and `--g2 --inspection --scan` passed. No production changes were made.
 
 ## Remaining acceptance
 

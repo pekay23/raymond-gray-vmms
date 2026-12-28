@@ -30,7 +30,7 @@ try {
    const site=session.sites[0];assert(site);
    const page=await context.newPage();
    let errors=[];
-   page.on('pageerror',e=>errors.push('page error'));
+   page.on('pageerror',()=>errors.push('page error'));
    page.on('response',r=>{if(r.url().includes('/api/v1/')&&r.status()>=400)errors.push('API '+r.status()+' '+new URL(r.url()).pathname.replace(/[0-9a-f]{8}-[0-9a-f-]{27,}/gi,':id'));});
    await page.goto(origin+'/sites/'+site.id+'/today',{waitUntil:'domcontentloaded'});
    await page.locator('#workspace-navigation').waitFor({timeout:15000});

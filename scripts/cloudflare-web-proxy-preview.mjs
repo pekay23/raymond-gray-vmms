@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { randomUUID } from 'node:crypto';
+
 import { resolve } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
@@ -66,7 +66,7 @@ async function waitForWorker(origin) {
     try {
       const response = await fetch(origin);
       if (response.status === 200) return;
-    } catch {}
+    } catch { /* Worker is still starting. */ }
     await delay(250);
   }
   throw new Error('Wrangler did not start within 90 seconds.');

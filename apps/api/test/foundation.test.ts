@@ -4194,6 +4194,11 @@ test('service request creation commits once and rejects changed replay',async()=
   await assert.rejects(createServiceRequest(runtime,scope,key,{...input,concern:'Changed'}),/already used/);
   await assert.rejects(createServiceRequest(runtime,{...scope,actorId:reader},randomUUID(),input),/does not permit changes/);
   await assert.rejects(createServiceRequest(runtime,{...scope,actorId:operatorA},randomUUID(),input),/limited to account administration/);
+  const assessment=await createServiceRequest(runtime,scope,randomUUID(),serviceRequestInputSchema.parse({
+    requestKind:'ev-assessment',sourceChannel:'phone',concern:'Synthetic EV assessment',
+  }));
+  assert.equal((await readServiceRequest(runtime,scope,assessment.id,randomUUID())).requestKind,'ev-assessment');
+  assert.equal((await listServiceRequests(runtime,scope,randomUUID(),'all')).items.find(r=>r.id===assessment.id)?.requestKind,'ev-assessment');
   const scheduled=serviceRequestInputSchema.parse({sourceChannel:'phone',concern:'Synthetic callback request',nextAction:'Call the customer back',callbackDueAt:'2026-12-01T14:00:00+00:00'});
   const withFollowUp=await createServiceRequest(runtime,scope,randomUUID(),scheduled);
   assert.equal(serviceRequestInputSchema.safeParse({sourceChannel:'phone',concern:'Synthetic missing action',callbackDueAt:'2026-12-01T14:00:00Z'}).success,false);

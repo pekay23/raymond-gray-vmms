@@ -69,6 +69,15 @@ test('request draft is scoped, expires and is cleared on sign-out',()=>{
   saveRequestDraft(userId,siteId,draft); clearAllWorkspaceDrafts();
   assert.equal(loadRequestDraft(userId,siteId).draft,null);
 });
+test('EV assessment request drafts survive reload',()=>{
+  const userId=randomUUID(),siteId=randomUUID();
+  const draft={fields:{kind:'ev-assessment' as const,vehicleSource:'unknown' as const,shippingReference:'',source:'Phone',
+    concern:'Synthetic assessment',contact:'',contactPhone:'',contactRelationship:'unknown' as const,vehicle:'',client:'',
+    followUp:false,nextAction:'',callbackDueAt:''},commandId:randomUUID(),attempted:false,savedAt:new Date().toISOString()};
+  saveRequestDraft(userId,siteId,draft);
+  assert.deepEqual(loadRequestDraft(userId,siteId).draft,draft);
+  clearAccountDrafts(userId);
+});
 test('older request drafts gain blank caller and follow-up details without guessing legacy contact text',()=>{
   const userId=randomUUID(),siteId=randomUUID();
   storage.setItem(`vmms:request-draft:v1:${userId}:${siteId}`,JSON.stringify({fields:{source:'Phone',concern:'Synthetic concern',contact:'Caller or number',vehicle:'',client:''},commandId:randomUUID(),attempted:false,savedAt:new Date().toISOString()}));

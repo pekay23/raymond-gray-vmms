@@ -43,6 +43,7 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
       - run: npm run assets:generate --workspace @vmms/web
+      - run: npm run lint
       - run: npm run typecheck
 
   test:
