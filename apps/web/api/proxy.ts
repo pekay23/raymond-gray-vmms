@@ -1,7 +1,8 @@
 import { Readable } from 'node:stream';
+import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 import { pipeline } from 'node:stream/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { proxyApi } from '../src/worker.js';
+import { proxyVercelApi } from '../src/vercel-proxy.js';
 
 const forwardedPathParameter = '__vmms_proxy_path';
 
@@ -46,11 +47,11 @@ export default async function handler(incoming: IncomingMessage, outgoing: Serve
       ...(body ? { body, duplex: 'half' as const } : {}),
     });
 
-    const response = await proxyApi(
+    const response = await proxyVercelApi(
       request,
       process.env.VMMS_API_ORIGIN,
       process.env.VMMS_API_PROTECTION_BYPASS,
-      process.env.VMMS_DEPLOYMENT_STAGE ?? process.env.NODE_ENV,
+      process.env.VERCEL_ENV === 'production' ? 'production' : process.env.VMMS_DEPLOYMENT_STAGE ?? process.env.NODE_ENV,
     );
     outgoing.statusCode = response.status;
     for (const [name, value] of response.headers) {
@@ -58,7 +59,7 @@ export default async function handler(incoming: IncomingMessage, outgoing: Serve
     }
     const cookies = (response.headers as Headers & { getSetCookie?: () => string[] }).getSetCookie?.();
     if (cookies?.length) outgoing.setHeader('set-cookie', cookies);
-    if (response.body) await pipeline(Readable.fromWeb(response.body), outgoing);
+    if (response.body) await pipeline(Readable.fromWeb(response.body as unknown as NodeReadableStream), outgoing);
     else outgoing.end();
   } catch {
     if (outgoing.headersSent) {

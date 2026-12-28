@@ -3,8 +3,7 @@ import { readFile,readdir } from 'node:fs/promises';
 import { config as loadEnv } from 'dotenv';
 import pg from 'pg';
 import { z } from 'zod';
-import { migrationPlan, assertReviewedManifest, assertMigrationChecksum } from '../src/migration-plan.js';
-import { productionLedger } from '../src/cloudflare-production-ledger.js';
+import { migrationPlan, assertReviewedManifest, assertMigrationChecksum, vercelProductionMigrationPlan, assertProductionMigrationPrincipal } from '../src/migration-plan.js';
 import { reviewedProductionLedger } from '../src/reviewed-production-ledger.js';
 import { localMigrationLedger } from '../src/local-migration-ledger.js';
 import { migrationChecksums } from '../src/migration-checksums.js';
@@ -34,6 +33,10 @@ const pool=new pg.Pool({connectionString:url});
 const client=await pool.connect();
 try {
   await client.query("SELECT pg_advisory_lock(hashtextextended('vmms-schema-migration',0))");
+  if (migrationTarget==='production') {
+    const principal=await client.query<{name:string}>('SELECT current_user AS name');
+    assertProductionMigrationPrincipal(principal.rows[0]?.name??'');
+  }
   const existing=await client.query("SELECT rolsuper,rolbypassrls,rolcanlogin FROM pg_roles WHERE rolname='vmms_runtime'");
   if (!existing.rows.length && migrationTarget==='production') throw new Error('Provision the least-privilege vmms_runtime role before production migrations.');
   if (existing.rows.length && (existing.rows[0].rolsuper || existing.rows[0].rolbypassrls || !existing.rows[0].rolcanlogin)) throw new Error('vmms_runtime must be a login role without superuser or row-level-security bypass privileges.');
@@ -45,10 +48,11 @@ try {
     await client.query('CREATE TABLE IF NOT EXISTS public.schema_migrations(name text PRIMARY KEY,applied_at timestamptz NOT NULL DEFAULT now())');
   }
   const ledger=await client.query<{name:string}>('SELECT name FROM public.schema_migrations ORDER BY name COLLATE "C"');
-  const pending=migrationPlan(files,ledger.rows.map(row=>row.name));
+  const applied=ledger.rows.map(row=>row.name);
+  const pending=migrationTarget==='production'
+    ?vercelProductionMigrationPlan(files,applied):migrationPlan(files,applied);
   if (migrationTarget==='production') {
     // Never initialize or repair a production database from an unknown baseline.
-    if (ledger.rows.length<productionLedger.length-2 || ledger.rows.length>reviewedProductionLedger.length) throw new Error('Production ledger is not a reviewed release baseline.');
     const role=await client.query("SELECT rolcanlogin AND NOT(rolsuper OR rolbypassrls OR rolcreatedb OR rolcreaterole OR rolinherit) AS safe FROM pg_roles WHERE rolname='vmms_cf_runtime'");
     if (role.rows[0]?.safe!==true) throw new Error('Provision the restricted vmms_cf_runtime role before production migrations.');
   }

@@ -34,6 +34,7 @@ test('readiness identifies partial actions, outstanding follow-ups and checklist
   const result = projectWorkOrderCompletionReadiness({
     currentWorkPlan: true, currentSupervisorHandoff: true, openHoldCount: 0,
     tasks: [task({ openActionCount: 2, followUpCount: 1, checklistNeedsReviewCount: 3 })],
+    declarationStatuses:{[taskId]:'complete'},
   });
   const blockers = result.blockers.filter(blocker => blocker.taskId === taskId);
   assert.deepEqual(blockers.map(blocker => blocker.code), [
@@ -58,7 +59,7 @@ test('readiness reports all task-specific issues without losing assignment and w
     'task-assignment-required',
   ]);
   assert.deepEqual(result.blockers.filter(blocker => blocker.taskId === secondTaskId).map(blocker => blocker.code), [
-    'task-action-not-complete', 'task-follow-up-open',
+    'task-declaration-required', 'task-action-not-complete', 'task-follow-up-open',
   ]);
   assert.ok(result.blockers.some(blocker => blocker.code === 'current-work-plan-required'));
   assert.ok(result.blockers.some(blocker => blocker.code === 'supervisor-handoff-required'));
@@ -66,7 +67,7 @@ test('readiness reports all task-specific issues without losing assignment and w
 });
 
 test('policy evidence and controlled revisions are independent of assignment and consent',()=>{
-  const base={currentWorkPlan:true,currentSupervisorHandoff:true,openHoldCount:0,tasks:[task()]};
+  const base={currentWorkPlan:true,currentSupervisorHandoff:true,openHoldCount:0,tasks:[task()],declarationStatuses:{[taskId]:'complete'}};
   for(const policy of [{effective:false,evidence:true},{effective:true,evidence:false}]){
     const result=projectWorkOrderCompletionReadiness({...base,policy,missingQualifications:[taskId]});
     const instruction=result.blockers.find(b=>b.code==='effective-task-instructions-unavailable');
@@ -86,6 +87,7 @@ test('scoped readiness binds the service class and omits private qualification f
   for(const [kind,expected] of [['repair-maintenance','repair'],['psai','inspection'],['service-centre-pdi','inspection'],
     ['routine-maintenance','routine-service'],['ev-assessment','ev-assessment'],['unknown',null]] as const){
     const client={query:async(sql:string,args:unknown[])=>{
+      if(sql.includes('FROM public.work_order_g2_decisions d'))return {rows:[],rowCount:0};
       if(sql.includes('work_order_supervisor_handoffs')){
         assert.deepEqual(args,['org','site','order','plan','EV','supervisor']);
         return {rows:[{authorised:true}]};
@@ -95,7 +97,7 @@ test('scoped readiness binds the service class and omits private qualification f
         return {rows:expected?[{code:'QUAL',effective:true,evidence:true}]:[]};
       }
       assert.deepEqual(args,['org','site','order','plan',expected?'QUAL':null]);
-      return {rows:[{...task(),qualified:false}]};
+      return {rows:[{...task(),qualified:false,declarationStatus:'complete'}]};
     }};
     const result=await readWorkOrderCompletionReadiness(client as unknown as import('pg').PoolClient,
       scope,'order',kind,'plan',true,1,{powertrain:'EV',model:'Example'},'supervisor');
@@ -141,4 +143,16 @@ test('EV readiness explicitly retains HV and equipment prerequisites',()=>{
     powertrain:'ICE',tasks:[],openHoldCount:0,
   });
   assert.doesNotMatch(ice.blockers.find(b=>b.code==='authority-validation-unavailable')!.message,/HV authority/);
+});
+
+test('only a current complete technician declaration clears the task declaration blocker',()=>{
+  const base={currentWorkPlan:true,currentSupervisorHandoff:true,openHoldCount:0,tasks:[task()]};
+  for(const [status,message] of [['missing',/needs.*declaration/],['stale',/older work records/],['incomplete',/incomplete or blocked/]] as const){
+    const result=projectWorkOrderCompletionReadiness({...base,declarationStatuses:{[taskId]:status}});
+    assert.match(result.blockers.find(b=>b.code==='task-declaration-required')!.message,message);
+    assert.equal(result.state,'blocked');
+  }
+  const result=projectWorkOrderCompletionReadiness({...base,declarationStatuses:{[taskId]:'complete'}});
+  assert.ok(!result.blockers.some(b=>b.code==='task-declaration-required'));
+  assert.ok(result.blockers.some(b=>b.code==='signoff-command-unavailable'));
 });

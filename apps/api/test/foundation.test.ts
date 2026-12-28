@@ -265,7 +265,9 @@ test('finance-only staff have personal access without workshop learning or HR re
   const jar=await signIn(username),base=`/api/v1/sites/${siteA}`;
   const access=await app.inject({url:base+'/workspace-access',headers:headers(jar)});
   assert.equal(access.statusCode,200,access.body);
-  assert.deepEqual(access.json(),{manageHr:false,financeOverview:false});
+  assert.equal(access.json().manageHr,false);
+  assert.equal(access.json().financeOverview,false);
+  assert.ok(Object.values(access.json().navigation).every(v=>v===false));
   for(const path of ['/vehicle-learning','/vehicle-learning/library']) {
     const denied=await app.inject({url:base+path,headers:headers(jar)});
     assert.equal(denied.statusCode,403,denied.body);
@@ -273,7 +275,9 @@ test('finance-only staff have personal access without workshop learning or HR re
   const personal=await app.inject({url:base+'/vehicle-payroll/me',headers:headers(jar)});
   assert.equal(personal.statusCode,200,personal.body);
   const head=await app.inject({url:base+'/workspace-access',headers:headers(jarA)});
-  assert.deepEqual(head.json(),{manageHr:true,financeOverview:true});
+  assert.equal(head.json().manageHr,true);
+  assert.equal(head.json().financeOverview,true);
+  assert.equal(head.json().navigation.payer,false);
 });
 
 test('vehicle learning review is separately granted, site-scoped and version-bound',async()=>{
@@ -795,6 +799,17 @@ test('runtime identity data grants are narrow and RLS context is trusted-app def
     await client.query('ROLLBACK');
   } finally { client.release(); }
   assert.equal((await runtime.query('SELECT id FROM public.sites')).rowCount,0,'Pooled connection must not retain caller scope.');
+});
+
+test('session refresh preserves valid CSRF tokens across tabs and replaces invalid tokens',async()=>{
+  for(const url of ['/api/v1/session','/api/v1/owner/session']){
+    const valid=await app.inject({url,headers:headers(jarA)});
+    assert.equal(valid.statusCode,200);
+    assert.equal(valid.headers['set-cookie'],undefined,'A refresh must preserve the valid token.');
+    const invalid=await app.inject({url,headers:{cookie:'vmms_csrf=invalid'}});
+    assert.equal(invalid.statusCode,200);
+    assert.match(String(invalid.headers['set-cookie']),/vmms_csrf=/);
+  }
 });
 
 test('session identifies only permitted sites and prevents CSRF, forged actor and unauthenticated requests',async()=>{
@@ -2404,6 +2419,24 @@ test('read-only account cannot mutate and revoked membership loses access',async
   assert.equal((await app.inject({url:`/api/v1/sites/${siteA}/work-orders`,headers:headers(jar)})).statusCode,403);
 });
 
+test('staff sign-in provider failure returns a safe browser destination and API error',async()=>{
+  const provider:OidcProvider={...testOidcProvider,async createAuthorizationUrl(){
+    throw new Error('private provider failure details');
+  }};
+  const unavailable=await createApp(config,makePool(testRuntimeUrl.toString()),provider);
+  try {
+    const browser=await unavailable.inject({url:'/api/v1/auth/oidc/start',headers:{accept:'text/html'},remoteAddress:'198.51.100.201'});
+    assert.equal(browser.statusCode,303);
+    const target=new URL(browser.headers.location!);
+    assert.equal(target.origin,config.WEB_ORIGIN);
+    assert.equal(target.searchParams.get('signin'),'unavailable');
+    const api=await unavailable.inject({url:'/api/v1/auth/oidc/start',remoteAddress:'198.51.100.202'});
+    assert.equal(api.statusCode,503);
+    assert.equal(api.json().error.code,'SIGN_IN_UNAVAILABLE');
+    assert.doesNotMatch(api.body,/private provider/);
+  } finally { await unavailable.close(); }
+});
+
 test('logout invalidates the server session and requires CSRF',async()=>{
   const jar=await signIn('test-reader');
   const rejected=await app.inject({method:'DELETE',url:'/api/v1/session',headers:{cookie:headers(jar).cookie}});assert.equal(rejected.statusCode,403);
@@ -3319,7 +3352,7 @@ test('Supervisor task allocations stay scoped to the current handed-off plan and
   [outcomeGrantId,orgA,siteA,technicianTwo.id,actorA]);
   const itemOutcomePath=`/api/v1/sites/${siteA}/my-tasks/${order.id}/${assignedTaskId}/checklists/${reviewChecklistId}/items/${reviewItemId}/outcomes`;
   const outcomeBody={expectedChecklistVersion:1,expectedWorkPlanRevisionId:currentTask.workPlanRevisionId,expectedAssignmentRevision:currentTask.assignmentRevision,
-    result:'completed',reason:null,applicabilityReason:null,comments:'Synthetic observation recorded by the assigned Technician.',measurement:null,evidenceIds:[],supersedesRevisionId:null,correctionReason:null};
+    result:'not-completed',reason:'Synthetic work is not yet authorised.',applicabilityReason:null,comments:'Synthetic observation recorded by the assigned Technician.',measurement:null,evidenceIds:[],supersedesRevisionId:null,correctionReason:null};
   const technicianSession=await signIn(`test-worker-${technicianTwo.id}`);
   const normalizedVehicleScope=[order.vehicle.make,order.vehicle.model,order.vehicle.variant].map(value=>String(value??'').trim().replace(/\s+/g,' ').toLocaleLowerCase('en-US')).join('::');
   const qualificationsByScope=[
@@ -3352,6 +3385,9 @@ test('Supervisor task allocations stay scoped to the current handed-off plan and
      assessed_by,assessed_at,valid_from,valid_until,powertrain_classes,vehicle_models,systems,task_classes,restrictions)
     VALUES($1,$2,$3,$4,'SYNTHETIC-QA',$5,'accepted','synthetic-review-qualification',$6,now(),now()-interval '1 minute',now()+interval '1 hour',ARRAY['EV'],$7,ARRAY['SYNTHETIC.BRAKES'],ARRAY['SYNTHETIC.ROUTINE-CHECK'],'[]'::jsonb)`,
   [randomUUID(),orgA,siteA,technicianTwo.id,qualificationRevision,actorA,[normalizedVehicleScope]]);
+  const unauthorisedCompletion=await app.inject({method:'POST',url:itemOutcomePath,headers:headers(technicianSession,randomUUID()),payload:{...outcomeBody,result:'completed',reason:null}});
+  assert.equal(unauthorisedCompletion.statusCode,409,unauthorisedCompletion.body);
+  assert.equal(unauthorisedCompletion.json().error.code,'G2_DISPATCH_REQUIRED');
   const outcomeResponse=await app.inject({method:'POST',url:itemOutcomePath,headers:headers(technicianSession,randomUUID()),payload:outcomeBody});
   assert.equal(outcomeResponse.statusCode,200,outcomeResponse.body);
   const savedOutcome=z.object({checklistVersion:z.number(),outcome:z.object({id:z.string().uuid(),actorName:z.string()})}).passthrough().parse(outcomeResponse.json());
@@ -3365,7 +3401,7 @@ test('Supervisor task allocations stay scoped to the current handed-off plan and
     task_classes:['SYNTHETIC.ROUTINE-CHECK'],vehicle_models:[normalizedVehicleScope]});
   const evidenceRequiredOutcome=await app.inject({method:'POST',
     url:`/api/v1/sites/${siteA}/my-tasks/${order.id}/${assignedTaskId}/checklists/${reviewChecklistId}/items/${evidenceRequiredItemId}/outcomes`,
-    headers:headers(technicianSession,randomUUID()),payload:{...outcomeBody,expectedChecklistVersion:2,
+    headers:headers(technicianSession,randomUUID()),payload:{...outcomeBody,expectedChecklistVersion:2,result:'completed',reason:null,
       comments:'Synthetic outcome whose source requires current accepted evidence.'}});
   assert.equal(evidenceRequiredOutcome.statusCode,409,evidenceRequiredOutcome.body);
   assert.equal(evidenceRequiredOutcome.json().error.code,'CHECKLIST_EVIDENCE_REQUIRED',
@@ -3655,11 +3691,11 @@ test('Supervisor task allocations stay scoped to the current handed-off plan and
   const workEntryCountBeforeDeniedTechnical=await admin.query(`SELECT count(*)::int AS count FROM work_order_task_work_entries
     WHERE organisation_id=$1 AND site_id=$2 AND work_order_id=$3 AND task_id=$4`,[orgA,siteA,order.id,assignedTaskId]);
   const deniedDiagnosticTest=await app.inject({method:'POST',url:workEntriesPath,headers:headers(currentAssigneeSession),payload:{...workEntryBody,kind:'test',result:'not-reproduced',summary:'Unapproved synthetic test'}});
-  assert.equal(deniedDiagnosticTest.statusCode,409);assert.equal(deniedDiagnosticTest.json().error.code,'TECHNICAL_AUTHORIZATION_UNAVAILABLE');
+  assert.equal(deniedDiagnosticTest.statusCode,409);assert.equal(deniedDiagnosticTest.json().error.code,'G2_DISPATCH_REQUIRED');
   const deniedRepairAction=await app.inject({method:'POST',url:workEntriesPath,headers:headers(currentAssigneeSession),payload:{...workEntryBody,kind:'action',result:'done',summary:'Unapproved synthetic repair'}});
-  assert.equal(deniedRepairAction.statusCode,409);assert.equal(deniedRepairAction.json().error.code,'TECHNICAL_AUTHORIZATION_UNAVAILABLE');
+  assert.equal(deniedRepairAction.statusCode,409);assert.equal(deniedRepairAction.json().error.code,'G2_DISPATCH_REQUIRED');
   const deniedCompletedFollowUp=await app.inject({method:'POST',url:workEntriesPath,headers:headers(currentAssigneeSession),payload:{...workEntryBody,kind:'follow-up',result:'done',summary:'Unapproved synthetic follow-up'}});
-  assert.equal(deniedCompletedFollowUp.statusCode,409);assert.equal(deniedCompletedFollowUp.json().error.code,'TECHNICAL_AUTHORIZATION_UNAVAILABLE');
+  assert.equal(deniedCompletedFollowUp.statusCode,409);assert.equal(deniedCompletedFollowUp.json().error.code,'G2_DISPATCH_REQUIRED');
   const noUnauthorizedWorkRows=await admin.query(`SELECT count(*)::int AS count FROM work_order_task_work_entries
     WHERE organisation_id=$1 AND site_id=$2 AND work_order_id=$3 AND task_id=$4`,[orgA,siteA,order.id,assignedTaskId]);
   assert.equal(noUnauthorizedWorkRows.rows[0].count,workEntryCountBeforeDeniedTechnical.rows[0].count,
@@ -3762,6 +3798,11 @@ test('Supervisor task allocations stay scoped to the current handed-off plan and
   await assert.rejects(admin.query('UPDATE work_order_task_work_entries SET detail=$1 WHERE organisation_id=$2 AND site_id=$3 AND id=$4',['forbidden rewrite',orgA,siteA,workEntryWrite.json().entry.id]),/immutable/);
   const supervisorActivity=await app.inject({url:activityPath,headers:headers(currentSupervisorJar)});
   assert.equal(supervisorActivity.statusCode,403,supervisorActivity.body);
+  const readinessPath=`/api/v1/sites/${siteA}/work-orders/${order.id}`;
+  const beforeDeclaration=await app.inject({url:readinessPath,headers:headers(jarA)});
+  assert.equal(beforeDeclaration.statusCode,200,beforeDeclaration.body);
+  assert.ok(beforeDeclaration.json().completionReadiness.blockers.some((b:{code:string;taskId:string})=>
+    b.code==='task-declaration-required' && b.taskId===assignedTaskId));
   const completionDeclaration={actionsSummary:'Recorded the assigned road-test check and correction note.',
     checksSummary:'No unusual sound was heard or reproduced during the recorded road test.',
     outcome:'reported-complete',remainingWork:'Supervisor must verify the task and any required procedure evidence.'};
@@ -3783,6 +3824,12 @@ test('Supervisor task allocations stay scoped to the current handed-off plan and
   assert.deepEqual(reviewRequest.json().activity.completionDeclaration,completionDeclaration);
   assert.deepEqual(reviewRequest.json().activity.declarationWorkEntryIds,declarationWorkEntryIds,
     'The report must snapshot all work entries from the current assignment in stable order.');
+  const afterDeclaration=await app.inject({url:readinessPath,headers:headers(jarA)});
+  assert.equal(afterDeclaration.statusCode,200,afterDeclaration.body);
+  assert.ok(!afterDeclaration.json().completionReadiness.blockers.some((b:{code:string;taskId:string})=>
+    b.code==='task-declaration-required' && b.taskId===assignedTaskId));
+  assert.equal(afterDeclaration.json().completionReadiness.state,'blocked',
+    'A technician declaration must not grant Supervisor sign-off or technical release.');
   const declarationReplay=await app.inject({method:'POST',url:activityPath,headers:headers(currentAssigneeSession,reviewRequestKey),payload:reviewRequestBody});
   assert.equal(declarationReplay.statusCode,200,declarationReplay.body);assert.deepEqual(declarationReplay.json(),reviewRequest.json());
   const changedDeclarationReplay=await app.inject({method:'POST',url:activityPath,headers:headers(currentAssigneeSession,reviewRequestKey),payload:{
@@ -4176,6 +4223,11 @@ test('service request creation commits once and rejects changed replay',async()=
   await assert.rejects(createServiceRequest(runtime,scope,key,{...input,concern:'Changed'}),/already used/);
   await assert.rejects(createServiceRequest(runtime,{...scope,actorId:reader},randomUUID(),input),/does not permit changes/);
   await assert.rejects(createServiceRequest(runtime,{...scope,actorId:operatorA},randomUUID(),input),/limited to account administration/);
+  const assessment=await createServiceRequest(runtime,scope,randomUUID(),serviceRequestInputSchema.parse({
+    requestKind:'ev-assessment',sourceChannel:'phone',concern:'Synthetic EV assessment',
+  }));
+  assert.equal((await readServiceRequest(runtime,scope,assessment.id,randomUUID())).requestKind,'ev-assessment');
+  assert.equal((await listServiceRequests(runtime,scope,randomUUID(),'all')).items.find(r=>r.id===assessment.id)?.requestKind,'ev-assessment');
   const scheduled=serviceRequestInputSchema.parse({sourceChannel:'phone',concern:'Synthetic callback request',nextAction:'Call the customer back',callbackDueAt:'2026-12-01T14:00:00+00:00'});
   const withFollowUp=await createServiceRequest(runtime,scope,randomUUID(),scheduled);
   assert.equal(serviceRequestInputSchema.safeParse({sourceChannel:'phone',concern:'Synthetic missing action',callbackDueAt:'2026-12-01T14:00:00Z'}).success,false);
@@ -5827,7 +5879,7 @@ test('Parts-only work-order context cannot be used for workshop edits',async()=>
     query:async()=>({rows:[{parts,other_workshop}]})
   }) as unknown as Parameters<typeof rejectPartsOnlyWorkshopEdit>[0];
   await assert.rejects(()=>rejectPartsOnlyWorkshopEdit(client(true,false),scope),
-    (error:unknown)=>error instanceof Error && error.message.includes('Parts access'));
+    (error:unknown)=>error instanceof ApiError && error.status===403 && error.code==='ROLE_REQUIRED');
   await rejectPartsOnlyWorkshopEdit(client(true,true),scope);
   await rejectPartsOnlyWorkshopEdit(client(false,true),scope);
 });

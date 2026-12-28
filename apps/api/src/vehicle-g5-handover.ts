@@ -43,9 +43,15 @@ export async function recordG5CommercialHandover(pool: Database, scope: Scope, c
       if (prior.rowCount) throw new ApiError(409, 'HANDOVER_ALREADY_RECORDED', 'Commercial handover is already recorded.');
       // G4 records the version it checked, then increments the work order once.
       const release = await client.query(`SELECT id FROM public.vehicle_technical_release_decisions
-        WHERE organisation_id=$1 AND site_id=$2 AND work_order_id=$3 AND id=$4 AND work_order_version=$5`,
-        [...args, body.technicalReleaseId, version - 1]);
+        WHERE organisation_id=$1 AND site_id=$2 AND work_order_id=$3 AND id=$4 AND collection_zone_reference IS NOT NULL`,
+        [...args, body.technicalReleaseId]);
       if (!release.rowCount) throw new ApiError(409, 'TECHNICAL_RELEASE_REQUIRED', 'A current technical release is required.');
+      const inspection=await client.query(`SELECT outcome,work_order_version FROM public.vehicle_post_release_inspections
+        WHERE organisation_id=$1 AND site_id=$2 AND work_order_id=$3 AND release_id=$4
+        ORDER BY work_order_version DESC LIMIT 1`,[...args,body.technicalReleaseId]);
+      if(!inspection.rowCount||inspection.rows[0].outcome!=='passed'||inspection.rows[0].work_order_version!==version-1)
+        throw new ApiError(409,'POST_RELEASE_INSPECTION_REQUIRED','A current passing post-release inspection is required.');
+
       const holds = await client.query(`SELECT 1 FROM public.holds h WHERE h.organisation_id=$1 AND h.site_id=$2 AND h.work_order_id=$3
         AND NOT EXISTS (SELECT 1 FROM public.work_order_hold_resolutions r WHERE r.organisation_id=h.organisation_id
         AND r.site_id=h.site_id AND r.work_order_id=h.work_order_id AND r.hold_id=h.id) LIMIT 1`, args);

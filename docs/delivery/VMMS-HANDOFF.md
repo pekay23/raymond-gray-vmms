@@ -1,5 +1,13 @@
 # VMMS phased delivery handoff
 
+## Current review candidate — 28 December 2026
+
+The isolated `codex/vmms-g2-gated-work` branch contains the approval progression, scoped evidence and role-navigation changes. [Draft PR #4](https://github.com/pekay23/raymond-gray-vmms/pull/4) targets main. The main branch remains at 68848ca. The candidate includes CI lint and an EV assessment request read/draft correction. See the [verification report](../verification/approval-progression-review-2026-12-28.md).
+
+Local lint, typecheck, build, documentation validation, disposable PostgreSQL tests, 30-account/214-destination Chromium navigation, G2/inspection/ClamAV and the focused EV request browser journey passed. The browser checks do not establish every staff action or physical-device acceptance. The separate [hosted verification-only run](https://github.com/pekay23/raymond-gray-vmms/actions/runs/52331899935) passed on 041be90. The general CI workflow is manually disabled. No production deployment or migration was performed.
+
+Before release, obtain the operator's review of migrations and rollback compatibility, effective controlled procedures and independent qualified staff grants, Finance policy acceptance, HV permit coverage and hosted Auth/evidence acceptance. Complete staff/device UAT and verify the exact deployed SHA and authenticated journeys. Keep phases open until their acceptance evidence exists.
+
 ## Current checkpoint — local Mac verification, 27 December 2026
 
 The synthetic follow-up added `scripts/vmms-local-journey-runner.mjs` and extended `apps/api/test/vehicle-billing-postgres.test.ts`. The restricted PostgreSQL test passed competing G5 handovers and a safety hold, plus concurrent refund replay with single audit history. Chrome intake, queue, evidence, learning and synthetic payroll proofs passed. Work-plan and Finance browser proofs remain open. The interactive runner opens a disposable local workspace with two synthetic jobs and private temporary staff credentials. See the [verification report](../verification/local-mac-2026-12-27/README.md) for commands and limits. No production records were changed. Keep P09 open for remaining race coverage and Finance acceptance.
@@ -739,3 +747,17 @@ Billing forms now select currency for policies, charges and verified payments, d
 ### After-sales reference adoption
 
 Added linked work-order billing summaries, payer statements with print and CSV, restricted receivables drill-downs, estimate currency selection and related-visit warnings. See [implementation and verification](../verification/after-sales-adoption-2026-12-27.md). Separate Accounts estimate approval and banking evidence rules remain subject to Finance authority and policy. Production and operational acceptance remain pending. Changes are uncommitted.
+
+### Approval progression review candidate
+
+The isolated candidate adds signed G2 dispatch, G3 completion, G4 release and a separate post-release inspection before G5. Synthetic PostgreSQL/Chromium and ClamAV checks passed. See [the review](../verification/approval-progression-review-2026-12-28.md) for exact commands, limitations and outstanding owner decisions. Production remains unapproved.
+
+## Production readiness follow-up
+
+See [production readiness](../verification/production-readiness-2026-12-28.md)
+for the phase acceptance boundary, read-only Vercel preflight and proposed
+migration 397. The current production runtime can write the migration ledger;
+the candidate removes that privilege and checks the exact schema at startup.
+Production remains unchanged and cutover awaits the listed reviews and
+operational evidence. The after-sales comparison also records the related-job
+intake improvement.

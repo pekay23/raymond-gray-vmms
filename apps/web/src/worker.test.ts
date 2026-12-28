@@ -4,6 +4,7 @@ import { once } from "node:events";
 import { after, before, test } from "node:test";
 import apiProxyWorker from "./api-proxy.js";
 import worker, { proxyApi, proxyPrivateApi } from "./worker.js";
+import { proxyVercelApi, vercelProductionApiOrigin } from './vercel-proxy.js';
 
 let apiOrigin = "";
 let server: ReturnType<typeof createServer>;
@@ -133,6 +134,24 @@ test("production proxy only forwards to the canonical API origin and never sends
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test('Vercel production requires its stable API and never forwards a preview bypass', async () => {
+  const request = new Request('https://vmms.raymond-gray.org/api/v1/health');
+  for (const origin of [undefined, 'https://api.raymond-gray.org', 'https://preview.vercel.app']) {
+    assert.equal((await proxyVercelApi(request, origin, 'synthetic', 'production')).status, 503);
+  }
+  const originalFetch = globalThis.fetch;
+  let captured: Request | undefined;
+  globalThis.fetch = async input => {
+    captured = new Request(input);
+    return Response.json({status:'ready'});
+  };
+  try {
+    assert.equal((await proxyVercelApi(request, vercelProductionApiOrigin, 'synthetic', 'production')).status, 200);
+    assert.equal(captured?.url, vercelProductionApiOrigin + '/api/v1/health');
+    assert.equal(captured?.headers.get('x-vercel-protection-bypass'), null);
+  } finally { globalThis.fetch = originalFetch; }
 });
 
 test("production uses the private API binding and signs verified ingress", async () => {

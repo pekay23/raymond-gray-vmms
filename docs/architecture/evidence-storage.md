@@ -150,3 +150,10 @@ Remaining verification includes staged evidence visibility; pending, rejected, s
 - Design candidates: [API-streamed quarantine](candidates/evidence-a.md), [direct quarantine upload](candidates/evidence-b.md); independent review was recorded during the 8 November 2026 design run.
 - Work-order flow synthesis: this document records Candidate B as the API/command base, with Candidate A's lost-response recovery and granular interface states. It is scoped to work-order evidence and does not approve new visual art direction.
 - Runtime references: [Fastify stream parsing](https://fastify.dev/docs/latest/Reference/ContentTypeParser/), [ClamAV INSTREAM protocol](https://docs.clamav.net/manual/Usage/ClamdProtocol.html), [S3Mock local integration limits](https://github.com/adobe/S3Mock), [archived MinIO Community upstream](https://github.com/minio/minio).
+
+
+## Authorized work-order review
+
+The staff owner requested that the Head, service advisors, team leads and technicians be able to review work-order uploads. Active work-order roles at the authenticated organisation and site may see the status and download a clean, hash-verified work-order file before explicit attachment. Upload intent recovery remains creator-only. Pending, rejected and unavailable files cannot be downloaded. Other evidence purposes retain their existing distribution rules.
+
+Local interactive synthetic sessions run a loopback ClamAV worker automatically. Scanner failures keep files quarantined. The in-memory local object store is disposable and is not suitable for production or durable storage.

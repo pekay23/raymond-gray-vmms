@@ -1,3 +1,4 @@
+import {useScopedWorkspaceAccess} from '../scoped-workspace-access';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BookOpenCheck, Save, Send } from 'lucide-react';
 import { useRef, useState } from 'react';
@@ -23,6 +24,7 @@ type EvidenceCitation = AssessmentFinding['citations'][number];
 
 export function VehicleLearning() {
   const { site } = useStaff();
+  const access=useScopedWorkspaceAccess(site.id);
   const online = useOnline();
   const toast = useToast();
   const client = useQueryClient();
@@ -258,7 +260,7 @@ export function VehicleLearning() {
             ))}</ul>}
       </section>
 
-      <VehicleLearningReviewQueue siteId={site.id} timeZone={site.timeZone} />
+      {access.data?.navigation.learningReview && <VehicleLearningReviewQueue siteId={site.id} timeZone={site.timeZone} />}
 
       <details className="rounded-xl border border-zinc-200 bg-white p-5">
         <summary className="cursor-pointer text-lg font-semibold">Vehicle identification guidance</summary>

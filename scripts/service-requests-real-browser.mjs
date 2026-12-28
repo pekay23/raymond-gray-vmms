@@ -221,6 +221,22 @@ try {
   assert.equal((await allJobs.json()).pagination.totalItems,2,'The retry must not create another visit.');
   for(const width of [320,390,768,1440]) {await page.setViewportSize({width,height:900});await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));const d=await page.evaluate(()=>({client:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth}));assert.ok(d.scroll<=d.client,JSON.stringify({width,...d}));}
   const axe=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();assert.deepEqual(axe.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)})),[]);
+  // Assessment-only requests must survive draft recovery and remain readable in the queue.
+  await page.goto(`${origin}/sites/${runtime.siteId}/requests`);
+  await page.getByRole('button',{name:'New request'}).click();
+  await page.getByLabel('Keep this draft in this browser tab for up to eight hours').check();
+  await page.getByLabel('What does the vehicle need?').selectOption('ev-assessment');
+  await page.getByLabel('What was reported?').fill('Synthetic EV assessment request');
+  await page.reload();
+  await page.getByRole('button',{name:'New request'}).click();
+  await page.getByText('Saved draft restored for this account and service centre.').waitFor();
+  assert.equal(await page.getByLabel('What does the vehicle need?').inputValue(),'ev-assessment');
+  await page.getByRole('button',{name:'Save request'}).click();
+  await page.getByRole('heading',{name:'Request details'}).waitFor();
+  await page.getByRole('region',{name:'Request details'}).getByText('Requested service: EV assessment',{exact:true}).waitFor();
+  const assessmentQueue=await context.request.get(`${origin}/api/v1/sites/${runtime.siteId}/service-requests`);
+  assert.equal(assessmentQueue.status(),200);
+  assert.ok((await assessmentQueue.json()).items.some(row=>row.requestKind==='ev-assessment'&&row.concern==='Synthetic EV assessment request'));
   assert.deepEqual(errors,[]);console.log('PASS: real local API/PostgreSQL response-loss retry, contact, close/reopen history, four widths and automated accessibility');
 } catch(error) {failed=true;console.error(error);} finally {
   for(const [name,resource] of [['context',context],['browser',browser],['vite',vite],['runtime',runtime]]) if(resource) try{await resource.close();}catch(error){failed=true;console.error(`Cleanup ${name} failed`,error);}

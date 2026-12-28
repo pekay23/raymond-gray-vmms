@@ -89,7 +89,7 @@ export async function currentPlanContext(client: PoolClient, scope: Scope, workO
       coalesce(NOT EXISTS (
         SELECT 1 FROM public.domain_events event
         WHERE event.organisation_id=w.organisation_id AND event.site_id=w.site_id AND event.aggregate_id=w.id
-          AND event.aggregate_version>handoff.work_order_version AND event.event_type<>'work-order.tasks-assigned'
+          AND event.aggregate_version>handoff.work_order_version AND event.event_type NOT IN ('work-order.tasks-assigned','work-order.scope-proposal-created','work-order.payer-scope-response.recorded','work-order.g2-technical-review','work-order.g2-price','work-order.g2-dispatch')
       ),false) AS "handoffHasNoInvalidatingEvents",
       supervisorPlacement.id AS "supervisorPlacementId",leadPlacement.id AS "leadPlacementId"
     FROM public.work_orders w
@@ -227,7 +227,7 @@ async function activeDirectReports(client: PoolClient, scope: Scope, supervisorP
             SELECT 1 FROM public.domain_events event
             WHERE event.organisation_id=work.organisation_id AND event.site_id=work.site_id
               AND event.aggregate_id=work.id AND event.aggregate_version>handoff.work_order_version
-              AND event.event_type<>'work-order.tasks-assigned'
+              AND event.event_type NOT IN ('work-order.tasks-assigned','work-order.scope-proposal-created','work-order.payer-scope-response.recorded','work-order.g2-technical-review','work-order.g2-price','work-order.g2-dispatch')
           )
       ), latest_assignments AS (
         SELECT DISTINCT ON (assignment.work_order_id,assignment.work_plan_revision_id,assignment.task_id)

@@ -20,6 +20,24 @@ export class OidcLoginFailure extends ApiError {
       : 'Sign-in could not be completed. Try again.');
   }
 }
+export type SignInStage='attempt-limit'|'transaction-expiry'|'transaction-create'|'provider-discovery';
+export class SignInUnavailable extends ApiError {
+  constructor(readonly stage:SignInStage,readonly sqlState?:string) {
+    super(503,'SIGN_IN_UNAVAILABLE','Shared sign-in is temporarily unavailable. Try again shortly.');
+  }
+}
+
+// Never expose provider responses, SQL messages, tokens or connection details.
+export async function signInStep<T>(stage:SignInStage,operation:()=>Promise<T>):Promise<T> {
+  try { return await operation(); }
+  catch(error) {
+    if(error instanceof ApiError) throw error;
+    const code=error && typeof error==='object' && 'code' in error ? error.code : undefined;
+    const sqlState=typeof code==='string' && /^[0-9A-Z]{5}$/.test(code) ? code : undefined;
+    throw new SignInUnavailable(stage,sqlState);
+  }
+}
+
 const loginFailure=(audience:'staff'|'owner'='staff')=>new OidcLoginFailure(audience,'OIDC_LOGIN_FAILED');
 
 export type OidcLoginStart={authorizationUrl:URL;cookie:{name:string;value:string;path:string}};
@@ -27,16 +45,18 @@ export type OidcLoginStart={authorizationUrl:URL;cookie:{name:string;value:strin
 async function startLogin(input:{pool:Database;config:Config;provider:OidcProvider},loginIntent:'staff'|'owner',ownerInvitationTokenHash?:string):Promise<OidcLoginStart> {
   const parameters=newAuthorizationParameters();
   const binding=randomBytes(32).toString('base64url');
-  await input.pool.query('SELECT public.expire_oidc_login_transactions()');
-  await input.pool.query(
+  await signInStep('transaction-expiry',()=>input.pool.query('SELECT public.expire_oidc_login_transactions()'));
+  await signInStep('transaction-create',()=>input.pool.query(
     'SELECT public.create_oidc_login_transaction($1,$2,$3,$4,$5,$6)',
     [digest(parameters.state),digest(binding),parameters.nonce,parameters.codeVerifier,loginIntent,ownerInvitationTokenHash??null],
-  );
+  ));
   try {
-    const authorizationUrl=await input.provider.createAuthorizationUrl(parameters);
+    const authorizationUrl=await signInStep('provider-discovery',()=>input.provider.createAuthorizationUrl(parameters));
     return {authorizationUrl,cookie:{name:bindingCookieName(parameters.state),value:binding,path:new URL(input.config.OIDC_CALLBACK_URL).pathname}};
   } catch(error) {
-    await input.pool.query('SELECT public.cancel_oidc_login_transaction($1,$2)',[digest(parameters.state),digest(binding)]);
+    // Best effort cleanup must not mask the original provider failure. The
+    // transaction expires automatically if cancellation is unavailable.
+    await input.pool.query('SELECT public.cancel_oidc_login_transaction($1,$2)',[digest(parameters.state),digest(binding)]).catch(()=>{});
     throw error;
   }
 }

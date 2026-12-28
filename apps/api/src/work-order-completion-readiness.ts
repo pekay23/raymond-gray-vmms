@@ -1,3 +1,4 @@
+import {ApiError} from './errors.js';
 import { vehicleTaskClass } from './vehicle-task-class.js';
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
@@ -71,7 +72,25 @@ export async function readWorkOrderCompletionReadiness(
       coalesce(entries.open_action_count,0)::int AS "openActionCount",
       coalesce(entries.follow_up_count,0)::int AS "followUpCount",
       coalesce(checklists.outcome_count,0)::int AS "checklistOutcomeCount",
-      coalesce(checklists.review_count,0)::int AS "checklistNeedsReviewCount"
+      coalesce(checklists.review_count,0)::int AS "checklistNeedsReviewCount",
+      (SELECT CASE
+        WHEN declaration.actor_user_id IS DISTINCT FROM current_assignment.assignee_user_id THEN 'stale'
+        WHEN ARRAY(SELECT unnest(declaration.declaration_work_entry_ids) ORDER BY 1) IS DISTINCT FROM ARRAY(
+          SELECT entry.id FROM public.work_order_task_work_entries entry
+          WHERE entry.organisation_id=planned.organisation_id AND entry.site_id=planned.site_id
+            AND entry.work_order_id=planned.work_order_id AND entry.task_id=planned.task_id
+            AND entry.work_plan_revision_id=planned.work_plan_revision_id
+            AND entry.assignment_revision=current_assignment.assignment_revision ORDER BY entry.id
+        ) THEN 'stale'
+        WHEN declaration.completion_declaration->>'outcome'='reported-complete' THEN 'complete'
+        ELSE 'incomplete' END
+       FROM public.work_order_task_activity declaration
+       WHERE declaration.organisation_id=planned.organisation_id AND declaration.site_id=planned.site_id
+         AND declaration.work_order_id=planned.work_order_id AND declaration.task_id=planned.task_id
+         AND declaration.work_plan_revision_id=planned.work_plan_revision_id
+         AND declaration.assignment_revision=current_assignment.assignment_revision
+         AND declaration.completion_declaration IS NOT NULL
+       ORDER BY declaration.created_at DESC,declaration.id DESC LIMIT 1) AS "declarationStatus"
     FROM public.work_order_work_plan_revision_tasks planned
     JOIN public.tasks task ON task.organisation_id=planned.organisation_id AND task.site_id=planned.site_id
       AND task.work_order_id=planned.work_order_id AND task.id=planned.task_id
@@ -147,10 +166,16 @@ export async function readWorkOrderCompletionReadiness(
     WHERE h.organisation_id=$1 AND h.site_id=$2 AND h.work_order_id=$3 AND h.work_plan_revision_id=$4
     ORDER BY h.created_at DESC,h.id DESC LIMIT 1`,
     [scope.organisationId,scope.siteId,workOrderId,currentPlanId,vehicle.powertrain,supervisorId]):null;
-  return projectWorkOrderCompletionReadiness({
+  let effectiveG2=false;
+  try {
+    const {assertG2Dispatch}=await import('./g2-dispatch.js');
+    effectiveG2=(await assertG2Dispatch(client,scope,workOrderId)).kind==='repair';
+  } catch(error) { if(!(error instanceof ApiError))throw error; }
+  return projectWorkOrderCompletionReadiness({effectiveG2,
     supervisorGrantCurrent:supervisor?.rows[0]?.authorised===true,
     currentWorkPlan:Boolean(currentPlanId),currentSupervisorHandoff,openHoldCount,policy,
-    tasks:rows.rows.map(({qualified,...task})=>task),
+    tasks:rows.rows.map(({qualified:_qualified,declarationStatus:_declarationStatus,...task})=>task),
+    declarationStatuses:Object.fromEntries(rows.rows.map(row=>[row.taskId,row.declarationStatus??'missing'])),
     missingQualifications:rows.rows.filter(row=>row.assigneeName && !matchesQualificationScope(row.qualified,vehicle,vehicleTaskClass(serviceKind))).map(row=>row.taskId),
     powertrain:vehicle.powertrain,
   });
@@ -162,6 +187,8 @@ export function projectWorkOrderCompletionReadiness(input:{
   supervisorGrantCurrent?:boolean;
   missingQualifications?:string[];
   powertrain?:string|null;
+  declarationStatuses?:Record<string,string>;
+  effectiveG2?:boolean;
 }) {
   const tasks=taskRowsSchema.parse(input.tasks);
   const blockers:z.infer<typeof workOrderCompletionReadinessSchema>['blockers']=[];
@@ -170,13 +197,20 @@ export function projectWorkOrderCompletionReadiness(input:{
   for(const task of tasks){
     if(!task.assigneeName) blockers.push({code:'task-assignment-required',message:`${task.reference} has no assigned technician or engineer.`,taskId:task.taskId});
     else if(task.workEntryCount===0) blockers.push({code:'task-work-record-required',message:`${task.reference} has no recorded task work yet.`,taskId:task.taskId});
+    if(task.assigneeName && task.workEntryCount>0 && input.declarationStatuses?.[task.taskId]!=='complete') {
+      const status=input.declarationStatuses?.[task.taskId];
+      blockers.push({code:'task-declaration-required',taskId:task.taskId,
+        message:status==='stale' ? `${task.reference} has a declaration for older work records. Ask the assigned technician to submit an updated declaration.`
+          : status==='incomplete' ? `${task.reference} was reported incomplete or blocked. Resolve remaining work before requesting completion.`
+          : `${task.reference} needs the assigned technician's completion declaration for the current work records.`});
+    }
     if(task.openActionCount>0) blockers.push({code:'task-action-not-complete',message:`${task.reference} has ${task.openActionCount} action record${task.openActionCount===1?'':'s'} marked partial or blocked. Correct or complete each action before Supervisor review.`,taskId:task.taskId});
     if(task.followUpCount>0) blockers.push({code:'task-follow-up-open',message:`${task.reference} has ${task.followUpCount} open follow-up item${task.followUpCount===1?'':'s'}. Record the result or why it remains blocked.`,taskId:task.taskId});
     if(task.checklistNeedsReviewCount>0) blockers.push({code:'task-checklist-review-required',message:`${task.reference} has ${task.checklistNeedsReviewCount} checklist outcome${task.checklistNeedsReviewCount===1?'':'s'} awaiting a separate review.`,taskId:task.taskId});
   }
   if(input.openHoldCount>0) blockers.push({code:'open-hold',message:`${input.openHoldCount} work-order hold${input.openHoldCount===1?' is':'s are'} still open.`,taskId:null});
   // A class policy cannot establish G2 consent, equipment readiness or HV authority.
-  blockers.push({code:'effective-g2-scope-unavailable',message:'The current scope response does not authorize technical work; effective G2 approval is not available.',taskId:null});
+  if(!input.effectiveG2) blockers.push({code:'effective-g2-scope-unavailable',message:'The current scope response does not authorize technical work; effective G2 approval is not available.',taskId:null});
   const policy=input.policy;
   if(!policy?.effective || !policy.evidence) blockers.push({code:'effective-task-instructions-unavailable',
     message:!policy?'Select an approved policy for this service class.':

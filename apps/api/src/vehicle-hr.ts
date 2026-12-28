@@ -34,7 +34,7 @@ const args=(s:Scope,id:string)=>[s.organisationId,s.siteId,id];
 const personLock=(s:Scope,id:string)=>`vehicle-hr:${s.organisationId}:${s.siteId}:${id}`;
 
 /** Navigation hints for the caller's current site. Commands still check grants. */
-export async function readWorkspaceAccess(db:Database,s:Scope) {
+export async function readWorkspaceAccess(db:Database,s:Scope,transferConfigured=false) {
  return scoped(db,s,async c=>{
   await requireActiveReadMembership(c,s);
   const result=await c.query(`SELECT public.current_site_head_reader() AS head,
@@ -43,7 +43,53 @@ export async function readWorkspaceAccess(db:Database,s:Scope) {
    public.lock_vehicle_operation_grant('finance.invoice.read') IS NOT NULL AS invoice`,
    [['hr.record.prepare','hr.record.approve','hr.record.read','hr.attendance.review','hr.leave.review','hr.document.manage','hr.document.read']]);
   const row=result.rows[0];
-  return {manageHr:row.head===true||row.hr.length>0,financeOverview:row.head===true||(row.report===true&&row.invoice===true)};
+  // Navigation is a hint only. Each destination independently checks its current grant.
+  const navigation:Record<string,boolean>={};
+  const checks:Record<string,[string,string[]]>={
+   billing:['lock_vehicle_operation_grant',['finance.policy.approve','finance.source.propose','finance.source.approve','finance.invoice.read','finance.report.read','invoice.check','invoice.issue','payment.verify','payment.allocate','receipt.issue']],
+   refunds:['lock_vehicle_refund_grant',['refund.read','refund.policy.propose','refund.policy.approve','refund.propose','refund.approve','refund.verify','finance.period.close']],
+   ledger:['lock_vehicle_ledger_grant',['finance.management.read']],
+   documents:['lock_vehicle_document_grant',['finance.document.read']],
+   rates:['lock_vehicle_rate_grant',['finance.rate-card.read']],
+   legacy:['lock_legacy_vehicle_grant',['legacy.vehicle.read']],
+   payroll:['lock_vehicle_payroll_grant',['payroll.period.read']],
+  };
+  for(const [name,[fn,caps]] of Object.entries(checks)){
+   // Function names come exclusively from the fixed allowlist above.
+   const r=await c.query(`SELECT EXISTS(SELECT 1 FROM unnest($1::text[]) cap WHERE public.${fn}(cap) IS NOT NULL) AS allowed`,[caps]);
+   navigation[name]=r.rows[0]?.allowed===true;
+  }
+  const csv=await c.query('SELECT public.lock_membership($1,$2) AS writable, public.lock_greenfield_import_grant() AS allowed',[s.actorId,s.siteId]);
+  const extra=await c.query(`SELECT
+   public.lock_parts_catalogue_grant('parts.catalogue-proposal.read') IS NOT NULL AS catalogue,
+   (SELECT writable IS TRUE FROM (SELECT public.lock_membership($1,$2) AS writable) m)
+    AND (public.lock_g2_grant('technical.policy.draft',$1) IS NOT NULL
+      OR public.lock_g2_grant('technical.policy.approve',$1) IS NOT NULL
+      OR public.lock_g2_grant('technical.policy.withdraw',$1) IS NOT NULL) AS technical,
+   EXISTS(SELECT 1 FROM public.staff_authority_grants g WHERE g.organisation_id=$3 AND g.site_id=$2
+     AND g.staff_user_id=$1 AND g.capability='vehicle-learning.review' AND g.revoked_at IS NULL
+     AND g.valid_from<=clock_timestamp() AND (g.valid_until IS NULL OR g.valid_until>clock_timestamp())
+     AND NOT EXISTS(SELECT 1 FROM public.staff_authority_grants n WHERE n.organisation_id=g.organisation_id
+      AND n.site_id=g.site_id AND n.staff_user_id=g.staff_user_id AND n.capability=g.capability
+      AND n.grant_revision>g.grant_revision)) AS learning_review`,[s.actorId,s.siteId,s.organisationId]);
+  const audit=await c.query(`SELECT EXISTS(SELECT 1 FROM public.staff_role_placements p
+   JOIN public.staff_role_profiles r ON r.code=p.role_code AND r.active
+   JOIN LATERAL (SELECT revoked_at,valid_from,valid_until FROM public.staff_authority_grants g
+    WHERE g.organisation_id=p.organisation_id AND g.site_id=p.site_id AND g.staff_user_id=p.staff_user_id
+     AND g.capability='audit.site.read' ORDER BY grant_revision DESC LIMIT 1) g ON true
+   WHERE p.organisation_id=$1 AND p.site_id=$2 AND p.staff_user_id=$3 AND p.state='active'
+    AND p.role_code='auditor' AND g.revoked_at IS NULL AND g.valid_from<=clock_timestamp()
+    AND (g.valid_until IS NULL OR g.valid_until>clock_timestamp())) AS auditor,
+   public.lock_vehicle_operation_grant('platform.transfer.review') IS NOT NULL AS transfer`,
+   [s.organisationId,s.siteId,s.actorId]);
+  navigation.activity=row.head===true||audit.rows[0]?.auditor===true;
+  navigation.transfers=transferConfigured&&audit.rows[0]?.transfer===true;
+  navigation.catalogue=extra.rows[0]?.catalogue===true;
+  navigation.technical=extra.rows[0]?.technical===true;
+  navigation.learningReview=extra.rows[0]?.learning_review===true;
+  navigation.payer=row.report===true&&row.invoice===true;
+  navigation.csv=csv.rows[0]?.writable===true&&csv.rows[0]?.allowed===true;
+  return {manageHr:row.head===true||row.hr.length>0,financeOverview:row.head===true||(row.report===true&&row.invoice===true),navigation};
  });
 }
 async function grant(c:PoolClient,cap:string) {

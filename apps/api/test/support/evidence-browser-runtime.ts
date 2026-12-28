@@ -31,6 +31,7 @@ function localDatabase(value: string | undefined) {
 
 class MemoryPrivateStore implements PrivateEvidenceStore {
   private readonly objects = new Map<string, Buffer>();
+  constructor(private readonly maxBytes: number) {}
 
   async putQuarantine(key: string, body: Readable, sizeBytes: number) {
     const chunks: Buffer[] = [];
@@ -38,7 +39,7 @@ class MemoryPrivateStore implements PrivateEvidenceStore {
     for await (const chunk of body) {
       const bytes = Buffer.from(chunk);
       received += bytes.length;
-      assert(received <= sizeBytes && received <= 1024 * 1024, 'Synthetic store byte limit exceeded.');
+      assert(received <= sizeBytes && received <= this.maxBytes, 'Synthetic store byte limit exceeded.');
       chunks.push(bytes);
     }
     assert.equal(received, sizeBytes, 'Synthetic store received an incomplete body.');
@@ -67,6 +68,7 @@ export async function startEvidenceBrowserRuntime(options: {
   migrationDatabaseUrl: string | undefined;
   runtimeDatabaseUrl: string | undefined;
   webOrigin: string;
+  deviceTestOrigin?: string;
   evidenceMode?: 'synthetic' | 'configured';
   localStaffSignOut?: boolean;
   includeQualityInspector?: boolean;
@@ -74,10 +76,20 @@ export async function startEvidenceBrowserRuntime(options: {
   includeAllRoles?: boolean;
   enableSyntheticStaffMessages?: boolean;
   syntheticAccountPassword?: string;
+  syntheticMaxUploadBytes?: number;
+  localClamAvPort?: number;
 }) {
   assert(process.env.NODE_ENV !== 'production', 'Browser recovery tests cannot run in production.');
   const web = new URL(options.webOrigin);
   assert.equal(web.hostname, '127.0.0.1', 'The browser origin must bind IPv4 loopback.');
+  const deviceOrigin = options.deviceTestOrigin ? new URL(options.deviceTestOrigin) : undefined;
+  if (deviceOrigin) {
+    const octets = deviceOrigin.hostname.split('.').map(Number);
+    const privateAddress = octets.length === 4 && octets.every(n => Number.isInteger(n) && n >= 0 && n <= 255)
+      && (octets[0] === 10 || (octets[0] === 172 && octets[1]! >= 16 && octets[1]! <= 31) || (octets[0] === 192 && octets[1] === 168));
+    assert(deviceOrigin.protocol === 'https:' && privateAddress && deviceOrigin.port && deviceOrigin.origin === options.deviceTestOrigin,
+      'Device tests require an explicit private IPv4 HTTPS origin and port.');
+  }
   const ownerUrl = localDatabase(options.migrationDatabaseUrl);
   const runtimeUrl = localDatabase(options.runtimeDatabaseUrl);
   assert.equal(ownerUrl.hostname, runtimeUrl.hostname, 'Test database connections must use the same cluster.');
@@ -101,7 +113,10 @@ export async function startEvidenceBrowserRuntime(options: {
   const runtime = new pg.Pool({ connectionString: runtimeUrl.href, max: 12, connectionTimeoutMillis: 15000, statement_timeout: 10000, idle_in_transaction_session_timeout: 10000 });
   const worker = makePool(workerUrl.href);
   const evidenceMode = options.evidenceMode ?? 'synthetic';
-  const syntheticStore = evidenceMode === 'synthetic' ? new MemoryPrivateStore() : undefined;
+  const syntheticMaxUploadBytes = options.syntheticMaxUploadBytes ?? 1024 * 1024;
+  assert(Number.isSafeInteger(syntheticMaxUploadBytes) && syntheticMaxUploadBytes >= 1024
+    && syntheticMaxUploadBytes <= 25 * 1024 * 1024, 'Invalid synthetic upload limit.');
+  const syntheticStore = evidenceMode === 'synthetic' ? new MemoryPrivateStore(syntheticMaxUploadBytes) : undefined;
   let databaseCreated = false;
   let databaseOid: number | null = null;
   let workerCreated = false;
@@ -113,7 +128,7 @@ export async function startEvidenceBrowserRuntime(options: {
   if (evidenceMode === 'synthetic') {
     const syntheticServices: EvidenceServices = {
       store: syntheticStore!,
-      maxUploadBytes: 1024 * 1024,
+      maxUploadBytes: syntheticMaxUploadBytes,
       allowedMediaTypes: new Set(['application/pdf','image/png','image/jpeg','image/webp']),
       close: async () => {},
       scanner: { async scan(input) {
@@ -127,7 +142,18 @@ export async function startEvidenceBrowserRuntime(options: {
       } },
     };
     apiEvidenceServices = syntheticServices;
-    workerEvidenceServices = syntheticServices;
+    if (options.localClamAvPort !== undefined) {
+      assert(Number.isInteger(options.localClamAvPort) && options.localClamAvPort > 0 && options.localClamAvPort <= 65535);
+      const scannerServices = createEvidenceServices({
+        NODE_ENV: 'test', VMMS_EVIDENCE_CLAMAV_HOST: '127.0.0.1',
+        VMMS_EVIDENCE_CLAMAV_PORT: String(options.localClamAvPort),
+      }, 'worker');
+      assert(scannerServices.scanner, 'A local ClamAV scanner is required.');
+      workerEvidenceServices = { ...syntheticServices, scanner: scannerServices.scanner,
+        close: () => scannerServices.close() };
+    } else {
+      workerEvidenceServices = syntheticServices;
+    }
   }
 
   async function close() {
@@ -342,6 +368,10 @@ export async function startEvidenceBrowserRuntime(options: {
     const apiOrigin = await app.listen({ host: '127.0.0.1', port: 0 });
     return {
       apiOrigin, databaseName, actors, accountLabels, accountRoleCodes, organisationId, siteId, secondSiteId, otherSiteId,
+      async seedG2ForTest() {
+        const {seedG2Browser}=await import('./seed-g2-browser.js');
+        return seedG2Browser(dbOwner,organisationId,siteId,actors,Boolean(options.includeQualityInspector));
+      },
       async seedBillingExamplesForTest() {
         await seedBillingExamples(dbOwner,runtime,organisationId,siteId,Object.values(actors));
       },
@@ -353,7 +383,8 @@ export async function startEvidenceBrowserRuntime(options: {
       },
       setWebOrigin(value: string) {
         const origin = new URL(value);
-        assert.equal(origin.hostname, '127.0.0.1');
+        assert(origin.hostname === '127.0.0.1' || (deviceOrigin && origin.origin === deviceOrigin.origin),
+          'Only loopback or the explicitly configured device-test origin is allowed.');
         config.WEB_ORIGIN = origin.origin;
       },
       async seedPartsInventoryForTest() {
@@ -424,6 +455,11 @@ export async function startEvidenceBrowserRuntime(options: {
           VALUES($1,$2,$3,$4,'work-order.hold.resolve',1,$5,'Synthetic browser hold-resolution verification grant only',now()-interval '1 minute')`,
         [id, organisationId, siteId, staffUserId, actors.creator.id]);
         return id;
+      },
+      async runLocalScanner(signal: AbortSignal) {
+        assert(options.localClamAvPort !== undefined, 'A real local scanner is required.');
+        const { runEvidenceWorker } = await import('../../src/evidence.js');
+        await runEvidenceWorker(worker, workerEvidenceServices!, signal);
       },
       async scanNext(verdict: 'clean' | 'infected' | 'unavailable' = 'clean') {
         if (evidenceMode === 'configured') {

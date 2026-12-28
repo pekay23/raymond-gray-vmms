@@ -88,7 +88,7 @@ export function previewCsv(kind:CsvKind,raw:string) {
     // Older headers and blank optional maxima use the original implicit base + cap policy and keep their existing retry digest.
     for(const key of ['technician_max_total_minor','manager_max_total_minor'])if(p[key]==null)delete p[key];
     try { csvPayrollPolicyContent(p); }
-    catch(error){ if(error instanceof z.ZodError)throw new Error(error.issues[0]?.message??'Invalid payroll policy.'); throw error; }
+    catch(error){ if(error instanceof z.ZodError)throw new Error(error.issues[0]?.message??'Invalid payroll policy.',{cause:error}); throw error; }
    }
    if(kind==='service-rates'&&values.effective_until&&Date.parse(String(values.effective_until))<=Date.parse(String(values.effective_from)))throw new Error('Invalid rate period.');
    return {line,externalId,valid:true,errors:[],values:parsed.data};

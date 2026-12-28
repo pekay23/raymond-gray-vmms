@@ -101,7 +101,7 @@ export const workOrderCompletionReadinessSchema = z.object({
   tasks:z.array(taskWorkReadinessSchema),
   blockers:z.array(z.object({code:z.enum([
     'current-work-plan-required','supervisor-handoff-required','task-assignment-required','task-work-record-required',
-    'task-action-not-complete','task-follow-up-open','task-checklist-review-required',
+    'task-action-not-complete','task-follow-up-open','task-checklist-review-required','task-declaration-required',
     'open-hold','effective-g2-scope-unavailable','effective-task-instructions-unavailable',
     'authority-validation-unavailable','signoff-command-unavailable',
   ]),message:z.string().min(1),taskId:uuid.nullable()}).strict()),
@@ -201,6 +201,7 @@ export const detailSchema = summarySchema.extend({
   clientCode:z.string().nullable(),clientBookingSequence:z.number().int().nullable(),powertrainClass:z.enum(['EV','HYB','ICE']).nullable(),warrantyStatusAtBooking:z.enum(['confirmed','not-confirmed','unknown']).nullable(),
   canReviewOperations:z.boolean(),
   canResolveHolds:z.boolean(),
+  hasTechnicalRelease:z.boolean().default(false),
   operationsReview:z.object({id:uuid,reviewedByName:z.string(),reviewedAt:at,notes:z.string(),reviewedWorkOrderVersion:z.number().int().positive(),isCurrent:z.boolean()}).nullable(),
   teamLeadAssignment:z.object({id:uuid,leadUserId:uuid,leadName:z.string(),operationsReviewId:uuid,powertrainClass:z.enum(['EV','HYB','ICE']),assignedByName:z.string(),assignedAt:at,reason:z.string()}).nullable(),
   supervisorHandoff:z.object({supervisorUserId:uuid,supervisorName:z.string(),assignedByName:z.string(),powertrainClass:z.enum(['EV','HYB','ICE']),assignedAt:at,reason:z.string(),workPlanRevisionId:uuid,workPlanRevisionNumber:z.number().int().positive(),workOrderVersion:z.number().int().positive(),isCurrent:z.boolean()}).nullable(),
@@ -215,11 +216,11 @@ export const detailSchema = summarySchema.extend({
   odometerKm:z.number().int(),socPercent:z.number().int().nullable(),sohPercent:z.number().int().nullable().optional().default(null),
   complaints:z.array(z.object({id:uuid,reference:z.string(),wording:z.string()})),
   tasks:z.array(z.object({id:uuid,reference:z.string(),title:z.string(),complaintId:uuid,state:z.literal('planned')})),
-  holds:z.array(z.object({id:uuid,category:z.string(),severity:z.string(),reason:z.string(),source:z.string(),taskId:uuid.nullable(),openedAt:at,openedBy:z.string(),resolution:z.object({reason:z.string(),resolvedAt:at,resolvedBy:z.string(),evidenceIds:z.array(uuid)}).nullable()})),
+  holds:z.array(z.object({id:uuid,category:z.string(),severity:z.string(),reason:z.string(),source:z.string(),taskId:uuid.nullable(),openedAt:at,openedBy:z.string(),postRelease:z.boolean().default(false),resolution:z.object({reason:z.string(),resolvedAt:at,resolvedBy:z.string(),evidenceIds:z.array(uuid)}).nullable()})),
   evidence:z.array(workOrderEvidenceSchema),
   intakeFacts:z.array(intakeFactSchema),
   diagnosticFindings:z.array(diagnosticFindingSchema),
   history:z.array(z.object({id:uuid,action:z.string(),at,actor:z.string(),reason:z.string()})),
-  gates:z.array(z.object({code:z.string(),label:z.string(),state:z.literal('pending'),missing:z.array(z.string())})),
+  gates:z.array(z.object({code:z.string(),label:z.string(),state:z.enum(['pending','complete']),missing:z.array(z.string())})),
 });
 export type WorkOrderDetail = z.infer<typeof detailSchema>;

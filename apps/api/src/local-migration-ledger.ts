@@ -14,4 +14,9 @@ export const localMigrationLedger = [
   '390_parts_catalogue_proposals.sql',
   '391_parts_inventory.sql',
   '392_reviewed_worker_parts_privileges.sql',
+  '393_g2_technical_scope_reviews.sql',
+  '394_g2_dispatch_authorizations.sql',
+  '395_post_release_inspection.sql',
+  '396_hv_responsibility_assignments.sql',
+  '397_runtime_migration_ledger_readonly.sql',
 ] as const;

@@ -15,7 +15,7 @@
     "cloudflare:dev": "vite --config vite.cloudflare.config.ts --host 127.0.0.1",
     "cloudflare:build": "bun run assets:generate && vite build --config vite.cloudflare.config.ts",
     "cloudflare:preview": "vite preview --config vite.cloudflare.config.ts --host 127.0.0.1",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && tsc -p api/tsconfig.json --types node --noEmit"
   },
   "dependencies": {
     "@tanstack/react-query": "5.107.1",

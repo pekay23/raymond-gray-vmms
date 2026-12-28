@@ -23,7 +23,7 @@ try{
  await owner.query('CREATE TABLE schema_migrations(name text PRIMARY KEY,applied_at timestamptz NOT NULL DEFAULT now())');
  const dir=new URL('file://'+resolve('apps/api/migrations')+'/');// Begin with the deployed ledger; rehearse the reviewed 377 upgrade below.
  const names=(await readdir(dir)).filter(x=>x.endsWith('.sql')&&!['377_vehicle_intake_battery_and_corrections.sql','378_staff_site_access_lifecycle.sql','379_staff_verified_enrollment.sql','380_vehicle_services_pricing_grant.sql','381_vehicle_g5_handover_grant.sql','382_quality_inspection_report_audit.sql'].includes(x)).sort();assert.equal(names.length,171);
- for(const n of names){const c=await owner.connect();try{await c.query('BEGIN');await c.query(await readFile(new URL(n,dir),'utf8'));await c.query('INSERT INTO schema_migrations(name) VALUES($1)',[n]);await c.query('COMMIT')}catch(e){await c.query('ROLLBACK');throw Error('migration '+n+' failed')}finally{c.release()}}
+ for(const n of names){const c=await owner.connect();try{await c.query('BEGIN');await c.query(await readFile(new URL(n,dir),'utf8'));await c.query('INSERT INTO schema_migrations(name) VALUES($1)',[n]);await c.query('COMMIT')}catch(e){await c.query('ROLLBACK');throw Error('migration '+n+' failed',{cause:e})}finally{c.release()}}
  const grants=(await owner.query(grantQuery)).rows;for(const row of grants){assert.equal(row.is_grantable,false);assert.ok(!['TRUNCATE','CREATE'].includes(row.privilege_type));await owner.query(row.statement)}
  const bridgeProof=process.env.VMMS_BRIDGE_PROOF==='yes';
  const upgrades=['377_vehicle_intake_battery_and_corrections.sql','378_staff_site_access_lifecycle.sql','379_staff_verified_enrollment.sql','380_vehicle_services_pricing_grant.sql','381_vehicle_g5_handover_grant.sql'];

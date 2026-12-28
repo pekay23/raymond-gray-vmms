@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import type { PoolClient } from 'pg';
-import { lockAdvisoryRoots, runStaffCommand } from './commands.js';
+import { lockAdvisoryRoots, lockWorkOrderRoot, runStaffCommand } from './commands.js';
 import { type Database, type Scope, uuid } from './db.js';
 import { ApiError } from './errors.js';
 import { lockVehicleFinancePeriod,requireOpenVehicleFinancePeriod } from './vehicle-refunds.js';
@@ -210,6 +210,19 @@ export async function issueVehicleInvoice(pool:Database,scope:Scope,commandId:st
     [scope.organisationId,scope.siteId,input.invoiceId]);
    const checked=row.rows[0];
    if(!checked) throw new ApiError(409,'CHECKED_INVOICE_REQUIRED','An independently checked invoice is required.');
+   await lockWorkOrderRoot(client,scope,checked.work_order_id);
+   const work=await client.query('SELECT service_kind,version FROM public.work_orders WHERE organisation_id=$1 AND site_id=$2 AND id=$3',
+     [scope.organisationId,scope.siteId,checked.work_order_id]);
+   if(work.rows[0]?.service_kind==='repair-maintenance'){
+    const inspection=await client.query(`SELECT h.outcome,h.work_order_version FROM public.vehicle_post_release_inspections h
+      JOIN public.vehicle_technical_release_decisions r ON r.organisation_id=h.organisation_id AND r.site_id=h.site_id
+       AND r.work_order_id=h.work_order_id AND r.id=h.release_id
+      WHERE h.organisation_id=$1 AND h.site_id=$2 AND h.work_order_id=$3
+      ORDER BY h.work_order_version DESC LIMIT 1`,[scope.organisationId,scope.siteId,checked.work_order_id]);
+    if(inspection.rows[0]?.outcome!=='passed'||inspection.rows[0]?.work_order_version!==work.rows[0].version-1)
+     throw new ApiError(409,'POST_RELEASE_INSPECTION_REQUIRED','A current passing post-release inspection is required before issuing this repair invoice.');
+   }
+
    if(checked.checker_id===scope.actorId) throw new ApiError(403,'INDEPENDENT_ISSUER_REQUIRED','The checker cannot issue this invoice.');
    const prior=await client.query(`SELECT 1 FROM public.vehicle_invoice_revisions WHERE organisation_id=$1
      AND site_id=$2 AND invoice_id=$3 AND revision>1`,[scope.organisationId,scope.siteId,input.invoiceId]);

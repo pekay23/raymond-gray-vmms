@@ -1,15 +1,15 @@
-import { VehiclePayrollWorkspace,VehiclePayrollWorkspaceNav } from './vehicle-payroll-workspace';
+import { VehiclePayrollWorkspace } from './vehicle-payroll-workspace';
 import { workspacePage } from "./workspace-pages";
-import { GreenfieldCsv,GreenfieldCsvNav } from './greenfield-csv';
-import { LegacyVehicleArchive,LegacyVehicleNav } from './legacy-vehicle-archive';
+import { GreenfieldCsv } from './greenfield-csv';
+import { LegacyVehicleArchive } from './legacy-vehicle-archive';
 import { createContext, lazy, Suspense, useContext, useEffect, useLayoutEffect, useState } from "react";
 import { VehiclePayrollMe } from './vehicle-payroll-me';
 import { MyAttendance } from './my-attendance';
 import { useScopedWorkspaceAccess } from './scoped-workspace-access';
 import { VehiclePayrollPayablePosting } from './vehicle-payroll-payables';
-import { VehicleHr,VehicleRefunds,VehicleManagementLedger,VehicleFinanceWorkflowsNav,VehicleFinancialDocuments,VehicleDocumentsNav,VehicleRates,VehicleRatesNav } from './vehicle-admin-workflows';
+import { VehicleHr,VehicleRefunds,VehicleManagementLedger,VehicleFinancialDocuments,VehicleRates } from './vehicle-admin-workflows';
 import { EvAssessment } from './ev-assessment';
-import { VehicleBillingWorkspace, VehicleBillingNav, VehicleBillingRecord } from "./vehicle-billing-workspace";
+import { VehicleBillingWorkspace, VehicleBillingRecord } from "./vehicle-billing-workspace";
 import { VehiclePayerStatements } from './vehicle-commercial-summary';
 import { VehicleFinanceReport } from './vehicle-finance-report';
 import { PartnerClaims, PartnerClaimsNav } from './partner-claims';
@@ -70,6 +70,7 @@ const WorkOrderDetail = lazy(() => import("./pages/work-order").then(({ WorkOrde
 const PrintWorkOrder = lazy(() => import("./pages/print-work-order").then(({ PrintWorkOrder: page }) => ({ default: page })));
 const PrintTaskProgressReport = lazy(() => import("./pages/print-task-progress-report").then(({ PrintTaskProgressReport: page }) => ({ default: page })));
 const PrintMaintenanceChecklistReport = lazy(() => import("./pages/print-maintenance-checklist-report").then(({ PrintMaintenanceChecklistReport: page }) => ({ default: page })));
+const HvResponsibilities = lazy(() => import("./pages/hv-responsibilities").then(({ HvResponsibilities: page }) => ({ default: page })));
 const Workforce = lazy(() => import("./pages/workforce").then(({ Workforce: page }) => ({ default: page })));
 const HeadOverview = lazy(() => import("./pages/head-overview").then(({ HeadOverview: page }) => ({ default: page })));
 const HeadActivity = lazy(() => import("./pages/head-activity").then(({ HeadActivity: page }) => ({ default: page })));
@@ -295,6 +296,7 @@ function StaffWorkspace({ staff }: { staff: StaffSession }) {
         <Route path="my-tasks" element={<WorkspaceAccess allow="canOpenMyTasks"><MyAssignedTasks /></WorkspaceAccess>} />
         <Route path="intake" element={<WorkspaceAccess allow="canRegisterVisit"><Intake /></WorkspaceAccess>} />
         <Route path="requests/:requestId/reception" element={<WorkspaceAccess allow="canRegisterVisit"><Intake /></WorkspaceAccess>} />
+        <Route path="hv-responsibilities" element={<WorkspaceAccess allow="canManageHvResponsibilities"><HvResponsibilities /></WorkspaceAccess>} />
         <Route path="staff" element={<WorkspaceAccess allow="canManageTeam"><Workforce /></WorkspaceAccess>} />
         <Route path="staff/accounts" element={<WorkspaceAccess allow="canManageStaffAccounts"><StaffAccounts /></WorkspaceAccess>} />
         <Route path="messages" element={<WorkspaceAccess allow="canSendStaffMessages"><Messages /></WorkspaceAccess>} />
@@ -352,6 +354,22 @@ function FinanceOverviewAccess() {
   const access = useScopedWorkspaceAccess(site.id);
   if (access.isPending) return <Loading label="Checking finance access" />;
   return access.data?.financeOverview ? <VehicleFinanceReport /> : <Navigate to={workspaceHomePath(site)} replace />;
+}
+
+function ScopedWorkflowLinks({siteId}:{siteId:string}) {
+  const access=useScopedWorkspaceAccess(siteId);
+  const nav=access.data?.navigation;
+  const links: [string,string,string][]=[
+    ['billing','vehicle-billing','Billing workspace'],['refunds','vehicle-refunds','Refunds and corrections'],
+    ['ledger','management-ledger','Management ledger'],['documents','financial-documents','Financial documents'],
+    ['rates','service-rates','Service rates'],['legacy','legacy-vehicles','Historical vehicle bookings'],
+    ['csv','csv-import','CSV and manual entry'],['payroll','vehicle-payroll','Vehicle payroll'],
+  ];
+  return <>{links.filter(([key])=>nav?.[key]).map(([,path,label])=>
+    <NavLink key={path} className="nav-link" to={`/sites/${siteId}/${path}`}>{label}</NavLink>)}
+    {nav?.payer &&
+      <NavLink className="nav-link" to={`/sites/${siteId}/vehicle-payer-statements`}>Payer statements</NavLink>}
+  </>;
 }
 
 function ScopedWorkspaceLinks({ siteId }: { siteId: string }) {
@@ -562,6 +580,11 @@ function SignIn({ initialAudience }: { initialAudience: SignInAudience }) {
                 : "Your identity is not approved for VMMS yet. Contact your service-centre administrator."}
             </p>
           )}
+          {signInResult === "unavailable" && (
+            <p role="status" className="mb-5 rounded-md border-l-2 border-amber-500 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+              Secure sign-in is temporarily unavailable. Please try again shortly.
+            </p>
+          )}
           {signInResult === "failed" && (
             <p role="status" className="mb-5 rounded-md border-l-2 border-rose-500 bg-rose-50 px-3 py-2 text-sm text-rose-950">
               Sign-in could not be completed. Please try again.
@@ -735,6 +758,7 @@ function Workspace({ session }: { session: StaffSession }) {
   const [moreExpanded, setMoreExpanded] = useState(false);
   if (!site) return <Navigate to="/" replace />;
   const capabilities = workspaceCapabilities(site);
+  const scopedAccess=useScopedWorkspaceAccess(site.id,!capabilities.operatorOnly&&!capabilities.externalOnly);
   const accountOnly = capabilities.operatorOnly;
   const accountPath = `/sites/${site.id}/staff/accounts`;
   const documentsPath = `/sites/${site.id}/documents`;
@@ -830,7 +854,7 @@ function Workspace({ session }: { session: StaffSession }) {
               }} className="nav-link min-h-11 cursor-pointer list-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white [&::-webkit-details-marker]:hidden"><BookOpen className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">More sections</span></summary>
               <div className="mt-2 flex min-w-0 flex-wrap gap-2 min-[900px]:flex-col">
                 {capabilities.canOpenHeadOverview && <NavLink aria-label="Service-centre overview" title="Service-centre overview" to={`/sites/${site.id}/overview`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}><Gauge className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">Service-centre overview</span></NavLink>}
-                {capabilities.canOpenSiteActivity && <NavLink aria-label="Site activity" title="Site activity" to={`/sites/${site.id}/activity`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}><Activity className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">Site activity</span></NavLink>}
+                {capabilities.canOpenSiteActivity && scopedAccess.data?.navigation.activity && <NavLink aria-label="Site activity" title="Site activity" to={`/sites/${site.id}/activity`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}><Activity className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">Site activity</span></NavLink>}
                 {capabilities.canOpenMyTasks && <NavLink aria-label="My assigned tasks" title="My assigned tasks" to={`/sites/${site.id}/my-tasks`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}><ClipboardCheck className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">My assigned tasks</span></NavLink>}
                 {capabilities.canOpenDocuments && <NavLink aria-label="Documents" title="Documents" to={documentsPath} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}><BookOpen className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">Documents</span></NavLink>}
                 {capabilities.canOpenQualityReport && <NavLink className="nav-link" to={`/sites/${site.id}/quality-inspection-report`}>Daily inspection report</NavLink>}
@@ -839,17 +863,12 @@ function Workspace({ session }: { session: StaffSession }) {
                 {!accountOnly&&<>
                 {capabilities.canOpenPersonalEmployment && <ScopedWorkspaceLinks siteId={site.id} />}
                 {moreOpen && <>
-                  <VehicleBillingNav siteId={site.id} />
-                  <VehicleFinanceWorkflowsNav siteId={site.id} />
-                  <VehicleDocumentsNav siteId={site.id} />
-                  <VehicleRatesNav siteId={site.id} />
-                  <LegacyVehicleNav siteId={site.id} />
-                  <GreenfieldCsvNav siteId={site.id} />
-                  <VehiclePayrollWorkspaceNav siteId={site.id} />
+                  <ScopedWorkflowLinks siteId={site.id} />
                   <PartnerClaimsNav siteId={site.id} />
                 </>}
                 </>}
                 {capabilities.canOpenFinanceSetup && <NavLink aria-label="Finance setup" title="Finance setup" to={`/sites/${site.id}/finance-setup`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}><Settings2 className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">Finance setup</span></NavLink>}
+                {capabilities.canManageHvResponsibilities && <NavLink aria-label="HV responsibilities" title="HV responsibilities" to={`/sites/${site.id}/hv-responsibilities`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}><ShieldCheck className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">HV responsibilities</span></NavLink>}
                 {capabilities.canManageTeam && <NavLink aria-label="People and roles" title="People and roles" to={`/sites/${site.id}/staff`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}><UsersRound className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">People and roles</span></NavLink>}
                 {capabilities.canSendStaffMessages && <NavLink aria-label="Staff messages" title="Staff messages" to={`/sites/${site.id}/messages`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}><MessageSquareText className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">Staff messages</span></NavLink>}
                 {capabilities.canManageStaffAccounts && <NavLink aria-label="Staff accounts" title="Staff accounts" to={accountPath} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}><UserRoundPlus className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">Staff accounts</span></NavLink>}

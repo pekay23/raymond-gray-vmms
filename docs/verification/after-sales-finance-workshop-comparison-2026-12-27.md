@@ -44,3 +44,21 @@ Keep EV Afriq sales-team ownership, sold-car handoff, showroom/storage-yard labe
 ## VMMS baseline
 
 See [manual finance](../architecture/manual-finance.md), [vehicle HR and billing](../architecture/vehicle-hr-and-billing.md), [work-order lifecycle](../architecture/work-order-lifecycle-and-booking.md), and [finance workspace verification](finance-billing-workspace-review-2026-12-27.md). Existing billing, financial document, management ledger and payroll work should be checked before adding duplicate screens.
+
+## Follow-up on 28 December
+
+The clean after-sales checkout at `234375d` adds Accounts reporting,
+client balances, spreadsheet exports and a receipt register. Its estimate
+review is also visible at `beab717`. The existing VMMS payer statements,
+restricted receivables, document snapshots and independent decisions cover
+the corresponding concepts. Spreadsheet and payment presentation do not
+authorize a new accounting policy. The reference's editable payment
+instructions and MoMo details require Finance verification before adoption.
+
+The intake now shows up to five same-site jobs for the selected vehicle
+without a recorded commercial handover. Links open in a new tab so the
+intake draft is preserved. The server checks work-order access, audits the
+read and exposes no financial details. A job without a handover is not
+necessarily technically open. The advisor still decides whether the visit
+belongs to an existing job. The synthetic PostgreSQL and Chromium checks
+cover the scoped result and navigation.
