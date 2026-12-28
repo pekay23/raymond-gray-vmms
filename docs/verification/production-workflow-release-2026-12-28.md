@@ -69,3 +69,7 @@ The complete `npm run verify` passed against disposable local services, followed
 The release runner now requires the isolated direct-pricing PostgreSQL proof. CI installs pinned PostgreSQL 17 binaries for this check. The Cloudflare proxy proof also accepts the CI-provided local database environment when no root environment file exists, retaining its loopback and restricted-role checks.
 
 The complete local verification passed all 18 checks without a root environment file. Read-only live probes returned HTTP 200 for the web root, health and anonymous session, and HTTP 302 from the staff sign-in start route to `auth.raymond-gray.org`. This verifies the entry points, not an authenticated staff journey. No production records or identity settings changed.
+
+## Hosted verification recovery
+
+The first hosted runs exposed a connection-string scheme mismatch and missing generated image derivatives in a fresh checkout. The workflow now uses the required PostgreSQL scheme. Approved brand and workshop derivatives and their manifest are versioned, and verification prepares assets before taking its candidate snapshot. A clean Git archive of the staged tree produced no fingerprint changes during asset generation. Hosted verification remains pending for the corrected commit.

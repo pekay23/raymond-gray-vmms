@@ -11,6 +11,18 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const output = resolve(root, 'docs/verification/checks');
 await mkdir(output, { recursive: true });
 
+// A fresh checkout lacks ignored generated brand derivatives. Materialise them
+// before taking the candidate snapshot. The recorded generation check below
+// still verifies that a second generation is stable.
+await new Promise((done, reject) => {
+  const windows = process.platform === 'win32';
+  const child = windows
+    ? spawn('npm run assets:generate --workspace @vmms/web', { cwd: root, shell: true, stdio: 'inherit', windowsHide: true })
+    : spawn('npm', ['run', 'assets:generate', '--workspace', '@vmms/web'], { cwd: root, stdio: 'inherit' });
+  child.on('error', reject);
+  child.on('close', code => code === 0 ? done() : reject(new Error('Asset preparation failed.')));
+});
+
 const before = await fingerprintCandidate(root);
 
 const results = [];
@@ -55,5 +67,5 @@ for (let attempt = 0; ; attempt += 1) {
     await delay(100 * (attempt + 1));
   }
 }
-if (changedDuringChecks) process.stderr.write('Application source changed during verification. Repeat affected checks after edits finish.\n');
+if (changedDuringChecks) process.stderr.write('Application source changed during verification: ' + changedSourcePaths.join(', ') + '\n');
 process.exitCode = results.some((result) => result.exitCode !== 0) || changedDuringChecks ? 1 : 0;

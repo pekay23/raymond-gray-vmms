@@ -1,0 +1,121 @@
+{
+  "schemaVersion": 1,
+  "signature": "6118991e12edeb8ecaf2c93df6b97558d356a0e4e53d3c68e2d6b4f56ff09e19",
+  "settings": {
+    "widths": [
+      128,
+      256,
+      384,
+      512,
+      640
+    ],
+    "format": "webp",
+    "lossless": true,
+    "effort": 6,
+    "sharp": "0.35.5"
+  },
+  "inputs": [
+    {
+      "name": "standard",
+      "file": "raymond-gray-logo.png",
+      "sha256": "2bb6cfe0819f45dc6c7870e784bbd24d9111ced756ae449a9fd0419342ec8110",
+      "width": 1224,
+      "height": 357,
+      "bytes": 263517
+    },
+    {
+      "name": "white",
+      "file": "raymond-gray-logo-white.png",
+      "sha256": "d1333513aaf5b7917baff551db0634263231e5b26b54b224ff23e391dd46e90e",
+      "width": 1240,
+      "height": 389,
+      "bytes": 292370
+    }
+  ],
+  "variants": {
+    "standard": {
+      "fallback": "/brand/raymond-gray-logo.png",
+      "width": 1224,
+      "height": 357,
+      "webp": [
+        {
+          "src": "/brand/optimized/standard-128.webp",
+          "width": 128,
+          "height": 37,
+          "bytes": 4798,
+          "sha256": "9f8c67ae3b15d884a35ed1081f98f2e266439ac29e28f474f218aa8f27e0f222"
+        },
+        {
+          "src": "/brand/optimized/standard-256.webp",
+          "width": 256,
+          "height": 75,
+          "bytes": 12888,
+          "sha256": "fac8161c5579613ed29fd4b7680a2455ff8b36cd000bea1240f5f4b3d0d5dbdd"
+        },
+        {
+          "src": "/brand/optimized/standard-384.webp",
+          "width": 384,
+          "height": 112,
+          "bytes": 23786,
+          "sha256": "dcdb96181b7be2de89367a0445aec4696f4a9f22736b542e0966f0c5ea970e4d"
+        },
+        {
+          "src": "/brand/optimized/standard-512.webp",
+          "width": 512,
+          "height": 149,
+          "bytes": 35188,
+          "sha256": "64d14830e371383a8d1a21470ca2a60ab77c0a0ab17ee17a705db7d34facd9a5"
+        },
+        {
+          "src": "/brand/optimized/standard-640.webp",
+          "width": 640,
+          "height": 187,
+          "bytes": 46768,
+          "sha256": "17824a39204977f9b4a871689b289496e25c4d469abd7c6f1af19079032e5529"
+        }
+      ]
+    },
+    "white": {
+      "fallback": "/brand/raymond-gray-logo-white.png",
+      "width": 1240,
+      "height": 389,
+      "webp": [
+        {
+          "src": "/brand/optimized/white-128.webp",
+          "width": 128,
+          "height": 40,
+          "bytes": 4230,
+          "sha256": "d33b3cf57c729a089a57ac3e9d202327a2da5553ec354ab03099889521487917"
+        },
+        {
+          "src": "/brand/optimized/white-256.webp",
+          "width": 256,
+          "height": 80,
+          "bytes": 11340,
+          "sha256": "b78ffabab64d8130c2f5c483e8832ee8f2f8b3ab023fcb19e48a23cd1ed14b7e"
+        },
+        {
+          "src": "/brand/optimized/white-384.webp",
+          "width": 384,
+          "height": 120,
+          "bytes": 19372,
+          "sha256": "441ffb595643041b76e64c7934d5b69e7259156466245abb4d5218c22467c783"
+        },
+        {
+          "src": "/brand/optimized/white-512.webp",
+          "width": 512,
+          "height": 161,
+          "bytes": 29992,
+          "sha256": "7d6290a4eaacfb55a923a332608e5af9fa2c9b6136bb21369ea7d66e2c39be65"
+        },
+        {
+          "src": "/brand/optimized/white-640.webp",
+          "width": 640,
+          "height": 201,
+          "bytes": 40702,
+          "sha256": "60a9cf509f9b2679418ccd4fe542960272f54b114092f1cb452fa0ae4ddfa4b5"
+        }
+      ]
+    }
+  }
+}
