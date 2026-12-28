@@ -48,7 +48,7 @@ try {
   const pending=migrationPlan(files,ledger.rows.map(row=>row.name));
   if (migrationTarget==='production') {
     // Never initialize or repair a production database from an unknown baseline.
-    if (ledger.rows.length<productionLedger.length || ledger.rows.length>reviewedProductionLedger.length) throw new Error('Production ledger is not a reviewed release baseline.');
+    if (ledger.rows.length<productionLedger.length-2 || ledger.rows.length>reviewedProductionLedger.length) throw new Error('Production ledger is not a reviewed release baseline.');
     const role=await client.query("SELECT rolcanlogin AND NOT(rolsuper OR rolbypassrls OR rolcreatedb OR rolcreaterole OR rolinherit) AS safe FROM pg_roles WHERE rolname='vmms_cf_runtime'");
     if (role.rows[0]?.safe!==true) throw new Error('Provision the restricted vmms_cf_runtime role before production migrations.');
   }

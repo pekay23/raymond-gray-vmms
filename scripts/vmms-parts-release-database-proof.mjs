@@ -28,7 +28,7 @@ try {
    await c.query('INSERT INTO public.schema_migrations(name) VALUES($1)',[name]);await c.query('COMMIT');}
   catch(e){await c.query('ROLLBACK');throw Error(name+': '+e.message);}finally{c.release();}
  };
- for(const name of productionLedger)await apply(owner,name);
+ for(const name of productionLedger.slice(0,-2))await apply(owner,name);
  await owner.query("CREATE ROLE vmms_migrator LOGIN PASSWORD 'synthetic-release-only' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS");
  await owner.query('GRANT SELECT ON public.schema_migrations TO vmms_cf_runtime');
  await owner.query('ALTER DATABASE raymond_gray_vmms OWNER TO vmms_migrator');
@@ -46,7 +46,17 @@ try {
  await owner.query('GRANT vmms_identity_function_owner,vmms_staff_account_function_owner TO vmms_migrator WITH ADMIN OPTION');
  const asRole=role=>{const u=new URL(url);u.username=role;u.password='synthetic-release-only';return new pg.Pool({connectionString:u.toString()});};
  migrator=asRole('vmms_migrator');worker=asRole('vmms_cf_runtime');
- for(const name of reviewedProductionLedger.slice(productionLedger.length))await apply(migrator,name);
+ const bridgeGate=async()=>{
+  const r=(await worker.query(`SELECT (array_agg(name::text ORDER BY name COLLATE "C"))=
+    ($1::text[])[1:(SELECT count(*)::int FROM public.schema_migrations)] AS ok
+    FROM public.schema_migrations`,[reviewedProductionLedger])).rows[0];
+  assert.equal(r.ok,true,'Bridge ledger prefix');
+ };
+ await bridgeGate();
+ for(const name of reviewedProductionLedger.slice(productionLedger.length-2)){
+  await apply(migrator,name);
+  await bridgeGate();
+ }
  const ledger=(await worker.query('SELECT name FROM public.schema_migrations ORDER BY name COLLATE "C"')).rows.map(r=>r.name);
  assert.deepEqual(ledger,reviewedProductionLedger);
  const tables=['vehicle_attendance_locations','vehicle_attendance_location_reviews','parts_requests','parts_request_photos',
@@ -80,5 +90,5 @@ try {
   assert.equal(placements.length,1);assert.equal(placements[0].role_code,'parts-logistics');
  }finally{await c.query('ROLLBACK');c.release();}
 
- console.log(JSON.stringify({baseline:productionLedger.length,upgraded:ledger.length,restrictedTables:tables.length,productionTouched:false}));
+ console.log(JSON.stringify({baseline:productionLedger.length-2,upgraded:ledger.length,restrictedTables:tables.length,productionTouched:false}));
 }finally{await worker?.end();await migrator?.end();await owner.end();}

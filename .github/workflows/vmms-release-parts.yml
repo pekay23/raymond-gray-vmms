@@ -33,7 +33,7 @@ jobs:
           test "$GITHUB_REF_NAME" = "vmms-release-parts-$GITHUB_SHA"
           gh api "repos/$GITHUB_REPOSITORY/actions/workflows/vmms-parts-release-verification.yml/runs?head_sha=$GITHUB_SHA&per_page=100" |
             jq -e --arg sha "$GITHUB_SHA" '[.workflow_runs[] | select(.head_sha==$sha and .head_branch=="codex/vmms-parts-release-20261228" and .event=="push" and .status=="completed" and .conclusion=="success")] | length > 0'
-          git cat-file -e 7e6c10fb3939cc109e93370ad7ccd011c0319c92^{commit}
+          git cat-file -e d16aa3d040ecb480ad8111e1dc8b200ddfd32c99^{commit}
       - run: bun install --frozen-lockfile
       - run: bun run --filter @vmms/web cloudflare:build
       - name: Build isolated compatible bridge
