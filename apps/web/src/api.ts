@@ -383,7 +383,7 @@ export const detailSchema = summarySchema.extend({
     tasks:z.array(z.object({taskId:z.string().uuid(),reference:z.string(),title:z.string(),assigneeName:z.string().nullable(),
       workEntryCount:z.number().int().nonnegative(),completedActionCount:z.number().int().nonnegative(),openActionCount:z.number().int().nonnegative(),followUpCount:z.number().int().nonnegative(),
       checklistOutcomeCount:z.number().int().nonnegative(),checklistNeedsReviewCount:z.number().int().nonnegative()}).strict()),
-    blockers:z.array(z.object({code:z.enum(['current-work-plan-required','supervisor-handoff-required','task-assignment-required','task-work-record-required','task-action-not-complete','task-follow-up-open','task-checklist-review-required','open-hold','effective-g2-scope-unavailable','effective-task-instructions-unavailable','authority-validation-unavailable','signoff-command-unavailable']),message:z.string().min(1),taskId:z.string().uuid().nullable()}).strict()),
+    blockers:z.array(z.object({code:z.enum(['current-work-plan-required','supervisor-handoff-required','task-assignment-required','task-work-record-required','task-action-not-complete','task-follow-up-open','task-checklist-review-required','task-declaration-required','open-hold','effective-g2-scope-unavailable','effective-task-instructions-unavailable','authority-validation-unavailable','signoff-command-unavailable']),message:z.string().min(1),taskId:z.string().uuid().nullable()}).strict()),
     state:z.literal('blocked'),
   }).strict(),
   vehicle: z.object({

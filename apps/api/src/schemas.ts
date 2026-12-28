@@ -101,7 +101,7 @@ export const workOrderCompletionReadinessSchema = z.object({
   tasks:z.array(taskWorkReadinessSchema),
   blockers:z.array(z.object({code:z.enum([
     'current-work-plan-required','supervisor-handoff-required','task-assignment-required','task-work-record-required',
-    'task-action-not-complete','task-follow-up-open','task-checklist-review-required',
+    'task-action-not-complete','task-follow-up-open','task-checklist-review-required','task-declaration-required',
     'open-hold','effective-g2-scope-unavailable','effective-task-instructions-unavailable',
     'authority-validation-unavailable','signoff-command-unavailable',
   ]),message:z.string().min(1),taskId:uuid.nullable()}).strict()),
