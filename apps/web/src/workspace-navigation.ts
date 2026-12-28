@@ -1,3 +1,4 @@
+import { siteRouteSlug } from "./site-route";
 import type { Site } from "./api";
 
 const workOrderRoleCodes = [
@@ -161,9 +162,9 @@ export function todayWorkQueues(roleCodes: readonly string[]): TodayWorkQueue[] 
   return queues;
 }
 
-export function workspaceHomePath(site: Site): string {
+export function workspaceHomePath(site: Site, sites: readonly Site[] = []): string {
   const capabilities = workspaceCapabilities(site);
-  if (capabilities.externalOnly) return `/sites/${site.id}/${site.roleCodes.includes("partner-administrator")?"partner-claims":"partner-tasks"}`;
-  if (capabilities.operatorOnly) return `/sites/${site.id}/staff/accounts`;
-  return `/sites/${site.id}/today`;
+  if (capabilities.externalOnly) return `/sites/${siteRouteSlug(site, sites)}/${site.roleCodes.includes("partner-administrator")?"partner-claims":"partner-tasks"}`;
+  if (capabilities.operatorOnly) return `/sites/${siteRouteSlug(site, sites)}/staff/accounts`;
+  return `/sites/${siteRouteSlug(site, sites)}/today`;
 }

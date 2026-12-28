@@ -42,7 +42,7 @@ test("sales-only staff can record service requests while Sales pages remain outs
   assert.equal(capabilities.canOpenSalesDeliveries, false);
   assert.equal(capabilities.canOpenWorkOrders, false);
   assert.equal(capabilities.canRegisterVisit, false);
-  assert.equal(workspaceHomePath(site(["sales-representative"])), "/sites/10000000-0000-4000-8000-000000000001/today");
+  assert.equal(workspaceHomePath(site(["sales-representative"])), "/sites/synthetic-service-centre-syn/today");
 });
 
 test("Operator-only landing remains account administration", () => {
@@ -53,7 +53,7 @@ test("Operator-only landing remains account administration", () => {
   assert.equal(capabilities.canOpenRequests, false);
   assert.equal(capabilities.canOpenWorkOrders, false);
   assert.equal(capabilities.canManageStaffAccounts, true);
-  assert.equal(workspaceHomePath(accountSite), "/sites/10000000-0000-4000-8000-000000000001/staff/accounts");
+  assert.equal(workspaceHomePath(accountSite), "/sites/synthetic-service-centre-syn/staff/accounts");
 });
 
 test("System Administrator sees the management and operational shell without becoming an implicit grant", () => {
@@ -67,7 +67,7 @@ test("System Administrator sees the management and operational shell without bec
   assert.equal(capabilities.canManageTeam, true);
   assert.equal(capabilities.canManageStaffAccounts, true);
   assert.equal(capabilities.canOpenDocuments, true);
-  assert.equal(workspaceHomePath(site(["system-administrator"])), "/sites/10000000-0000-4000-8000-000000000001/today");
+  assert.equal(workspaceHomePath(site(["system-administrator"])), "/sites/synthetic-service-centre-syn/today");
 });
 
 test("System Administrator alias is treated consistently for navigation", () => {
@@ -106,8 +106,8 @@ test("read-only workshop access cannot register a new visit", () => {
 test("site landing is calculated from the selected site role set and stays in the workshop pilot", () => {
   const workshop = site(["service-advisor"], "10000000-0000-4000-8000-000000000003");
   const sales = site(["sales-representative"], "10000000-0000-4000-8000-000000000004");
-  assert.equal(workspaceHomePath(workshop), "/sites/10000000-0000-4000-8000-000000000003/today");
-  assert.equal(workspaceHomePath(sales), "/sites/10000000-0000-4000-8000-000000000004/today");
+  assert.equal(workspaceHomePath(workshop), "/sites/synthetic-service-centre-syn/today");
+  assert.equal(workspaceHomePath(sales), "/sites/synthetic-service-centre-syn/today");
 });
 
 test("vehicle learning is available to every after-sales role including Head, technician and trainee", () => {
@@ -172,7 +172,7 @@ test("P03 partner and management destinations stay separate", () => {
     assert.equal(capabilities.canOpenToday,false);
     assert.equal(capabilities.canOpenWorkOrders,false);
     assert.equal(capabilities.canManageStaffAccounts,false);
-    assert.equal(workspaceHomePath(partner),`/sites/${partner.id}/${destination}`);
+    assert.equal(workspaceHomePath(partner),`/sites/synthetic-service-centre-syn/${destination}`);
   }
   for (const role of ["managing-director","general-manager"]) {
     const capabilities=workspaceCapabilities(site([role]));

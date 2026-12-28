@@ -1,5 +1,5 @@
 import { VehiclePayrollWorkspace,VehiclePayrollWorkspaceNav } from './vehicle-payroll-workspace';
-import { workspacePage } from "./workspace-pages";
+import { resolveSiteRoute, siteRouteSlug } from "./site-route";
 import { GreenfieldCsv,GreenfieldCsvNav } from './greenfield-csv';
 import { LegacyVehicleArchive,LegacyVehicleNav } from './legacy-vehicle-archive';
 import { createContext, lazy, Suspense, useContext, useEffect, useLayoutEffect, useState } from "react";
@@ -49,8 +49,6 @@ import {
   UserRound,
   UserRoundPlus,
   ShieldCheck,
-  Wifi,
-  WifiOff,
 } from "lucide-react";
 import { ownerOidcStartResponseSchema, ownerSessionSchema, ownerVehicleListSchema, request, rpLogoutResponseSchema, sessionSchema } from "./api";
 import type { Site, StaffSession } from "./api";
@@ -282,7 +280,7 @@ function StaffWorkspace({ staff }: { staff: StaffSession }) {
     );
   return (
     <Routes>
-      <Route path="/sites/:siteId" element={<Workspace session={staff} />}>
+      <Route path="/sites/:siteId" element={<SiteRoute session={staff} />}>
         <Route index element={<WorkspaceHomeRedirect />} />
         <Route path="today" element={<WorkspaceAccess allow="canOpenToday"><Today /></WorkspaceAccess>} />
         <Route path="overview" element={<WorkspaceAccess allow="canOpenHeadOverview"><HeadOverview /></WorkspaceAccess>} />
@@ -328,7 +326,7 @@ function StaffWorkspace({ staff }: { staff: StaffSession }) {
       </Route>
       <Route
         path="*"
-        element={<Navigate to={workspaceHomePath(firstSite)} replace />}
+        element={<Navigate to={workspaceHomePath(firstSite, staff.sites)} replace />}
       />
     </Routes>
   );
@@ -337,21 +335,21 @@ function StaffWorkspace({ staff }: { staff: StaffSession }) {
 function WorkspaceHomeRedirect() {
   const { siteId } = useParams();
   const { session } = useStaff();
-  const site = session.sites.find((item) => item.id === siteId);
-  return <Navigate to={site ? workspaceHomePath(site) : "/"} replace />;
+  const site = resolveSiteRoute(siteId, session.sites);
+  return <Navigate to={site ? workspaceHomePath(site, session.sites) : "/"} replace />;
 }
 
 function WorkspaceAccess({ allow, children }: { allow: keyof ReturnType<typeof workspaceCapabilities>; children: ReactNode }) {
-  const { site } = useStaff();
+  const { site, session } = useStaff();
   const capabilities = workspaceCapabilities(site);
-  return capabilities[allow] ? children : <Navigate to={workspaceHomePath(site)} replace />;
+  return capabilities[allow] ? children : <Navigate to={workspaceHomePath(site, session.sites)} replace />;
 }
 
 function FinanceOverviewAccess() {
-  const { site } = useStaff();
+  const { site, session } = useStaff();
   const access = useScopedWorkspaceAccess(site.id);
   if (access.isPending) return <Loading label="Checking finance access" />;
-  return access.data?.financeOverview ? <VehicleFinanceReport /> : <Navigate to={workspaceHomePath(site)} replace />;
+  return access.data?.financeOverview ? <VehicleFinanceReport /> : <Navigate to={workspaceHomePath(site, session.sites)} replace />;
 }
 
 function ScopedWorkspaceLinks({ siteId }: { siteId: string }) {
@@ -374,10 +372,6 @@ function PayrollPayablesRoute() {
 function EvAssessmentRoute() {
   const { caseId } = useParams();
   return caseId ? <EvAssessment caseId={caseId} /> : <Navigate to=".." replace />;
-}
-
-function workspacePageLabel(pathname: string, siteId: string): string {
-  return workspacePage(pathname, siteId)?.[1] ?? "Workspace";
 }
 
 function ChooseWorkspace() {
@@ -722,9 +716,22 @@ function SignOut({
   );
 }
 
+function SiteRoute({ session }: { session: StaffSession }) {
+  const { siteId } = useParams();
+  const location = useLocation();
+  const site = resolveSiteRoute(siteId, session.sites);
+  if (!site) return <Navigate to="/" replace />;
+  const slug = siteRouteSlug(site, session.sites);
+  if (siteId !== slug) {
+    const rest = location.pathname.replace(/^\/sites\/[^/]+/, "");
+    return <Navigate to={`/sites/${slug}${rest}${location.search}${location.hash}`} replace />;
+  }
+  return <Workspace session={session} />;
+}
+
 function Workspace({ session }: { session: StaffSession }) {
   const { siteId } = useParams();
-  const site = session.sites.find((item) => item.id === siteId);
+  const site = resolveSiteRoute(siteId, session.sites);
   const location = useLocation();
   const navigate = useNavigate();
   const client = useQueryClient();
@@ -736,20 +743,20 @@ function Workspace({ session }: { session: StaffSession }) {
   if (!site) return <Navigate to="/" replace />;
   const capabilities = workspaceCapabilities(site);
   const accountOnly = capabilities.operatorOnly;
-  const accountPath = `/sites/${site.id}/staff/accounts`;
-  const documentsPath = `/sites/${site.id}/documents`;
+  const accountPath = `/sites/${siteRouteSlug(site, session.sites)}/staff/accounts`;
+  const documentsPath = `/sites/${siteRouteSlug(site, session.sites)}/documents`;
   const documentsPage = location.pathname === documentsPath;
-  const primaryPath = workspaceHomePath(site);
+  const primaryPath = workspaceHomePath(site, session.sites);
   if (capabilities.externalOnly && ![
-    ...(site.roleCodes.includes("partner-administrator")?[ `/sites/${site.id}/partner-claims` ]:[]),
-    ...(site.roleCodes.includes("partner-technician")?[ `/sites/${site.id}/partner-tasks` ]:[]),
+    ...(site.roleCodes.includes("partner-administrator")?[ `/sites/${siteRouteSlug(site, session.sites)}/partner-claims` ]:[]),
+    ...(site.roleCodes.includes("partner-technician")?[ `/sites/${siteRouteSlug(site, session.sites)}/partner-tasks` ]:[]),
   ].includes(location.pathname)) return <Navigate to={primaryPath} replace />;
   const moreOpen = moreExpanded || [
     "overview", "activity", "my-tasks", "documents", "staff", "messages", "finance-setup",
     "vehicle-billing", "quality-inspection-report", "vehicle-learning", "my-employment", "vehicle-hr", "vehicle-refunds",
     "management-ledger", "financial-documents", "service-rates", "legacy-vehicles", "csv-import",
     "vehicle-payroll", "vehicle-finance-report", "partner-claims",
-  ].some(section => location.pathname.startsWith(`/sites/${site.id}/${section}`));
+  ].some(section => location.pathname.startsWith(`/sites/${siteRouteSlug(site, session.sites)}/${section}`));
   if (accountOnly && location.pathname !== accountPath && location.pathname !== `${accountPath}/` && !documentsPage) {
     return <Navigate to={accountPath} replace />;
   }
@@ -766,7 +773,7 @@ function Workspace({ session }: { session: StaffSession }) {
       predicate: (query) => query.queryKey[0] !== "session",
     });
     const next = session.sites.find((item) => item.id === nextSite);
-    if (next) navigate(workspaceHomePath(next));
+    if (next) navigate(workspaceHomePath(next, session.sites));
   }
   return (
     <StaffContext.Provider value={{ session, site }}>
@@ -791,7 +798,6 @@ function Workspace({ session }: { session: StaffSession }) {
             <p className="workspace-site-kicker flex items-center gap-1.5 text-xs font-medium text-slate-400"><Building2 className="size-3.5" aria-hidden="true"/>Workspace</p>
             <p className="workspace-site-name mt-1 break-words text-sm font-semibold leading-5 text-white">{site.name}</p>
             <p className="workspace-site-role mt-1 flex items-start gap-1.5 text-xs leading-5 text-slate-200" aria-label="Current roles"><UserRound className="mt-0.5 size-3.5 shrink-0 text-slate-400" aria-hidden="true"/><span className="min-w-0 break-words">{workspaceRoleLabels(site.roleCodes).join(" · ")}</span></p>
-            <p className="workspace-site-code mt-1 hidden text-xs text-slate-400 min-[900px]:block">{site.code}</p>
           </div>
           <nav
             id="workspace-primary-navigation"
@@ -802,26 +808,26 @@ function Workspace({ session }: { session: StaffSession }) {
             }}
           >
             {capabilities.externalOnly && <>
-              {site.roleCodes.includes("partner-administrator")&&<NavLink className="nav-link" to={`/sites/${site.id}/partner-claims`}>Partner claims</NavLink>}
-              {site.roleCodes.includes("partner-technician")&&<NavLink className="nav-link" to={`/sites/${site.id}/partner-tasks`}>My partner assignments</NavLink>}
+              {site.roleCodes.includes("partner-administrator")&&<NavLink className="nav-link" to={`/sites/${siteRouteSlug(site, session.sites)}/partner-claims`}>Partner claims</NavLink>}
+              {site.roleCodes.includes("partner-technician")&&<NavLink className="nav-link" to={`/sites/${siteRouteSlug(site, session.sites)}/partner-tasks`}>My partner assignments</NavLink>}
             </>}
-            {capabilities.canOpenPersonalEmployment && <NavLink aria-label="Clock in and out" title="Clock in and out" to={`/sites/${site.id}/attendance-clock`} className={({isActive})=>cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none",isActive&&"nav-link-active")}>
+            {capabilities.canOpenPersonalEmployment && <NavLink aria-label="Clock in and out" title="Clock in and out" to={`/sites/${siteRouteSlug(site, session.sites)}/attendance-clock`} className={({isActive})=>cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none",isActive&&"nav-link-active")}>
               <Clock3 className="size-4 shrink-0" aria-hidden="true"/><span className="workspace-nav-label">Clock in and out</span>
             </NavLink>}
-            {capabilities.canOpenToday && <NavLink end aria-label="Today" title="Today" to={`/sites/${site.id}/today`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}>
+            {capabilities.canOpenToday && <NavLink end aria-label="Today" title="Today" to={`/sites/${siteRouteSlug(site, session.sites)}/today`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}>
               <Gauge className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">Today</span>
             </NavLink>}
-            {capabilities.canOpenRequests && <NavLink aria-label="Requests and callbacks" title="Requests and callbacks" to={`/sites/${site.id}/requests`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}>
+            {capabilities.canOpenRequests && <NavLink aria-label="Requests and callbacks" title="Requests and callbacks" to={`/sites/${siteRouteSlug(site, session.sites)}/requests`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}>
               <ClipboardList className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">Requests and callbacks</span>
             </NavLink>}
-            {capabilities.canOpenServiceHistory && <NavLink aria-label="Service history" title="Service history" to={`/sites/${site.id}/service-history`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}>
+            {capabilities.canOpenServiceHistory && <NavLink aria-label="Service history" title="Service history" to={`/sites/${siteRouteSlug(site, session.sites)}/service-history`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}>
               <ClipboardList className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">Service history</span>
             </NavLink>}
-            {capabilities.canOpenPartsRequests && <NavLink className="nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none" to={`/sites/${site.id}/parts-requests`}><ClipboardList className="size-4 shrink-0" aria-hidden="true"/><span className="workspace-nav-label">Parts &amp; inventory</span></NavLink>}
-            {capabilities.canOpenWorkOrders && <NavLink aria-label="Work orders" title="Work orders" to={`/sites/${site.id}/work-orders`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}>
+            {capabilities.canOpenPartsRequests && <NavLink className="nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none" to={`/sites/${siteRouteSlug(site, session.sites)}/parts-requests`}><ClipboardList className="size-4 shrink-0" aria-hidden="true"/><span className="workspace-nav-label">Parts &amp; inventory</span></NavLink>}
+            {capabilities.canOpenWorkOrders && <NavLink aria-label="Work orders" title="Work orders" to={`/sites/${siteRouteSlug(site, session.sites)}/work-orders`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}>
               <ClipboardCheck className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">Work orders</span>
             </NavLink>}
-            {capabilities.canOpenSalesDeliveries && <NavLink aria-label="Sales and PDI history" title="Sales and PDI history" to={`/sites/${site.id}/sales-deliveries`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}>
+            {capabilities.canOpenSalesDeliveries && <NavLink aria-label="Sales and PDI history" title="Sales and PDI history" to={`/sites/${siteRouteSlug(site, session.sites)}/sales-deliveries`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}>
               <CarFront className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">Sales and PDI history</span>
             </NavLink>}
             {!capabilities.externalOnly&&<details open={moreOpen} onToggle={event => setMoreExpanded(event.currentTarget.open)} className="min-w-0 basis-full min-[900px]:basis-auto">
@@ -829,13 +835,13 @@ function Workspace({ session }: { session: StaffSession }) {
                 if(navigationCollapsed){event.preventDefault();setNavigationCollapsed(false);setMoreExpanded(true);}
               }} className="nav-link min-h-11 cursor-pointer list-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white [&::-webkit-details-marker]:hidden"><BookOpen className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">More sections</span></summary>
               <div className="mt-2 flex min-w-0 flex-wrap gap-2 min-[900px]:flex-col">
-                {capabilities.canOpenHeadOverview && <NavLink aria-label="Service-centre overview" title="Service-centre overview" to={`/sites/${site.id}/overview`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}><Gauge className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">Service-centre overview</span></NavLink>}
-                {capabilities.canOpenSiteActivity && <NavLink aria-label="Site activity" title="Site activity" to={`/sites/${site.id}/activity`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}><Activity className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">Site activity</span></NavLink>}
-                {capabilities.canOpenMyTasks && <NavLink aria-label="My assigned tasks" title="My assigned tasks" to={`/sites/${site.id}/my-tasks`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}><ClipboardCheck className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">My assigned tasks</span></NavLink>}
+                {capabilities.canOpenHeadOverview && <NavLink aria-label="Service-centre overview" title="Service-centre overview" to={`/sites/${siteRouteSlug(site, session.sites)}/overview`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}><Gauge className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">Service-centre overview</span></NavLink>}
+                {capabilities.canOpenSiteActivity && <NavLink aria-label="Site activity" title="Site activity" to={`/sites/${siteRouteSlug(site, session.sites)}/activity`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}><Activity className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">Site activity</span></NavLink>}
+                {capabilities.canOpenMyTasks && <NavLink aria-label="My assigned tasks" title="My assigned tasks" to={`/sites/${siteRouteSlug(site, session.sites)}/my-tasks`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}><ClipboardCheck className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">My assigned tasks</span></NavLink>}
                 {capabilities.canOpenDocuments && <NavLink aria-label="Documents" title="Documents" to={documentsPath} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}><BookOpen className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">Documents</span></NavLink>}
-                {capabilities.canOpenQualityReport && <NavLink className="nav-link" to={`/sites/${site.id}/quality-inspection-report`}>Daily inspection report</NavLink>}
-                {capabilities.canOpenVehicleLearning && <NavLink aria-label="Vehicle learning" title="Vehicle learning" to={`/sites/${site.id}/vehicle-learning`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}><BookOpen className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">Vehicle learning</span></NavLink>}
-                {capabilities.canOpenPersonalEmployment && <NavLink className="nav-link" to={`/sites/${site.id}/my-employment`}>My employment and pay</NavLink>}
+                {capabilities.canOpenQualityReport && <NavLink className="nav-link" to={`/sites/${siteRouteSlug(site, session.sites)}/quality-inspection-report`}>Daily inspection report</NavLink>}
+                {capabilities.canOpenVehicleLearning && <NavLink aria-label="Vehicle learning" title="Vehicle learning" to={`/sites/${siteRouteSlug(site, session.sites)}/vehicle-learning`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}><BookOpen className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">Vehicle learning</span></NavLink>}
+                {capabilities.canOpenPersonalEmployment && <NavLink className="nav-link" to={`/sites/${siteRouteSlug(site, session.sites)}/my-employment`}>My employment and pay</NavLink>}
                 {!accountOnly&&<>
                 {capabilities.canOpenPersonalEmployment && <ScopedWorkspaceLinks siteId={site.id} />}
                 {moreOpen && <>
@@ -849,9 +855,9 @@ function Workspace({ session }: { session: StaffSession }) {
                   <PartnerClaimsNav siteId={site.id} />
                 </>}
                 </>}
-                {capabilities.canOpenFinanceSetup && <NavLink aria-label="Finance setup" title="Finance setup" to={`/sites/${site.id}/finance-setup`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}><Settings2 className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">Finance setup</span></NavLink>}
-                {capabilities.canManageTeam && <NavLink aria-label="People and roles" title="People and roles" to={`/sites/${site.id}/staff`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}><UsersRound className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">People and roles</span></NavLink>}
-                {capabilities.canSendStaffMessages && <NavLink aria-label="Staff messages" title="Staff messages" to={`/sites/${site.id}/messages`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}><MessageSquareText className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">Staff messages</span></NavLink>}
+                {capabilities.canOpenFinanceSetup && <NavLink aria-label="Finance setup" title="Finance setup" to={`/sites/${siteRouteSlug(site, session.sites)}/finance-setup`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}><Settings2 className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">Finance setup</span></NavLink>}
+                {capabilities.canManageTeam && <NavLink aria-label="People and roles" title="People and roles" to={`/sites/${siteRouteSlug(site, session.sites)}/staff`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}><UsersRound className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">People and roles</span></NavLink>}
+                {capabilities.canSendStaffMessages && <NavLink aria-label="Staff messages" title="Staff messages" to={`/sites/${siteRouteSlug(site, session.sites)}/messages`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}><MessageSquareText className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">Staff messages</span></NavLink>}
                 {capabilities.canManageStaffAccounts && <NavLink aria-label="Staff accounts" title="Staff accounts" to={accountPath} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}><UserRoundPlus className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">Staff accounts</span></NavLink>}
               </div>
             </details>}
@@ -865,54 +871,14 @@ function Workspace({ session }: { session: StaffSession }) {
           </div>
         </aside>
         <div className="workspace-content min-w-0">
-          <header className="flex min-h-20 flex-wrap items-center justify-between gap-3 border-b border-stone-200 bg-[#fbfaf7] px-5 py-3 sm:px-8 min-[900px]:sticky min-[900px]:top-0 min-[900px]:z-20">
-            <div className="text-sm text-zinc-500">
-              {documentsPage ? "Service-centre reference" : accountOnly ? "Account access" : "Raymond Gray VMMS"}
-              <span className="mx-2 text-zinc-300">/</span>{" "}
-                <span className="font-medium text-zinc-800">{workspacePageLabel(location.pathname, site.id)}</span>
-              {workspacePage(location.pathname, site.id) && <p className="mt-1 text-xs text-zinc-600">{workspacePage(location.pathname, site.id)?.[2]}</p>}
-            </div>
-            <div className="flex items-center gap-5">
-              {session.sites.length > 1 && (
-                <div>
-                  <label className="sr-only" htmlFor="site-select">
-                    Service centre
-                  </label>
-                  <select
-                    id="site-select"
-                    value={site.id}
-                    onChange={(event) => changeSite(event.target.value)}
-                    className="max-w-48"
-                  >
-                    <option disabled value="">
-                      Select site
-                    </option>
-                    {session.sites.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-              <div
-                className={cn(
-                  "flex items-center gap-2 text-xs",
-                  online ? "text-zinc-500" : "text-amber-800",
-                )}
-              >
-                {online ? (
-                  <Wifi className="size-3.5" aria-hidden="true" />
-                ) : (
-                  <WifiOff className="size-3.5" aria-hidden="true" />
-                )}
-                {online ? "Connected" : "Offline"}
-              </div>
-              <div className="hidden border-l border-zinc-200 pl-5 text-sm font-medium text-zinc-700 sm:block">
-                {session.user.displayName}
-              </div>
-            </div>
-          </header>
+          {session.sites.length > 1 && <header className="flex flex-wrap items-center justify-end gap-3 border-b border-stone-200 bg-[#fbfaf7] px-5 py-2 sm:px-8">
+            <label className="flex items-center gap-2 text-sm text-zinc-600" htmlFor="site-select">
+              Service centre
+              <select id="site-select" value={site.id} onChange={(event) => changeSite(event.target.value)} className="max-w-52">
+                {session.sites.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
+            </label>
+          </header>}
           {!online && (
             <div
               role="status"
@@ -930,7 +896,7 @@ function Workspace({ session }: { session: StaffSession }) {
           )}
           <main
             id="workspace-main"
-            className="mx-auto w-full max-w-7xl px-5 py-7 sm:px-8 sm:py-9"
+            className="mx-auto w-full max-w-7xl px-5 py-5 sm:px-8 sm:py-6"
             tabIndex={-1}
           >
             <Suspense fallback={<Loading label="Opening this workspace" />}>

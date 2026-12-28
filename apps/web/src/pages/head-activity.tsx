@@ -23,7 +23,7 @@ export function HeadActivity() {
   const items=pages.flatMap(page=>page.items);
   if(pages.length===0) return <Loading label="Loading site activity" />;
   return <>
-    <PageHeading eyebrow={`Operations record · ${site.name}`} title="Site activity" action={<Button variant="secondary" onClick={()=>void activity.refetch()}><RefreshCw className="size-4" aria-hidden="true"/><span>Refresh</span></Button>}>
+    <PageHeading eyebrow="Operations record" title="Site activity" action={<Button variant="secondary" onClick={()=>void activity.refetch()}><RefreshCw className="size-4" aria-hidden="true"/><span>Refresh</span></Button>}>
       A read-only history of recorded work-order changes at this service centre.
     </PageHeading>
     <section className="panel" aria-labelledby="site-activity-title">
