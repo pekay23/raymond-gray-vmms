@@ -94,20 +94,71 @@ test('independent payroll review reconciles verified handovers, statements and l
   const refundId=randomUUID(),seed=await admin.connect();
   try {
    await seed.query('BEGIN');await seed.query('SET LOCAL session_replication_role=replica');
+   // Put the synthetic approval before the historical refund date. The original
+   // calculation must remain valid as of its approval even after that refund.
+   await seed.query("UPDATE remuneration_periods SET approved_at='2025-01-31T12:00:00Z' WHERE id=$1",[period.periodId]);
    const allocation=(await seed.query('SELECT id FROM vehicle_payment_allocations WHERE invoice_revision_id=$1',[invoice])).rows[0].id;
    await seed.query(`INSERT INTO vehicle_refund_postings(id,organisation_id,site_id,refund_id,payment_id,allocation_id,credit_note_id,
-    amount_minor,currency_code,external_reference,evidence_id,original_route_verified,verified_by,grant_id,command_id)
-    VALUES($1,$2,$3,$4,$5,$6,$7,5000,'GHS','REF-TEST',$8,true,$9,$10,$11)`,
+    amount_minor,currency_code,external_reference,evidence_id,original_route_verified,verified_by,grant_id,command_id,created_at)
+    VALUES($1,$2,$3,$4,$5,$6,$7,5000,'GHS','REF-TEST',$8,true,$9,$10,$11,'2025-02-05T12:00:00Z')`,
     [refundId,org,site,randomUUID(),randomUUID(),allocation,randomUUID(),randomUUID(),reviewer,randomUUID(),randomUUID()]);
    await seed.query('COMMIT');
   }catch(e){await seed.query('ROLLBACK');throw e;}finally{seed.release();}
-  const next=await prepareVehiclePayrollPeriod(db,scope(maker),randomUUID(),'mobile-collective',policy,'2026-12-01','2027-02-01','Adjustment period');
+  await assert.rejects(()=>postVehiclePayrollPayables(db,scope(poster),randomUUID(),period.periodId,{reason:'Duplicate original posting'}),
+   {code:'PAYABLE_ALREADY_POSTED'});
+  const next=await prepareVehiclePayrollPeriod(db,scope(maker),randomUUID(),'mobile-collective',policy,'2025-02-01','2025-03-01','Adjustment period');
   const adjInput={periodId:next.periodId,contributionId,refundId,amountMinor:'5000',basis:'Verified refund'};
   await assert.rejects(()=>proposePayrollAdjustment(db,scope(maker),randomUUID(),{...adjInput,amountMinor:'5001'}));
   const adj=await proposePayrollAdjustment(db,scope(maker),randomUUID(),adjInput);
   await assert.rejects(()=>approvePayrollAdjustment(db,scope(maker),randomUUID(),adj.id,{reason:'Self review'}));
-  await approvePayrollAdjustment(db,scope(reviewer),randomUUID(),adj.id,{reason:'Reviewed refund'});
+  const adjustmentCommand=randomUUID();
+  const approvedAdjustment=await approvePayrollAdjustment(db,scope(reviewer),adjustmentCommand,adj.id,{reason:'Reviewed refund'});
+  assert.deepEqual(await approvePayrollAdjustment(db,scope(reviewer),adjustmentCommand,adj.id,{reason:'Reviewed refund'}),approvedAdjustment);
   await assert.rejects(()=>proposePayrollAdjustment(db,scope(maker),randomUUID(),adjInput));
+
+  // Exercise the approved refund adjustment through a later period's calculation
+  // and payable, using a separate synthetic settled handover.
+  const nextRoster=await proposeVehiclePayrollRoster(db,scope(maker),randomUUID(),{periodId:next.periodId,
+   employeeId:employee,eligibilityClass:'technician',eligibleFrom:'2025-02-01',eligibleUntil:null,basisReference:'Synthetic later roster'});
+  await approveVehiclePayrollRoster(db,scope(reviewer),randomUUID(),nextRoster.proposalId,'Reviewed');
+  const nextWork=randomUUID(),nextRelease=randomUUID(),nextInvoice=randomUUID(),nextHandover=randomUUID();
+  const nextSeed=await admin.connect();
+  try {
+   await nextSeed.query('BEGIN');await nextSeed.query('SET LOCAL session_replication_role=replica');
+   await nextSeed.query(`INSERT INTO work_orders(id,organisation_id,site_id,visit_id,customer_id,vehicle_id,reference,odometer_km,service_kind)
+    VALUES($1,$2,$3,$4,$5,$6,'PAY-ADJUSTMENT',100,'routine-maintenance')`,[nextWork,org,site,randomUUID(),randomUUID(),randomUUID()]);
+   await nextSeed.query(`INSERT INTO vehicle_technical_release_decisions(id,organisation_id,site_id,work_order_id,completion_id,policy_id,work_order_version,released_by,release_grant_id,release_grant_revision,reason)
+    VALUES($1,$2,$3,$4,$5,$6,1,$7,$8,1,'Synthetic fixture')`,[nextRelease,org,site,nextWork,randomUUID(),randomUUID(),reviewer,randomUUID()]);
+   await nextSeed.query(`INSERT INTO vehicle_invoice_revisions(id,organisation_id,site_id,work_order_id,invoice_id,revision,state,payer_party_id,currency_code,total_minor,source_snapshot,
+    configuration_revision_id,checker_id,checker_grant_id,issuer_id,issuer_grant_id,number_text,content_sha256,checker_command_id,issuer_command_id)
+    VALUES($1,$2,$3,$4,$5,1,'issued',$6,'GHS',50000,'[]',$7,$8,$9,$10,$11,'PAY-ADJUSTMENT-INV',repeat('c',64),$12,$13)`,
+    [nextInvoice,org,site,nextWork,randomUUID(),randomUUID(),randomUUID(),maker,randomUUID(),reviewer,randomUUID(),randomUUID(),randomUUID()]);
+   await nextSeed.query(`INSERT INTO vehicle_payment_allocations(id,organisation_id,site_id,payment_id,invoice_revision_id,amount_minor,currency_code,allocated_by,allocation_grant_id,command_id)
+    VALUES($1,$2,$3,$4,$5,50000,'GHS',$6,$7,$8)`,[randomUUID(),org,site,randomUUID(),nextInvoice,reviewer,randomUUID(),randomUUID()]);
+   await nextSeed.query(`INSERT INTO vehicle_g5_handover_decisions(id,organisation_id,site_id,work_order_id,technical_release_id,invoice_revision_id,
+    paid_minor,currency_code,recipient_name,custody_reference,handover_notes,decided_by,decision_grant_id,command_id,created_at)
+    VALUES($1,$2,$3,$4,$5,$6,50000,'GHS','Fixture','Fixture','Fixture',$7,$8,$9,'2025-02-15T12:00:00Z')`,
+    [nextHandover,org,site,nextWork,nextRelease,nextInvoice,reviewer,randomUUID(),randomUUID()]);
+   await nextSeed.query('COMMIT');
+  }catch(e){await nextSeed.query('ROLLBACK');throw e;}finally{nextSeed.release();}
+  const nextContribution=await proposePayrollContribution(db,scope(maker),randomUUID(),{periodId:next.periodId,workOrderId:nextWork,
+   classification:'servicing',ownership:'rg',basis:'Synthetic later source',expectedRevision:0});
+  await approvePayrollContribution(db,scope(reviewer),randomUUID(),nextContribution.id,{reason:'Reviewed'});
+  const nextCalculation=randomUUID();
+  await preparePayrollCalculation(db,scope(maker),nextCalculation,next.periodId,{deductions:[{employeeId:employee,minor:'0',basis:'Synthetic zero'}],reason:'Adjustment calculation'});
+  const adjustedSnapshot=(await admin.query('SELECT snapshot FROM vehicle_payroll_calculations WHERE id=$1',[nextCalculation])).rows[0].snapshot;
+  assert.deepEqual(adjustedSnapshot.adjustments.map((a:{amount:string})=>a.amount),['5000']);
+  assert.equal(adjustedSnapshot.statements[0].topUpMinor,'5000');
+  await approveVehiclePayrollPeriod(db,scope(reviewer),randomUUID(),next.periodId,{reason:'Reviewed adjustment'});
+  await lockVehiclePayrollPeriod(db,scope(reviewer),randomUUID(),next.periodId,'Lock adjustment period');
+  const postKey=randomUUID();
+  const posts=await Promise.all([1,2].map(()=>postVehiclePayrollPayables(db,scope(poster),postKey,next.periodId,{reason:'Post adjusted period'})));
+  assert.deepEqual(posts[0],posts[1]);
+  assert.equal(posts[0]!.grossMinor,'155000');
+  assert.equal(posts[0]!.netMinor,'155000');
+  await assert.rejects(()=>postVehiclePayrollPayables(db,scope(poster),randomUUID(),next.periodId,{reason:'Duplicate posting'}));
+  assert.equal((await admin.query('SELECT count(*)::int AS n FROM vehicle_payroll_payables WHERE period_id=$1',[next.periodId])).rows[0].n,1);
+  assert.equal((await admin.query("SELECT count(*)::int AS n FROM domain_events WHERE aggregate_id=$1 AND event_type='payroll.payables-posted'",[next.periodId])).rows[0].n,1);
 
   // Independent synthetic workshop periods with explicit non-default maximum totals.
   // Dates are ordered fixture policy revisions and completed periods, never live payroll configuration.
