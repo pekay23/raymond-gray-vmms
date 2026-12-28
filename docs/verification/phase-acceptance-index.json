@@ -23170,35 +23170,6 @@
       "unassignedCheck": []
     },
     {
-      "id": "P12-REPORT-INTEGRITY",
-      "phase": "P12",
-      "status": "in-progress",
-      "owner": {
-        "role": "implementation-agent",
-        "person": null
-      },
-      "requirements": [
-        "BR-04",
-        "BR-05",
-        "BR-07"
-      ],
-      "sourceRefs": [
-        "Pekay-EV:1-6"
-      ],
-      "verificationTasks": [
-        "P12-REPORT-INTEGRITY"
-      ],
-      "requirementChecks": [
-        "VR-BR-04",
-        "VR-BR-05",
-        "VR-BR-07"
-      ],
-      "testReferences": [
-        "apps/api/test/ev-report-integrity.test.ts"
-      ],
-      "unassignedCheck": []
-    },
-    {
       "id": "P13-CANDIDATE-EVIDENCE",
       "phase": "P13",
       "status": "in-progress",
