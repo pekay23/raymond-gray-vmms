@@ -107,6 +107,9 @@ export async function detail(client: PoolClient, id: string): Promise<WorkOrderD
   const complaints = await client.query(`SELECT id,'C'||lpad(ordinal::text,2,'0') AS reference,wording FROM complaints WHERE work_order_id=$1 ORDER BY ordinal`,[id]);
   const tasks = await client.query(`SELECT id,'T'||lpad(ordinal::text,2,'0') AS reference,title,complaint_id AS "complaintId",state FROM tasks WHERE work_order_id=$1 ORDER BY ordinal`,[id]);
   const holds = await client.query(`SELECT h.id,h.category,h.severity,h.reason,h.source,h.task_id AS "taskId",h.opened_at AS "openedAt",u.display_name AS "openedBy",
+      EXISTS(SELECT 1 FROM domain_events e WHERE e.organisation_id=h.organisation_id AND e.site_id=h.site_id
+        AND e.aggregate_id=h.work_order_id AND e.event_type='safety.post-release-hold-opened'
+        AND e.new_state->>'holdId'=h.id::text) AS "postRelease",
       CASE WHEN r.id IS NULL THEN NULL ELSE jsonb_build_object('reason',r.resolution,'resolvedAt',r.resolved_at,'resolvedBy',resolver.display_name,
         'evidenceIds',coalesce((SELECT jsonb_agg(re.evidence_id ORDER BY re.evidence_id) FROM work_order_hold_resolution_evidence re
           WHERE re.organisation_id=r.organisation_id AND re.site_id=r.site_id AND re.resolution_id=r.id),'[]'::jsonb)) END AS resolution
@@ -259,6 +262,8 @@ export async function detail(client: PoolClient, id: string): Promise<WorkOrderD
     nullif(current_setting('app.site_id',true),'')::uuid AS "siteId",
     nullif(current_setting('app.actor_id',true),'')::uuid AS "actorId"`)).rows[0]);
   const closeoutDecisions=await client.query(`SELECT
+    EXISTS(SELECT 1 FROM public.vehicle_technical_release_decisions r
+      WHERE r.organisation_id=$1 AND r.site_id=$2 AND r.work_order_id=$3) AS "hasTechnicalRelease",
     EXISTS(SELECT 1 FROM public.vehicle_technical_completion_decisions c
       WHERE c.organisation_id=$1 AND c.site_id=$2 AND c.work_order_id=$3 AND c.work_order_version+1=$4) AS completed,
     EXISTS(SELECT 1 FROM public.vehicle_technical_release_decisions r
@@ -293,7 +298,7 @@ export async function detail(client: PoolClient, id: string): Promise<WorkOrderD
     currentSupervisorHandoff:completionReadiness.currentSupervisorHandoff,latestScopeResponses,
     g2Authorized:!completionReadiness.blockers.some(b=>b.code==='effective-g2-scope-unavailable'),
   });
-  return detailSchema.parse({...summary,...extra,canReviewOperations,canResolveHolds,operationsReview,teamLeadAssignment,supervisorHandoff,workPlan,canPrepareWorkPlan,workPlanBlockReason,workflowContext,closeoutPath,completionReadiness,vehicleHistory:historyItems,complaints:complaints.rows,tasks:tasks.rows,holds:holds.rows,evidence:evidence.rows,diagnosticFindings:diagnosticFindings.rows,intakeFacts:intakeFacts.rows,history:history.rows,gates});
+  return detailSchema.parse({...summary,...extra,canReviewOperations,canResolveHolds,hasTechnicalRelease:closeoutDecisions.rows[0]?.hasTechnicalRelease,operationsReview,teamLeadAssignment,supervisorHandoff,workPlan,canPrepareWorkPlan,workPlanBlockReason,workflowContext,closeoutPath,completionReadiness,vehicleHistory:historyItems,complaints:complaints.rows,tasks:tasks.rows,holds:holds.rows,evidence:evidence.rows,diagnosticFindings:diagnosticFindings.rows,intakeFacts:intakeFacts.rows,history:history.rows,gates});
 }
 
 export type WorkOrderQueue = 'all'|'operations'|'awaiting-operations'|'held'|'awaiting-lead'|'assigned'|'team-lead'|'supervisor';
@@ -671,13 +676,19 @@ export async function createWorkPlanRevision(pool:Database,scope:Scope,key:strin
   });
 }
 
-export async function openHold(pool: Database, scope: Scope, key: string, id: string, body: z.infer<typeof holdSchema>) {
+export async function openHold(pool: Database, scope: Scope, key: string, id: string, body: z.infer<typeof holdSchema>, postRelease=false) {
   return runStaffCommand(pool,{
-    scope,commandId:key,operation:'safety.hold-opened',targetAggregateId:id,payload:body,responseSchema:detailSchema,
+    scope,commandId:key,operation:postRelease?'safety.post-release-hold-opened':'safety.hold-opened',targetAggregateId:id,payload:body,responseSchema:detailSchema,
     lockSerializationRoots:client=>lockWorkOrderRoot(client,scope,id),
     authorize:async(_client,membership)=>requireSiteWrite(membership.canWrite),
     apply:async client => {
     const version=await lockVersion(client,id,body.expectedVersion);
+    const release=await client.query(`SELECT id FROM public.vehicle_technical_release_decisions
+      WHERE organisation_id=$1 AND site_id=$2 AND work_order_id=$3 ORDER BY released_at DESC,id DESC LIMIT 1`,
+      [scope.organisationId,scope.siteId,id]);
+    if(postRelease&&!release.rowCount)throw new ApiError(409,'TECHNICAL_RELEASE_REQUIRED','A technical release is required for a post-release hazard report.');
+    if(!postRelease&&release.rowCount)throw new ApiError(409,'POST_RELEASE_SAFETY_REQUIRED','Report this through the post-release safety path.');
+    if(postRelease&&body.scope.kind!=='workOrder')throw new ApiError(409,'WORK_ORDER_SCOPE_REQUIRED','A post-release hazard must apply to the whole work order.');
     const taskId=body.scope.kind==='task'?body.scope.taskId:null;
     if (taskId) {
       const task=await client.query('SELECT id FROM tasks WHERE id=$1 AND work_order_id=$2',[taskId,id]);
@@ -685,7 +696,8 @@ export async function openHold(pool: Database, scope: Scope, key: string, id: st
     }
     const holdId=randomUUID();
     await client.query('INSERT INTO holds(id,organisation_id,site_id,work_order_id,task_id,category,severity,reason,source,owner_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',[holdId,scope.organisationId,scope.siteId,id,taskId,body.category,body.severity,body.reason,body.source,scope.actorId]);
-    return {aggregateId:id,aggregateType:'work-order',version:version+1,previous:{version},next:{version:version+1,holdId,taskId},reason:body.reason};
+    return {aggregateId:id,aggregateType:'work-order',version:version+1,previous:{version},next:{version:version+1,holdId,taskId,
+      ...(postRelease?{releaseId:release.rows[0].id}:{})},reason:body.reason};
     },
     project:client=>detail(client,id),
   });
@@ -720,6 +732,11 @@ export async function resolveHold(pool:Database,scope:Scope,key:string,id:string
       const hold=await client.query(`SELECT h.id FROM holds h WHERE h.organisation_id=$1 AND h.site_id=$2 AND h.work_order_id=$3 AND h.id=$4
         AND NOT EXISTS(SELECT 1 FROM work_order_hold_resolutions r WHERE r.organisation_id=h.organisation_id AND r.site_id=h.site_id AND r.work_order_id=h.work_order_id AND r.hold_id=h.id)`,[scope.organisationId,scope.siteId,id,holdId]);
       if(!hold.rowCount) throw new ApiError(409,'HOLD_NOT_OPEN','This hold is no longer open. Refresh the work order.');
+      const postRelease=await client.query(`SELECT 1 FROM domain_events WHERE organisation_id=$1 AND site_id=$2
+        AND aggregate_id=$3 AND event_type='safety.post-release-hold-opened' AND new_state->>'holdId'=$4 LIMIT 1`,
+        [scope.organisationId,scope.siteId,id,holdId]);
+      if(postRelease.rowCount)throw new ApiError(409,'POST_RELEASE_REVIEW_REQUIRED',
+        'This hazard requires a separately approved post-release resolution process.');
       const evidence=await client.query(`SELECT e.id FROM evidence_records e JOIN work_order_evidence_links link
           ON link.organisation_id=e.organisation_id AND link.site_id=e.site_id AND link.work_order_id=$3 AND link.evidence_id=e.id
         JOIN LATERAL(SELECT a.verdict,a.scanned_sha256 FROM evidence_scan_attempts a WHERE a.organisation_id=e.organisation_id AND a.site_id=e.site_id AND a.evidence_id=e.id ORDER BY a.attempt_no DESC LIMIT 1) scan ON true

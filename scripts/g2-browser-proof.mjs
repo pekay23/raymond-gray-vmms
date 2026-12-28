@@ -126,6 +126,22 @@ try {
  assert.equal(noInvoice.status(),409,await noInvoice.text());
  assert.equal((await noInvoice.json()).error.code,'ISSUED_INVOICE_REQUIRED');
 
+ // Report a newly observed hazard after release through the separate UI path.
+ await head.page.reload();
+ await head.page.getByRole('button',{name:'Report hold',exact:true}).click();
+ await head.page.getByLabel('Reason',{exact:true}).fill('Synthetic post-release hazard');
+ await head.page.getByLabel('Observation or source reference').fill('Synthetic observation');
+ const hazardResponse=head.page.waitForResponse(r=>r.url().endsWith('/post-release-holds')&&r.request().method()==='POST');
+ await head.page.getByRole('button',{name:'Save hold',exact:true}).click();
+ const hazard=await hazardResponse;
+ assert.equal(hazard.status(),200,await hazard.text());
+ const hazardOrder=await hazard.json();
+ assert.ok(hazardOrder.holds.some(h=>h.postRelease&&h.reason==='Synthetic post-release hazard'));
+ const blockedInspection=await post(head,orderPath+'/post-release-inspections',{...postBody,expectedVersion:hazardOrder.version});
+ assert.equal(blockedInspection.status(),409,await blockedInspection.text());
+ assert.equal((await blockedInspection.json()).error.code,'RELEASE_STALE');
+ console.log('PASS post-release hazard reporting and inspection denial');
+
  console.log('PASS collection-zone release and separate Head inspection');
 
  console.log('PASS G3 declaration/evidence and G4 independent authority, CSRF and deny paths');

@@ -68,8 +68,15 @@ The [qualification review draft](../decisions/hv-qualification-review-draft-2026
 sets out proposed evidence and decisions for later owner review.
 No HV authorisation or qualifications have been created or bypassed.
 
-The current ordinary hold command can also be used after technical release.
-The documented separate post-release safety transition remains unimplemented.
-Preserve the ability to record hazards and block handover while designing
-that transition. A trial to reject ordinary holds was withdrawn because it
-would remove the existing hazard-recording path before a replacement exists.
+A separate post-release hazard command now records the hold against the
+technical release in the audited event. Ordinary hold creation rejects released
+orders, and ordinary hold resolution cannot clear a post-release hazard.
+The hazard remains open and blocks passing inspection and handover. A separately
+approved post-release resolution and rework policy is still required.
+
+Disposable PostgreSQL tests passed for reporting, replay, release linkage and
+the hold/handover race. The Chromium G2 journey reported a hazard through the
+staff form and verified that a subsequent passing inspection was denied.
+`bun run lint`, `bun run typecheck` and the full disposable `--tests`
+suite passed (API 283 passed / 1 skipped, web 64 passed). No real authority was
+created.

@@ -280,11 +280,14 @@ test('approved source through checked invoice, allocation and receipt',async()=>
  await assert.rejects(()=>readVehicleFinanceReport(runtime,{...scope(head),siteId:randomUUID()}));
  const g5={workOrderId:order,expectedWorkOrderVersion:version+2,technicalReleaseId:release,
   invoiceRevisionId:issuedRevisionId,recipientName:'Synthetic recipient',custodyReference:'TEST-CUSTODY',handoverNotes:'Synthetic race'};
+ const hazard={expectedVersion:version+2,scope:{kind:'workOrder' as const},category:'safety' as const,
+  severity:'stop' as const,reason:'Synthetic post-release hazard',source:'Test fixture'};
+ await assert.rejects(()=>openHold(runtime,scope(proposer),randomUUID(),order,hazard),{code:'POST_RELEASE_SAFETY_REQUIRED'});
  const contenders=await Promise.allSettled([
   recordG5CommercialHandover(runtime,scope(allocator),randomUUID(),g5),
   recordG5CommercialHandover(runtime,scope(allocator),randomUUID(),g5),
   openHold(runtime,scope(proposer),randomUUID(),order,{expectedVersion:version+2,scope:{kind:'workOrder'},
-   category:'safety',severity:'stop',reason:'Synthetic race hold',source:'Test fixture'}),
+   category:'safety',severity:'stop',reason:'Synthetic race hold',source:'Test fixture'},true),
  ]);
  assert.equal(contenders.filter(result=>result.status==='fulfilled').length,1);
  for(const result of contenders) if(result.status==='rejected') assert.equal(result.reason.code,'STALE_VERSION');
@@ -293,6 +296,15 @@ test('approved source through checked invoice, allocation and receipt',async()=>
   (SELECT version FROM work_orders WHERE id=$1) AS version`,[order]);
  assert.equal(race.rows[0].handovers+race.rows[0].holds,1);
  assert.equal(race.rows[0].version,version+3);
+ const hazardKey=randomUUID(),laterHazard={...hazard,expectedVersion:version+3};
+ const reported=await openHold(runtime,scope(proposer),hazardKey,order,laterHazard,true);
+ assert.ok(reported.holds.some(h=>h.postRelease&&!h.resolution));
+ const hazardReplay=await openHold(runtime,scope(proposer),hazardKey,order,laterHazard,true);
+ assert.deepEqual(hazardReplay,reported);
+ const hazardEvent=await admin.query(`SELECT new_state FROM domain_events WHERE aggregate_id=$1
+  AND event_type='safety.post-release-hold-opened' AND aggregate_version=$2`,[order,version+4]);
+ assert.equal(hazardEvent.rowCount,1);
+ assert.equal(hazardEvent.rows[0].new_state.releaseId,release);
  for(const [actor,cap] of [[proposer,'finance.management.prepare'],[approver,'finance.management.approve'],
   [verifier,'finance.management.read']] as const) {
   await admin.query(`INSERT INTO staff_authority_grants(id,organisation_id,site_id,staff_user_id,capability,grant_revision,granted_by,basis_reference,valid_from)

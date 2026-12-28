@@ -979,6 +979,8 @@ function Order({ order, refresh }: { order: WorkOrder; refresh: () => void }) {
                         <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-emerald-900">{hold.resolution.reason}</p>
                         <p className="mt-2 text-xs text-emerald-800">{hold.resolution.resolvedBy} · {dateTime(hold.resolution.resolvedAt, site.timeZone)} · {hold.resolution.evidenceIds.length} evidence item(s)</p>
                       </div>
+                    ) : hold.postRelease ? (
+                      <p className="mt-3 text-xs leading-5 text-amber-800">This post-release hazard requires a separately approved safety review before it can be cleared.</p>
                     ) : order.canResolveHolds ? (
                       <HoldResolutionForm order={order} holdId={hold.id} onSaved={refresh} />
                     ) : (
@@ -1754,11 +1756,11 @@ function HoldForm({ order, onSaved, onClose }: FormProps) {
     useState<z.infer<typeof severitySchema>>("stop");
   const [reason, setReason] = useState("");
   const [source, setSource] = useState("");
-  const mutation = useOrderCommand(order, "holds", onSaved);
+  const mutation = useOrderCommand(order, order.hasTechnicalRelease?"post-release-holds":"holds", onSaved);
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     mutation.mutate({
-      scope: taskId ? { kind: "task", taskId } : { kind: "workOrder" },
+      scope: !order.hasTechnicalRelease&&taskId ? { kind: "task", taskId } : { kind: "workOrder" },
       category,
       severity,
       reason: reason.trim(),
@@ -1772,11 +1774,11 @@ function HoldForm({ order, onSaved, onClose }: FormProps) {
       onSubmit={submit}
     >
       <div className="flex items-center justify-between gap-3">
-        <h3 className="text-sm font-semibold">Report a hold</h3>
+        <h3 className="text-sm font-semibold">{order.hasTechnicalRelease?"Report a post-release hazard":"Report a hold"}</h3>
         <CloseForm onClose={onClose} />
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <div>
+        {!order.hasTechnicalRelease&&<div>
           <label htmlFor="hold-scope">What does this hold apply to?</label>
           <p id="hold-scope-hint" className="field-hint">Choose the whole work order or one planned task.</p>
           <select
@@ -1795,7 +1797,7 @@ function HoldForm({ order, onSaved, onClose }: FormProps) {
             ))}
           </select>
           <FieldErrorMessage error={mutation.error} path={["scope", "scope.kind", "scope.taskId"]} id="hold-scope" />
-        </div>
+        </div>}
         <div>
           <label htmlFor="hold-category">Category</label>
           <select

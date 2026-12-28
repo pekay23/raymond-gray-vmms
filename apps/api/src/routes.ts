@@ -1319,6 +1319,11 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
     const {siteId,id}=z.object({siteId:uuid,id:uuid}).parse(request.params);
     return openHold(pool,await authorisedScope(pool,request,siteId,true),uuid.parse(request.headers['idempotency-key']),id,holdSchema.parse(request.body));
   });
+  app.post('/api/v1/sites/:siteId/work-orders/:id/post-release-holds',async request=>{
+    requireCsrf(request,config);
+    const {siteId,id}=z.object({siteId:uuid,id:uuid}).parse(request.params);
+    return openHold(pool,await authorisedScope(pool,request,siteId,true),uuid.parse(request.headers['idempotency-key']),id,holdSchema.parse(request.body),true);
+  });
   app.post('/api/v1/sites/:siteId/work-orders/:id/holds/:holdId/resolution',async request=>{
     requireCsrf(request,config);
     const {siteId,id,holdId}=z.object({siteId:uuid,id:uuid,holdId:uuid}).parse(request.params);
