@@ -59,3 +59,17 @@ A read-only public check returned HTTP 200 for the portal and JSON health throug
 
 `node --import tsx scripts/vmms-local-journey-runner.mjs --upgrade-proof` passed.
 The generated bridge uses the exact released source at `68848ca5ac80f492ad29b7bbf9eb04eb7de5f95a` and preserves its ACL checks while allowing only the exact ledger prefix from 392 through 395. The disposable PostgreSQL test executes the generated bridge gate at each migration boundary and rejects a substituted ledger entry. The test substitutes only the disposable database name in the gate. A Wrangler production-config dry run of the generated bridge also passed. No Worker was uploaded or activated. The existing tagged parts release workflow remains pinned to its original candidate and is unsuitable for this candidate.
+
+## HV guidance and post-release holds
+
+The UK HSE's [electric and hybrid vehicle guidance](https://www.hse.gov.uk/MVR/topics/electric-hybrid.htm) identifies potentially fatal hazards and the need for additional skills and training. Its [safe working practices](https://www.hse.gov.uk/pubns/priced/hsg85.pdf) distinguish general safety principles from equipment- and task-specific procedures. These are reference materials for a competent local review, and do not approve a Raymond Gray vehicle-specific procedure or individual staff authority.
+
+The [qualification review draft](../decisions/hv-qualification-review-draft-2026-12-28.md)
+sets out proposed evidence and decisions for later owner review.
+No HV authorisation or qualifications have been created or bypassed.
+
+The current ordinary hold command can also be used after technical release.
+The documented separate post-release safety transition remains unimplemented.
+Preserve the ability to record hazards and block handover while designing
+that transition. A trial to reject ordinary holds was withdrawn because it
+would remove the existing hazard-recording path before a replacement exists.
