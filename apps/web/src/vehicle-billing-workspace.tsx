@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useQuery,useQueryClient } from '@tanstack/react-query';
-import { Link,NavLink,useParams } from 'react-router-dom';
+import { useParams } from "react-router-dom";
+import { Link, NavLink } from "./site-links";
 import { ArrowLeft,ArrowRight,FileText,ReceiptText,Wallet,ClipboardList,Copy,Check } from 'lucide-react';
 import { ReportBrand } from './report-brand';
 import { z } from 'zod';

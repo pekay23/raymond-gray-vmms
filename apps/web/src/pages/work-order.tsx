@@ -5,7 +5,8 @@ import { safetyGateGuidance } from "../safety-gate-guidance";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
+import { Link } from "../site-links";
 import { z } from "zod";
 import {
   ArrowDown,

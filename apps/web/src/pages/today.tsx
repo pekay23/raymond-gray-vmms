@@ -2,7 +2,7 @@ import { ArrowRight, BookOpen, CarFront, ClipboardList, ClipboardCheck, FilePlus
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { z } from "zod";
-import { Link } from "react-router-dom";
+import { Link } from "../site-links";
 import { diagnosticReviewQueuePath, diagnosticReviewQueueSchema, listSchema, myAssignedTasksPath, myAssignedTasksSchema, request, sitePath, taskReviewQueuePath, taskReviewQueueSchema } from "../api";
 import { Failure, Loading, PageHeading, dateTime, useOnline } from "../ui";
 import { useStaff } from "../workspace";

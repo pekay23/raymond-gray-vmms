@@ -1,6 +1,6 @@
 import { useRef,useState,type FormEvent } from 'react';
 import { useQuery,useQueryClient } from '@tanstack/react-query';
-import { Link,NavLink } from 'react-router-dom';
+import { Link, NavLink } from "./site-links";
 import { currencyMinorUnitDigits,formatCurrencyMinorUnits,parseCurrencyAmountToMinorUnits } from './formatting';
 import { z } from 'zod';
 import { request,sitePath } from './api';

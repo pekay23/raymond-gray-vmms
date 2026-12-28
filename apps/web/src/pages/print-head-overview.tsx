@@ -1,7 +1,7 @@
 import { ReportBrand, ReportWebsite } from "../report-brand";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "../site-links";
 import { ArrowLeft } from "lucide-react";
 import { ApiError, request, workforceOverviewPath, workforceOverviewSchema } from "../api";
 import { dateTime, Failure, Loading, useOnline } from "../ui";

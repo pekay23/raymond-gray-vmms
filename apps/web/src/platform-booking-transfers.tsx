@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
-import { Link } from 'react-router-dom';
+import { Link } from "./site-links";
 import { request, sitePath } from './api';
 import { Button, Empty, Failure, Loading, dateTime } from './ui';
 import { useStaff } from './workspace';

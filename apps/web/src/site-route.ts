@@ -29,6 +29,16 @@ export function resolveSiteRoute<T extends SiteName>(key: string | undefined, si
   if (!key) return undefined;
   const exact = sites.find(site => site.id === key);
   if (exact) return exact;
-  const matches = sites.filter(site => siteRouteSlug(site, sites) === key);
+  // A link created by a user with duplicate site names must also work for
+  // another user who can see only one of those sites.
+  const matches = sites.filter(site => siteRouteSlug(site, sites) === key ||
+    `${readableSlug(site)}-${siteSuffix(site.id)}` === key);
   return matches.length === 1 ? matches[0] : undefined;
+}
+
+export function readableSiteLink(path: string, sites: readonly SiteName[]): string {
+  const match = /^\/sites\/([^/?#]+)(?=\/|[?#]|$)/.exec(path);
+  if (!match) return path;
+  const site = sites.find(item => item.id === match[1]);
+  return site ? `/sites/${siteRouteSlug(site, sites)}${path.slice(match[0].length)}` : path;
 }

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 import {useState} from 'react';
-import {Link} from 'react-router-dom';
+import { Link } from "./site-links";
 import { ApiError,request,sitePath } from './api';
 import { formatCurrencyMinorUnits } from './formatting';
 import { Empty,Failure,Loading,PageHeading } from './ui';

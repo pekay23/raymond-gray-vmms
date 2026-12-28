@@ -1,6 +1,6 @@
 import { useState,type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { NavLink } from 'react-router-dom';
+import { NavLink } from "./site-links";
 import { z } from 'zod';
 import { request,sitePath } from './api';
 import { useStaff } from './workspace';

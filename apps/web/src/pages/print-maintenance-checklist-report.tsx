@@ -1,7 +1,8 @@
 import { ReportBrand, ReportWebsite } from "../report-brand";
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
+import { Link } from "../site-links";
 import { ApiError, request, workOrderChecklistReportPath, workOrderChecklistReportSchema } from "../api";
 import { useStaff } from "../workspace";
 import { Button, dateTime, Failure, Loading } from "../ui";

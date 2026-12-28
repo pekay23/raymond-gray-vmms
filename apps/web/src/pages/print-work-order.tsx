@@ -1,6 +1,7 @@
 import { ReportBrand, ReportWebsite } from "../report-brand";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
+import { Link } from "../site-links";
 import { useEffect } from "react";
 import type { DiagnosticObservation, ServiceReport, SourceReportRevision, WorkOrder } from "../api";
 import { request, serviceReportPageSchema, serviceReportPath, serviceReportSchema, sourceReportHistorySchema, sourceReportsPath } from "../api";

@@ -1,6 +1,6 @@
 import {useState} from 'react';
 import {useQuery} from '@tanstack/react-query';
-import {Link} from 'react-router-dom';
+import { Link } from "./site-links";
 import {z} from 'zod';
 import {request,sitePath,type Site} from './api';
 import {useOnline} from './ui';

@@ -4,7 +4,7 @@ import { clsx } from "clsx";
 import type { ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 import { AlertCircle, ArrowRight, RefreshCw } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link } from "./site-links";
 import { ApiError } from "./api";
 
 export const cn = (...values: ClassValue[]) => twMerge(clsx(values));

@@ -1,5 +1,5 @@
 import type { WorkOrder } from "./api";
-import { Link } from "react-router-dom";
+import { Link } from "./site-links";
 
 type Readiness = WorkOrder["completionReadiness"];
 

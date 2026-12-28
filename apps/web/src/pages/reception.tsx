@@ -8,7 +8,8 @@ import {
   Search,
   ShieldAlert,
 } from "lucide-react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
+import { Link } from "../site-links";
 import { listSchema, request, sitePath, vehicleMatchSchema } from "../api";
 import { useStaff } from "../workspace";
 import { isQualityInspectorOnly, isSupervisorOnly, workspaceCapabilities } from "../workspace-navigation";

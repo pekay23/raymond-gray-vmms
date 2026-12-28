@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { Link } from "../site-links";
 import { ArrowRight, ClipboardCheck, ClipboardList, FileText, MessageSquareText, UsersRound, Wallet } from "lucide-react";
 import { ApiError, request, workforceOverviewPath, workforceOverviewSchema } from "../api";
 import { dateTime, Failure, Loading, PageHeading, useOnline } from "../ui";

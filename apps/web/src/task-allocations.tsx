@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, FileText } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link } from "./site-links";
 import { ApiError, request, supervisorTaskActivityPageSchema, supervisorTaskActivityPath, supervisorTaskReviewReplyPath, taskActivityResultSchema, taskAllocationResultSchema, taskAllocationsPath, taskAllocationsSchema } from "./api";
 import { useStaff } from "./workspace";
 import { Badge, Button, dateTime, Failure, FormError, Loading, useOnline, useToast } from "./ui";

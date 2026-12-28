@@ -1,5 +1,6 @@
 import { VehiclePayrollWorkspace } from './vehicle-payroll-workspace';
 import { resolveSiteRoute, siteRouteSlug } from "./site-route";
+import { SiteLinksProvider } from "./site-links";
 import { GreenfieldCsv } from './greenfield-csv';
 import { LegacyVehicleArchive } from './legacy-vehicle-archive';
 import { createContext, lazy, Suspense, useContext, useEffect, useLayoutEffect, useState } from "react";
@@ -16,17 +17,8 @@ import { PartnerClaims, PartnerClaimsNav } from './partner-claims';
 import { PartnerTasks } from './partner-tasks';
 import type { ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  Link,
-  Navigate,
-  NavLink,
-  Outlet,
-  Route,
-  Routes,
-  useLocation,
-  useNavigate,
-  useParams,
-} from "react-router-dom";
+import { Navigate, Outlet, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Link, NavLink } from "./site-links";
 import {
   ArrowLeft,
   ArrowRight,
@@ -805,6 +797,7 @@ function Workspace({ session }: { session: StaffSession }) {
     if (next) navigate(workspaceHomePath(next, session.sites));
   }
   return (
+    <SiteLinksProvider sites={session.sites}>
     <StaffContext.Provider value={{ session, site }}>
       <a className="skip-link" href="#workspace-main">
         Skip to content
@@ -934,6 +927,7 @@ function Workspace({ session }: { session: StaffSession }) {
         </div>
       </div>
     </StaffContext.Provider>
+    </SiteLinksProvider>
   );
 }
 

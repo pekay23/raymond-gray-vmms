@@ -55,6 +55,9 @@ try {
           await page.waitForLoadState('networkidle',{timeout:15000});
           const alerts=await page.locator('main#workspace-main [role=alert]').allTextContents();
           if(alerts.length) failures.push({role:runtime.accountRoleCodes[actor.username],href,alerts});
+          const legacyLinks=await page.locator('main#workspace-main a[href], nav#workspace-primary-navigation a[href]').evaluateAll(
+            (links,siteId)=>links.map(link=>link.getAttribute('href')).filter(value=>value?.startsWith('/sites/'+siteId+'/')),site);
+          if(legacyLinks.length) failures.push({role:runtime.accountRoleCodes[actor.username],href,legacyLinks});
           if(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+1))
             failures.push({role:runtime.accountRoleCodes[actor.username],href,overflow:true});
           pages++;

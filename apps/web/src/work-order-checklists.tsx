@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link } from "./site-links";
 import { ApiError, request, workOrderChecklistDraftPath, workOrderChecklistDraftResultSchema, workOrderChecklistsPath, workOrderChecklistsSchema } from "./api";
 import type { WorkOrder } from "./api";
 import { Failure, Loading, useOnline, useToast } from "./ui";
