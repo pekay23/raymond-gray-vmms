@@ -11,6 +11,7 @@ import { loadPendingContactAttempt, loadPendingContactCorrection, loadRequestDra
 import { siteDateTimeInputToInstant } from '../formatting';
 import { PlatformFailedTransfers } from '../platform-failed-transfers';
 import { PlatformBookingTransfers } from '../platform-booking-transfers';
+import { serviceRequestCallQuestions } from '../service-request-call-guide';
 
 const id=z.string().uuid();
 const receipt=z.object({id,version:z.number()});
@@ -80,6 +81,14 @@ function NewRequest({base,onClose,onSaved,online}:{base:string;onClose:()=>void;
     {kind==='service-centre-pdi'&&<label>Reported vehicle source<select disabled={draft.attempted} value={vehicleSource} onChange={e=>{const parsed=vehicleSourceSchema.safeParse(e.target.value);if(parsed.success)update('vehicleSource',parsed.data);}}>{Object.entries(vehicleSourceLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select><span className="block text-sm text-zinc-600">This is the requester's information and has not been verified.</span></label>}
     {kind==='psai'&&<label>Shipping or shipment reference, if known<input maxLength={160} readOnly={draft.attempted} value={shippingReference} onChange={e=>update('shippingReference',e.target.value)}/></label>}
     <label>How did the request arrive?<input required maxLength={80} readOnly={draft.attempted} value={source} onChange={e=>update('source',e.target.value)}/></label>
+    <details className="rounded-lg border border-zinc-200 p-3">
+      <summary className="cursor-pointer font-medium">Call prompts for this request</summary>
+      <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
+        {serviceRequestCallQuestions[kind].map(question=><li key={question}>{question}</li>)}
+        <li>Confirm who to contact and the preferred follow-up. Record only what was reported.</li>
+      </ul>
+      <p className="mt-2 text-sm text-zinc-600">These prompts do not confirm safety, book a visit or authorize work.</p>
+    </details>
     <label>What was reported?<textarea required maxLength={4000} readOnly={draft.attempted} value={concern} onChange={e=>update('concern',e.target.value)}/></label>
     <label>Who contacted us?<input autoComplete="name" maxLength={160} readOnly={draft.attempted} value={contact} onChange={e=>update('contact',e.target.value)}/></label>
     <label>Contact phone number<input autoComplete="tel" inputMode="tel" maxLength={80} readOnly={draft.attempted} value={contactPhone} onChange={e=>update('contactPhone',e.target.value)}/></label>

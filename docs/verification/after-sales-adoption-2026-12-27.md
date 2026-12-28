@@ -10,6 +10,7 @@ The [source comparison](after-sales-finance-workshop-comparison-2026-12-27.md) i
 - Scope proposals support currency selection and exact amounts using the existing proposal and payer-response contracts. A proposal does not authorize repair or issue an invoice.
 - Advisor work orders link other visits for the vehicle without a recorded handover. Intake evidence names are visible with the recorded facts. The warning allows valid simultaneous visits.
 - Existing branded financial documents, immutable facts and grant-controlled commands remain in place.
+- New requests now offer optional call prompts for each service type. The prompts capture reported observations through the existing fields and do not book visits, confirm safety or authorize work.
 
 ## Remaining decisions and limits
 
@@ -28,3 +29,7 @@ The linked summary is available only to users with the necessary finance grants 
 - The separate full `--check=work-plan-browser` run was interrupted after it did not complete promptly. Its result is unverified.
 
 All data was synthetic. No production database, external provider or deployment was changed. Changes remain uncommitted for review.
+
+## Call prompts verification
+
+The real local service-request browser proof now checks the prompts for all five request types before continuing the existing PostgreSQL response-loss and callback journey. The proof, automated accessibility checks, four responsive widths, lint, typecheck, web tests and Cloudflare build/dry-run passed. No request schema or authority rules changed.

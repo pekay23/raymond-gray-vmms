@@ -46,6 +46,18 @@ try {
   });
   await page.goto(`${origin}/sites/${runtime.siteId}/requests`,{waitUntil:'domcontentloaded'});
   await page.getByRole('button',{name:'New request'}).click();
+  await page.getByText('Call prompts for this request').click();
+  for (const [kind, question] of [
+    ['repair-maintenance','What happened, when did it start, and is it still happening?'],
+    ['routine-maintenance','What service is being requested, and what mileage or date was reported?'],
+    ['psai','What shipping or shipment reference was provided?'],
+    ['ev-assessment','What was reported about the incident and the vehicle’s current location?'],
+    ['service-centre-pdi','Where is the vehicle coming from, if known?'],
+  ]) {
+    await page.getByLabel('What does the vehicle need?').selectOption(kind);
+    await page.getByText(question,{exact:true}).waitFor();
+  }
+  await page.getByText('Call prompts for this request').click();
   await page.getByLabel('Keep this draft in this browser tab for up to eight hours').check();
   await page.getByLabel('What does the vehicle need?').selectOption('service-centre-pdi');
   await page.getByLabel('Reported vehicle source').selectOption('partner-garage');
