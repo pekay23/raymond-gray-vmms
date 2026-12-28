@@ -1,4 +1,5 @@
 import { Readable } from 'node:stream';
+import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 import { pipeline } from 'node:stream/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { proxyVercelApi } from '../src/vercel-proxy.js';
@@ -58,7 +59,7 @@ export default async function handler(incoming: IncomingMessage, outgoing: Serve
     }
     const cookies = (response.headers as Headers & { getSetCookie?: () => string[] }).getSetCookie?.();
     if (cookies?.length) outgoing.setHeader('set-cookie', cookies);
-    if (response.body) await pipeline(Readable.fromWeb(response.body), outgoing);
+    if (response.body) await pipeline(Readable.fromWeb(response.body as unknown as NodeReadableStream), outgoing);
     else outgoing.end();
   } catch {
     if (outgoing.headersSent) {

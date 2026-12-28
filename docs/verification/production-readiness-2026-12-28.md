@@ -120,3 +120,17 @@ See the approval progression review for the scoped Today approval queue.
 The local navigation audit passed for 30 synthetic accounts and 217 pages.
 Approval discovery refreshes on window focus or on request, avoiding a
 continuous stream of sensitive-read audit records.
+
+### Vercel packaging rehearsal
+
+`vercel build --prod` completed locally for both existing projects using
+clean `git archive` source, inspected project settings and an empty production
+environment file. No deployment or production environment values were used.
+The local CLI ran Node 26; hosted projects specify Node 24, so hosted packaging
+remains a separate check. The API build passed. The initial web build failed
+when the function builder invoked npm against a Bun installation. The web
+install command now uses npm, and the clean build produced the proxy function.
+An HTTP test invoked the packaged function with a synthetic upstream and
+verified stable-origin forwarding, bypass suppression and preview denial.
+The function has a separate TypeScript configuration and is included in
+`bun run typecheck`; the clean Vercel build produced no TypeScript diagnostics.
