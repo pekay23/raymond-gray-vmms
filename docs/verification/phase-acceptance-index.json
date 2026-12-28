@@ -2517,12 +2517,15 @@
       ],
       "uat": [],
       "verificationTasks": [
-        "CHECK-R-M-0079"
+        "CHECK-R-M-0079",
+        "CHECK-PARTS-REQUEST-001"
       ],
       "unassignedCheck": [],
       "tasks": [
         "BUILD-R-M-0079",
-        "CHECK-R-M-0079"
+        "CHECK-R-M-0079",
+        "BUILD-PARTS-REQUEST-001",
+        "CHECK-PARTS-REQUEST-001"
       ]
     },
     {
@@ -22065,7 +22068,7 @@
     {
       "id": "BUILD-PARTS-SUPPLIER-SITE-ASSOCIATION-001",
       "phase": "P08",
-      "status": "planned",
+      "status": "in-progress",
       "owner": {
         "role": "implementation-agent",
         "person": null
@@ -22088,7 +22091,7 @@
     {
       "id": "CHECK-PARTS-SUPPLIER-SITE-ASSOCIATION-001",
       "phase": "P08",
-      "status": "planned",
+      "status": "in-progress",
       "owner": {
         "role": "verification-agent",
         "person": null
@@ -22111,7 +22114,7 @@
     {
       "id": "BUILD-PARTS-CATALOGUE-PROPOSAL-001",
       "phase": "P08",
-      "status": "planned",
+      "status": "implemented",
       "owner": {
         "role": "implementation-agent",
         "person": null
@@ -22134,7 +22137,7 @@
     {
       "id": "CHECK-PARTS-CATALOGUE-PROPOSAL-001",
       "phase": "P08",
-      "status": "planned",
+      "status": "in-progress",
       "owner": {
         "role": "verification-agent",
         "person": null
@@ -22157,7 +22160,7 @@
     {
       "id": "BUILD-PARTS-RECEIPT-QUARANTINE-001",
       "phase": "P08",
-      "status": "planned",
+      "status": "in-progress",
       "owner": {
         "role": "implementation-agent",
         "person": null
@@ -22180,7 +22183,7 @@
     {
       "id": "CHECK-PARTS-RECEIPT-QUARANTINE-001",
       "phase": "P08",
-      "status": "planned",
+      "status": "in-progress",
       "owner": {
         "role": "verification-agent",
         "person": null

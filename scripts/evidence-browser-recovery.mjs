@@ -203,7 +203,7 @@ async function uploadEvidenceForOrder(orderId, file = fixture) {
   const contentResponse = page.waitForResponse(response => response.request().method() === 'PUT' && new URL(response.url()).pathname.endsWith('/content'));
   await page.getByRole('button', { name: 'Upload evidence', exact: true }).click();
   const uploaded = await json(await contentResponse, uploadSchema, 202);
-  await page.getByText('The upload is private and waiting for its security check.', { exact: true }).waitFor();
+  await page.getByText('Upload received. Authorized work-order staff can access it after the security check.', { exact: true }).waitFor();
   return uploaded;
 }
 
@@ -316,7 +316,7 @@ try {
   const resumedResponse = page.waitForResponse(response => response.request().method() === 'PUT' && new URL(response.url()).pathname === `/api/v1${intentPath(interruptedIntentId)}/content`);
   await page.getByRole('button', { name: 'Resume upload', exact: true }).click();
   const resumed = await json(await resumedResponse, uploadSchema, 202);
-  await page.getByText('The upload is private and waiting for its security check.', { exact: true }).waitFor();
+  await page.getByText('Upload received. Authorized work-order staff can access it after the security check.', { exact: true }).waitFor();
   assert.equal(intentCount, beforeMismatch.intentCount);
   assert.equal(putCount, beforeMismatch.putCount + 1);
   assert.equal(originalDraft.intentId, interruptedIntentId);

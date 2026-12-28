@@ -1,4 +1,4 @@
-import { rejectPartsOnlyWorkshopEdit, workOrderReadRoles } from './work-order-access.js';
+import { rejectPartsOnlyWorkshopEdit } from './work-order-access.js';
 import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
@@ -134,14 +134,8 @@ export async function detail(client: PoolClient, id: string): Promise<WorkOrderD
       ORDER BY a.attempt_no DESC LIMIT 1
     ) latest ON true
     WHERE e.purpose_kind='work-order' AND e.target_id=$1
-      AND (l.id IS NOT NULL OR EXISTS (
-        SELECT 1 FROM public.staff_role_placements p
-        JOIN public.staff_role_profiles r ON r.code=p.role_code AND r.active
-        WHERE p.organisation_id=e.organisation_id AND p.site_id=e.site_id
-          AND p.staff_user_id=nullif(current_setting('app.actor_id',true),'')::uuid
-          AND p.state='active' AND p.role_code=ANY($2::text[])
-      ))
-    ORDER BY e.created_at,e.id`,[id,workOrderReadRoles]);
+      AND (l.id IS NOT NULL OR e.created_by=nullif(current_setting('app.actor_id',true),'')::uuid)
+    ORDER BY e.created_at,e.id`,[id]);
   const diagnosticFindings = await client.query(`
     SELECT d.id,d.complaint_id AS "complaintId",d.task_id AS "taskId",
            d.supersedes_finding_id AS "supersedesFindingId",u.display_name AS "recordedBy",

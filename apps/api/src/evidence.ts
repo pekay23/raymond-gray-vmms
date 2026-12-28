@@ -583,9 +583,13 @@ export async function readEvidence(pool: Database, scope: Scope, evidenceId: str
         ORDER BY a.attempt_no DESC LIMIT 1
       ) latest ON true
       WHERE e.id=$1 AND e.organisation_id=$2 AND e.site_id=$3 AND e.upload_intent_id IS NOT NULL
-        AND (e.purpose_kind <> 'work-order' OR EXISTS (
-          SELECT 1 FROM public.work_orders w WHERE w.organisation_id=e.organisation_id
-            AND w.site_id=e.site_id AND w.id=e.target_id
+        AND (e.purpose_kind <> 'work-order' OR (
+          EXISTS (SELECT 1 FROM public.work_orders w WHERE w.organisation_id=e.organisation_id
+            AND w.site_id=e.site_id AND w.id=e.target_id)
+          AND (e.created_by=$4 OR EXISTS (
+            SELECT 1 FROM public.work_order_evidence_links l WHERE l.organisation_id=e.organisation_id
+              AND l.site_id=e.site_id AND l.work_order_id=e.target_id AND l.evidence_id=e.id
+          ))
         ))
         AND (e.purpose_kind <> 'procedure-reference' OR EXISTS (
           SELECT 1 FROM public.controlled_document_revisions r
@@ -594,7 +598,7 @@ export async function readEvidence(pool: Database, scope: Scope, evidenceId: str
             AND (r.effective_until IS NULL OR transaction_timestamp()<r.effective_until)
             AND r.distribution='all-site-staff'
         ))`,
-      [evidenceId, scope.organisationId, scope.siteId]);
+      [evidenceId, scope.organisationId, scope.siteId, scope.actorId]);
     if (!result.rowCount) throw new ApiError(404, 'EVIDENCE_NOT_FOUND', 'The evidence record was not found.');
     const evidence = evidenceViewSchema.parse(result.rows[0]);
     if (evidence.purpose === 'work-order') await requireWorkOrderReadAccessInTransaction(client, scope);
@@ -653,9 +657,11 @@ export async function beginEvidenceDownload(
       WHERE e.id=$1 AND e.organisation_id=$2 AND e.site_id=$3 AND e.upload_intent_id IS NOT NULL
         AND e.scan_state='accepted' AND e.accepted_key IS NOT NULL
         AND latest.verdict='clean' AND latest.scanned_sha256=e.sha256
-        AND (e.purpose_kind <> 'work-order' OR EXISTS (
-          SELECT 1 FROM public.work_orders w WHERE w.organisation_id=e.organisation_id
-            AND w.site_id=e.site_id AND w.id=e.target_id
+        AND (e.purpose_kind <> 'work-order' OR (
+          EXISTS (SELECT 1 FROM public.work_orders w WHERE w.organisation_id=e.organisation_id
+            AND w.site_id=e.site_id AND w.id=e.target_id)
+          AND EXISTS (SELECT 1 FROM public.work_order_evidence_links l WHERE l.organisation_id=e.organisation_id
+            AND l.site_id=e.site_id AND l.work_order_id=e.target_id AND l.evidence_id=e.id)
         ))
         AND (e.purpose_kind <> 'procedure-reference' OR EXISTS (
           SELECT 1 FROM public.controlled_document_revisions r

@@ -26,3 +26,16 @@ Automated proof does not close staff UAT, physical-device or camera/GPS acceptan
 The G2 queue links directly to the technical review or authorization section. Opening a Supervisor's link expands the containing panel. The work order shows recorded, next and waiting decisions for the current payer-approved scope. High-voltage dispatch remains disabled pending an approved permit workflow.
 
 The synthetic PostgreSQL/Chromium G2 proof passed technical review, independent price review, dispatch, the expanded Supervisor panel and denial paths. Web tests, lint, typechecks and the Cloudflare build and dry-run passed. No authority or policy changed.
+
+## Evidence privacy follow-up
+
+Readable site navigation remains in the released web application. Legacy UUID links redirect to the authenticated site's readable address. Database and API identifiers remain unchanged.
+
+A real scanner/browser run found that an unlinked work-order upload could be visible to another authorized work-order reader. The API now restricts unlinked metadata to the creator and requires a durable scoped work-order link for download. The browser proof also had two stale success-message selectors, now updated. The missing local ClamAV helper was restored for opt-in synthetic tests.
+
+- `bun run lint`, `bun run typecheck`, `bun run build`, `bun run docs:test`, and `python3 scripts/build-phase-acceptance-index.py --check` passed.
+- `bun run test` on disposable PostgreSQL passed 291 API tests and 70 web tests. One optional real-storage test was skipped in the suite.
+- `node --import tsx scripts/evidence-browser-recovery.mjs --run --real-services` passed seven checks against disposable PostgreSQL, S3Mock and ClamAV, including peer denial, linked download and hash, interruption, delayed/rejected scans and stale attachment.
+- `node --import tsx scripts/g2-browser-proof.mjs --run --inspection --scan` passed with real synthetic ClamAV scanning. The role browser proof passed 30 synthetic accounts and 217 pages.
+- The production API Wrangler dry run and `node scripts/vmms-cf-ledger-recovery-proof.mjs` passed using an isolated Workerd/PostgreSQL fixture with 192 migrations and restricted runtime permissions.
+- Production evidence remains disabled. No migrations, grants, live evidence or policy changes were made. Physical staff acceptance and operational approvals remain outstanding.
