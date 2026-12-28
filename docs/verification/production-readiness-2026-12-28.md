@@ -13,8 +13,10 @@ changed in this review.
 The existing Vercel projects are `raymond-gray-vmms` and
 `raymond-gray-vmms-api`. The portal and its JSON health endpoint returned
 200, and OIDC start redirected to the shared Auth host. Direct API health
-returned 403 under protection. No protection settings were changed.
-These checks do not establish authenticated production journeys.
+returned 403 under protection. A subsequent unauthenticated probe of the
+portal, health and OIDC start returned 403 from the Cloudflare edge. The
+reason was not established. No protection settings were changed. These
+checks do not establish authenticated production journeys.
 
 The read-only API-environment preflight is
 `vercel env run --environment production --project raymond-gray-vmms-api -- node --import tsx scripts/vmms-vercel-production-readonly-preflight.mjs`.
