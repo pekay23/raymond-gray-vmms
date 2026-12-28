@@ -26,8 +26,8 @@ jobs:
           --health-cmd "pg_isready -U vmms_owner -d vmms"
           --health-interval 3s --health-timeout 3s --health-retries 30
     env:
-      MIGRATION_DATABASE_URL: postgres://vmms_owner:vmms_local_development_only@127.0.0.1:5432/vmms
-      DATABASE_URL: postgres://vmms_runtime:vmms_runtime_local_development_only@127.0.0.1:5432/vmms
+      MIGRATION_DATABASE_URL: postgresql://vmms_owner:vmms_local_development_only@127.0.0.1:5432/vmms
+      DATABASE_URL: postgresql://vmms_runtime:vmms_runtime_local_development_only@127.0.0.1:5432/vmms
       NODE_ENV: test
       VMMS_BROWSER_CHANNEL: chrome
       WRANGLER_SEND_METRICS: 'false'
