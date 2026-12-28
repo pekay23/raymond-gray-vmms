@@ -1,4 +1,4 @@
-import { rejectPartsOnlyWorkshopEdit } from './work-order-access.js';
+import { rejectPartsOnlyWorkshopEdit, workOrderReadRoles } from './work-order-access.js';
 import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
@@ -29,6 +29,7 @@ export function projectWorkshopGateGuidance(input:{
   openHoldCount:number;
   currentWorkPlan:boolean;
   currentSupervisorHandoff:boolean;
+  g2Authorized?:boolean;
   latestScopeResponses:{kind:'diagnosis'|'repair';decision:'approved'|'declined'|null}[];
 }) {
   const superseded=new Set(input.intakeFacts.map(fact=>fact.supersedesFactId).filter(Boolean));
@@ -46,7 +47,7 @@ export function projectWorkshopGateGuidance(input:{
       kinds.has('condition-observation')?'Verify condition photographs and intake evidence':'Record condition observations and required photographs',
       kinds.has('safety-observation')?'Verify safety triage and any escalation':'Record and verify safety triage',
     ]},
-    {code:'G2',label:'Authorised scope',state:'pending' as const,missing:[
+    {code:'G2',label:'Authorised scope',state:input.g2Authorized?'complete' as const:'pending' as const,missing:input.g2Authorized?[]:[
       consentGuidance('diagnosis','Diagnostic consent'),
       consentGuidance('repair','Repair approval'),
       'Confirm effective technical authorisation separately for each scope',
@@ -115,7 +116,8 @@ export async function detail(client: PoolClient, id: string): Promise<WorkOrderD
     WHERE h.work_order_id=$1 ORDER BY h.opened_at,h.id`,[id]);
   const evidence = await client.query(`
     SELECT e.id AS "evidenceId",
-           CASE WHEN l.id IS NULL THEN e.upload_intent_id ELSE NULL END AS "uploadIntentId",
+           CASE WHEN l.id IS NULL AND e.created_by=nullif(current_setting('app.actor_id',true),'')::uuid
+             THEN e.upload_intent_id ELSE NULL END AS "uploadIntentId",
            e.display_name AS "displayName",e.media_type AS "mediaType",e.size_bytes::int AS "sizeBytes",e.sha256,
            e.scan_state AS state,latest.detail_code AS "scanDetailCode",e.created_at AS "uploadedAt",
            l.attached_at AS "attachedAt",u.display_name AS "attachedBy"
@@ -129,8 +131,14 @@ export async function detail(client: PoolClient, id: string): Promise<WorkOrderD
       ORDER BY a.attempt_no DESC LIMIT 1
     ) latest ON true
     WHERE e.purpose_kind='work-order' AND e.target_id=$1
-      AND (l.id IS NOT NULL OR e.created_by=nullif(current_setting('app.actor_id',true),'')::uuid)
-    ORDER BY e.created_at,e.id`,[id]);
+      AND (l.id IS NOT NULL OR EXISTS (
+        SELECT 1 FROM public.staff_role_placements p
+        JOIN public.staff_role_profiles r ON r.code=p.role_code AND r.active
+        WHERE p.organisation_id=e.organisation_id AND p.site_id=e.site_id
+          AND p.staff_user_id=nullif(current_setting('app.actor_id',true),'')::uuid
+          AND p.state='active' AND p.role_code=ANY($2::text[])
+      ))
+    ORDER BY e.created_at,e.id`,[id,workOrderReadRoles]);
   const diagnosticFindings = await client.query(`
     SELECT d.id,d.complaint_id AS "complaintId",d.task_id AS "taskId",
            d.supersedes_finding_id AS "supersedesFindingId",u.display_name AS "recordedBy",
@@ -200,7 +208,7 @@ export async function detail(client: PoolClient, id: string): Promise<WorkOrderD
        coalesce((SELECT NOT EXISTS (
          SELECT 1 FROM domain_events event WHERE event.organisation_id=h.organisation_id AND event.site_id=h.site_id
            AND event.aggregate_id=h.work_order_id AND event.aggregate_version>h.work_order_version
-           AND event.event_type<>'work-order.tasks-assigned'
+           AND event.event_type NOT IN ('work-order.tasks-assigned','work-order.scope-proposal-created','work-order.payer-scope-response.recorded','work-order.g2-technical-review','work-order.g2-price','work-order.g2-dispatch','vehicle.technical-completion','vehicle.technical-release','vehicle.inspection-recorded')
        ) FROM work_order_supervisor_handoffs h
          WHERE h.organisation_id=r.organisation_id AND h.site_id=r.site_id AND h.work_order_id=r.work_order_id AND h.work_plan_revision_id=r.id
          ORDER BY h.created_at DESC,h.id DESC LIMIT 1),false) AS "handoffHasNoInvalidatingEvents"
@@ -270,6 +278,7 @@ export async function detail(client: PoolClient, id: string): Promise<WorkOrderD
     intakeFacts:detailSchema.shape.intakeFacts.parse(intakeFacts.rows),
     openHoldCount:summary.openHoldCount,currentWorkPlan:completionReadiness.currentWorkPlan,
     currentSupervisorHandoff:completionReadiness.currentSupervisorHandoff,latestScopeResponses,
+    g2Authorized:!completionReadiness.blockers.some(b=>b.code==='effective-g2-scope-unavailable'),
   });
   return detailSchema.parse({...summary,...extra,canReviewOperations,canResolveHolds,operationsReview,teamLeadAssignment,supervisorHandoff,workPlan,canPrepareWorkPlan,workPlanBlockReason,workflowContext,closeoutPath,completionReadiness,vehicleHistory:historyItems,complaints:complaints.rows,tasks:tasks.rows,holds:holds.rows,evidence:evidence.rows,diagnosticFindings:diagnosticFindings.rows,intakeFacts:intakeFacts.rows,history:history.rows,gates});
 }
@@ -469,7 +478,7 @@ export async function createIntake(pool: Database, scope: Scope, key: string, bo
       ...(body.client.kind==='new'&&body.client.clientCode?[`client-code:${scope.organisationId}:${body.client.clientCode}`]:[]),
       ...(body.client.kind==='existing'?[`client-booking:${scope.organisationId}:${body.client.partyId}`]:[]),
     ]);},
-    authorize:async(client,membership)=>{requireSiteWrite(membership.canWrite);await rejectPartsOnlyWorkshopEdit(client,scope);if(source&&!shared)throw new ApiError(403,'ROLE_REQUIRED','Only customer care staff or the Head can create a job from a request.');},
+    authorize:async(client,membership)=>{requireSiteWrite(membership.canWrite);await rejectPartsOnlyWorkshopEdit(client,scope,true);if(source&&!shared)throw new ApiError(403,'ROLE_REQUIRED','Only customer care staff or the Head can create a job from a request.');},
     apply:async client => {
     if(source){
       const found=await client.query('SELECT version,status,request_kind AS "requestKind",vehicle_source AS "vehicleSource",shipping_reference AS "shippingReference" FROM service_requests WHERE organisation_id=$1 AND site_id=$2 AND id=$3',[scope.organisationId,scope.siteId,source.requestId]);

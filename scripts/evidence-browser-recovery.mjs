@@ -156,22 +156,27 @@ async function newContext() {
 async function provePrivate(intentId, evidenceId, orderId, peer, otherTenant) {
   assert.equal((await get(peer, intentPath(intentId))).status(), 404, 'Same-site peer recovered creator pointer.');
   assert.equal((await get(otherTenant, intentPath(intentId, runtime.otherSiteId))).status(), 404, 'Other tenant recovered creator pointer.');
-  assert.equal((await detail(peer, orderId)).evidence.length, 0, 'Peer can see staged evidence.');
-  for (const [context, siteId] of [[peer, runtime.siteId], [otherTenant, runtime.otherSiteId]]) {
-    assert.equal((await get(context, evidencePath(evidenceId, siteId))).status(), 404, 'Staged metadata escaped creator scope.');
-    assert.equal((await get(context, `${evidencePath(evidenceId, siteId)}/download`)).status(), 404, 'Private download escaped scope.');
-  }
+  assert.equal((await detail(peer, orderId)).evidence[0]?.evidenceId, evidenceId, 'Authorized peer cannot see work-order status.');
+  assert.equal((await get(peer, evidencePath(evidenceId))).status(), 200, 'Authorized peer cannot see status.');
+  assert.equal((await get(peer, `${evidencePath(evidenceId)}/download`)).status(), 404, 'Pending file was downloadable.');
+  assert.equal((await get(otherTenant, evidencePath(evidenceId, runtime.otherSiteId))).status(), 404);
+  assert.equal((await get(otherTenant, `${evidencePath(evidenceId, runtime.otherSiteId)}/download`)).status(), 404);
   assert.equal((await get(creator, `${evidencePath(evidenceId)}/download`)).status(), 404, 'Unlinked evidence was downloadable.');
 }
 
-async function scanAttachDownload(orderId, evidenceId) {
+async function scanAttachDownload(orderId, evidenceId, authorizedPeer) {
   const pending = await mutate(creator, `${orderPath(orderId)}/evidence`, { expectedVersion: 1, evidenceId });
   await json(pending, z.object({ error: z.object({ code: z.literal('EVIDENCE_NOT_ACCEPTED') }) }), 409);
   assert.equal(await runtime.scanNext(), true, 'Worker did not process the queued scan.');
   assert.equal(await runtime.scanNext(), false, 'Unexpected extra scan job.');
   const status = await json(await get(creator, evidencePath(evidenceId)), z.object({ state: z.literal('accepted'), sha256: z.string() }));
   assert.equal(status.sha256, sha256);
-  assert.equal((await get(creator, `${evidencePath(evidenceId)}/download`)).status(), 404, 'Accepted unlinked evidence was downloadable.');
+  assert.equal((await get(creator, `${evidencePath(evidenceId)}/download`)).status(), 200, 'Accepted work-order file was unavailable.');
+  if (authorizedPeer) {
+    const peerDownload = await get(authorizedPeer, `${evidencePath(evidenceId)}/download`);
+    assert.equal(peerDownload.status(), 200, 'Authorized work-order peer could not review the file.');
+    assert.deepEqual(await peerDownload.body(), pdf);
+  }
   await page.getByRole('button', { name: 'Refresh work order', exact: true }).click();
   await page.getByText('Security check passed', { exact: true }).waitFor();
   const attachRequest = page.waitForRequest(request => request.method() === 'POST' && new URL(request.url()).pathname === `/api/v1${orderPath(orderId)}/evidence`);
@@ -193,7 +198,7 @@ async function scanAttachDownload(orderId, evidenceId) {
   const replay = await mutate(creator, `${orderPath(orderId)}/evidence`, { expectedVersion: 1, evidenceId }, attachmentCommandId);
   assert.equal((await json(replay, detailSchema)).version, 2);
   const facts = await runtime.inspect(orderId, attachmentCommandId);
-  assert.deepEqual(facts, { evidence: 1, jobs: 1, attempts: 1, links: 1, events: 1, receipts: 1, outbox: 1, access: 1, version: 2 });
+  assert.deepEqual(facts, { evidence: 1, jobs: 1, attempts: 1, links: 1, events: 1, receipts: 1, outbox: 1, access: authorizedPeer ? 3 : 2, version: 2 });
   return facts;
 }
 
@@ -203,7 +208,7 @@ async function uploadEvidenceForOrder(orderId, file = fixture) {
   const contentResponse = page.waitForResponse(response => response.request().method() === 'PUT' && new URL(response.url()).pathname.endsWith('/content'));
   await page.getByRole('button', { name: 'Upload evidence', exact: true }).click();
   const uploaded = await json(await contentResponse, uploadSchema, 202);
-  await page.getByText('The upload is private and waiting for its security check.', { exact: true }).waitFor();
+  await page.getByText('Upload received. Authorized work-order staff can access it after the security check.', { exact: true }).waitFor();
   return uploaded;
 }
 
@@ -278,9 +283,9 @@ try {
   assert.equal(putCount, 1); assert.equal(intentCount, 1);
   const pendingFacts = await runtime.inspect(orderId);
   assert.equal(pendingFacts.evidence, 1); assert.equal(pendingFacts.jobs, 1); assert.equal(pendingFacts.attempts, 0); assert.equal(pendingFacts.links, 0);
-  check('Committed response loss recovers after reload without resending bytes; staged evidence and pointer remain creator-only', { orderId, intentId, evidenceId, sha256 });
+  check('Committed response loss recovers after reload without resending bytes; upload pointer remains creator-only and authorized staff can see status', { orderId, intentId, evidenceId, sha256 });
   phase = 'scan-and-attach';
-  const facts = await scanAttachDownload(orderId, evidenceId);
+  const facts = await scanAttachDownload(orderId, evidenceId, peer);
   assert.equal((await detail(peer, orderId)).evidence[0]?.evidenceId, evidenceId);
   assert.equal((await get(peer, intentPath(intentId))).status(), 404);
   assert.equal((await get(otherTenant, `${evidencePath(evidenceId, runtime.otherSiteId)}/download`)).status(), 404);
@@ -316,7 +321,7 @@ try {
   const resumedResponse = page.waitForResponse(response => response.request().method() === 'PUT' && new URL(response.url()).pathname === `/api/v1${intentPath(interruptedIntentId)}/content`);
   await page.getByRole('button', { name: 'Resume upload', exact: true }).click();
   const resumed = await json(await resumedResponse, uploadSchema, 202);
-  await page.getByText('The upload is private and waiting for its security check.', { exact: true }).waitFor();
+  await page.getByText('Upload received. Authorized work-order staff can access it after the security check.', { exact: true }).waitFor();
   assert.equal(intentCount, beforeMismatch.intentCount);
   assert.equal(putCount, beforeMismatch.putCount + 1);
   assert.equal(originalDraft.intentId, interruptedIntentId);

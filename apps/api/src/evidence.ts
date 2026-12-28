@@ -14,6 +14,7 @@ import type { PoolClient } from 'pg';
 import { z } from 'zod';
 import { ApiError } from './errors.js';
 import { type Database, scoped, type Scope, uuid } from './db.js';
+import { requireWorkOrderReadAccessInTransaction } from './work-order-access.js';
 
 const MiB = 1024 * 1024;
 const maxClamAvResponseBytes = 4096;
@@ -582,13 +583,9 @@ export async function readEvidence(pool: Database, scope: Scope, evidenceId: str
         ORDER BY a.attempt_no DESC LIMIT 1
       ) latest ON true
       WHERE e.id=$1 AND e.organisation_id=$2 AND e.site_id=$3 AND e.upload_intent_id IS NOT NULL
-        AND (e.purpose_kind <> 'work-order' OR e.created_by=$4 OR EXISTS (
-          SELECT 1 FROM work_order_evidence_links l
-          WHERE l.organisation_id=e.organisation_id AND l.site_id=e.site_id AND l.evidence_id=e.id
-        ) OR EXISTS (
-          SELECT 1 FROM public.work_order_task_evidence_links task_link
-          WHERE task_link.organisation_id=e.organisation_id AND task_link.site_id=e.site_id
-            AND task_link.evidence_id=e.id
+        AND (e.purpose_kind <> 'work-order' OR EXISTS (
+          SELECT 1 FROM public.work_orders w WHERE w.organisation_id=e.organisation_id
+            AND w.site_id=e.site_id AND w.id=e.target_id
         ))
         AND (e.purpose_kind <> 'procedure-reference' OR EXISTS (
           SELECT 1 FROM public.controlled_document_revisions r
@@ -597,9 +594,11 @@ export async function readEvidence(pool: Database, scope: Scope, evidenceId: str
             AND (r.effective_until IS NULL OR transaction_timestamp()<r.effective_until)
             AND r.distribution='all-site-staff'
         ))`,
-      [evidenceId, scope.organisationId, scope.siteId, scope.actorId]);
+      [evidenceId, scope.organisationId, scope.siteId]);
     if (!result.rowCount) throw new ApiError(404, 'EVIDENCE_NOT_FOUND', 'The evidence record was not found.');
-    return evidenceViewSchema.parse(result.rows[0]);
+    const evidence = evidenceViewSchema.parse(result.rows[0]);
+    if (evidence.purpose === 'work-order') await requireWorkOrderReadAccessInTransaction(client, scope);
+    return evidence;
   });
 }
 
@@ -655,12 +654,8 @@ export async function beginEvidenceDownload(
         AND e.scan_state='accepted' AND e.accepted_key IS NOT NULL
         AND latest.verdict='clean' AND latest.scanned_sha256=e.sha256
         AND (e.purpose_kind <> 'work-order' OR EXISTS (
-          SELECT 1 FROM work_order_evidence_links l
-          WHERE l.organisation_id=e.organisation_id AND l.site_id=e.site_id AND l.evidence_id=e.id
-        ) OR EXISTS (
-          SELECT 1 FROM public.work_order_task_evidence_links task_link
-          WHERE task_link.organisation_id=e.organisation_id AND task_link.site_id=e.site_id
-            AND task_link.evidence_id=e.id
+          SELECT 1 FROM public.work_orders w WHERE w.organisation_id=e.organisation_id
+            AND w.site_id=e.site_id AND w.id=e.target_id
         ))
         AND (e.purpose_kind <> 'procedure-reference' OR EXISTS (
           SELECT 1 FROM public.controlled_document_revisions r
@@ -673,6 +668,7 @@ export async function beginEvidenceDownload(
     if (!result.rowCount) throw new ApiError(404, 'EVIDENCE_NOT_FOUND', 'The evidence record was not found.');
     const row = result.rows[0] as Record<string, unknown>;
     const evidence = evidenceViewSchema.parse(row);
+    if (evidence.purpose === 'work-order') await requireWorkOrderReadAccessInTransaction(client, scope);
     const acceptedKey = z.string().min(1).parse(row.acceptedKey);
     await client.query(`
       INSERT INTO evidence_access_events (id,organisation_id,site_id,evidence_id,actor_id,action,request_id)

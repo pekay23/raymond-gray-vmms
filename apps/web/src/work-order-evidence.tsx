@@ -225,7 +225,7 @@ export function WorkOrderEvidence({ order, refresh, canModify = true }: Props) {
       setSelectedFile(null);
       if (fileInput.current) fileInput.current.value = "";
       setUploadProgress(null);
-      setRecoveryNotice("The upload is private and waiting for its security check.");
+      setRecoveryNotice("Upload received. Authorized work-order staff can access it after the security check.");
       window.requestAnimationFrame(() => recoveryStatus.current?.focus());
       void queryClient.invalidateQueries({ queryKey: ["work-order", site.id, order.id] });
     },
@@ -336,7 +336,7 @@ export function WorkOrderEvidence({ order, refresh, canModify = true }: Props) {
                   <p className="break-words text-sm font-medium text-zinc-900">{item.displayName}</p>
                   <p className="mt-1 text-xs text-zinc-500">
                     {bytes(item.sizeBytes)} · Added {dateTime(item.uploadedAt, site.timeZone)}
-                    {attached && item.attachedBy ? ` · Attached by ${item.attachedBy}` : " · Added by you, not yet attached"}
+                    {attached && item.attachedBy ? ` · Attached by ${item.attachedBy}` : " · Awaiting attachment"}
                   </p>
                   <div className="mt-2 flex flex-wrap items-center gap-2" aria-live="polite" aria-atomic="true">
                     <Badge tone={statusTone(item.state)}>{scanLabels[item.state]}</Badge>
@@ -358,7 +358,7 @@ export function WorkOrderEvidence({ order, refresh, canModify = true }: Props) {
                       {attach.isPending ? "Attaching…" : "Attach to work order"}
                     </Button>
                   )}
-                  {attached && item.state === "accepted" && (
+                  {item.state === "accepted" && (
                     <a className="button button-secondary" href={evidenceDownloadPath(site.id, item.evidenceId)} aria-label={`Download ${item.displayName}`}>
                       <Download className="size-4" aria-hidden="true" />
                       Download
