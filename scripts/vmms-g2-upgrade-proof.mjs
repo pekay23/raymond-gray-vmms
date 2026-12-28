@@ -2,6 +2,8 @@
 import assert from 'node:assert/strict';
 import {readFile,readdir} from 'node:fs/promises';
 import pg from 'pg';
+import {spawnSync} from 'node:child_process';
+import {rm} from 'node:fs/promises';
 
 const url=new URL(process.env.MIGRATION_DATABASE_URL??'');
 assert.equal(process.env.NODE_ENV,'test');
@@ -49,7 +51,40 @@ try {
  // Production explicitly keeps the migration ledger read-only for the Worker.
  await db.query('REVOKE INSERT,UPDATE,DELETE,TRUNCATE ON public.schema_migrations FROM vmms_cf_runtime');
  await db.query('GRANT SELECT ON public.schema_migrations TO vmms_cf_runtime');
- for(const file of files.filter(f=>f>='393_'))await apply(file);
+ // Check the actual released bridge gate against every additive ledger state.
+ const build=spawnSync(process.execPath,['--import','tsx','scripts/build-g2-release-bridge.mjs'],{encoding:'utf8'});
+ assert.equal(build.status,0,'Bridge generation failed');
+ const bridge=build.stdout.trim();
+ try {
+  const source=await readFile(bridge+'/apps/api/src/cloudflare-production-candidate.ts','utf8');
+  const sql=source.match(/const checked=await c\.query\(`(SELECT current_user=[\s\S]*?)`,\[(\[[^\n]*\])\]\);/);
+  assert.ok(sql,'Released bridge gate not found');
+  const ledger=JSON.parse(sql[2]);
+  // Only the disposable database name differs from the production gate.
+  const query=sql[1].replace("current_database()='raymond_gray_vmms'","current_database()='postgres'");
+  const checkBridge=async()=>{
+   const connection=await db.connect();
+   try{
+    await connection.query('BEGIN READ ONLY');await connection.query('SET LOCAL ROLE vmms_cf_runtime');
+    const result=await connection.query(query,[ledger]);
+    assert.ok(Object.values(result.rows[0]).every(Boolean),'Bridge gate failed: '+JSON.stringify(
+     Object.entries(result.rows[0]).filter(([,value])=>!value).map(([key])=>key)));
+    await connection.query('ROLLBACK');
+   }catch(error){await connection.query('ROLLBACK');throw error;}finally{connection.release();}
+  };
+  await checkBridge();
+  for(const file of files.filter(f=>f>='393_')){await apply(file);await checkBridge();}
+  const c=await db.connect();
+  try{
+   await c.query('BEGIN');
+   await c.query("UPDATE public.schema_migrations SET name='synthetic-invalid.sql' WHERE name=$1",[files.at(-1)]);
+   await c.query('SET LOCAL ROLE vmms_cf_runtime');
+   const result=await c.query(query,[ledger]);
+   assert.equal(result.rows[0].exact_ledger,false);
+   await c.query('ROLLBACK');
+  }catch(error){await c.query('ROLLBACK');throw error;}finally{c.release();}
+  console.log('PASS released bridge gate at 392, 393, 394, 395 and corrupted ledger denial');
+ }finally{await rm(bridge,{recursive:true,force:true});}
  const c=await db.connect();
  try{
   await c.query('BEGIN');await c.query('SET LOCAL ROLE vmms_cf_runtime');
