@@ -13,7 +13,7 @@ const name = 'vmms-journey-' + token();
 const password = token();
 const docker = async (...args) => (await exec('docker', args)).stdout.trim();
 let created = false;
-let interactiveRuntime, vite, privateDirectory;
+let interactiveRuntime, vite, privateDirectory, deviceServer, localClamAv, scannerController, scannerLoop;
 try {
   await docker('run','-d','--rm','--name',name,'-p','127.0.0.1::5432','-e','POSTGRES_USER=fixture_owner','-e','POSTGRES_PASSWORD='+password,'postgres:17');
   created = true;
@@ -44,15 +44,24 @@ try {
   } else if (process.argv.includes('--interactive')) {
     const reuseFile=process.argv.find(arg=>arg.startsWith('--reuse-accounts='))?.slice('--reuse-accounts='.length);
     const previous=reuseFile ? JSON.parse(await readFile(reuseFile,'utf8')) : null;
-    const passwords=previous ? [...new Set(Object.values(previous).map(account=>account.password))] : [];
+    const passwords=previous ? [...new Set(Object.values(previous).map(account=>account.password))] : process.env.VMMS_SYNTHETIC_PASSWORD ? [process.env.VMMS_SYNTHETIC_PASSWORD] : [];
+    if(passwords.length && !/^[a-f0-9]{48}$/.test(passwords[0])) throw Error('Expected a 48-character synthetic test password.');
     if(previous && (passwords.length!==1 || !/^[a-f0-9]{48}$/.test(passwords[0]))) throw Error('Expected one shared synthetic test password.');
     Object.assign(process.env,env);
+    const deviceTools = await import('./vmms-device-https.mjs');
+    const deviceEndpoint = process.argv.includes('--device-https') ? deviceTools.deviceEndpoint() : undefined;
     const { startEvidenceBrowserRuntime } = await import('../apps/api/test/support/evidence-browser-runtime.ts');
     const { createServer } = await import('vite');
+    const { startLocalClamAv } = await import('./vmms-local-clamav.mjs');
+    console.log('Starting the local ClamAV security scanner…');
+    localClamAv=await startLocalClamAv();
     interactiveRuntime=await startEvidenceBrowserRuntime({migrationDatabaseUrl:env.MIGRATION_DATABASE_URL,
-      runtimeDatabaseUrl:env.DATABASE_URL,webOrigin:'http://127.0.0.1:1',localStaffSignOut:true,
+      runtimeDatabaseUrl:env.DATABASE_URL,webOrigin:'http://127.0.0.1:1',deviceTestOrigin:deviceEndpoint?.origin,localStaffSignOut:true,
       includeQualityInspector:true,includePartsInventory:true,includeAllRoles:true,enableSyntheticStaffMessages:true,
+      syntheticMaxUploadBytes:25 * 1024 * 1024, localClamAvPort:localClamAv.port,
       syntheticAccountPassword:passwords[0]});
+    scannerController=new AbortController();
+    scannerLoop=interactiveRuntime.runLocalScanner(scannerController.signal);
     const escapeHtml=value=>value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
     const scenarioNames=new Set([interactiveRuntime.actors.creator.username,interactiveRuntime.actors.peer.username,
       interactiveRuntime.actors.otherTenant.username]);
@@ -94,7 +103,7 @@ try {
       });
     }};
     vite=await createServer({root:resolve('apps/web'),configFile:resolve('apps/web/vite.config.ts'),plugins:[localSignIn],
-      server:{host:'127.0.0.1',port:0,proxy:{'/api':{target:interactiveRuntime.apiOrigin,changeOrigin:false}}}});
+      server:{host:'127.0.0.1',port:0,...(deviceEndpoint?{hmr:false}:{}),proxy:{'/api':{target:interactiveRuntime.apiOrigin,changeOrigin:false}}}});
     await vite.listen();
     const origin=new URL(vite.resolvedUrls.local[0]).origin;
     interactiveRuntime.setWebOrigin(origin);
@@ -148,12 +157,16 @@ try {
     await writeFile(credentials,JSON.stringify(labelledAccounts,null,2),{mode:0o600});
     const url=`${origin}/?audience=staff`;
     console.log(`Local synthetic workspace: ${url}\nStaff credentials: ${credentials}\nPress Ctrl+C to stop and remove the disposable workspace.`);
-    if (!process.argv.includes('--no-open')) await exec('open',['-a','Google Chrome',url]);
+    if (deviceEndpoint) {
+      deviceServer=await deviceTools.startDeviceHttps(deviceEndpoint,origin);
+      interactiveRuntime.setWebOrigin(deviceEndpoint.origin);
+      console.log(`Private device link: ${deviceServer.url}\nPublic iPhone CA profile: ${deviceServer.profilePath}\nCA SHA-256: ${deviceServer.fingerprint}\nTransfer the profile to your iPhone and explicitly approve trust only after checking its fingerprint. Remove the profile after testing.`);
+    } else if (!process.argv.includes('--no-open')) await exec('open',['-a','Google Chrome',url]);
     await new Promise(resolve=>{process.once('SIGINT',resolve);process.once('SIGTERM',resolve);});
   } else {
   const checks = [ ['service-requests-real-browser',true], ['work-plan-browser',true],
     ['queue-pagination-browser',true], ['evidence-browser-recovery',true], ['vehicle-learning-browser',true],
-    ['finance-configuration-browser',true], ['greenfield-payroll-browser',true], ['quality-inspection-report',false] ];
+    ['finance-configuration-browser',true], ['greenfield-payroll-browser',true], ['quality-inspection-report',false], ['warranty-browser',true] ];
   if (process.argv.includes('--billing')) checks.splice(0,checks.length,['billing-postgres',false]);
   const selected=process.argv.find(arg=>arg.startsWith('--check='))?.slice('--check='.length);
   if (selected) {
@@ -185,8 +198,12 @@ try {
   }
   }
 } finally {
+  if (deviceServer) await deviceServer.close();
   if (vite) await vite.close();
+  if (scannerController) scannerController.abort();
+  if (scannerLoop) await scannerLoop;
   if (interactiveRuntime) await interactiveRuntime.close();
+  if (localClamAv) await localClamAv.close();
   if (privateDirectory) await rm(privateDirectory,{recursive:true,force:true});
   if (created) await docker('rm','-f',name);
 }
