@@ -11,12 +11,21 @@ changed in this review.
 ## Production observations
 
 The existing Vercel projects are `raymond-gray-vmms` and
-`raymond-gray-vmms-api`. The portal and its JSON health endpoint returned
-200, and OIDC start redirected to the shared Auth host. Direct API health
-returned 403 under protection. A subsequent unauthenticated probe of the
-portal, health and OIDC start returned 403 from the Cloudflare edge. The
-reason was not established. No protection settings were changed. These
-checks do not establish authenticated production journeys.
+`raymond-gray-vmms-api`. On 28 December, `curl` against
+`https://vmms.raymond-gray.org/` and `/api/v1/health` returned 200, with
+JSON health, and `/api/v1/auth/oidc/start` returned 302 to shared Auth.
+`vehicleservices.raymond-gray.org` serves a different application and its
+API 404s do not establish VMMS health. Direct Vercel API health returned
+200 JSON; direct API OIDC start returned 500. Sign-in must be checked through
+the canonical browser origin. No authenticated production session was tested.
+
+Production API identity configuration matched the reviewed origins and
+callbacks, with MFA required and secrets present. The frontend's production
+`VMMS_API_ORIGIN` still points to the older `api.raymond-gray.org` ingress.
+The Vercel candidate now requires the stable
+`https://raymond-gray-vmms-api.vercel.app` origin. Update that production
+setting only during a coordinated, approved cutover, with the previous
+setting retained for rollback. No environment or protection setting changed.
 
 The read-only API-environment preflight is
 `vercel env run --environment production --project raymond-gray-vmms-api -- node --import tsx scripts/vmms-vercel-production-readonly-preflight.mjs`.
