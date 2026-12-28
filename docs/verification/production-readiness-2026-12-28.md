@@ -1,0 +1,101 @@
+# Production readiness review
+
+## Decision
+
+The candidate is **not approved for production cutover**. Local and hosted
+synthetic checks establish the tested contracts. They do not supply
+qualified staff, vehicle-specific procedures, Finance decisions, physical
+acceptance or operational sign-off. No production data or configuration was
+changed in this review.
+
+## Production observations
+
+The existing Vercel projects are `raymond-gray-vmms` and
+`raymond-gray-vmms-api`. The portal and its JSON health endpoint returned
+200, and OIDC start redirected to the shared Auth host. Direct API health
+returned 403 under protection. No protection settings were changed.
+These checks do not establish authenticated production journeys.
+
+The read-only API-environment preflight is
+`vercel env run --environment production --project raymond-gray-vmms-api -- node --import tsx scripts/vmms-vercel-production-readonly-preflight.mjs`.
+It deliberately exits nonzero when privileges are not ready. The database
+was the expected one, the runtime was a restricted non-owner without
+memberships or schema creation, and the ledger matched the candidate prefix.
+The runtime nevertheless had direct INSERT, UPDATE, DELETE and TRUNCATE
+on the migration ledger. The production ledger contained 187 entries through
+392. The candidate contains 192, leaving 393–397 pending. Migration 397
+proposes removing runtime ledger writes. The Vercel startup guard requires
+the exact ledger and restricted decision-table privileges. This is a
+review proposal and has not been applied to production.
+
+The disposable upgrade proof rehearses a direct runtime ledger grant and
+its removal, checks the Vercel guard and rejects a corrupt ledger. It also
+checks the previous Worker bridge. Production migration identity, actual
+SQL ownership, backup, rollback and deployment compatibility still require
+operator review. The old Cloudflare release workflow is not a Vercel release
+workflow.
+
+## Phase acceptance boundary
+
+| Phase | Evidence and remaining acceptance |
+| --- | --- |
+| P01 | Source and design traceability checks exist. Management must confirm the final scope and exceptions. |
+| P02 | Disposable PostgreSQL persistence and browser foundations are exercised. Hosted identity and recovery remain separate. |
+| P03 | Synthetic role navigation and scoped deny tests cover site access. Real staff enrolment and role assignment require owner review. |
+| P04 | Intake, callbacks and EV draft browser checks pass locally. Staff must validate real intake and concurrent visits. |
+| P05 | Synthetic scanner and access tests pass. Production evidence is deliberately disabled pending approved storage, scanning, retention and restore. |
+| P06 | Rate resolution and policy tests pass. Effective financial rates, taxes, payer terms and grant decisions require Finance approval. |
+| P07 | Scoped intake and pricing contracts have synthetic coverage. Joint hosted integration and historical-data reconciliation remain open. |
+| P08 | G2, G3, G4, separate post-release inspection and G5 progression have synthetic browser evidence. Vehicle-specific instructions, qualified staff and HV permits remain outstanding. |
+| P09 | Restricted PostgreSQL billing, refund and handover race checks pass for supported cases. Multiple invoices, guarantees and live reconciliation require Finance decisions. |
+| P10 | Synthetic workforce and staff-account tests cover access and offboarding. Real employment records, retention and reviewer assignments require HR approval. |
+| P11 | Payroll configuration is outside the workshop pilot. Correction/reversal and statutory policy remain unapproved. |
+| P12 | Synthetic scoped EV reports and signature checks pass. External insurer trust, revocation acceptance and independent billing remain open. |
+| P13 | Automated role navigation and release checks are available. Physical camera/GPS, real staff UAT, hosted Auth/evidence, measured restore, pilot sign-off and post-launch review remain open. |
+
+No phase is closed by this report. Earlier dated reports are historical
+checkpoints and may describe limitations later addressed by synthetic tests.
+
+## Release order
+
+1. Obtain review of exact source, migration SQL 393–397, runtime privilege
+   changes, verified backup/restore and rollback plan. Recheck the production
+   ledger before any approved change.
+2. Obtain site-specific controlled procedures, qualified named staff,
+   independent inspection and HV permit coverage. Keep incomplete scopes
+   blocked. Nominations do not certify competence.
+3. Obtain Finance approval for effective policies and actual payment
+   verification, with independent approval and correction controls.
+4. Review production evidence ingress, storage, scanner, retention and
+   recovery before enabling uploads. Verify hosted Auth and device UAT.
+5. Only after applicable gates pass, release the exact reviewed source to the
+   existing Vercel API and frontend projects, from the monorepo root with
+   their configured root directories. Verify stable origins, health, OIDC,
+   authenticated roles and negative paths. Record pilot acceptance and the
+   post-launch review separately.
+
+## Verification checkpoint
+
+This review builds on `69e443b057c34b80404f11a0d9bdfc3a88591153`.
+The following checks passed on the local candidate
+
+- `bun run lint`, `bun run typecheck`, `bun run build`,
+  `bun run docs:check` and `bun run docs:test`. The web build still warns
+  about a large chunk.
+- `node --import tsx scripts/vmms-local-journey-runner.mjs --upgrade-proof`
+  verified the released bridge, restricted role migration through 397,
+  Vercel schema guard and corrupted-ledger denial on disposable PostgreSQL.
+- `node --import tsx scripts/vmms-local-journey-runner.mjs --tests`
+  passed 286 API tests with one skipped and 65 web tests. The optional
+  external evidence integration is the skipped test.
+- `node --import tsx scripts/vmms-local-journey-runner.mjs --g2 --inspection --scan`
+  passed the scoped related-job link, approval and denial journey,
+  independent inspection and real local ClamAV download proof.
+- The read-only production preflight above exited 1 as designed because
+  the runtime still has ledger write privileges. Its ledger prefix matched.
+  No migration was run against production.
+
+The first integration run exposed direct-SQL test fixtures without a
+migration ledger. Migration 397 now checks for the ledger before changing
+its privileges. The production migration runner independently requires the
+ledger to exist. The subsequent disposable suites passed.

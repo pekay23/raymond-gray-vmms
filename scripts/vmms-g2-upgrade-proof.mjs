@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {readFile,readdir} from 'node:fs/promises';
 import pg from 'pg';
+import {verifyVercelProductionSchema} from '../apps/api/src/vercel-production-schema.ts';
 import {spawnSync} from 'node:child_process';
 import {rm} from 'node:fs/promises';
 
@@ -18,7 +19,7 @@ try {
  await db.query('CREATE TABLE public.schema_migrations(name text PRIMARY KEY,applied_at timestamptz NOT NULL DEFAULT now())');
  const files=(await readdir(dir)).filter(f=>f.endsWith('.sql')).sort();
  assert.ok(files.includes('392_reviewed_worker_parts_privileges.sql'));
- assert.equal(files.at(-1),'396_hv_responsibility_assignments.sql');
+ assert.equal(files.at(-1),'397_runtime_migration_ledger_readonly.sql');
  const apply=async file=>{
   const c=await db.connect();
   try{
@@ -30,6 +31,8 @@ try {
   finally{c.release();}
  };
  for(const file of files.filter(f=>f<'393_'))await apply(file);
+ // The existing Vercel runtime has direct ledger write privileges.
+ await db.query('GRANT SELECT,INSERT,UPDATE,DELETE,TRUNCATE ON public.schema_migrations TO vmms_runtime');
  // Reproduce the existing Worker baseline grant copy before the candidate upgrade.
  const grants=await db.query(`SELECT format('GRANT %s ON %s %I.%I TO vmms_cf_runtime;',a.privilege_type,
   CASE c.relkind WHEN 'S' THEN 'SEQUENCE' ELSE 'TABLE' END,n.nspname,c.relname) statement,a.is_grantable
@@ -83,7 +86,7 @@ try {
    assert.equal(result.rows[0].exact_ledger,false);
    await c.query('ROLLBACK');
   }catch(error){await c.query('ROLLBACK');throw error;}finally{c.release();}
-  console.log('PASS released bridge gate at 392 through 396 and corrupted ledger denial');
+  console.log('PASS released bridge gate at 392 through 397 and corrupted ledger denial');
  }finally{await rm(bridge,{recursive:true,force:true});}
  const c=await db.connect();
  try{
@@ -108,5 +111,18 @@ try {
   assert.equal(ledger.rows[0].readonly,true);
   await c.query('ROLLBACK');
  }catch(error){await c.query('ROLLBACK');throw error;}finally{c.release();}
- console.log('PASS restricted Worker role 392→396 migration upgrade, scoped decision tables and function privileges');
+ const vercel=await db.connect();
+ try{
+  await vercel.query('BEGIN');
+  await vercel.query('SET LOCAL ROLE vmms_runtime');
+  await verifyVercelProductionSchema(vercel,'postgres');
+  await vercel.query('ROLLBACK');
+  await vercel.query('BEGIN');
+  await vercel.query("UPDATE public.schema_migrations SET name='synthetic-invalid.sql' WHERE name=$1",[files.at(-1)]);
+  await vercel.query('SET LOCAL ROLE vmms_runtime');
+  await assert.rejects(()=>verifyVercelProductionSchema(vercel,'postgres'));
+  await vercel.query('ROLLBACK');
+ }catch(error){await vercel.query('ROLLBACK');throw error;}finally{vercel.release();}
+ console.log('PASS Vercel runtime exact-ledger guard and corrupted ledger denial');
+ console.log('PASS restricted Worker role 392→397 migration upgrade, scoped decision tables and function privileges');
 }finally{await db.end();}

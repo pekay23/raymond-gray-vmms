@@ -126,3 +126,16 @@ test('production OIDC logout callback must be exact and share the API and web or
     }
   }
 });
+
+test('Vercel production cannot use a development or staging VMMS stage', () => {
+  const environment={...productionEnvironment,VERCEL_ENV:'production',VMMS_DEPLOYMENT_STAGE:'staging'};
+  const previous=new Map(Object.keys(environment).map(key=>[key,process.env[key]]));
+  try {
+    Object.assign(process.env,environment);
+    assert.throws(readConfig,/Vercel production deployment requires the production VMMS stage/);
+  } finally {
+    for (const [key,value] of previous) {
+      if(value===undefined) delete process.env[key]; else process.env[key]=value;
+    }
+  }
+});

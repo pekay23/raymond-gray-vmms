@@ -20,6 +20,7 @@ import { proposeVehicleRate,decideVehicleRate,readPublishedVehicleRates } from '
 import { recordG5CommercialHandover } from '../src/vehicle-g5-handover.js';
 import { openHold } from '../src/workshop.js';
 import { assignHvResponsibility,readHvResponsibilities } from '../src/hv-responsibilities.js';
+import { readVehicleRelatedWork } from '../src/vehicle-related-work.js';
 
 const ownerUrl=process.env.MIGRATION_DATABASE_URL;
 const runtimeUrl=process.env.DATABASE_URL;
@@ -87,6 +88,16 @@ after(async()=>{
  // Scoped fixture pools are closed; no forced termination is needed.
  try { await owner.query(`DROP DATABASE IF EXISTS ${databaseName}`); } finally { await owner.end(); }
 });
+test('returning vehicle shows only scoped jobs without a recorded handover',async()=>{
+ const result=await readVehicleRelatedWork(runtime,scope(head),vehicle,randomUUID());
+ assert.deepEqual(result.items.map(x=>x.id),[order]);
+ assert.equal(result.items[0]?.openHoldCount,0);
+ assert.equal(result.hasMore,false);
+ assert.deepEqual((await readVehicleRelatedWork(runtime,scope(head),randomUUID(),randomUUID())).items,[]);
+ await assert.rejects(()=>readVehicleRelatedWork(runtime,scope(proposer),vehicle,randomUUID()),
+  error=>error instanceof Error && 'code' in error && error.code==='WORK_ORDER_ROLE_REQUIRED');
+});
+
 test('HV nominations are scoped, versioned and do not grant technical authority',async()=>{
  const body={staffId:proposer,responsibility:'assessor',expectedVersion:0,state:'nominated',
   scopeReference:'Synthetic assessment scope',reason:'Synthetic nomination review'};

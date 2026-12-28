@@ -36,7 +36,7 @@ try {
     DATABASE_URL:`postgresql://vmms_runtime:${runtimePassword}@127.0.0.1:${port}/postgres` };
   if (process.argv.includes('--upgrade-proof')) {
     const code=await new Promise((resolve,reject)=>{
-      const child=spawn(process.execPath,['scripts/vmms-g2-upgrade-proof.mjs'],{env,stdio:'inherit'});
+      const child=spawn(process.execPath,['--import','tsx','scripts/vmms-g2-upgrade-proof.mjs'],{env,stdio:'inherit'});
       child.on('error',reject);child.on('close',resolve);
     });
     if(code!==0)process.exitCode=1;

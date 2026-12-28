@@ -35,6 +35,16 @@ try {
   const page=await ctx.newPage(); page.setDefaultTimeout(20000);
   await page.goto(url); return {ctx,page};
  }
+ const intake=await pageFor(runtime.actors.advisor);
+ await intake.page.goto(origin+'/sites/'+runtime.siteId+'/intake');
+ await intake.page.getByLabel('Vehicle identification number (VIN)').fill('1HGCM82633A004352');
+ await intake.page.getByRole('button',{name:'Find vehicle at this site'}).click();
+ await intake.page.getByRole('button',{name:'Use this vehicle'}).click();
+ const related=intake.page.getByRole('link',{name:/SYN-G2-BROWSER/});
+ await related.waitFor();
+ assert.equal(await related.getAttribute('href'),'/sites/'+runtime.siteId+'/work-orders/'+fixture.order);
+ assert.equal(await related.getAttribute('target'),'_blank');
+ console.log('PASS returning vehicle shows scoped related job without discarding intake');
  const reviewer=await pageFor(runtime.actors.teamLead);
  await reviewer.page.getByLabel('Approved technical policy').selectOption(fixture.policy);
  await reviewer.page.getByLabel('Technical review notes').fill('Synthetic browser review');

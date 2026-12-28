@@ -70,6 +70,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { registerEvAssessmentRoutes } from './ev-assessment-routes.js';
 import { readWorkOrderDetail } from './work-order-reads.js';
 import { readVehicleServiceHistory } from './service-history.js';
+import { readVehicleRelatedWork } from './vehicle-related-work.js';
 import { requireWorkOrderReadAccess } from './work-order-access.js';
 import { readWorkOrderChecklists } from './work-order-checklists.js';
 import { prepareWorkOrderChecklistDraft } from './work-order-checklist-preparation.js';
@@ -1156,6 +1157,11 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
     const {siteId}=z.object({siteId:uuid}).parse(request.params);
     const {vin}=z.object({vin:z.string().trim().toUpperCase().regex(/^(?:[A-HJ-NPR-Z0-9]{5,6}|[A-HJ-NPR-Z0-9]{17})$/)}).strict().parse(request.query);
     return searchVehiclesAtSite(pool,await authorisedScope(pool,request,siteId),vin,request.id);
+  });
+  app.get('/api/v1/sites/:siteId/vehicles/:vehicleId/related-work',async(request,reply)=>{
+    const {siteId,vehicleId}=z.object({siteId:uuid,vehicleId:uuid}).parse(request.params);
+    const result=await readVehicleRelatedWork(pool,await authorisedScope(pool,request,siteId),vehicleId,request.id);
+    reply.header('Cache-Control','no-store');return result;
   });
   app.get('/api/v1/sites/:siteId/vehicles/lookup',async request=>{
     const {siteId}=z.object({siteId:uuid}).parse(request.params);

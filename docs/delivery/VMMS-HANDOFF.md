@@ -751,3 +751,13 @@ Added linked work-order billing summaries, payer statements with print and CSV, 
 ### Approval progression review candidate
 
 The isolated candidate adds signed G2 dispatch, G3 completion, G4 release and a separate post-release inspection before G5. Synthetic PostgreSQL/Chromium and ClamAV checks passed. See [the review](../verification/approval-progression-review-2026-12-28.md) for exact commands, limitations and outstanding owner decisions. Production remains unapproved.
+
+## Production readiness follow-up
+
+See [production readiness](../verification/production-readiness-2026-12-28.md)
+for the phase acceptance boundary, read-only Vercel preflight and proposed
+migration 397. The current production runtime can write the migration ledger;
+the candidate removes that privilege and checks the exact schema at startup.
+Production remains unchanged and cutover awaits the listed reviews and
+operational evidence. The after-sales comparison also records the related-job
+intake improvement.
