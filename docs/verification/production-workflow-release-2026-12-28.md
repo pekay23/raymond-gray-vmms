@@ -73,3 +73,7 @@ The complete local verification passed all 18 checks without a root environment 
 ## Hosted verification recovery
 
 The first hosted runs exposed a connection-string scheme mismatch and missing generated image derivatives in a fresh checkout. The workflow now uses the required PostgreSQL scheme. Approved brand and workshop derivatives and their manifest are versioned, and verification prepares assets before taking its candidate snapshot. A clean Git archive of the staged tree produced no fingerprint changes during asset generation. Hosted verification remains pending for the corrected commit.
+
+## Public production browser entry
+
+`npm run verify:production-entry` passed against the live Cloudflare web origin in Chrome at 390px and 1280px. Both views rendered without page errors, failed same-origin responses or horizontal overflow. Clicking the sign-in button returned a 302 to the shared Auth origin with the expected VMMS callback. The browser intercepted the provider page, so no staff credentials or authenticated session were used. The health endpoint returned ready. This opt-in live check does not replace staff-role or physical-device acceptance.
