@@ -39,6 +39,12 @@ This is a local synthetic verification of the candidate based on c27e581, stacke
 Production deployment is not ready. The operator must review migrations and deployment compatibility, and the responsible owners must provide effective vehicle-specific instructions, separate post-release lists, inspection rules, qualified staff and signed action grants. High-voltage permits and exact task-specific HSE coverage remain open. Finance must approve its actual configuration and authority. Invoice ordering for service types outside the repair workflow needs separate acceptance. Full role-by-role live UAT, device checks, hosted Auth/evidence and production smoke checks remain unverified. No phase is marked complete by this review.
 
 
+## Hosted candidate verification
+
+The [verification-only run](https://github.com/pekay23/raymond-gray-vmms/actions/runs/52331899935) passed on `041be908ba2c23f32a9b619c42ae72e1ac9c449b`. It ran frozen installation, generated assets, lint, typecheck, build, documentation checks, restricted PostgreSQL suites, G2/inspection and real ClamAV, all-role Chromium navigation and EV request recovery. The hosted suites reported API 283 passed / 1 skipped, web 64 passed, and 30 synthetic accounts / 214 destinations. An earlier run failed because generated web assets were missing in a clean checkout; the workflow now generates them before checking.
+
+This workflow has read-only repository permissions and no deployment steps. The successful run is evidence for the candidate, not permission to release or proof of live staff acceptance. The general CI workflow is manually disabled in GitHub. Production release requires a separately reviewed, exact-SHA workflow and operational approvals.
+
 ## Production observation
 
 A read-only public check returned HTTP 200 for the portal and JSON health through the portal, and HTTP 302 to the shared Auth host for OIDC start. Direct API health returned HTTP 403; a subsequent portal health request also returned 403. This does not establish authenticated production journeys or the candidate's deployment. No protection settings were changed.
