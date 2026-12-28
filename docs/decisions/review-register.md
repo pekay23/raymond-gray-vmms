@@ -95,3 +95,15 @@ The Head and System Administrator may assign each other and existing operational
 ### P03 local verification, 27 December 2026
 
 The VMMS worker and reviewed activation, controlled bootstrap, unlink and recovery passed synthetic local checks. The production decisions in REV-043 and REV-045 remain open, including service credential and network ownership, recipient verification, sender, retention, support, exact recovery approvals and deployment. See [P03 verification](../verification/p03-staff-access-2026-12-27.md) and [owner runbook](../architecture/staff-identity-owner-runbook.md).
+
+### REV-067 — Parts inventory owner decisions, 28 December 2026
+
+The owner selected Head and parts/logistics roles for supplier association,
+excluding technicians. Whole units apply to countable parts and decimals to
+measured units. Serial identity is unique per organisation. Receipts are
+quarantined, independent inspection releases stock, and corrections append
+reversal and replacement records. See
+[local verification and implementation limits](../verification/parts-inventory-2026-12-28.md).
+The local implementation uses a separately granted Quality Inspector for
+release. Production staff grants, fitment, purchasing and financial policy
+remain separately controlled.

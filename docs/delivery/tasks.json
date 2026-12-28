@@ -18939,6 +18939,8 @@
         "D-005",
         "D-006",
         "D-007",
+        "BUILD-PARTS-REQUEST-001",
+        "CHECK-PARTS-REQUEST-001",
         "DESIGN-PARTS-FOUNDATION-001",
         "DESIGN-R-M-0037-0038",
         "DESIGN-R-M-0048",
@@ -19711,6 +19713,8 @@
           "D-005",
           "D-006",
           "D-007",
+          "BUILD-PARTS-REQUEST-001",
+          "CHECK-PARTS-REQUEST-001",
           "DESIGN-PARTS-FOUNDATION-001",
           "DESIGN-R-M-0037-0038",
           "DESIGN-R-M-0048",
@@ -19847,20 +19851,20 @@
           "P04-SHELL-ROUTES",
           "P04-VIN-LOOKUP",
           "P06-DEC-POLICY",
-        "P07-DIRECT-PRICING",
+          "P07-DIRECT-PRICING",
           "P08-DEC-OPERATIONS",
-        "P08-GATE-AND-CLAIM-CONFLICT",
+          "P08-GATE-AND-CLAIM-CONFLICT",
           "P09-DEC-FINANCE",
-        "P09-G5-LOCKED-HANDOVER",
+          "P09-G5-LOCKED-HANDOVER",
           "P10-DEC-HR",
-        "P10-HR-SELF-ACCESS",
+          "P10-HR-SELF-ACCESS",
           "P11-DEC-PAYROLL",
-        "P11-PAYABLE-INTEGRITY",
+          "P11-PAYABLE-INTEGRITY",
           "P12-DEC-EV",
-        "P12-REPORT-INTEGRITY",
+          "P12-REPORT-INTEGRITY",
           "P03-DEC-ACCESS",
           "P13-DEC-ACCEPTANCE",
-        "P13-CANDIDATE-EVIDENCE",
+          "P13-CANDIDATE-EVIDENCE",
           "P01-RELEASE-RECONCILE",
           "P05-DEC-SAFETY",
           "P01-SOURCE-ROUTING",
@@ -28238,6 +28242,66 @@
       "statusNote": "Auth-side Node API, separate PostgreSQL ledger/outbox, Keycloak adapter and caller-token checks are implemented. Component tests pass (14 passed; one PostgreSQL test skipped without a URL); local Keycloak 26.8.2, isolated PostgreSQL and Mailpit staging passed Admin REST permission checks, synthetic invitation capture, fixed expiry and the one-resend limit. The stage uses explicit admin role scopes, fullScopeAllowed=false and the kc-admin-api client scope. Recipient enrollment completion, the separate migration/runtime privilege check, VMMS caller integration, production sender/host/credentials/recipient verification/recovery/deployment remain open and unauthorized. No real account, identity or message was changed. See C:/Projects/raymond-gray-auth/docs/verification/provisioning-staging-2026-11-15.md."
     },
     {
+      "id": "BUILD-PARTS-REQUEST-001",
+      "title": "Implement structured technician parts requests and sourcing updates",
+      "kind": "task",
+      "workType": "implementation",
+      "phase": "4-commercial",
+      "parentId": "E06",
+      "dependencies": [
+        "DESIGN-PARTS-FOUNDATION-001"
+      ],
+      "requirementIds": [
+        "R-M-0079"
+      ],
+      "sourceRefs": [
+        "master-0079"
+      ],
+      "status": "verified",
+      "acceptance": [
+        "Verify assigned technician requests with specifications and scanned optional photos, scoped review and attributable sourcing updates.",
+        "Verify cross-tenant, wrong-actor and stale revision denial. Procurement, fitment and stock authority remain separate."
+      ],
+      "evidence": [
+        "docs/verification/parts-requests-2026-12-28.md"
+      ],
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "blockedBy": []
+    },
+    {
+      "id": "CHECK-PARTS-REQUEST-001",
+      "title": "Verify local parts request and sourcing workflow",
+      "kind": "task",
+      "workType": "verification",
+      "phase": "4-commercial",
+      "parentId": "E06",
+      "dependencies": [
+        "BUILD-PARTS-REQUEST-001"
+      ],
+      "requirementIds": [
+        "R-M-0079"
+      ],
+      "sourceRefs": [
+        "master-0079"
+      ],
+      "status": "verified",
+      "acceptance": [
+        "Verify assigned technician requests with specifications and scanned optional photos, scoped review and attributable sourcing updates.",
+        "Verify cross-tenant, wrong-actor and stale revision denial. Procurement, fitment and stock authority remain separate."
+      ],
+      "evidence": [
+        "docs/verification/parts-requests-2026-12-28.md"
+      ],
+      "owner": {
+        "role": "verification-agent",
+        "person": null
+      },
+      "blockedBy": []
+    },
+    {
       "id": "DESIGN-PARTS-FOUNDATION-001",
       "title": "Select parts proposal and receipt-quarantine contract",
       "kind": "task",
@@ -28294,13 +28358,15 @@
       "sourceRefs": [
         "master-0080"
       ],
-      "status": "planned",
+      "status": "in-progress",
       "acceptance": [
-        "Create a canonical-party association scoped to one organisation and service site using a separately named capability grant; do not broaden customer, owner or visit-contact lookup.",
-        "Preserve creator, grant ID/revision, reason, timestamp, correction history and domain audit/outbox state atomically.",
-        "Allow only bounded supplier identifiers and fields; do not add supplier onboarding, payment terms, procurement approval or spend authority."
+        "Associate canonical suppliers with the current site using the owner-approved Head, Parts or Logistics placement, excluding technicians.",
+        "Record actor, placement, reason and status revision atomically with audit and outbox. Preserve status history.",
+        "Do not grant purchasing, payment or spend authority. Verify site isolation and restricted runtime privileges."
       ],
-      "evidence": [],
+      "evidence": [
+        "docs/verification/parts-inventory-2026-12-28.md"
+      ],
       "owner": {
         "role": "implementation-agent",
         "person": null
@@ -28323,12 +28389,15 @@
       "sourceRefs": [
         "master-0080"
       ],
-      "status": "planned",
+      "status": "in-progress",
       "acceptance": [
-        "Verify allowed and denied associations, wrong-site and wrong-organisation reads, current named grants, revocation serialization, idempotency and append-only correction history under the PostgreSQL runtime role.",
-        "Verify audit and outbox atomicity, forced RLS, accessible search/read states, and that customer lookup responses are unchanged."
+        "Associate canonical suppliers with the current site using the owner-approved Head, Parts or Logistics placement, excluding technicians.",
+        "Record actor, placement, reason and status revision atomically with audit and outbox. Preserve status history.",
+        "Do not grant purchasing, payment or spend authority. Verify site isolation and restricted runtime privileges."
       ],
-      "evidence": [],
+      "evidence": [
+        "docs/verification/parts-inventory-2026-12-28.md"
+      ],
       "owner": {
         "role": "verification-agent",
         "person": null
@@ -28356,18 +28425,21 @@
       "sourceRefs": [
         "master-0078"
       ],
-      "status": "planned",
+      "status": "implemented",
       "acceptance": [
         "Record immutable catalogue proposal revisions with manufacturer part number, unapproved vehicle-variant claims, source references, accepted evidence references, actor and grant snapshot.",
         "Require expected revision on changes; preserve prior revisions and reject stale writes or changed-payload idempotency replay.",
         "No proposal or evidence can become approved fitment or equivalent by implication."
       ],
-      "evidence": [],
+      "evidence": [
+        "docs/verification/parts-catalogue-2026-12-28.md"
+      ],
       "owner": {
         "role": "implementation-agent",
         "person": null
       },
-      "blockedBy": []
+      "blockedBy": [],
+      "statusNote": "Local migration 390 and catalogue proposal API/UI capture immutable unreviewed revisions under current named grants. No evidence attachments, fitment, stock or purchase approval. Production release and foundational dependencies remain open."
     },
     {
       "id": "CHECK-PARTS-CATALOGUE-PROPOSAL-001",
@@ -28385,17 +28457,20 @@
       "sourceRefs": [
         "master-0078"
       ],
-      "status": "planned",
+      "status": "in-progress",
       "acceptance": [
         "Verify exact revision binding, stale conflict, replay, grant rotation/revocation, cross-site denial, accepted-evidence scope, read audit, forced RLS and restricted runtime privileges with PostgreSQL.",
         "Verify accessible pagination and truthful unapproved wording; no browser-provided value grants technical approval."
       ],
-      "evidence": [],
+      "evidence": [
+        "docs/verification/parts-catalogue-2026-12-28.md"
+      ],
       "owner": {
         "role": "verification-agent",
         "person": null
       },
-      "blockedBy": []
+      "blockedBy": [],
+      "statusNote": "Synthetic restricted PostgreSQL and Chrome checks passed for the bounded proposal flow. Production, physical-device and full dependency acceptance remain open."
     },
     {
       "id": "BUILD-PARTS-RECEIPT-QUARANTINE-001",
@@ -28420,13 +28495,15 @@
       "sourceRefs": [
         "master-0080"
       ],
-      "status": "planned",
+      "status": "in-progress",
       "acceptance": [
-        "Capture supplier, source document reference, receipt-time claim and server-recorded time, exact catalogue revision, quantity and unit, lot/serial claims, accepted evidence references, actor and grant snapshot.",
-        "All captured quantities are fixed as quarantined with derived available quantity zero; no request, SQL grant or route can accept or release them.",
-        "Preserve receipt facts and append corrections only after correction semantics are approved; provide no issue, reservation, costing, invoice or gate transition."
+        "Capture scoped receipt provenance, exact catalogue revision, quantity, unit and serial claims. Keep receipts quarantined until independent inspection release.",
+        "Append full reversal and replacement after cancelling reservations and returning issued quantities. Verify idempotency, concurrency, audit and outbox under PostgreSQL.",
+        "Verify browser receipt and release workflows. Inspection evidence attachments and controlled fitment approval remain open."
       ],
-      "evidence": [],
+      "evidence": [
+        "docs/verification/parts-inventory-2026-12-28.md"
+      ],
       "owner": {
         "role": "implementation-agent",
         "person": null
@@ -28449,13 +28526,15 @@
       "sourceRefs": [
         "master-0080"
       ],
-      "status": "planned",
+      "status": "in-progress",
       "acceptance": [
-        "Verify receipt, proposal, supplier and evidence scope, exact revision, provenance, zero availability, denied operations, stale version, replay, rollback, outbox/audit, RLS and runtime privileges under real PostgreSQL.",
-        "Test concurrent receipt/reference/serial cases only under semantics approved in REV-048; leave ambiguous uniqueness cases explicitly unverified.",
-        "Verify browser loading, empty, failure, conflict, pagination, keyboard, zoom and responsive states without implying stock acceptance."
+        "Capture scoped receipt provenance, exact catalogue revision, quantity, unit and serial claims. Keep receipts quarantined until independent inspection release.",
+        "Append full reversal and replacement after cancelling reservations and returning issued quantities. Verify idempotency, concurrency, audit and outbox under PostgreSQL.",
+        "Verify browser receipt and release workflows. Inspection evidence attachments and controlled fitment approval remain open."
       ],
-      "evidence": [],
+      "evidence": [
+        "docs/verification/parts-inventory-2026-12-28.md"
+      ],
       "owner": {
         "role": "verification-agent",
         "person": null
@@ -30349,7 +30428,9 @@
       "acceptance": [
         "Verify the owner-selected draft tariffs of GHS 400 repair and GHS 650 roadside with the first hour included, effective versions, independent approval and historical snapshots. Finance must resolve component allocation and statutory policy before activation."
       ],
-      "evidence": ["docs/verification/p06-p07-policy-intake-2026-12-27.md"],
+      "evidence": [
+        "docs/verification/p06-p07-policy-intake-2026-12-27.md"
+      ],
       "testReferences": [
         "apps/api/test/service-pricing.test.ts"
       ],
@@ -31227,23 +31308,23 @@
     }
   ],
   "counts": {
-    "tasks": 776,
+    "tasks": 778,
     "epics": 22,
     "byStatus": {
       "configuration-required": 19,
       "deferred": 12,
-      "implemented": 13,
-      "in-progress": 144,
+      "implemented": 14,
+      "in-progress": 149,
       "not-applicable": 1,
-      "planned": 462,
-      "verified": 125
+      "planned": 456,
+      "verified": 127
     },
     "byPhase": {
       "0-discovery": 20,
       "1-foundation": 138,
       "2-core-workflow": 113,
       "3-safety-qa": 151,
-      "4-commercial": 125,
+      "4-commercial": 127,
       "4-parts-finance": 1,
       "5-governance": 37,
       "6-historical-import": 33,

@@ -26,7 +26,7 @@ assert(/^[a-z0-9][a-z0-9-]{0,63}$/.test(outputName), 'Browser output name must b
 const output = resolve(root, 'docs/verification', outputName);
 const report = {
   recordedAt: new Date().toISOString(),
-  scope: 'Synthetic, disposable PostgreSQL scenario with operations reviewer, assigned qualified team lead, receiving Supervisor, direct-report Technician, real VMMS API and browser work-plan/assigned-task UI.',
+  scope: process.argv.includes('--parts-only') ? 'Synthetic disposable PostgreSQL and Chrome: assigned Technician submits a structured request with scanned image; Parts reviews and updates it.' : 'Synthetic, disposable PostgreSQL scenario with operations reviewer, assigned qualified team lead, receiving Supervisor, direct-report Technician, real VMMS API and browser work-plan/assigned-task UI.',
   result: 'RUNNING',
   checks: [],
   limitations: [...(inspectPdf ? [] : ['PDF text extraction and pagination inspection skipped in UI-only mode.']), 'Physical-device, production role schedule, SOP and management approval remain untested.', 'This draft does not authorize repairs or satisfy G2.'],
@@ -39,7 +39,7 @@ const payerResponseEvidencePdf = Buffer.from('%PDF-1.4\nSynthetic payer response
 const taskEvidenceName = 'synthetic-task-upload-after-handoff.pdf';
 const taskEvidencePdf = Buffer.from('%PDF-1.4\nSynthetic task-scoped evidence\n%%EOF\n');
 const errors = [];
-let runtime, vite, browser, reviewer, lead, supervisor, technician, advisor, page, reportEvidencePage;
+let runtime, vite, browser, reviewer, lead, supervisor, technician, advisor, partsContext, page, reportEvidencePage;
 let reportEvidenceId, payerResponseEvidenceId, taskEvidenceId;
 let webOrigin = '';
 let phase = 'startup';
@@ -89,7 +89,7 @@ async function newContext(timezoneId) {
 }
 
 async function assertAuthenticatedZoom(routeName, sourceContext, actor, orderId, prepare) {
-  if (process.argv.includes('--labor-only')) return;
+  if (process.argv.includes('--labor-only') || process.argv.includes('--parts-only')) return;
   const sourceSession = await sourceContext.request.get(`${webOrigin}/api/v1/session`);
   assert.equal(sourceSession.status(), 200, `${routeName}: source session check failed.`);
   if ((await sourceSession.json()).authenticated !== true) await login(sourceContext, actor);
@@ -599,6 +599,7 @@ async function buildWorkOrder() {
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'add-observation',
     'Removing the last diagnostic observation must return focus to Add observation.');
   await page.getByRole('button', { name: 'Close form', exact: true }).click();
+  await page.waitForFunction(() => document.activeElement?.id === 'open-diagnostic-form');
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'open-diagnostic-form',
     'Closing the diagnostic form must return keyboard focus to its opening control.');
   check('Work-order form close and diagnostic observation add/remove preserve focus and announce changes through live status regions');
@@ -821,6 +822,8 @@ try {
     migrationDatabaseUrl: process.env.MIGRATION_DATABASE_URL,
     runtimeDatabaseUrl: process.env.DATABASE_URL,
     webOrigin: 'http://127.0.0.1:1',
+    includePartsInventory: process.argv.includes('--parts-only'),
+    includeQualityInspector: process.argv.includes('--parts-only'),
   });
   process.stdout.write(`LOCAL: disposable database ${runtime.databaseName}.\n`);
 
@@ -848,7 +851,8 @@ try {
   phase = 'assigned-lead';
   page = await lead.newPage();
   await page.goto(`${webOrigin}/sites/${runtime.siteId}/work-orders`);
-  await page.getByRole('link', { name: 'Register a vehicle visit', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Work orders', exact: true }).waitFor();
+  assert.equal(await page.getByRole('link', { name: 'Register a vehicle visit', exact: true }).count(),0);
   const collapseNavigation = page.getByRole('button', { name: 'Collapse sidebar', exact: true });
   await collapseNavigation.click();
   const collapsedRailWidth = await page.locator('#workspace-navigation').evaluate(element => element.getBoundingClientRect().width);
@@ -1298,6 +1302,131 @@ try {
     'The read-only Technician queue must not imply execution or sign-off controls.');
   check('Assigned Technician records a task progress update through the page and reads it back from the scoped API');
   const technicianTaskPanel = technicianPage.getByRole('region', { name: `Updates and work history for ${allocatedTask.reference}` });
+  if (process.argv.includes('--parts-only')) {
+    phase = 'parts-request-browser';
+    await technicianPage.getByRole('button',{name:'Parts requests',exact:true}).first().click();
+    await technicianPage.getByRole('button',{name:'Request a part',exact:true}).click();
+    await technicianPage.getByLabel('Part name',{exact:true}).fill('Synthetic filter');
+    await technicianPage.getByLabel('Manufacturer (if known)',{exact:true}).fill('Test maker');
+    await technicianPage.getByLabel('Manufacturer part number (if known)',{exact:true}).fill('TEST-123');
+    await technicianPage.getByLabel('Specifications',{exact:false}).fill('Synthetic 20 mm filter, test specification.');
+    await technicianPage.getByLabel('Fitment and location',{exact:false}).fill('Synthetic front position; verify exact variant.');
+    await technicianPage.getByLabel('Reason for request',{exact:true}).fill('Synthetic request for test review.');
+    const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=','base64');
+    await technicianPage.getByLabel('Add reference photo (optional)').setInputFiles({name:'filter.png',mimeType:'image/png',buffer:png});
+    await technicianPage.getByText('Photo uploaded. Waiting for its security check.').waitFor();
+    assert.equal(await runtime.scanNext(),true);
+    await technicianPage.getByRole('button',{name:'Submit parts request'}).click();
+    await technicianPage.getByText('Parts request submitted.',{exact:true}).waitFor();
+    const path=`/sites/${runtime.siteId}/my-tasks/${fixture.orderId}/${allocatedTask.taskId}/parts-requests`;
+    const mine=await responseJson(await technician.request.get(`${webOrigin}/api/v1${path}`));
+    assert.equal(mine.items.length,1);
+    const part=mine.items[0];
+    assert.equal(part.partNumber,'TEST-123');
+    assert.equal(part.photos.length,1);
+    assert.equal(part.status,'requested');
+    const denied=await mutate(technician,`/sites/${runtime.siteId}/parts-requests/${part.id}/updates`,
+      {expectedRevision:1,status:'sourcing',note:'Unauthorized technician update.'});
+    assert.equal(denied.status(),403);
+    partsContext=await newContext();
+    await login(partsContext,runtime.actors.partsInventory);
+    const partsPage=await partsContext.newPage();
+    await partsPage.goto(`${webOrigin}/sites/${runtime.siteId}/parts-requests`);
+    await partsPage.getByRole('button',{name:/View details for Synthetic filter on/}).click();
+    await partsPage.getByRole('heading',{name:'Synthetic filter'}).waitFor();
+    await partsPage.getByRole('button',{name:'View photo · filter.png'}).click();
+    await partsPage.getByRole('img',{name:'Part reference: filter.png'}).waitFor();
+    await partsPage.getByRole('button',{name:'Update sourcing'}).click();
+    await partsPage.getByLabel('Sourcing status').selectOption('backordered');
+    await partsPage.getByLabel('Update note').fill('Synthetic supplier backorder.');
+    await partsPage.getByRole('button',{name:'Save sourcing update'}).click();
+    await partsPage.getByText('Sourcing update saved.',{exact:true}).waitFor();
+    const after=await responseJson(await technician.request.get(`${webOrigin}/api/v1${path}`));
+    assert.equal(after.items[0].status,'backordered');
+    const foreign=await newContext();
+    try {
+      await login(foreign,runtime.actors.otherTenant);
+      const cross=await foreign.request.get(`${webOrigin}/api/v1/sites/${runtime.siteId}/parts-requests`);
+      assert.equal(cross.status(),403);
+    } finally { await foreign.close(); }
+    const stale=await mutate(partsContext,`/sites/${runtime.siteId}/parts-requests/${part.id}/updates`,
+      {expectedRevision:1,status:'sourcing',note:'Stale update must fail.'});
+    assert.equal(stale.status(),409);
+    const wrongActor=await mutate(partsContext,path,{expectedWorkPlanRevisionId:queuedAssignment.workPlanRevisionId,
+      expectedAssignmentRevision:queuedAssignment.assignmentRevision,partName:'Wrong actor',manufacturer:null,partNumber:null,
+      specifications:'Synthetic specification',fitmentNotes:'Synthetic fitment notes',quantity:1,unit:'piece',urgency:'normal',
+      reason:'Synthetic negative case',photoIds:[]});
+    assert.equal(wrongActor.status(),409);
+    check('Assigned technician submits detailed parts request with scanned photo; Parts reviews and updates sourcing; wrong actor and stale revisions denied');
+    await partsPage.getByText('A current site catalogue-read grant is required to review proposals.').waitFor();
+    await runtime.grantPartsCatalogueForTest(runtime.actors.partsInventory.id);
+    await partsPage.reload();
+    await partsPage.getByRole('button',{name:'New catalogue proposal'}).click();
+    await partsPage.getByLabel('Manufacturer part number').fill('SYN-CAT-1');
+    await partsPage.getByLabel('Description',{exact:true}).fill('Synthetic filter proposal');
+    await partsPage.getByLabel('Source reference').fill('Synthetic catalogue');
+    await partsPage.getByLabel('Reason',{exact:true}).fill('Synthetic review proposal');
+    await partsPage.getByRole('button',{name:'Save proposal'}).click();
+    await partsPage.getByRole('button',{name:'View details for SYN-CAT-1 revision 1'}).click();
+    await partsPage.getByRole('heading',{name:'SYN-CAT-1 · Revision 1'}).waitFor();
+    await partsPage.getByRole('button',{name:'Add revision'}).click();
+    await partsPage.getByLabel('Reason',{exact:true}).fill('Synthetic revised description');
+    await partsPage.getByLabel('Description',{exact:true}).fill('Revised synthetic filter');
+    await partsPage.getByRole('button',{name:'Save proposal'}).click();
+    await partsPage.getByRole('button',{name:'View details for SYN-CAT-1 revision 2'}).click();
+    await partsPage.getByRole('heading',{name:'SYN-CAT-1 · Revision 2'}).waitFor();
+    check('Catalogue browser requires a grant and records immutable unreviewed proposal revisions');
+    await partsPage.getByRole('button',{name:'Associate supplier'}).click();
+    await partsPage.getByLabel('Supplier name').fill('Synthetic parts supplier');
+    await partsPage.getByLabel('Reason',{exact:true}).fill('Synthetic association');
+    await partsPage.getByRole('button',{name:'Associate supplier'}).last().click();
+    await partsPage.getByRole('button',{name:'Record goods receipt'}).click();
+    await partsPage.getByRole('combobox',{name:'Supplier',exact:true}).selectOption({label:'Synthetic parts supplier'});
+    await partsPage.getByRole('combobox',{name:'Catalogue revision',exact:true}).selectOption({label:'SYN-CAT-1 · Revised synthetic filter · Rev 2'});
+    await partsPage.getByLabel('Quantity',{exact:true}).fill('5');
+    await partsPage.getByLabel('Delivery document reference').fill('SYN-DELIVERY-1');
+    await partsPage.getByLabel('Reason',{exact:true}).fill('Synthetic receipt');
+    await partsPage.getByRole('button',{name:'Record quarantined receipt'}).click();
+    await partsPage.getByRole('button',{name:'View details for SYN-DELIVERY-1'}).waitFor();
+    await runtime.grantPartsReleaseForTest();
+    const inspectorContext=await newContext();
+    try {
+      await login(inspectorContext,runtime.actors.qualityInspector);
+      const inspectorPage=await inspectorContext.newPage();
+      await inspectorPage.goto(`${webOrigin}/sites/${runtime.siteId}/parts-requests`);
+      await inspectorPage.getByRole('button',{name:'View details for SYN-DELIVERY-1'}).click();
+      const card=inspectorPage.getByRole('article').filter({hasText:'SYN-DELIVERY-1'});
+      await card.getByRole('button',{name:'Independent inspection release'}).click();
+      await card.getByLabel('Inspection evidence reference').fill('Synthetic independent inspection');
+      await card.getByLabel('Quantity (piece)').fill('5');
+      await card.getByLabel('Reason',{exact:true}).fill('Synthetic inspection passed');
+      await card.getByRole('button',{name:'Save movement'}).click();
+      await card.getByText('Available',{exact:true}).locator('..').getByText('5 piece').waitFor();
+    } finally { await inspectorContext.close(); }
+    await partsPage.reload();
+    await partsPage.getByRole('button',{name:'View details for SYN-DELIVERY-1'}).click();
+    const stockCard=partsPage.getByRole('article').filter({hasText:'SYN-DELIVERY-1'});
+    await stockCard.getByRole('button',{name:'Reserve for work order'}).click();
+    await stockCard.getByRole('combobox',{name:'Work order',exact:true}).selectOption({label:afterHandoff.reference});
+    await stockCard.getByLabel('Quantity (piece)').fill('2');
+    await stockCard.getByLabel('Reason',{exact:true}).fill('Synthetic reservation');
+    await stockCard.getByRole('button',{name:'Save movement'}).click();
+    await stockCard.getByText('Reserved',{exact:true}).locator('..').getByText('2 piece').waitFor();
+    await stockCard.getByRole('button',{name:'Issue to work order'}).click();
+    await stockCard.getByRole('combobox',{name:'Reservation',exact:true}).selectOption({index:1});
+    await stockCard.getByLabel('Quantity (piece)').fill('2');
+    await stockCard.getByLabel('Reason',{exact:true}).fill('Synthetic issue');
+    await stockCard.getByRole('button',{name:'Save movement'}).click();
+    await stockCard.getByText('Issued',{exact:true}).locator('..').getByText('2 piece').waitFor();
+    await stockCard.getByRole('button',{name:'Return to quarantine'}).click();
+    await stockCard.getByRole('combobox',{name:'Reservation',exact:true}).selectOption({index:1});
+    await stockCard.getByLabel('Quantity (piece)').fill('1');
+    await stockCard.getByLabel('Reason',{exact:true}).fill('Synthetic return');
+    await stockCard.getByRole('button',{name:'Save movement'}).click();
+    await stockCard.getByText('Quarantined',{exact:true}).locator('..').getByText('1 piece').waitFor();
+    check('Supplier association, quarantined receipt, independent release, reservation, issue and return work in the browser');
+    assert.deepEqual(errors,[]);
+  } else {
   const laborSessionPath = `/api/v1/sites/${runtime.siteId}/my-task-labor-session`;
   const laborStartActionPath = `/api/v1/sites/${runtime.siteId}/my-tasks/${fixture.orderId}/${allocatedTask.taskId}/labor/start`;
   const laborStopActionPath = sessionId => `/api/v1/sites/${runtime.siteId}/my-task-labor-sessions/${sessionId}/stop`;
@@ -2133,6 +2262,7 @@ try {
   assert.deepEqual(errors, [], 'Unexpected browser errors or outbound requests.');
   check('Work-plan panel and submit controls fit 11 phone, foldable, tablet, desktop and landscape viewports without horizontal overflow');
   }
+  }
   report.result = 'VERIFIED';
 } catch (error) {
   failed = true;
@@ -2155,7 +2285,7 @@ try {
   if (technician) await technician.pages()[0]?.screenshot({ path: resolve(output, 'technician-failure.png'), fullPage: true }).catch(() => {});
 } finally {
   phase = 'teardown';
-  for (const [name, resource] of [['report-evidence-page', reportEvidencePage], ['reviewer-context', reviewer], ['lead-context', lead], ['supervisor-context', supervisor], ['technician-context', technician], ['advisor-context', advisor], ['browser', browser], ['vite', vite], ['isolated-runtime', runtime]]) {
+  for (const [name, resource] of [['report-evidence-page', reportEvidencePage], ['reviewer-context', reviewer], ['lead-context', lead], ['supervisor-context', supervisor], ['technician-context', technician], ['advisor-context', advisor], ['parts-context', partsContext], ['browser', browser], ['vite', vite], ['isolated-runtime', runtime]]) {
     if (!resource) continue;
     try { await resource.close(); }
     catch (error) {

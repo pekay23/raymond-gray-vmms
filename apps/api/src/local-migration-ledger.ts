@@ -10,4 +10,8 @@ export const localMigrationLedger = [
   '386_head_finance_totals.sql',
   '387_head_attendance_read.sql',
   '388_billing_workspace_read_audit.sql',
+  '389_parts_requests.sql',
+  '390_parts_catalogue_proposals.sql',
+  '391_parts_inventory.sql',
+  '392_reviewed_worker_parts_privileges.sql',
 ] as const;

@@ -183,10 +183,10 @@ export function VehicleHr() {
  const modes=[opt('leave','Request leave'),opt('attendance-correction','Request attendance correction'),
   ...(can('hr.record.prepare')?[opt('profile','Propose employment profile'),opt('entitlement','Propose leave entitlement')]:[])];
  const current=data.data?.requests.find(r=>r.id===selected);
- return <><PageHeading eyebrow="Staff records" title="Employment and attendance">Manage your attendance and leave. Authorised reviewers can approve employment records and corrections.</PageHeading>
+ return <><PageHeading eyebrow="Staff records" title={data.data?.canReviewSiteAttendance?"Employment and attendance":"My leave and corrections"}>{data.data?.canReviewSiteAttendance?"Review permitted employment and attendance records.":"Request leave or a correction to an attendance entry."}</PageHeading>
   {data.isPending?<Loading label="Loading HR records"/>:data.isError?<Failure error={data.error} retry={()=>void data.refetch()}/>:<>
-   {!subject&&<AttendanceClock path={base+'/attendance'} lastKind={data.data.attendance.at(-1)?.kind}/>}
-   <details className="panel mt-4">
+   {!subject&&<Link className="button button-secondary" to={`/sites/${site.id}/attendance-clock`}>Open attendance clock</Link>}
+   {data.data.canReviewSiteAttendance&&<details className="panel mt-4">
     <summary className="cursor-pointer px-5 py-4 font-semibold text-zinc-800">Employment profiles ({data.data.profiles.length})</summary>
     <div className="px-5 pb-5">
      {data.data.profiles.length?<ul className="divide-y divide-zinc-200">{data.data.profiles.map(p=><li className="py-3" key={p.subjectId}>
@@ -194,7 +194,7 @@ export function VehicleHr() {
       <p className="text-sm text-zinc-600">{p.displayJobTitle??p.employmentClass} · {p.employmentClass} · Started {p.employmentStart}</p>
      </li>)}</ul>:<Empty title="No profiles">No employment profiles are available to this account.</Empty>}
     </div>
-   </details>
+   </details>}
    {data.data.canReviewSiteAttendance&&<form className="panel mt-4 space-y-3 p-5" onSubmit={e=>{e.preventDefault();setSubject(s(new FormData(e.currentTarget),'subjectId'));}}>
     <h2 className="section-title">Review staff attendance</h2>
     <label className="block text-sm font-medium">Employee

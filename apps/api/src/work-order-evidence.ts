@@ -1,3 +1,4 @@
+import { rejectPartsOnlyWorkshopEdit } from './work-order-access.js';
 import { z } from 'zod';
 import { type Database, scoped, type Scope, uuid } from './db.js';
 import { ApiError, notFound } from './errors.js';
@@ -50,8 +51,9 @@ export async function attachWorkOrderEvidence(
     payload: body,
     responseSchema: detailSchema,
     lockSerializationRoots: client => lockWorkOrderRoot(client, scope, workOrderId),
-    authorize: async (_client, membership) => {
+    authorize: async (client, membership) => {
       if (!membership.canWrite) throw new ApiError(403, 'READ_ONLY', 'Your site membership does not permit changes.');
+      await rejectPartsOnlyWorkshopEdit(client,scope);
     },
     apply: async (client) => {
       const found = await client.query('SELECT version FROM work_orders WHERE id=$1 FOR UPDATE', [workOrderId]);

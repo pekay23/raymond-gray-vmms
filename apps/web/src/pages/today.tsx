@@ -8,6 +8,7 @@ import { Failure, Loading, PageHeading, dateTime, useOnline } from "../ui";
 import { useStaff } from "../workspace";
 import { todayWorkQueues, workspaceCapabilities, type TodayWorkQueue } from "../workspace-navigation";
 import { ChecklistReviewQueue } from "../checklist-review-queue";
+import { useScopedWorkspaceAccess } from '../scoped-workspace-access';
 
 const callbackListSchema = z.object({
   items: z.array(z.object({
@@ -34,6 +35,7 @@ type Action = {
 export function Today() {
   const { site } = useStaff();
   const capabilities = workspaceCapabilities(site);
+  const access = useScopedWorkspaceAccess(site.id, capabilities.canOpenPersonalEmployment);
   const base = `/sites/${site.id}`;
   const actions: Action[] = [];
 
@@ -83,7 +85,7 @@ export function Today() {
       icon: CarFront,
     });
   }
-  if (capabilities.canOpenFinanceOverview) {
+  if (access.data?.financeOverview) {
     actions.push({
       title: "Vehicle finance overview",
       description: "Review site totals where your current access permits.",
@@ -119,6 +121,10 @@ export function Today() {
       icon: BookOpen,
     });
   }
+  if (capabilities.canOpenPartsRequests) {
+    actions.push({title:"Parts requests",description:"Review parts needed for workshop jobs and their sourcing status.",
+      href:`${base}/parts-requests`,action:"Open parts requests",icon:ClipboardList});
+  }
   if (capabilities.canOpenQualityReport) {
     actions.unshift({
       title: "Daily inspection report",
@@ -131,7 +137,7 @@ export function Today() {
 
   return (
     <>
-      <PageHeading eyebrow={site.name} title="Today">
+      <PageHeading title="Today">
         Start with what needs your attention.
       </PageHeading>
       <section className="panel mb-5 flex flex-wrap items-center justify-between gap-3 p-5">

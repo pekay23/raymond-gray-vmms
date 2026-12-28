@@ -1,6 +1,6 @@
 # Parts catalogue proposals and goods-receipt quarantine
 
-**Status:** Selected bounded design; implementation not started. This contract does not authorize procurement, fitment approval, inspection acceptance, or usable stock.  
+**Status:** Selected bounded design; catalogue proposal capture implemented locally. Supplier association and receipt capture remain pending. This contract does not authorize procurement, fitment approval, inspection acceptance, or usable stock.
 **Source requirements:** `master-0078`, `master-0080`, `master-0120` / `BR-11`.  
 **Design review:** Candidate comparison and read-only cross-judge are recorded under `architecture/candidates/parts-foundation-*`.
 
@@ -60,7 +60,7 @@ function recordGoodsReceipt(pool: Database, scope: Scope, commandId: string, inp
 function appendReceiptCorrection(pool: Database, scope: Scope, commandId: string, input: CorrectReceiptInput): Promise<QuarantinedReceipt>;
 ```
 
-The named signatures are design contracts, not implemented exports. Decimal quantities cross the API as bounded strings and use exact PostgreSQL `numeric` storage. No unit conversion or aggregation is performed until quantity precision and unit policy are approved.
+The signatures describe the design. Local catalogue capture is implemented in parts-catalogue.ts; receipt and correction exports remain pending. Decimal quantities cross the API as bounded strings and use exact PostgreSQL `numeric` storage. No unit conversion or aggregation is performed until quantity precision and unit policy are approved.
 
 ### Domain modules
 

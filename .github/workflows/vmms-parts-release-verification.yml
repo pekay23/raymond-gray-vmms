@@ -1,0 +1,46 @@
+name: VMMS parts release verification
+on:
+  push:
+    branches: ['codex/vmms-parts-release-*']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck && bun run build && bun run docs:check && bun run docs:test
+      - name: Restricted PostgreSQL release proof
+        run: |
+          container=$(docker run -d --rm -p 127.0.0.1::5432 -e POSTGRES_USER=fixture_owner -e POSTGRES_PASSWORD=synthetic-release-only -e POSTGRES_DB=raymond_gray_vmms postgres:17)
+          trap 'docker stop "$container" >/dev/null 2>&1 || true' EXIT
+          for attempt in {1..60}; do
+            if docker exec "$container" pg_isready -U fixture_owner -d raymond_gray_vmms >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          port=$(docker port "$container" 5432/tcp | sed 's/.*://')
+          VMMS_PARTS_DISPOSABLE=yes VMMS_PARTS_DISPOSABLE_URL="postgres://fixture_owner:synthetic-release-only@127.0.0.1:$port/raymond_gray_vmms" node --import tsx scripts/vmms-parts-release-database-proof.mjs
+      - run: node --import tsx scripts/vmms-local-journey-runner.mjs --tests
+      - name: Browser inventory journey
+        env:
+          VMMS_BROWSER_OUTPUT_NAME: parts-release-ci
+          VMMS_BROWSER_UI_ONLY: '1'
+          VMMS_BROWSER_CHANNEL: chromium
+        run: |
+          bunx playwright install --with-deps chromium
+          node --import tsx scripts/vmms-local-journey-runner.mjs --check=work-plan-browser --parts
+      - name: Dry-run release bundles
+        run: |
+          bun run --filter @vmms/web cloudflare:build
+          bridge=$(node --import tsx scripts/build-parts-release-bridge.mjs)
+          bunx wrangler deploy --dry-run --config "$bridge/apps/api/wrangler.production.jsonc" --outdir /tmp/parts-bridge-bundle
+          bunx wrangler deploy --dry-run --config apps/api/wrangler.production.jsonc --outdir /tmp/parts-api-bundle
+          bunx wrangler deploy --dry-run --config apps/web/wrangler.production.jsonc --env="" --outdir /tmp/parts-web-bundle

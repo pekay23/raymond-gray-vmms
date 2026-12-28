@@ -8,6 +8,7 @@ import { useStaff } from "../workspace";
 import { Badge, Button, Empty, Failure, Loading, PageHeading, dateTime, useOnline } from "../ui";
 import { instantToSiteDateTimeInput, siteDateTimeInputToInstant } from "../formatting";
 import { TaskWorkEvidence } from "../task-work-evidence";
+import { TaskPartsRequests } from "../parts-requests";
 import { TaskChecklistOutcomes } from "../task-checklist-outcomes";
 
 type AssignedTask = (typeof myAssignedTasksSchema)['_output']['items'][number];
@@ -29,6 +30,14 @@ const workResultOptions: Record<WorkEntryKind, { value: WorkEntryResult; label: 
   action: [{ value: "done", label: "Done", disabled: true }, { value: "partial", label: "Partly done", disabled: true }, { value: "blocked", label: "Blocked", disabled: true }],
   "follow-up": [{ value: "pending", label: "Still needed" }, { value: "done", label: "Done", disabled: true }, { value: "blocked", label: "Blocked" }],
 };
+
+function TaskPartsPanel({task,siteId}:{task:AssignedTask;siteId:string}) {
+  const [open,setOpen]=useState(false);
+  return <div className="mt-4">
+    <Button type="button" variant="secondary" aria-expanded={open} onClick={()=>setOpen(v=>!v)}>Parts requests</Button>
+    {open&&<div className="mt-3"><TaskPartsRequests task={task} siteId={siteId}/></div>}
+  </div>;
+}
 
 function TaskActivity({ task, siteId, timeZone }: { task: AssignedTask; siteId: string; timeZone: string }) {
   const [open, setOpen] = useState(false);
@@ -301,7 +310,7 @@ function TaskActivity({ task, siteId, timeZone }: { task: AssignedTask; siteId: 
               <div>
                 <label htmlFor={`task-request-type-${task.taskId}`}>What do you need?</label>
                 <select id={`task-request-type-${task.taskId}`} value={requestType} disabled={save.isPending || activityRetryRequired} onChange={event => setRequestType(event.target.value as typeof requestType)}>
-                  <option value="help">Help</option><option value="parts">Parts</option><option value="information">Information</option><option value="access">Access</option><option value="evidence">Evidence</option><option value="supervisor-review">Ask Supervisor to review work</option>
+                  <option value="help">Help</option><option value="information">Information</option><option value="access">Access</option><option value="evidence">Evidence</option><option value="supervisor-review">Ask Supervisor to review work</option>
                 </select>
                 {requestType === "supervisor-review" && <p className="mt-1 text-sm text-zinc-600">This sends a review request. It does not mark the task or job complete.</p>}
               </div>
@@ -751,6 +760,7 @@ export function MyAssignedTasks() {
                         )}
                       </div>
                       <TaskActivity task={task} siteId={site.id} timeZone={site.timeZone} />
+                      <TaskPartsPanel task={task} siteId={site.id} />
                     </article>
                   </li>
                 ))}

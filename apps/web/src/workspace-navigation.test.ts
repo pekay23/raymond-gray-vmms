@@ -111,11 +111,24 @@ test("site landing is calculated from the selected site role set and stays in th
 });
 
 test("vehicle learning is available to every after-sales role including Head, technician and trainee", () => {
-  for (const role of ["head-service-centre","ev-team-lead","ice-team-lead","supervisor","technician-engineer-trainee","service-advisor","quality-inspector","parts-inventory","warranty-customer-support","finance-billing","compliance-records-hr"]) {
+  for (const role of ["head-service-centre","ev-team-lead","ice-team-lead","supervisor","technician-engineer-trainee","service-advisor","quality-inspector","parts-inventory","warranty-customer-support","ev-hv-specialist"]) {
     assert.equal(workspaceCapabilities(site([role])).canOpenVehicleLearning,true,role);
   }
   assert.equal(workspaceCapabilities(site(["sales-representative"])).canOpenVehicleLearning,false);
   assert.equal(workspaceCapabilities(site(["vmms-operator"])).canOpenVehicleLearning,false);
+  for (const role of ["finance-billing","compliance-records-hr","billing","finance-approver","hr","payroll-preparer","payroll-approver","auditor","partner-administrator","partner-technician"]) {
+    assert.equal(workspaceCapabilities(site([role])).canOpenVehicleLearning,false,role);
+  }
+  assert.equal(workspaceCapabilities(site(["finance-billing","service-advisor"])).canOpenVehicleLearning,true);
+});
+
+test("personal employment belongs to internal staff, including Finance, and excludes external accounts",()=>{
+  for(const role of ["finance-billing","billing","finance-approver","compliance-records-hr","hr","payroll-preparer","payroll-approver","service-advisor"]) {
+    assert.equal(workspaceCapabilities(site([role])).canOpenPersonalEmployment,true,role);
+  }
+  for(const role of ["partner-administrator","partner-technician","vmms-operator"]) {
+    assert.equal(workspaceCapabilities(site([role])).canOpenPersonalEmployment,false,role);
+  }
 });
 
 test("Finance setup stays outside the workshop pilot for every role", () => {
@@ -123,11 +136,11 @@ test("Finance setup stays outside the workshop pilot for every role", () => {
   assert.equal(workspaceCapabilities(site(["finance-billing"])).canOpenFinanceSetup, false);
   assert.equal(workspaceCapabilities(site(["head-service-centre", "finance-billing"])).canOpenFinanceSetup, false);
   assert.equal(workspaceCapabilities(site(["finance-billing"])).canOpenWorkOrders, false);
-  assert.equal(workspaceCapabilities(site(["finance-billing"])).canOpenVehicleLearning, true);
+  assert.equal(workspaceCapabilities(site(["finance-billing"])).canOpenVehicleLearning, false);
   assert.equal(workspaceCapabilities(site(["service-advisor"])).canOpenFinanceSetup, false);
   assert.equal(workspaceCapabilities(site(["technician-engineer-trainee"])).canOpenFinanceSetup, false);
   assert.equal(workspaceCapabilities(site(["compliance-records-hr"])).canOpenWorkOrders, false);
-  assert.equal(workspaceCapabilities(site(["compliance-records-hr"])).canOpenVehicleLearning, true);
+  assert.equal(workspaceCapabilities(site(["compliance-records-hr"])).canOpenVehicleLearning, false);
   assert.equal(workspaceCapabilities(site(["compliance-records-hr"])).canOpenFinanceSetup, false);
   assert.equal(workspaceCapabilities(site(["sales-representative"])).canOpenFinanceSetup, false);
   assert.equal(workspaceCapabilities(site(["vmms-operator"])).canOpenFinanceSetup, false);
@@ -194,11 +207,10 @@ test("Quality Inspectors see quality reporting without intake or customer-care s
   assert.equal(workspaceCapabilities(site(["quality-inspector","service-advisor"])).canOpenRequests,true);
 });
 
-test("Finance overview is discoverable independently of disabled Finance setup", () => {
+test("Finance setup stays disabled independently of personal employment", () => {
   for (const role of ["finance-billing","billing","finance-approver","head-service-centre"]) {
     const capabilities=workspaceCapabilities(site([role]));
-    assert.equal(capabilities.canOpenFinanceOverview,true,role);
+    assert.equal(capabilities.canOpenPersonalEmployment,true,role);
     assert.equal(capabilities.canOpenFinanceSetup,false,role);
   }
-  assert.equal(workspaceCapabilities(site(["service-advisor"])).canOpenFinanceOverview,false);
 });

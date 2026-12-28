@@ -1,3 +1,6 @@
+import { associateSupplier,receiveParts,moveParts,readInventory,readStockHistory,readInventoryOptions,readSupplier,updateSupplier } from './parts-inventory.js';
+import { readCatalogue,saveCatalogue } from './parts-catalogue.js';
+import { createPartsRequest,readPartsRequests,updatePartsRequest,partsRequestInput,partsUpdateInput } from './parts-requests.js';
 import { readVehicleBillingWorkspace,readVehicleBillingRecord,billingRecordKinds,readWorkOrderBilling,listVehicleStatementPayers,readVehiclePayerStatement } from './vehicle-billing-workspace.js';
 import { clientNetworkKey } from './cloudflare-ingress.js';
 import { payrollWorkspaceActions,readPayrollWorkspace } from './vehicle-payroll-calculations.js';
@@ -36,7 +39,7 @@ import { deliveryHeadersSchema, platformBookingSchema, verifyBookingDelivery } f
 import { createVehicleTechnicalPolicyDraft, approveVehicleTechnicalPolicy, draftPolicySchema } from './vehicle-technical-policy.js';
 import { approveVehicleBillingPolicy, proposeVehicleBillingSource, approveVehicleBillingSource, checkVehicleInvoice, issueVehicleInvoice, allocateVehicleInvoicePayment, issueVehicleReceipt } from './vehicle-billing-commands.js';
 import { proposeRefundPolicy,approveRefundPolicy,closeVehicleFinancePeriod,proposeVehicleRefund,approveVehicleRefund,verifyVehicleRefund,readVehicleRefunds } from './vehicle-refunds.js';
-import { requestVehicleHr,recordVehicleAttendance,reviewAttendanceLocation,decideVehicleHr,recordVehicleHrDocument,readVehicleHr,readVehicleHrDocuments } from './vehicle-hr.js';
+import { requestVehicleHr,recordVehicleAttendance,reviewAttendanceLocation,decideVehicleHr,recordVehicleHrDocument,readVehicleHr,readVehicleHrDocuments,readWorkspaceAccess } from './vehicle-hr.js';
 import { requestVehicleLedger,decideVehicleLedger,readVehicleLedger,reportVehicleLedger,vehicleLedgerCsv } from './vehicle-management-ledger.js';
 import { proposeVehicleDocument,decideVehicleDocument,requestVehicleDocumentDelivery,readVehicleDocuments,downloadVehicleDocument } from './vehicle-financial-documents.js';
 import { proposeVehicleRate,decideVehicleRate,readVehicleRates,readPublishedVehicleRates } from './vehicle-service-rates.js';
@@ -456,6 +459,11 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
     return reply.code(201).send(await decideVehicleHr(pool,await authorisedScope(pool,request,siteId,true),
       uuid.parse(request.headers['idempotency-key']),id,request.body));
   });
+  app.get('/api/v1/sites/:siteId/workspace-access',async(request,reply)=>{
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    reply.header('Cache-Control','no-store');
+    return readWorkspaceAccess(pool,await authorisedScope(pool,request,siteId,false));
+  });
   app.get('/api/v1/sites/:siteId/vehicle-hr',async request=>{
     const {siteId}=z.object({siteId:uuid}).parse(request.params);
     const {subjectId,month}=z.object({subjectId:uuid.optional(),month:z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional()}).parse(request.query);
@@ -858,6 +866,84 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
     const result=await readMyActiveTaskLaborSession(pool,await authorisedScope(pool,request,siteId,false),request.id);
     reply.header('Cache-Control','no-store');
     return result;
+  });
+  app.get('/api/v1/sites/:siteId/parts/inventory',async(request,reply)=>{
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    const {page}=z.object({page:z.coerce.number().int().min(1).max(10000).default(1)}).strict().parse(request.query);
+    reply.header('Cache-Control','no-store');
+    return readInventory(pool,await authorisedScope(pool,request,siteId,false),request.id,page);
+  });
+  app.get('/api/v1/sites/:siteId/parts/suppliers/:supplierId',async(request,reply)=>{
+    const {siteId,supplierId}=z.object({siteId:uuid,supplierId:uuid}).parse(request.params);
+    reply.header('Cache-Control','no-store');
+    return readSupplier(pool,await authorisedScope(pool,request,siteId,false),request.id,supplierId);
+  });
+  app.post('/api/v1/sites/:siteId/parts/suppliers/:supplierId/status',async request=>{
+    requireCsrf(request,config);
+    const {siteId,supplierId}=z.object({siteId:uuid,supplierId:uuid}).parse(request.params);
+    return updateSupplier(pool,await authorisedScope(pool,request,siteId,true),uuid.parse(request.headers['idempotency-key']),supplierId,request.body);
+  });
+  app.get('/api/v1/sites/:siteId/parts/inventory/options',async(request,reply)=>{
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    reply.header('Cache-Control','no-store');
+    return readInventoryOptions(pool,await authorisedScope(pool,request,siteId,false),request.id,request.query);
+  });
+  app.get('/api/v1/sites/:siteId/parts/inventory/:receiptId/history',async(request,reply)=>{
+    const {siteId,receiptId}=z.object({siteId:uuid,receiptId:uuid}).parse(request.params);
+    const {page}=z.object({page:z.coerce.number().int().min(1).max(10000).default(1)}).strict().parse(request.query);
+    reply.header('Cache-Control','no-store');
+    return readStockHistory(pool,await authorisedScope(pool,request,siteId,false),request.id,receiptId,page);
+  });
+  for(const [path,operation] of [['suppliers',associateSupplier],['goods-receipts',receiveParts],['movements',moveParts]] as const) {
+    app.post('/api/v1/sites/:siteId/parts/'+path,async(request,reply)=>{
+      requireCsrf(request,config);
+      const {siteId}=z.object({siteId:uuid}).parse(request.params);
+      return reply.code(201).send(await operation(pool,await authorisedScope(pool,request,siteId,true),
+        uuid.parse(request.headers['idempotency-key']),request.body));
+    });
+  }
+  app.get('/api/v1/sites/:siteId/parts/catalogue-proposals',async(request,reply)=>{
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    const {page}=z.object({page:z.coerce.number().int().min(1).max(10000).default(1)}).strict().parse(request.query);
+    reply.header('Cache-Control','no-store');
+    return readCatalogue(pool,await authorisedScope(pool,request,siteId,false),request.id,page);
+  });
+  app.post('/api/v1/sites/:siteId/parts/catalogue-proposals',async(request,reply)=>{
+    requireCsrf(request,config);
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    const key=uuid.parse(request.headers['idempotency-key']);
+    const body=z.object({expectedRevision:z.literal(0)}).passthrough().parse(request.body);
+    return reply.code(201).send(await saveCatalogue(pool,await authorisedScope(pool,request,siteId,true),key,key,body));
+  });
+  app.post('/api/v1/sites/:siteId/parts/catalogue-proposals/:id/revisions',async request=>{
+    requireCsrf(request,config);
+    const {siteId,id}=z.object({siteId:uuid,id:uuid}).parse(request.params);
+    const body=z.object({expectedRevision:z.number().int().positive()}).passthrough().parse(request.body);
+    return saveCatalogue(pool,await authorisedScope(pool,request,siteId,true),uuid.parse(request.headers['idempotency-key']),id,body);
+  });
+  app.get('/api/v1/sites/:siteId/parts-requests',async(request,reply)=>{
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    const {page,workOrderId}=z.object({page:z.coerce.number().int().min(1).max(10000).default(1),workOrderId:uuid.optional()}).strict().parse(request.query);
+    reply.header('Cache-Control','no-store');
+    return readPartsRequests(pool,await authorisedScope(pool,request,siteId),request.id,page,workOrderId);
+  });
+  app.get('/api/v1/sites/:siteId/my-tasks/:workOrderId/:taskId/parts-requests',async(request,reply)=>{
+    const {siteId,workOrderId,taskId}=z.object({siteId:uuid,workOrderId:uuid,taskId:uuid}).parse(request.params);
+    const {page}=z.object({page:z.coerce.number().int().min(1).max(10000).default(1)}).strict().parse(request.query);
+    reply.header('Cache-Control','no-store');
+    return readPartsRequests(pool,await authorisedScope(pool,request,siteId),request.id,page,workOrderId,taskId);
+  });
+  app.post('/api/v1/sites/:siteId/my-tasks/:workOrderId/:taskId/parts-requests',async request=>{
+    requireCsrf(request,config);
+    const {siteId,workOrderId,taskId}=z.object({siteId:uuid,workOrderId:uuid,taskId:uuid}).parse(request.params);
+    return createPartsRequest(pool,await authorisedScope(pool,request,siteId,true),uuid.parse(request.headers['idempotency-key']),
+      workOrderId,taskId,partsRequestInput.parse(request.body));
+  });
+  app.post('/api/v1/sites/:siteId/parts-requests/:id/updates',async request=>{
+    requireCsrf(request,config);
+    const {siteId,id}=z.object({siteId:uuid,id:uuid}).parse(request.params);
+    return updatePartsRequest(pool,await authorisedScope(pool,request,siteId,true),uuid.parse(request.headers['idempotency-key']),
+      id,partsUpdateInput.parse(request.body));
   });
   app.post('/api/v1/sites/:siteId/my-tasks/:workOrderId/:taskId/labor/start',async request=>{
     requireCsrf(request,config);

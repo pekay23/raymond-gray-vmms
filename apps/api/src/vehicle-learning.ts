@@ -5,7 +5,7 @@ import { lockAdvisoryRoots, runStaffCommand } from './commands.js';
 import { type Database, scoped, type Scope, uuid } from './db.js';
 import { ApiError, notFound } from './errors.js';
 import { recordSensitiveRead, requireActiveReadMembership } from './sensitive-read-audit.js';
-import { afterSalesRoleCodes } from './staff-role-policy.js';
+import { vehicleLearningRoleCodes } from './staff-role-policy.js';
 import {
   assessmentFromLegacy,
   projectAssessment,
@@ -234,7 +234,7 @@ async function requireAfterSalesRole(client: PoolClient, scope: Scope, lock = fa
     WHERE p.organisation_id=$1 AND p.site_id=$2 AND p.staff_user_id=$3
       AND p.state='active' AND p.role_code=ANY($4::text[])
     ${lock ? 'FOR SHARE OF p' : ''}`,
-  [scope.organisationId, scope.siteId, scope.actorId, [...afterSalesRoleCodes,'ev-hv-specialist']]);
+  [scope.organisationId, scope.siteId, scope.actorId, vehicleLearningRoleCodes]);
   if (!result.rowCount) {
     throw new ApiError(403, 'AFTER_SALES_ROLE_REQUIRED', 'Vehicle learning is available to active after-sales staff only.');
   }

@@ -1,0 +1,42 @@
+{
+  "scope": "Synthetic Parts & inventory stock table, filter and keyboard disclosure",
+  "browser": "159.0.8154.113",
+  "checks": [
+    {
+      "width": 280,
+      "result": "PASS"
+    },
+    {
+      "width": 320,
+      "result": "PASS"
+    },
+    {
+      "width": 390,
+      "result": "PASS"
+    },
+    {
+      "width": 580,
+      "result": "PASS"
+    },
+    {
+      "width": 768,
+      "result": "PASS"
+    },
+    {
+      "width": 883,
+      "result": "PASS"
+    },
+    {
+      "width": 1024,
+      "result": "PASS"
+    },
+    {
+      "width": 1280,
+      "result": "PASS"
+    },
+    {
+      "width": 1440,
+      "result": "PASS"
+    }
+  ]
+}

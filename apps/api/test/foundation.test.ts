@@ -1,3 +1,4 @@
+import { readCatalogue,saveCatalogue,catalogueInput } from '../src/parts-catalogue.js';
 import assert from 'node:assert/strict';
 import { before,after,test } from 'node:test';
 import { createHash,createHmac,randomBytes,randomUUID } from 'node:crypto';
@@ -249,6 +250,30 @@ before(async()=>{
     return logoutEventForTest;
   },admin);
     jarA=await signIn('test-advisor-a');jarB=await signIn('test-advisor-b');otherSiteJar=await signIn('test-other-site-head');learningReviewerJar=await signIn('test-learning-reviewer');
+});
+
+test('finance-only staff have personal access without workshop learning or HR review authority',async()=>{
+  const user=randomUUID(),placement=randomUUID(),username=`synthetic-finance-${user}`;
+  await admin.query('INSERT INTO staff_users(id,username,display_name,password_hash) VALUES($1,$2,$3,$4)',
+    [user,username,'Synthetic Finance Only',await hashPassword(password)]);
+  await admin.query('INSERT INTO memberships(user_id,site_id,can_write) VALUES($1,$2,true)',[user,siteA]);
+  await admin.query("INSERT INTO aggregate_roots(id,organisation_id,site_id,aggregate_type) VALUES($1,$2,$3,'staff-role-placement')",[placement,orgA,siteA]);
+  await admin.query(`INSERT INTO staff_role_placements(id,organisation_id,site_id,staff_user_id,role_code,created_by,updated_by)
+    VALUES($1,$2,$3,$4,'finance-billing',$5,$5)`,[placement,orgA,siteA,user,actorA]);
+  await admin.query(`INSERT INTO staff_role_placement_history(organisation_id,site_id,placement_id,revision,staff_user_id,role_code,state,changed_by)
+    VALUES($1,$2,$3,1,$4,'finance-billing','active',$5)`,[orgA,siteA,placement,user,actorA]);
+  const jar=await signIn(username),base=`/api/v1/sites/${siteA}`;
+  const access=await app.inject({url:base+'/workspace-access',headers:headers(jar)});
+  assert.equal(access.statusCode,200,access.body);
+  assert.deepEqual(access.json(),{manageHr:false,financeOverview:false});
+  for(const path of ['/vehicle-learning','/vehicle-learning/library']) {
+    const denied=await app.inject({url:base+path,headers:headers(jar)});
+    assert.equal(denied.statusCode,403,denied.body);
+  }
+  const personal=await app.inject({url:base+'/vehicle-payroll/me',headers:headers(jar)});
+  assert.equal(personal.statusCode,200,personal.body);
+  const head=await app.inject({url:base+'/workspace-access',headers:headers(jarA)});
+  assert.deepEqual(head.json(),{manageHr:true,financeOverview:true});
 });
 
 test('vehicle learning review is separately granted, site-scoped and version-bound',async()=>{
@@ -5794,3 +5819,136 @@ test('P03 partner personas are isolated and management and audit roles retain se
   assert.equal(financial.statusCode,403,financial.body);
 });
 import { ApiError } from '../src/errors.js';
+
+test('Parts-only work-order context cannot be used for workshop edits',async()=>{
+  const {rejectPartsOnlyWorkshopEdit}=await import('../src/work-order-access.js');
+  const scope={organisationId:randomUUID(),siteId:randomUUID(),actorId:randomUUID()};
+  const client=(parts:boolean,other_workshop:boolean)=>({
+    query:async()=>({rows:[{parts,other_workshop}]})
+  }) as unknown as Parameters<typeof rejectPartsOnlyWorkshopEdit>[0];
+  await assert.rejects(()=>rejectPartsOnlyWorkshopEdit(client(true,false),scope),
+    (error:unknown)=>error instanceof Error && error.message.includes('Parts access'));
+  await rejectPartsOnlyWorkshopEdit(client(true,true),scope);
+  await rejectPartsOnlyWorkshopEdit(client(false,true),scope);
+});
+
+test('Parts requests require detailed specifications and reject trusted scope or approval fields',async()=>{
+  const {partsRequestInput,partsUpdateInput}=await import('../src/parts-requests.js');
+  const valid={expectedWorkPlanRevisionId:randomUUID(),expectedAssignmentRevision:1,partName:'Synthetic filter',
+    manufacturer:null,partNumber:null,specifications:'20 mm housing',fitmentNotes:'Front position, verify variant',
+    quantity:1,unit:'piece',urgency:'normal',reason:'Requested for inspection',photoIds:[]};
+  assert(partsRequestInput.safeParse(valid).success);
+  assert(!partsRequestInput.safeParse({...valid,quantity:0}).success);
+  assert(!partsRequestInput.safeParse({...valid,specifications:''}).success);
+  assert(!partsRequestInput.safeParse({...valid,organisationId:randomUUID()}).success);
+  assert(!partsRequestInput.safeParse({...valid,approved:true}).success);
+  const photo=randomUUID();
+  assert(!partsRequestInput.safeParse({...valid,photoIds:[photo,photo]}).success);
+  assert(!partsUpdateInput.safeParse({expectedRevision:1,status:'approved',note:'Not an approval'}).success);
+});
+
+
+test('catalogue proposals retain revisions, current grants, audit and tenant isolation',async()=>{
+  const scope={organisationId:orgA,siteId:siteA,actorId:actorA};
+  const input={expectedRevision:0,manufacturerPartNumber:'SYN-123',description:'Synthetic filter',
+    variantClaims:[{make:'Synthetic',model:'Test',variantReference:null,sourceReference:'Synthetic manual'}],
+    sourceReference:'Synthetic catalogue',reason:'Synthetic proposal for review'};
+  assert.equal(catalogueInput.safeParse({...input,availableQuantity:1}).success,false);
+  const denied=async(fn:()=>Promise<unknown>,status:number)=>assert.rejects(fn,(e:unknown)=>!!e&&typeof e==='object'&&'status' in e&&(e as {status:number}).status===status);
+  await denied(()=>readCatalogue(runtime,scope,randomUUID(),1),403);
+  const grants=[randomUUID(),randomUUID()];
+  for(const [i,cap] of ['parts.catalogue-proposal.read','parts.catalogue-proposal.prepare'].entries()){
+    await admin.query(`INSERT INTO staff_authority_grants(id,organisation_id,site_id,staff_user_id,capability,grant_revision,granted_by,basis_reference,valid_from)
+      VALUES($1,$2,$3,$4,$5,1,$4,'Synthetic test only',now()-interval '1 minute')`,[grants[i],orgA,siteA,actorA,cap]);
+  }
+  const key=randomUUID();
+  const first=await saveCatalogue(runtime,scope,key,key,input);
+  assert.equal(first.revision,1);assert.equal(first.availableQuantity,'0');
+  assert.deepEqual(await saveCatalogue(runtime,scope,key,key,input),first);
+  await denied(()=>saveCatalogue(runtime,scope,key,key,{...input,reason:'Different synthetic reason'}),409);
+  const results=await Promise.allSettled([1,2].map(n=>saveCatalogue(runtime,scope,randomUUID(),key,{...input,expectedRevision:1,reason:'Synthetic revision '+n})));
+  assert.equal(results.filter(r=>r.status==='fulfilled').length,1);
+  assert.equal(results.filter(r=>r.status==='rejected').length,1);
+  const page=await readCatalogue(runtime,scope,randomUUID(),1);
+  assert.equal(page.items.length,2);assert.equal(page.canPrepare,true);
+  await denied(()=>readCatalogue(runtime,{...scope,siteId:siteA2},randomUUID(),1),403);
+  const facts=await admin.query('SELECT count(*)::int n FROM parts_catalogue_proposal_revisions WHERE proposal_id=$1',[key]);
+  assert.equal(facts.rows[0].n,2);
+  const events=await admin.query("SELECT count(*)::int n FROM domain_events WHERE aggregate_id=$1 AND event_type='parts.catalogue-proposed'",[key]);
+  assert.equal(events.rows[0].n,2);
+  await assert.rejects(()=>scoped(runtime,scope,c=>c.query('UPDATE parts_catalogue_proposal_revisions SET description=description WHERE proposal_id=$1',[key])));
+  await admin.query("UPDATE staff_authority_grants SET revoked_at=now(),revoked_by=$1,revocation_reason='Synthetic revocation' WHERE id=ANY($2::uuid[])",[actorA,grants]);
+  await denied(()=>readCatalogue(runtime,scope,randomUUID(),1),403);
+  await denied(()=>saveCatalogue(runtime,scope,key,key,input),403);
+});
+
+test('parts inventory preserves quarantine, independent release, serial uniqueness and concurrent reservations',async()=>{
+ const {associateSupplier,updateSupplier,receiveParts,moveParts,readInventory,readStockHistory}=await import('../src/parts-inventory.js');
+ const scope={organisationId:orgA,siteId:siteA,actorId:actorA};
+ const inspector=randomUUID(),tech=randomUUID(),logistics=randomUUID();
+ for(const [id,role] of [[inspector,'quality-inspector'],[tech,'technician-engineer-trainee'],[logistics,'parts-logistics']] as const){
+  await admin.query('INSERT INTO staff_users(id,username,display_name,password_hash) VALUES($1,$2,$3,$4)',[id,'inventory-'+id,'Synthetic '+role,await hashPassword(password)]);
+  await admin.query('INSERT INTO memberships(user_id,site_id,can_write) VALUES($1,$2,true)',[id,siteA]);
+  await admin.query('INSERT INTO staff_role_placements(organisation_id,site_id,staff_user_id,role_code,created_by,updated_by) VALUES($1,$2,$3,$4,$5,$5)',[orgA,siteA,id,role,actorA]);
+ }
+ const rev=await admin.query("SELECT coalesce(max(grant_revision),0)+1 AS n FROM staff_authority_grants WHERE organisation_id=$1 AND site_id=$2 AND staff_user_id=$3 AND capability='parts.catalogue-proposal.prepare'",[orgA,siteA,actorA]);
+ await admin.query(`INSERT INTO staff_authority_grants(id,organisation_id,site_id,staff_user_id,capability,grant_revision,granted_by,basis_reference,valid_from)
+  VALUES($1,$2,$3,$4,'parts.catalogue-proposal.prepare',$5,$4,'Synthetic inventory test',now()-interval '1 minute')`,
+  [randomUUID(),orgA,siteA,actorA,rev.rows[0].n]);
+ await admin.query(`INSERT INTO staff_authority_grants(id,organisation_id,site_id,staff_user_id,capability,grant_revision,granted_by,basis_reference,valid_from)
+  VALUES($1,$2,$3,$4,'parts.stock.release',1,$5,'Synthetic inspection grant',now()-interval '1 minute')`,
+  [randomUUID(),orgA,siteA,inspector,actorA]);
+ const reject=async(fn:()=>Promise<unknown>,status:number)=>assert.rejects(fn,(e:unknown)=>!!e&&typeof e==='object'&&'status' in e&&(e as {status:number}).status===status);
+ const {rejectPartsOnlyWorkshopEdit,requireWorkOrderReadAccess}=await import('../src/work-order-access.js');
+ const logisticsScope={...scope,actorId:logistics};
+ await requireWorkOrderReadAccess(runtime,logisticsScope);
+ await reject(()=>scoped(runtime,logisticsScope,c=>rejectPartsOnlyWorkshopEdit(c,logisticsScope)),403);
+ const supplierBody={name:'Synthetic inventory supplier',reason:'Synthetic supplier association'};
+ await reject(()=>associateSupplier(runtime,{...scope,actorId:tech},randomUUID(),supplierBody),403);
+ const supplier=await associateSupplier(runtime,scope,randomUUID(),supplierBody);
+ await updateSupplier(runtime,scope,randomUUID(),supplier.id,{expectedRevision:1,state:'inactive',reason:'Synthetic deactivation'});
+ const key=randomUUID();
+ await saveCatalogue(runtime,scope,key,key,{expectedRevision:0,manufacturerPartNumber:'INV-SYN-1',description:'Synthetic cable',
+  variantClaims:[],sourceReference:'Synthetic source',reason:'Synthetic catalogue proposal'});
+ const receiptBody={supplierId:supplier.id,proposalId:key,proposalRevision:1,quantity:'5',unit:'piece',
+  serial:null,supplierLot:'LOT-1',documentReference:'SYN-DEL-1',receivedAt:new Date().toISOString(),replacesId:null,reason:'Synthetic receipt'};
+ await reject(()=>receiveParts(runtime,scope,randomUUID(),receiptBody),409);
+ await updateSupplier(runtime,scope,randomUUID(),supplier.id,{expectedRevision:2,state:'active',reason:'Synthetic reactivation'});
+ await reject(()=>updateSupplier(runtime,scope,randomUUID(),supplier.id,{expectedRevision:1,state:'inactive',reason:'Stale synthetic change'}),409);
+ const receipt=await receiveParts(runtime,scope,randomUUID(),receiptBody);
+ const base={receiptId:receipt.id,quantity:'5',reservationId:null,workOrderId:null,taskId:null,evidenceReference:null,reason:'Synthetic movement'};
+ await reject(()=>moveParts(runtime,scope,randomUUID(),{...base,kind:'reserve',workOrderId:orderA.id}),409);
+ await reject(()=>moveParts(runtime,scope,randomUUID(),{...base,kind:'release',evidenceReference:'Synthetic inspection'}),403);
+ await moveParts(runtime,{...scope,actorId:inspector},randomUUID(),{...base,kind:'release',evidenceReference:'Synthetic inspection'});
+ const reserve={...base,kind:'reserve',workOrderId:orderA.id,quantity:'4'};
+ const race=await Promise.allSettled([1,2].map(()=>moveParts(runtime,scope,randomUUID(),reserve)));
+ assert.equal(race.filter(x=>x.status==='fulfilled').length,1);
+ const winner=race.find(x=>x.status==='fulfilled');assert(winner?.status==='fulfilled');
+ const reservationId=winner.value.id;
+ await moveParts(runtime,scope,randomUUID(),{...base,kind:'issue',quantity:'3',reservationId});
+ await moveParts(runtime,scope,randomUUID(),{...base,kind:'return',quantity:'2',reservationId});
+ await moveParts(runtime,scope,randomUUID(),{...base,kind:'unreserve',quantity:'1',reservationId});
+ await reject(()=>moveParts(runtime,scope,randomUUID(),{...base,kind:'return',quantity:'2',reservationId}),409);
+ const stock=await readInventory(runtime,scope,randomUUID(),1);
+ const row=stock.items.find(x=>x.id===receipt.id)!;
+ assert.equal(Number(row.quarantine),2);assert.equal(Number(row.available),2);assert.equal(Number(row.issued),1);assert.equal(Number(row.reserved),0);
+ const history=await readStockHistory(runtime,scope,randomUUID(),receipt.id,1);
+ assert.equal(history.items.length,5);
+ await reject(()=>moveParts(runtime,scope,randomUUID(),{...base,kind:'reverse-receipt'}),409);
+ await moveParts(runtime,scope,randomUUID(),{...base,kind:'return',quantity:'1',reservationId});
+ await moveParts(runtime,scope,randomUUID(),{...base,kind:'reverse-receipt'});
+ const reversed=await readInventory(runtime,scope,randomUUID(),1);
+ assert.equal(Number(reversed.items.find(x=>x.id===receipt.id)!.available),0);
+ assert.equal(reversed.items.find(x=>x.id===receipt.id)!.reversed,true);
+ await reject(()=>readInventory(runtime,{...scope,actorId:tech},randomUUID(),1),403);
+ await reject(()=>readStockHistory(runtime,{...scope,siteId:siteA2},randomUUID(),receipt.id,1),404);
+ await reject(()=>receiveParts(runtime,scope,randomUUID(),{...receiptBody,quantity:'1.5'}),409);
+ const serialBody={...receiptBody,quantity:'1',serial:' SYN-SERIAL-1 '};
+ const serial=await receiveParts(runtime,scope,randomUUID(),serialBody);
+ await reject(()=>receiveParts(runtime,scope,randomUUID(),{...serialBody,serial:'syn-serial-1'}),409);
+ await moveParts(runtime,scope,randomUUID(),{...base,receiptId:serial.id,kind:'reverse-receipt',quantity:'1'});
+ const replacement=await receiveParts(runtime,scope,randomUUID(),{...serialBody,replacesId:serial.id});
+ assert(replacement.id!==serial.id);
+ await reject(()=>receiveParts(runtime,scope,randomUUID(),{...serialBody,replacesId:serial.id}),409);
+ await assert.rejects(()=>scoped(runtime,scope,c=>c.query('DELETE FROM parts_stock_movements WHERE receipt_id=$1',[receipt.id])));
+});

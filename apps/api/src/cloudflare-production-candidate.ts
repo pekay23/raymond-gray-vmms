@@ -8,7 +8,7 @@ import {verifyBackchannelLogout} from './oidc-logout.js';
 import {productionConfig,type ProductionIdentityEnv} from './cloudflare-production-config.js';
 import {evidencePathBlocked} from './cloudflare-ingress.js';
 import type {EvidenceServices} from './evidence.js';
-import {productionLedger} from './cloudflare-production-ledger.js';
+import {reviewedProductionLedger} from './reviewed-production-ledger.js';
 type Env=ProductionIdentityEnv&{HYPERDRIVE:{connectionString:string};AUTH_PRODUCTION:{fetch(request:Request):Promise<Response>};VMMS_EDGE_TOKEN:string};
 const internal='https://vmms-production-api.internal';
 const issuerOrigin='https://auth.raymond-gray.org';
@@ -48,7 +48,7 @@ export default{
       NOT EXISTS(SELECT 1 FROM pg_auth_members WHERE member=(SELECT oid FROM pg_roles WHERE rolname=current_user)) AS no_role_memberships,
       has_table_privilege(current_user,'public.schema_migrations','SELECT') AND
       NOT has_table_privilege(current_user,'public.schema_migrations','INSERT,UPDATE,DELETE,TRUNCATE') AS ledger_read_only,
-      (SELECT count(*) FROM public.schema_migrations)=176 AS migrated,
+      (SELECT count(*) FROM public.schema_migrations)=${reviewedProductionLedger.length} AS migrated,
       (SELECT array_agg(name::text ORDER BY name COLLATE "C") FROM public.schema_migrations)=$1::text[] AS exact_ledger,
       EXISTS(SELECT 1 FROM public.schema_migrations WHERE name='381_vehicle_g5_handover_grant.sql') AS exact_latest,
       EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='work_orders'
@@ -75,7 +75,7 @@ export default{
       NOT has_any_column_privilege(current_user,'public.staff_enrollment_observations','SELECT,INSERT,UPDATE,REFERENCES') AS identity_boundaries,
       (SELECT count(*)=4 AND bool_and(c.relrowsecurity AND c.relforcerowsecurity)
        FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
-       WHERE n.nspname='public' AND c.relname IN ('work_orders','service_requests','staff_role_placements','vehicle_services_booking_links')) AS scoped_rls_forced`,[productionLedger]);
+       WHERE n.nspname='public' AND c.relname IN ('work_orders','service_requests','staff_role_placements','vehicle_services_booking_links')) AS scoped_rls_forced`,[reviewedProductionLedger]);
     if(Object.values(checked.rows[0]??{}).length!==18||Object.values(checked.rows[0]).some(x=>x!==true))throw Error('Production ACL/schema gate failed.');
     await c.query('ROLLBACK');
    }catch(e){await c.query('ROLLBACK').catch(()=>undefined);throw e;}finally{c.release();}

@@ -1,0 +1,314 @@
+{
+  "scope": "Synthetic local Chrome role navigation at 390px; links reflect fixture grants.",
+  "results": [
+    {
+      "role": "head-service-centre",
+      "links": [
+        "attendance-clock",
+        "today",
+        "requests",
+        "service-history",
+        "work-orders",
+        "overview",
+        "activity",
+        "documents",
+        "quality-inspection-report",
+        "vehicle-learning",
+        "my-employment",
+        "vehicle-hr",
+        "vehicle-finance-report",
+        "staff",
+        "messages"
+      ]
+    },
+    {
+      "role": "ev-team-lead",
+      "links": [
+        "attendance-clock",
+        "today",
+        "service-history",
+        "work-orders",
+        "documents",
+        "vehicle-learning",
+        "my-employment",
+        "vehicle-hr"
+      ]
+    },
+    {
+      "role": "supervisor",
+      "links": [
+        "attendance-clock",
+        "today",
+        "service-history",
+        "work-orders",
+        "documents",
+        "vehicle-learning",
+        "my-employment",
+        "vehicle-hr"
+      ]
+    },
+    {
+      "role": "technician-engineer-trainee",
+      "links": [
+        "attendance-clock",
+        "today",
+        "service-history",
+        "work-orders",
+        "my-tasks",
+        "documents",
+        "vehicle-learning",
+        "my-employment",
+        "vehicle-hr"
+      ]
+    },
+    {
+      "role": "service-advisor",
+      "links": [
+        "attendance-clock",
+        "today",
+        "requests",
+        "service-history",
+        "work-orders",
+        "documents",
+        "vehicle-learning",
+        "my-employment",
+        "vehicle-hr"
+      ]
+    },
+    {
+      "role": "quality-inspector",
+      "links": [
+        "attendance-clock",
+        "today",
+        "work-orders",
+        "documents",
+        "quality-inspection-report",
+        "vehicle-learning",
+        "my-employment",
+        "vehicle-hr"
+      ]
+    },
+    {
+      "role": "parts-inventory",
+      "links": [
+        "attendance-clock",
+        "today",
+        "work-orders",
+        "documents",
+        "vehicle-learning",
+        "my-employment",
+        "vehicle-hr"
+      ]
+    },
+    {
+      "role": "auditor",
+      "links": [
+        "attendance-clock",
+        "today",
+        "activity",
+        "documents",
+        "my-employment",
+        "vehicle-hr"
+      ]
+    },
+    {
+      "role": "billing",
+      "links": [
+        "attendance-clock",
+        "today",
+        "documents",
+        "my-employment",
+        "vehicle-hr"
+      ]
+    },
+    {
+      "role": "compliance-records-hr",
+      "links": [
+        "attendance-clock",
+        "today",
+        "documents",
+        "my-employment",
+        "vehicle-hr"
+      ]
+    },
+    {
+      "role": "dispatcher",
+      "links": [
+        "attendance-clock",
+        "today",
+        "requests",
+        "documents",
+        "my-employment",
+        "vehicle-hr"
+      ]
+    },
+    {
+      "role": "ev-hv-specialist",
+      "links": [
+        "attendance-clock",
+        "today",
+        "documents",
+        "vehicle-learning",
+        "my-employment",
+        "vehicle-hr"
+      ]
+    },
+    {
+      "role": "finance-approver",
+      "links": [
+        "attendance-clock",
+        "today",
+        "documents",
+        "my-employment",
+        "vehicle-hr"
+      ]
+    },
+    {
+      "role": "finance-billing",
+      "links": [
+        "attendance-clock",
+        "today",
+        "documents",
+        "my-employment",
+        "vehicle-hr"
+      ]
+    },
+    {
+      "role": "general-manager",
+      "links": [
+        "attendance-clock",
+        "today",
+        "overview",
+        "documents",
+        "my-employment",
+        "vehicle-hr"
+      ]
+    },
+    {
+      "role": "hr",
+      "links": [
+        "attendance-clock",
+        "today",
+        "documents",
+        "my-employment",
+        "vehicle-hr"
+      ]
+    },
+    {
+      "role": "ice-team-lead",
+      "links": [
+        "attendance-clock",
+        "today",
+        "service-history",
+        "work-orders",
+        "documents",
+        "vehicle-learning",
+        "my-employment",
+        "vehicle-hr"
+      ]
+    },
+    {
+      "role": "managing-director",
+      "links": [
+        "attendance-clock",
+        "today",
+        "overview",
+        "documents",
+        "my-employment",
+        "vehicle-hr"
+      ]
+    },
+    {
+      "role": "partner-administrator",
+      "links": [
+        "partner-claims"
+      ]
+    },
+    {
+      "role": "partner-technician",
+      "links": [
+        "partner-tasks"
+      ]
+    },
+    {
+      "role": "payroll-approver",
+      "links": [
+        "attendance-clock",
+        "today",
+        "documents",
+        "my-employment",
+        "vehicle-hr"
+      ]
+    },
+    {
+      "role": "payroll-preparer",
+      "links": [
+        "attendance-clock",
+        "today",
+        "documents",
+        "my-employment",
+        "vehicle-hr"
+      ]
+    },
+    {
+      "role": "pdi-observer",
+      "links": [
+        "attendance-clock",
+        "today",
+        "documents",
+        "my-employment",
+        "vehicle-hr"
+      ]
+    },
+    {
+      "role": "sales-representative",
+      "links": [
+        "attendance-clock",
+        "today",
+        "requests",
+        "documents",
+        "my-employment",
+        "vehicle-hr"
+      ]
+    },
+    {
+      "role": "system-administrator",
+      "links": [
+        "attendance-clock",
+        "today",
+        "requests",
+        "service-history",
+        "work-orders",
+        "overview",
+        "activity",
+        "documents",
+        "vehicle-learning",
+        "my-employment",
+        "vehicle-hr",
+        "staff",
+        "messages",
+        "staff/accounts"
+      ]
+    },
+    {
+      "role": "vmms-operator",
+      "links": [
+        "documents",
+        "staff/accounts"
+      ]
+    },
+    {
+      "role": "warranty-customer-support",
+      "links": [
+        "attendance-clock",
+        "today",
+        "requests",
+        "work-orders",
+        "documents",
+        "vehicle-learning",
+        "my-employment",
+        "vehicle-hr"
+      ]
+    }
+  ]
+}

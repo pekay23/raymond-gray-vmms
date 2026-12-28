@@ -5,6 +5,7 @@ import pg from 'pg';
 import { z } from 'zod';
 import { migrationPlan, assertReviewedManifest, assertMigrationChecksum } from '../src/migration-plan.js';
 import { productionLedger } from '../src/cloudflare-production-ledger.js';
+import { reviewedProductionLedger } from '../src/reviewed-production-ledger.js';
 import { localMigrationLedger } from '../src/local-migration-ledger.js';
 import { migrationChecksums } from '../src/migration-checksums.js';
 
@@ -22,7 +23,7 @@ if (migrationTarget==='production') {
 }
 const directory=new URL('../migrations/',import.meta.url);
 const files=(await readdir(directory)).filter(name=>name.endsWith('.sql')).sort();
-assertReviewedManifest(files,migrationTarget==='production'?productionLedger:localMigrationLedger);
+assertReviewedManifest(files,migrationTarget==='production'?reviewedProductionLedger:localMigrationLedger);
 const contents=new Map<string,string>();
 for (const name of files) {
   const sql=await readFile(new URL(name,directory),'utf8');
@@ -47,7 +48,7 @@ try {
   const pending=migrationPlan(files,ledger.rows.map(row=>row.name));
   if (migrationTarget==='production') {
     // Never initialize or repair a production database from an unknown baseline.
-    if (![171,172,173,174,175,176].includes(ledger.rows.length)) throw new Error('Production ledger is not a reviewed release baseline.');
+    if (ledger.rows.length<productionLedger.length || ledger.rows.length>reviewedProductionLedger.length) throw new Error('Production ledger is not a reviewed release baseline.');
     const role=await client.query("SELECT rolcanlogin AND NOT(rolsuper OR rolbypassrls OR rolcreatedb OR rolcreaterole OR rolinherit) AS safe FROM pg_roles WHERE rolname='vmms_cf_runtime'");
     if (role.rows[0]?.safe!==true) throw new Error('Provision the restricted vmms_cf_runtime role before production migrations.');
   }

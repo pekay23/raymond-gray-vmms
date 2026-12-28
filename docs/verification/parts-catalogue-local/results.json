@@ -1,0 +1,18 @@
+{
+  "recordedAt": "2026-12-28T02:00:22.987Z",
+  "scope": "Synthetic disposable PostgreSQL and Chrome: catalogue proposal grants, creation and revision history.",
+  "result": "VERIFIED",
+  "checks": [
+    {
+      "name": "Catalogue browser requires a grant and records immutable unreviewed proposal revisions",
+      "result": "VERIFIED"
+    }
+  ],
+  "limitations": [
+    "No production grants, supplier association, receipt, fitment approval or stock release were tested.",
+    "Synthetic browser and database only."
+  ],
+  "browser": "Chromium 159.0.8154.113",
+  "finishedAt": "2026-12-28T02:00:57.954Z",
+  "errors": []
+}

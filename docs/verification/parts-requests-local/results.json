@@ -1,0 +1,18 @@
+{
+  "recordedAt": "2026-12-28T01:51:51.133Z",
+  "scope": "Synthetic disposable PostgreSQL and Chrome: assigned Technician submits a structured request with scanned image; Parts reviews and updates it.",
+  "result": "VERIFIED",
+  "checks": [
+    {
+      "name": "Assigned technician submits detailed parts request with scanned photo; Parts reviews and updates sourcing; wrong actor, cross-tenant read and stale revisions denied",
+      "result": "VERIFIED"
+    }
+  ],
+  "limitations": [
+    "Synthetic scanner and local database only. Production evidence, grants and operational acceptance were not tested.",
+    "No purchase, fitment, stock or financial authority was exercised."
+  ],
+  "browser": "Chromium 159.0.8154.113",
+  "finishedAt": "2026-12-28T01:52:24.966Z",
+  "errors": []
+}

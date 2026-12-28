@@ -183,4 +183,8 @@ export const migrationChecksums: Readonly<Record<string,string>> = {
   '386_head_finance_totals.sql': 'cc8f465f192d7b7c038022ecdb85843a7488f61029a120d7318bb47c6c2f3f68',
   '387_head_attendance_read.sql': '798bb195a3fcc750c4767270c93dc2ee7e34633c4771f173fa887c7ba019e00a',
   '388_billing_workspace_read_audit.sql': '72e685d3ad54ec691cb2eb84b28eea15ad120bb5d9cc4da0384e93b5aec1f924',
+  '391_parts_inventory.sql': 'eef8027e8a0f94593589aa0b308632014fc511c09e47f3fe97d2c83f4f1b76bc',
+  '390_parts_catalogue_proposals.sql': '4823cc6372ab394e780dd2706283515b767de82307b815df0828cc99ce04946c',
+  '389_parts_requests.sql': '8175826a53efc37fe0d2dc77504efce11521fa92f407086afc5fc8a6b9d761cb',
+  '392_reviewed_worker_parts_privileges.sql': '10e3a741dbd7a5bfde6b69095b8b263513130999412d7cd0cfd044771d300e2c',
 };

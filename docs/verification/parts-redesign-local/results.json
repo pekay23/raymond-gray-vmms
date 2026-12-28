@@ -1,0 +1,25 @@
+{
+  "recordedAt": "2026-12-28T02:37:03.695Z",
+  "scope": "Synthetic disposable PostgreSQL and Chrome: parts request, catalogue and stock workflows after responsive table redesign.",
+  "result": "VERIFIED",
+  "checks": [
+    {
+      "name": "Assigned technician submits detailed parts request with scanned photo; Parts reviews and updates sourcing; wrong actor and stale revisions denied",
+      "result": "VERIFIED"
+    },
+    {
+      "name": "Catalogue browser requires a grant and records immutable unreviewed proposal revisions",
+      "result": "VERIFIED"
+    },
+    {
+      "name": "Supplier association, quarantined receipt, independent release, reservation, issue and return work in the browser",
+      "result": "VERIFIED"
+    }
+  ],
+  "limitations": [
+    "Physical devices and production authority schedules remain untested."
+  ],
+  "browser": "Chromium 159.0.8154.113",
+  "finishedAt": "2026-12-28T02:37:41.974Z",
+  "errors": []
+}

@@ -114,7 +114,7 @@ export async function startEvidenceBrowserRuntime(options: {
     const syntheticServices: EvidenceServices = {
       store: syntheticStore!,
       maxUploadBytes: 1024 * 1024,
-      allowedMediaTypes: new Set(['application/pdf']),
+      allowedMediaTypes: new Set(['application/pdf','image/png','image/jpeg','image/webp']),
       close: async () => {},
       scanner: { async scan(input) {
         const hash = createHash('sha256');
@@ -355,6 +355,39 @@ export async function startEvidenceBrowserRuntime(options: {
         const origin = new URL(value);
         assert.equal(origin.hostname, '127.0.0.1');
         config.WEB_ORIGIN = origin.origin;
+      },
+      async seedPartsInventoryForTest() {
+        assert(actors.partsInventory&&actors.qualityInspector,'Synthetic parts and quality accounts are required.');
+        const {associateSupplier,receiveParts,moveParts}=await import('../../src/parts-inventory.js');
+        const {saveCatalogue}=await import('../../src/parts-catalogue.js');
+        const partsScope={organisationId,siteId,actorId:actors.partsInventory.id};
+        const inspectionScope={organisationId,siteId,actorId:actors.qualityInspector.id};
+        const supplier=await associateSupplier(runtime,partsScope,randomUUID(),{name:'Synthetic Parts Supplier',reason:'Synthetic inventory fixture'});
+        const proposalId=randomUUID();
+        await saveCatalogue(runtime,partsScope,proposalId,proposalId,{expectedRevision:0,manufacturerPartNumber:'SYN-FILTER-01',
+          description:'Synthetic workshop filter',variantClaims:[],sourceReference:'Synthetic parts catalogue',reason:'Synthetic inventory fixture'});
+        const receipt=await receiveParts(runtime,partsScope,randomUUID(),{supplierId:supplier.id,proposalId,proposalRevision:1,
+          quantity:'10',unit:'piece',serial:null,supplierLot:'SYN-LOT-1',documentReference:'SYN-DELIVERY-001',
+          receivedAt:new Date().toISOString(),replacesId:null,reason:'Synthetic delivery fixture'});
+        await this.grantPartsReleaseForTest();
+        await moveParts(runtime,inspectionScope,randomUUID(),{receiptId:receipt.id,kind:'release',quantity:'6',reservationId:null,
+          workOrderId:null,taskId:null,evidenceReference:'Synthetic independent inspection',reason:'Synthetic inspection fixture'});
+      },
+      async grantPartsReleaseForTest() {
+        assert(actors.qualityInspector,'A synthetic quality inspector is required.');
+        await dbOwner.query(`INSERT INTO staff_authority_grants
+          (id,organisation_id,site_id,staff_user_id,capability,grant_revision,granted_by,basis_reference,valid_from)
+          VALUES($1,$2,$3,$4,'parts.stock.release',1,$5,'Synthetic inspection grant only',now()-interval '1 minute')`,
+          [randomUUID(),organisationId,siteId,actors.qualityInspector.id,actors.creator.id]);
+      },
+      async grantPartsCatalogueForTest(staffUserId: string) {
+        assert(Object.values(actors).some(actor => actor.id === staffUserId), 'Only an isolated synthetic actor can receive this grant.');
+        for(const capability of ['parts.catalogue-proposal.read','parts.catalogue-proposal.prepare']) {
+          await dbOwner.query(`INSERT INTO staff_authority_grants
+            (id,organisation_id,site_id,staff_user_id,capability,grant_revision,granted_by,basis_reference,valid_from)
+            VALUES($1,$2,$3,$4,$5,1,$6,'Synthetic browser verification grant only',now()-interval '1 minute')`,
+            [randomUUID(),organisationId,siteId,staffUserId,capability,actors.creator.id]);
+        }
       },
       async grantVehicleLearningReviewerForTest(staffUserId: string) {
         assert(Object.values(actors).some(actor => actor.id === staffUserId), 'Only an isolated synthetic browser actor can receive this test grant.');

@@ -11,7 +11,7 @@ import {
 import { Link, useSearchParams } from "react-router-dom";
 import { listSchema, request, sitePath, vehicleMatchSchema } from "../api";
 import { useStaff } from "../workspace";
-import { isQualityInspectorOnly, isSupervisorOnly } from "../workspace-navigation";
+import { isQualityInspectorOnly, isSupervisorOnly, workspaceCapabilities } from "../workspace-navigation";
 import {
   Badge,
   Button,
@@ -39,6 +39,8 @@ export function Reception() {
   const { site } = useStaff();
   const supervisorOnly = isSupervisorOnly(site.roleCodes);
   const qualityOnly = isQualityInspectorOnly(site.roleCodes);
+  const partsOnly = site.roleCodes.length > 0 && site.roleCodes.every(role => role === "parts-inventory");
+  const canRegisterVisit = workspaceCapabilities(site).canRegisterVisit;
   const [searchParams, setSearchParams] = useSearchParams();
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
@@ -59,7 +61,7 @@ export function Reception() {
     },
   });
   const requestedQueue = searchParams.get("queue");
-  const queue = requestedQueue && Object.hasOwn(queueLabels, requestedQueue)
+  const queue = requestedQueue && Object.hasOwn(queueLabels, requestedQueue) && (!partsOnly || requestedQueue === "all" || requestedQueue === "held")
     ? requestedQueue as Queue
     : supervisorOnly ? "supervisor" : "all";
   const [page, setPage] = useState(1);
@@ -105,7 +107,7 @@ export function Reception() {
         eyebrow="Workshop"
         title="Work orders"
         action={
-          site.canWrite && !supervisorOnly && !qualityOnly && (
+          canRegisterVisit && (
             <Link
               to={`/sites/${site.id}/intake`}
               className="button button-primary"
@@ -116,7 +118,7 @@ export function Reception() {
           )
         }
       >
-        {qualityOnly ? "Review repair items and recorded evidence. Independent inspection requires current authority." :
+        {partsOnly ? "Review work-order context and open holds for parts coordination." : qualityOnly ? "Review repair items and recorded evidence. Independent inspection requires current authority." :
           supervisorOnly ? "Review jobs handed over to you and follow your team’s task progress." :
           "Each vehicle visit has one work order. Add every concern from that visit to the same record."}
       </PageHeading>
@@ -204,7 +206,7 @@ export function Reception() {
                   onChange={(event) => selectQueue(event.target.value as Queue)}
                   className="min-h-11 w-full sm:min-w-52"
                 >
-                  {(supervisorOnly ? [...new Set<Queue>(["supervisor", "all", "held", queue])] : Object.keys(queueLabels) as Queue[]).map((value) => (
+                  {(partsOnly ? ["all", "held"] as Queue[] : supervisorOnly ? [...new Set<Queue>(["supervisor", "all", "held", queue])] : Object.keys(queueLabels) as Queue[]).map((value) => (
                     <option key={value} value={value}>{queueLabels[value]}</option>
                   ))}
                 </select>
@@ -247,10 +249,10 @@ export function Reception() {
                     : queue === "supervisor"
                       ? "No jobs assigned to you"
                     : queue === "all"
-                      ? "Ready for the first vehicle"
+                      ? canRegisterVisit ? "Ready for the first vehicle" : "No work orders yet"
                       : `No work orders in ${queueLabels[queue].toLowerCase()}`
                 }
-                {...(!query && queue === "all" && site.canWrite && !qualityOnly && !supervisorOnly
+                {...(!query && queue === "all" && canRegisterVisit
                   ? {
                       href: `/sites/${site.id}/intake`,
                       action: "Start an intake",
@@ -262,7 +264,7 @@ export function Reception() {
                   : queue === "supervisor"
                     ? "Jobs appear here after a Team Lead hands over a work plan to your account."
                   : queue === "all"
-                    ? "Create a reception draft to record the vehicle and the customer’s first concern."
+                    ? canRegisterVisit ? "Create a reception draft to record the vehicle and the customer’s first concern." : "Work orders will appear here when they are recorded at this service centre."
                     : "New work will appear here when it reaches this stage or is assigned to your account."}
               </Empty>
             ) : (

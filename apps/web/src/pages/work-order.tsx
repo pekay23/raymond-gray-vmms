@@ -1,4 +1,5 @@
-import { isQualityInspectorOnly, isServiceAdvisorOnly, isSupervisorOnly, isTeamLeadOnly } from "../workspace-navigation";
+import { PartsRequestList } from "../parts-requests";
+import { workspaceCapabilities, isQualityInspectorOnly, isServiceAdvisorOnly, isSupervisorOnly, isTeamLeadOnly } from "../workspace-navigation";
 import { safetyGateGuidance } from "../safety-gate-guidance";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
@@ -99,6 +100,8 @@ export function WorkOrderDetail() {
             void detail.refetch();
           }}
         />
+      ) : site.roleCodes.length > 0 && site.roleCodes.every(role=>role==="parts-inventory") ? (
+        <PartsWorkOrderView order={detail.data} refresh={()=>void detail.refetch()}/>
       ) : isServiceAdvisorOnly(site.roleCodes) ? (
         <AdvisorWorkOrderView order={detail.data} refresh={()=>void detail.refetch()}/>
       ) : isQualityInspectorOnly(site.roleCodes) ? (
@@ -117,9 +120,43 @@ export function WorkOrderDetail() {
           />
         </>
       )}
+      {detail.isSuccess&&workspaceCapabilities(site).canOpenPartsRequests&&<section className="mb-5">
+        <h2 className="section-title mb-3">Parts requests for this job</h2>
+        <PartsRequestList siteId={site.id} orderId={detail.data.id}/>
+      </section>}
       {detail.isSuccess&&<WorkOrderCommercialSummary orderId={detail.data.id}/>}
     </>
   );
+}
+
+function PartsWorkOrderView({order,refresh}:{order:WorkOrder;refresh:()=>void}) {
+  const {site}=useStaff();
+  const [reporting,setReporting]=useState(false);
+  return <>
+    <PageHeading eyebrow="Work order" title={order.reference}>
+      {order.vehicle.make} {order.vehicle.model} · {order.vehicle.registration||"Registration not recorded"}
+    </PageHeading>
+    <section className="panel mb-5 p-5">
+      <h2 className="section-title">Vehicle and visit</h2>
+      <dl className="mt-3 grid gap-3 sm:grid-cols-2">
+        <div><dt className="text-sm text-zinc-600">Vehicle identification number</dt><dd className="break-all">{order.vehicle.vin}</dd></div>
+        <div><dt className="text-sm text-zinc-600">Powertrain</dt><dd>{order.vehicle.powertrain||"Not recorded"}</dd></div>
+      </dl>
+    </section>
+    <section className="panel mb-5 p-5">
+      <h2 className="section-title">Planned tasks</h2>
+      {order.tasks.length?<ul className="mt-3 space-y-2">{order.tasks.map(task=><li key={task.id}><strong>{task.reference}</strong> · {task.title}</li>)}</ul>:
+        <p className="mt-2 text-sm text-zinc-600">No tasks have been planned for this visit.</p>}
+      <p className="mt-3 text-sm text-zinc-600">This view provides job context. Parts availability, fitment and purchasing approval are not established here.</p>
+    </section>
+    <section className="panel mb-5 p-5">
+      <h2 className="section-title">Safety holds</h2>
+      <p className="mt-2 text-sm">{order.openHoldCount} open holds</p>
+      <ul className="mt-2 space-y-2">{order.holds.map(hold=><li key={hold.id}>{hold.resolution?"Resolved":"Open"} · {hold.reason}</li>)}</ul>
+      {site.canWrite&&<Button className="mt-3" variant="secondary" onClick={()=>setReporting(v=>!v)}>{reporting?"Close hold form":"Report hold"}</Button>}
+      {reporting&&<HoldForm order={order} onSaved={()=>{setReporting(false);refresh();}} onClose={()=>setReporting(false)}/>}
+    </section>
+  </>;
 }
 
 function AdvisorWorkOrderView({order,refresh}:{order:WorkOrder;refresh:()=>void}) {

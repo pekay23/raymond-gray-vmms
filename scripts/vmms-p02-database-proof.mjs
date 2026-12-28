@@ -1,7 +1,7 @@
 // Destructive only inside a separately provisioned, empty disposable PG17 cluster.
 import assert from 'node:assert/strict';
 import {randomBytes,randomUUID} from 'node:crypto';
-import {readFile,readdir,mkdtemp,rm} from 'node:fs/promises';
+import {readFile,readdir,mkdtemp,rm,mkdir,copyFile,symlink,writeFile} from 'node:fs/promises';
 import {createReadStream,createWriteStream} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
@@ -12,6 +12,7 @@ import {prepareReleasePrivileges} from './vmms-release-377-privileges.mjs';
 import {detail} from '../apps/api/dist/workshop.js';
 import {migrationPlan,assertReviewedManifest} from '../apps/api/dist/migration-plan.js';
 import {productionLedger} from '../apps/api/dist/cloudflare-production-ledger.js';
+import {localMigrationLedger} from '../apps/api/dist/local-migration-ledger.js';
 const grantQuery="SELECT format('GRANT %s ON %s %I.%I TO vmms_cf_runtime;',a.privilege_type,CASE c.relkind WHEN 'S' THEN 'SEQUENCE' ELSE 'TABLE' END,n.nspname,c.relname) AS statement,a.is_grantable,a.privilege_type FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace CROSS JOIN LATERAL aclexplode(c.relacl) a WHERE n.nspname='public' AND c.relkind IN ('r','p','v','m','S','f') AND a.grantee=(SELECT oid FROM pg_roles WHERE rolname='vmms_runtime') UNION ALL SELECT format('GRANT %s (%I) ON TABLE %I.%I TO vmms_cf_runtime;',a.privilege_type,att.attname,n.nspname,c.relname),a.is_grantable,a.privilege_type FROM pg_attribute att JOIN pg_class c ON c.oid=att.attrelid JOIN pg_namespace n ON n.oid=c.relnamespace CROSS JOIN LATERAL aclexplode(att.attacl) a WHERE n.nspname='public' AND NOT att.attisdropped AND a.grantee=(SELECT oid FROM pg_roles WHERE rolname='vmms_runtime') UNION ALL SELECT format('GRANT %s ON FUNCTION %I.%I(%s) TO vmms_cf_runtime;',a.privilege_type,n.nspname,p.proname,pg_get_function_identity_arguments(p.oid)),a.is_grantable,a.privilege_type FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace CROSS JOIN LATERAL aclexplode(p.proacl) a WHERE n.nspname='public' AND a.grantee=(SELECT oid FROM pg_roles WHERE rolname='vmms_runtime') UNION ALL SELECT format('GRANT %s ON SCHEMA %I TO vmms_cf_runtime;',a.privilege_type,n.nspname),a.is_grantable,a.privilege_type FROM pg_namespace n CROSS JOIN LATERAL aclexplode(n.nspacl) a WHERE n.nspname='public' AND a.grantee=(SELECT oid FROM pg_roles WHERE rolname='vmms_runtime') ORDER BY statement";
 const raw=process.env.VMMS_P02_DISPOSABLE_URL;
 assert.equal(process.env.VMMS_P02_DISPOSABLE,'yes','Explicit disposable cluster opt-in required.');
@@ -71,8 +72,24 @@ try{
   }
   await createDb(source);owner=connect(source);
   const dir=new URL('../apps/api/migrations/',import.meta.url);
-  const files=(await readdir(dir)).filter(x=>x.endsWith('.sql')).sort();
-  assertReviewedManifest(files.slice(0,-1),productionLedger);assert.equal(files.length,177);
+  const allFiles=(await readdir(dir)).filter(x=>x.endsWith('.sql')).sort();
+  assertReviewedManifest(allFiles,localMigrationLedger);
+  // Preserve the historical P02 proof at its reviewed 382 boundary. Later
+  // local-only migrations are exercised by the current PostgreSQL test suite.
+  const files=[...productionLedger,'382_quality_inspection_report_audit.sql'];
+  assert.deepEqual(allFiles.slice(0,files.length),files);assert.equal(files.length,177);
+  const candidate=join(scratch,'candidate');
+  await mkdir(join(candidate,'apps/api/scripts'),{recursive:true});
+  await mkdir(join(candidate,'apps/api/src'),{recursive:true});
+  await mkdir(join(candidate,'apps/api/migrations'),{recursive:true});
+  await writeFile(join(candidate,'package.json'),'{"type":"module"}\n');
+  await symlink(resolve('node_modules'),join(candidate,'node_modules'),'dir');
+  await copyFile(resolve('apps/api/scripts/migrate.ts'),join(candidate,'apps/api/scripts/migrate.ts'));
+  for(const name of ['migration-plan.ts','migration-checksums.ts','cloudflare-production-ledger.ts','reviewed-production-ledger.ts'])
+    await copyFile(resolve('apps/api/src',name),join(candidate,'apps/api/src',name));
+  await writeFile(join(candidate,'apps/api/src/local-migration-ledger.ts'),
+    "import {productionLedger} from './cloudflare-production-ledger.js';\nexport const localMigrationLedger=[...productionLedger,'382_quality_inspection_report_audit.sql'] as const;\n");
+  for(const name of files)await copyFile(new URL(name,dir),join(candidate,'apps/api/migrations',name));
   assert.equal(files.at(-1),'382_quality_inspection_report_audit.sql');
   assert.equal(files.at(-6),'377_vehicle_intake_battery_and_corrections.sql');
   assert.equal(files.at(-2),'381_vehicle_g5_handover_grant.sql');
@@ -154,7 +171,7 @@ try{
   assert.equal(await count(owner),172);
   assert.deepEqual(migrationPlan(files,await applied()),files.slice(-5));
   // Exercise the actual migration runner against the isolated database.
-  const migrate=()=>run(process.execPath,['--import','tsx',resolve('apps/api/scripts/migrate.ts')],{
+  const migrate=()=>run(process.execPath,['--import','tsx',join(candidate,'apps/api/scripts/migrate.ts')],{
     NODE_ENV:'test',VMMS_MIGRATION_TARGET:'non-production',MIGRATION_DATABASE_URL:url(source),
   });
   await Promise.all([migrate(),migrate()]);
@@ -163,7 +180,7 @@ try{
   await owner.query('UPDATE public.work_orders SET soh_percent=75 WHERE id=$1',[orders[0]]);
   await scoped(site,async c=>{const projection=await detail(c,orders[0]);assert.equal(projection.sohPercent,75);});
   await createDb(fresh);
-  await run(process.execPath,['--import','tsx',resolve('apps/api/scripts/migrate.ts')],{
+  await run(process.execPath,['--import','tsx',join(candidate,'apps/api/scripts/migrate.ts')],{
     NODE_ENV:'test',VMMS_MIGRATION_TARGET:'non-production',MIGRATION_DATABASE_URL:url(fresh),
   });
   const freshOwner=connect(fresh);
@@ -175,7 +192,7 @@ try{
     assert.ok(freshSchema.correction&&freshSchema.membership);
   }finally{await freshOwner.end();}
 
-  await run(process.execPath,['--import','tsx',resolve('apps/api/scripts/migrate.ts')],{
+  await run(process.execPath,['--import','tsx',join(candidate,'apps/api/scripts/migrate.ts')],{
     NODE_ENV:'test',VMMS_MIGRATION_TARGET:'non-production',MIGRATION_DATABASE_URL:url(source),
   });
   const column=(await owner.query("SELECT data_type,is_nullable FROM information_schema.columns WHERE table_schema='public' AND table_name='work_orders' AND column_name='soh_percent'")).rows[0];

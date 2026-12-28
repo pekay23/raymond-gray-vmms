@@ -1,3 +1,4 @@
+import { rejectPartsOnlyWorkshopEdit } from './work-order-access.js';
 import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
@@ -468,7 +469,7 @@ export async function createIntake(pool: Database, scope: Scope, key: string, bo
       ...(body.client.kind==='new'&&body.client.clientCode?[`client-code:${scope.organisationId}:${body.client.clientCode}`]:[]),
       ...(body.client.kind==='existing'?[`client-booking:${scope.organisationId}:${body.client.partyId}`]:[]),
     ]);},
-    authorize:async(_client,membership)=>{requireSiteWrite(membership.canWrite);if(source&&!shared)throw new ApiError(403,'ROLE_REQUIRED','Only customer care staff or the Head can create a job from a request.');},
+    authorize:async(client,membership)=>{requireSiteWrite(membership.canWrite);await rejectPartsOnlyWorkshopEdit(client,scope);if(source&&!shared)throw new ApiError(403,'ROLE_REQUIRED','Only customer care staff or the Head can create a job from a request.');},
     apply:async client => {
     if(source){
       const found=await client.query('SELECT version,status,request_kind AS "requestKind",vehicle_source AS "vehicleSource",shipping_reference AS "shippingReference" FROM service_requests WHERE organisation_id=$1 AND site_id=$2 AND id=$3',[scope.organisationId,scope.siteId,source.requestId]);
@@ -575,7 +576,7 @@ export async function addComplaint(pool: Database, scope: Scope, key: string, id
   return runStaffCommand(pool,{
     scope,commandId:key,operation:'workshop.complaint-added',targetAggregateId:id,payload:body,responseSchema:detailSchema,
     lockSerializationRoots:client=>lockWorkOrderRoot(client,scope,id),
-    authorize:async(_client,membership)=>requireSiteWrite(membership.canWrite),
+    authorize:async(client,membership)=>{requireSiteWrite(membership.canWrite);await rejectPartsOnlyWorkshopEdit(client,scope);},
     apply:async client => {
     const version = await lockVersion(client,id,body.expectedVersion);
     const complaintId=randomUUID();
@@ -590,7 +591,7 @@ export async function addTask(pool: Database, scope: Scope, key: string, id: str
   return runStaffCommand(pool,{
     scope,commandId:key,operation:'workshop.task-planned',targetAggregateId:id,payload:body,responseSchema:detailSchema,
     lockSerializationRoots:client=>lockWorkOrderRoot(client,scope,id),
-    authorize:async(_client,membership)=>requireSiteWrite(membership.canWrite),
+    authorize:async(client,membership)=>{requireSiteWrite(membership.canWrite);await rejectPartsOnlyWorkshopEdit(client,scope);},
     apply:async client => {
     const version=await lockVersion(client,id,body.expectedVersion);
     const complaint=await client.query('SELECT id FROM complaints WHERE id=$1 AND work_order_id=$2',[body.complaintId,id]);

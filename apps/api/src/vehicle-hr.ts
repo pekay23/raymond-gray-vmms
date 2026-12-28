@@ -32,6 +32,20 @@ const document=z.object({subjectId:uuid,category:z.enum(['employment','qualifica
 const result=z.object({id:uuid,state:z.string()}).strict();
 const args=(s:Scope,id:string)=>[s.organisationId,s.siteId,id];
 const personLock=(s:Scope,id:string)=>`vehicle-hr:${s.organisationId}:${s.siteId}:${id}`;
+
+/** Navigation hints for the caller's current site. Commands still check grants. */
+export async function readWorkspaceAccess(db:Database,s:Scope) {
+ return scoped(db,s,async c=>{
+  await requireActiveReadMembership(c,s);
+  const result=await c.query(`SELECT public.current_site_head_reader() AS head,
+   ARRAY(SELECT cap FROM unnest($1::text[]) cap WHERE public.vehicle_hr_can(cap)) AS hr,
+   public.lock_vehicle_operation_grant('finance.report.read') IS NOT NULL AS report,
+   public.lock_vehicle_operation_grant('finance.invoice.read') IS NOT NULL AS invoice`,
+   [['hr.record.prepare','hr.record.approve','hr.record.read','hr.attendance.review','hr.leave.review','hr.document.manage','hr.document.read']]);
+  const row=result.rows[0];
+  return {manageHr:row.head===true||row.hr.length>0,financeOverview:row.head===true||(row.report===true&&row.invoice===true)};
+ });
+}
 async function grant(c:PoolClient,cap:string) {
  const r=await c.query('SELECT public.lock_vehicle_hr_grant($1) AS g',[cap]);
  if(!r.rows[0]?.g) throw new ApiError(403,'HR_GRANT_REQUIRED','Current HR authority is required.');

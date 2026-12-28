@@ -136,6 +136,8 @@ try {
         warrantyConfirmationNote:'',complaint:'Synthetic repeat visit for related-visit verification'
       });
     }
+    if (process.argv.includes('--seed-parts-catalogue-grants')) await interactiveRuntime.grantPartsCatalogueForTest(interactiveRuntime.actors.partsInventory.id);
+    if (process.argv.includes('--seed-parts-inventory')) await interactiveRuntime.seedPartsInventoryForTest();
     if (process.argv.includes('--seed-finance-examples')) await interactiveRuntime.seedBillingExamplesForTest();
     if (process.argv.includes('--seed-hr-examples')) await interactiveRuntime.seedHrExamplesForTest();
     privateDirectory=await mkdtemp(join(tmpdir(),'vmms-local-accounts-'));
@@ -169,7 +171,7 @@ try {
     }
     const args=script==='billing-postgres'
       ? ['--import','tsx','--test','apps/api/test/vehicle-billing-postgres.test.ts']
-      : ['--import','tsx',`scripts/${script}.mjs`,...(optIn?['--run']:[])];
+      : ['--import','tsx',`scripts/${script}.mjs`,...(optIn?['--run']:[]),...(process.argv.includes('--parts')&&script==='work-plan-browser'?['--parts-only']:[])];
     const result = await new Promise((resolve,reject)=>{
       const child=spawn(process.execPath,args,{env,stdio:['ignore','pipe','pipe']});
       let output=''; child.stdout.on('data',b=>output+=b); child.stderr.on('data',b=>output+=b);

@@ -9,14 +9,13 @@ const workOrderRoleCodes = [
   "service-advisor",
   "quality-inspector",
   "parts-inventory",
+  "parts-logistics",
   "warranty-customer-support",
 ] as const;
 
 const vehicleLearningRoleCodes = [
   "ev-hv-specialist",
   ...workOrderRoleCodes,
-  "finance-billing",
-  "compliance-records-hr",
 ] as const;
 
 const vehicleHistoryRoleCodes = [
@@ -70,7 +69,7 @@ const roleLabels: Record<string,string> = {
   "head-service-centre":"Head of Service Centre", "service-advisor":"Service Advisor",
   "ev-team-lead":"EV Team Lead", "ice-team-lead":"ICE Team Lead", supervisor:"Supervisor",
   "technician-engineer-trainee":"Technician / Engineer / Trainee", "quality-inspector":"Quality Inspector",
-  "parts-inventory":"Parts & Inventory", "warranty-customer-support":"Warranty / Customer Support",
+  "parts-inventory":"Parts & Inventory", "parts-logistics":"Parts Logistics", "warranty-customer-support":"Warranty / Customer Support",
   "finance-billing":"Finance / Billing", "compliance-records-hr":"Compliance / Records / HR",
   "ev-hv-specialist":"EV / HV Specialist", "sales-representative":"Sales Representative",
   "pdi-observer":"PDI Observer", "vmms-operator":"VMMS Operator", "system-administrator":"System Administrator",
@@ -98,9 +97,11 @@ export function workspaceCapabilities(site: Pick<Site, "roleCodes" | "canWrite">
   return {
     hasStaffRole,
     externalOnly,
+    canOpenPersonalEmployment: hasStaffRole,
     hasWorkOrderRole,
     isSystemAdministrator,
     canOpenToday: hasStaffRole || isSystemAdministrator,
+    canOpenPartsRequests: isSystemAdministrator || ["head-service-centre","parts-inventory","parts-logistics","ev-team-lead","ice-team-lead","supervisor","service-advisor","quality-inspector","warranty-customer-support"].some(role=>roles.has(role)),
     canOpenRequests: customerCare || roles.has("sales-representative"),
     canOpenWorkOrders: hasWorkOrderRole,
     canOpenVehicleHistory: canViewVehicleHistory,
@@ -114,7 +115,6 @@ export function workspaceCapabilities(site: Pick<Site, "roleCodes" | "canWrite">
     canManageStaffAccounts: hasOperatorRole || isSystemAdministrator,
     canOpenDocuments: hasStaffRole || operatorOnly || isSystemAdministrator,
     canOpenVehicleLearning: isSystemAdministrator || vehicleLearningRoleCodes.some((role) => roles.has(role)),
-    canOpenFinanceOverview: ["finance-billing","billing","finance-approver","head-service-centre","managing-director","general-manager","system-administrator","system-admin"].some(role=>roles.has(role)),
     canOpenFinanceSetup: pilotModules.financeSetup && roles.has("finance-billing"),
     canRegisterVisit: customerCare && site.canWrite && !technicianOnly,
     canOpenQualityReport: roles.has("quality-inspector") || roles.has("head-service-centre"),
