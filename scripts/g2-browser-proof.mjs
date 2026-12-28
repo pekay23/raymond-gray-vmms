@@ -21,7 +21,7 @@ try {
  await vite.listen();
  const origin=new URL(vite.resolvedUrls.local[0]).origin;
  runtime.setWebOrigin(origin);
- browser=await chromium.launch({headless:true,channel:'chrome'});
+ browser=await chromium.launch({headless:true,...(process.env.VMMS_BROWSER_CHANNEL==='chromium'?{}:{channel:'chrome'})});
  const url=origin+'/sites/'+runtime.siteId+'/work-orders/'+fixture.order;
  async function pageFor(actor) {
   const ctx=await browser.newContext({viewport:{width:1280,height:900},serviceWorkers:'block'});

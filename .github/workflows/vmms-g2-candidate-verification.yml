@@ -1,0 +1,35 @@
+name: VMMS approval candidate verification only
+on:
+  push:
+    branches: [codex/vmms-g2-gated-work]
+permissions:
+  contents: read
+concurrency:
+  group: vmms-g2-candidate-verification
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      VMMS_BROWSER_CHANNEL: chromium
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun run lint && bun run typecheck && bun run build
+      - run: bun run docs:check && bun run docs:test
+      - run: bunx playwright install --with-deps chromium
+      - name: Pull isolated test scanner
+        run: docker pull clamav/clamav:1.4
+      - name: Restricted PostgreSQL and web suites
+        run: node --import tsx scripts/vmms-local-journey-runner.mjs --tests
+      - name: Approval progression and scanner
+        run: node --import tsx scripts/vmms-local-journey-runner.mjs --g2 --inspection --scan
+      - name: Role navigation
+        run: node --import tsx scripts/vmms-local-journey-runner.mjs --role-audit
+      - name: EV request browser recovery
+        run: node --import tsx scripts/vmms-local-journey-runner.mjs --check=service-requests-real-browser

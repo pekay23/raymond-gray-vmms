@@ -15,7 +15,7 @@ try {
  await vite.listen();
  const origin=new URL(vite.resolvedUrls.local[0]).origin;
  runtime.setWebOrigin(origin);
- browser=await chromium.launch({headless:true,channel:'chrome'});
+ browser=await chromium.launch({headless:true,...(process.env.VMMS_BROWSER_CHANNEL==='chromium'?{}:{channel:'chrome'})});
  const failures=[],results=[];
  for(const [key,actor] of Object.entries(runtime.actors)){
   const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});

@@ -27,11 +27,11 @@ try {
   await docker('exec',name,'psql','-U','fixture_owner','-d','postgres','-v','ON_ERROR_STOP=1','-c',
     'CREATE ROLE vmms_evidence_worker NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS');
   const env = { PATH:process.env.PATH, HOME:process.env.HOME, TMPDIR:process.env.TMPDIR,
-    NODE_ENV:'test', VMMS_BROWSER_CHANNEL:'chrome',
+    NODE_ENV:'test', VMMS_BROWSER_CHANNEL:process.env.VMMS_BROWSER_CHANNEL??'chrome',
     ...(process.env.VMMS_REPORT_VISUALS === '1' ? { VMMS_REPORT_VISUALS:'1' } : {}),
     ...(process.env.VMMS_BROWSER_UI_ONLY === '1' ? { VMMS_BROWSER_UI_ONLY:'1' } : {}),
     ...(process.env.VMMS_BROWSER_OUTPUT_NAME ? { VMMS_BROWSER_OUTPUT_NAME:process.env.VMMS_BROWSER_OUTPUT_NAME } : {}),
-    CHROME_EXECUTABLE:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    ...(process.platform==='darwin'?{CHROME_EXECUTABLE:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'}:{}),
     MIGRATION_DATABASE_URL:`postgresql://fixture_owner:${password}@127.0.0.1:${port}/postgres`,
     DATABASE_URL:`postgresql://vmms_runtime:${runtimePassword}@127.0.0.1:${port}/postgres` };
   if (process.argv.includes('--role-audit')) {
