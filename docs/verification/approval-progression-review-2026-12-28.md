@@ -30,9 +30,15 @@ This is a local synthetic verification of the candidate based on c27e581, stacke
 
 ## Lint and EV request follow-up
 
+- `node --import tsx scripts/vmms-local-journey-runner.mjs --check=service-requests-real-browser` passed with an EV assessment draft reload, save and queue read in Chromium against disposable PostgreSQL.
 - Lint exposed a mismatch in EV assessment request kinds. The API read projections and browser draft schema now accept the already-supported assessment category. PostgreSQL creation/read/list and browser draft round-trip regression checks passed.
 - Frozen lockfile installation, lint, typecheck, build, documentation checks, disposable `--tests` (API 283 passed / 1 skipped, web 64 passed) and `--g2 --inspection --scan` passed. No production changes were made.
 
 ## Remaining acceptance
 
 Production deployment is not ready. The operator must review migrations and deployment compatibility, and the responsible owners must provide effective vehicle-specific instructions, separate post-release lists, inspection rules, qualified staff and signed action grants. High-voltage permits and exact task-specific HSE coverage remain open. Finance must approve its actual configuration and authority. Invoice ordering for service types outside the repair workflow needs separate acceptance. Full role-by-role live UAT, device checks, hosted Auth/evidence and production smoke checks remain unverified. No phase is marked complete by this review.
+
+
+## Production observation
+
+A read-only public check returned HTTP 200 for the portal and JSON health through the portal, and HTTP 302 to the shared Auth host for OIDC start. Direct API health returned HTTP 403; a subsequent portal health request also returned 403. This does not establish authenticated production journeys or the candidate's deployment. No protection settings were changed.
