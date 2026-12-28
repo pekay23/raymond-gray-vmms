@@ -51,5 +51,5 @@
 @vmms/web build: - Using dynamic import() to code-split the application
 @vmms/web build: - Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
 @vmms/web build: - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
-@vmms/web build: ✓ built in 250ms
+@vmms/web build: ✓ built in 261ms
 @vmms/web build: Exited with code 0
