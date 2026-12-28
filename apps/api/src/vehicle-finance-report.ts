@@ -7,6 +7,13 @@ import { recordSensitiveRead, requireActiveReadMembership } from './sensitive-re
 export async function readVehicleFinanceReport(pool:Database,scope:Scope) {
  return scoped(pool,scope,async client=>{
   await requireActiveReadMembership(client,scope);
+  // The Head receives only the guarded aggregate projection, never a Finance grant.
+  const head=await client.query('SELECT public.head_vehicle_finance_totals() AS items');
+  if(head.rows[0]?.items!==null && head.rows[0]?.items!==undefined) {
+   const items=head.rows[0].items as unknown[];
+   await recordSensitiveRead(client,scope,'vehicle-finance-report-read-prepared',items.length,randomUUID());
+   return {items,ageBasis:'invoice-issued-date' as const};
+  }
   for(const capability of ['finance.report.read','finance.invoice.read']) {
    const grant=await client.query('SELECT public.lock_vehicle_operation_grant($1) AS snapshot',[capability]);
    if(!grant.rows[0]?.snapshot) throw new ApiError(403,'FINANCE_REPORT_GRANT_REQUIRED','Current reporting and invoice-read grants are required.');
@@ -52,5 +59,44 @@ export async function readVehicleFinanceReport(pool:Database,scope:Scope) {
    [scope.organisationId,scope.siteId]);
   await recordSensitiveRead(client,scope,'vehicle-finance-report-read-prepared',result.rowCount??0,randomUUID());
   return {items:result.rows,ageBasis:'invoice-issued-date' as const};
+ });
+}
+
+/** Detailed finance reporting is restricted to the same two grants as invoice reporting.
+ * Head aggregate access does not authorize these records. Reporting months use UTC. */
+export async function readVehicleReceivablesDetail(pool:Database,scope:Scope) {
+ return scoped(pool,scope,async client=>{
+  await requireActiveReadMembership(client,scope);
+  for(const capability of ['finance.report.read','finance.invoice.read']) {
+   const grant=await client.query('SELECT public.lock_vehicle_operation_grant($1) AS snapshot',[capability]);
+   if(!grant.rows[0]?.snapshot)throw new ApiError(403,'FINANCE_REPORT_GRANT_REQUIRED','Current reporting and invoice-read grants are required.');
+  }
+  const open=await client.query(`WITH latest AS (
+    SELECT DISTINCT ON(invoice_id) id,invoice_id,state,number_text,currency_code,total_minor,created_at
+    FROM vehicle_invoice_revisions WHERE organisation_id=$1 AND site_id=$2 ORDER BY invoice_id,revision DESC
+   ), allocated AS (
+    SELECT invoice_revision_id,sum(amount_minor) AS amount FROM vehicle_payment_allocations
+    WHERE organisation_id=$1 AND site_id=$2 GROUP BY invoice_revision_id
+   ) SELECT i.id AS "revisionId",i.number_text AS number,i.currency_code AS currency,i.created_at AS "issuedAt",
+     floor(extract(epoch FROM (clock_timestamp()-i.created_at))/86400)::int AS "ageDays",
+     (i.total_minor-coalesce(a.amount,0))::text AS "outstandingMinor"
+    FROM latest i LEFT JOIN allocated a ON a.invoice_revision_id=i.id
+    WHERE i.state='issued' AND i.total_minor>coalesce(a.amount,0)
+    ORDER BY i.created_at,i.id LIMIT 2001`,[scope.organisationId,scope.siteId]);
+  if(open.rows.length>2000)throw new ApiError(409,'REPORT_LIMIT','The open invoice report exceeds the current limit.');
+  const monthly=await client.query(`WITH facts AS (
+    SELECT created_at AS at,currency_code AS currency,total_minor AS invoiced,0::bigint AS verified,0::bigint AS refunded
+    FROM vehicle_invoice_revisions WHERE organisation_id=$1 AND site_id=$2 AND state='issued'
+    UNION ALL
+    SELECT paid_at,currency_code,0,amount_minor,0 FROM finance_verified_external_payments
+    WHERE organisation_id=$1 AND site_id=$2
+    UNION ALL
+    SELECT created_at,currency_code,0,0,amount_minor FROM vehicle_refund_postings WHERE organisation_id=$1 AND site_id=$2
+   ) SELECT to_char(at AT TIME ZONE 'UTC','YYYY-MM') AS month,currency,
+     sum(invoiced)::text AS "invoicedMinor",sum(verified)::text AS "verifiedMinor",sum(refunded)::text AS "refundedMinor"
+    FROM facts WHERE at>=date_trunc('month',now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' - interval '11 months'
+    GROUP BY 1,2 ORDER BY 1,2`,[scope.organisationId,scope.siteId]);
+  await recordSensitiveRead(client,scope,'vehicle-finance-report-read-prepared',open.rows.length,randomUUID());
+  return {openInvoices:open.rows,months:monthly.rows,monthBasis:'UTC' as const};
  });
 }

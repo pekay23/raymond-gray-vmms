@@ -1,0 +1,85 @@
+[
+  {
+    "name": "work-plan-browser",
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "scripts/work-plan-browser.mjs",
+      "--run"
+    ],
+    "exit": 1,
+    "seconds": 23.3
+  },
+  {
+    "name": "service-requests-real-browser",
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "scripts/service-requests-real-browser.mjs",
+      "--run"
+    ],
+    "exit": 1,
+    "seconds": 26.8
+  },
+  {
+    "name": "sales-deliveries-real-browser",
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "scripts/sales-deliveries-real-browser.mjs",
+      "--run"
+    ],
+    "exit": 1,
+    "seconds": 17.9
+  },
+  {
+    "name": "queue-pagination-browser",
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "scripts/queue-pagination-browser.mjs",
+      "--run"
+    ],
+    "exit": 0,
+    "seconds": 26.1
+  },
+  {
+    "name": "evidence-browser-recovery",
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "scripts/evidence-browser-recovery.mjs",
+      "--run"
+    ],
+    "exit": 0,
+    "seconds": 12.0
+  },
+  {
+    "name": "vehicle-learning-browser",
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "scripts/vehicle-learning-browser.mjs",
+      "--run"
+    ],
+    "exit": 0,
+    "seconds": 12.9
+  },
+  {
+    "name": "workforce-browser",
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "scripts/workforce-browser.mjs"
+    ],
+    "exit": 1,
+    "seconds": 31.9
+  }
+]

@@ -1,0 +1,22 @@
+[
+  {
+    "name": "cloudflare-proxy",
+    "command": [
+      "npm",
+      "run",
+      "verify:cloudflare-real-api-proxy"
+    ],
+    "exit": 0,
+    "seconds": 9.9
+  },
+  {
+    "name": "evidence-real",
+    "command": [
+      "npm",
+      "run",
+      "verify:evidence-browser-real"
+    ],
+    "exit": 0,
+    "seconds": 95.3
+  }
+]

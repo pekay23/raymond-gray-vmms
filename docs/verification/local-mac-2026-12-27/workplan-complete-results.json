@@ -1,0 +1,14 @@
+[
+  {
+    "name": "work-plan-browser",
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "scripts/work-plan-browser.mjs",
+      "--run"
+    ],
+    "exit": 1,
+    "seconds": 90.1
+  }
+]

@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, BriefcaseBusiness, UserRoundPlus } from "lucide-react";
+import { ArrowLeft, ArrowRight, BriefcaseBusiness, Pencil, UserRoundPlus } from "lucide-react";
 import { z } from "zod";
 import { ApiError, request, sitePath } from "../api";
 import { useStaff } from "../workspace";
@@ -25,7 +25,7 @@ type Placement=z.infer<typeof placementSchema>;
 const resultSchema=placementSchema;
 
 export function Workforce() {
-  const {site}=useStaff();
+  const {site,session}=useStaff();
   const online=useOnline();
   const client=useQueryClient();
   const toast=useToast();
@@ -36,6 +36,8 @@ export function Workforce() {
   const [reason,setReason]=useState("");
   const [error,setError]=useState<unknown>(null);
   const [endTarget,setEndTarget]=useState<Placement|null>(null);
+  const [editTarget,setEditTarget]=useState<Placement|null>(null);
+  const assignmentSection=useRef<HTMLElement>(null);
   const assignmentAttempt=useRef<{key:string;body:string}|null>(null);
   const endAttempt=useRef<{key:string;body:string}|null>(null);
   const organogram=useQuery({
@@ -51,7 +53,8 @@ export function Workforce() {
       return request(`${sitePath(site.id)}/staff/role-placements`,resultSchema,{method:"POST",commandId:assignmentAttempt.current.key,body});
     },
     onSuccess:async result=>{
-      assignmentAttempt.current=null;setReason("");setError(null);
+      assignmentAttempt.current=null;setReason("");setError(null);setEditTarget(null);
+      setStaffUserId("");setRoleCode("");setReportsToPlacementId("");
       toast(`${result.role.label} role saved for ${result.displayName}.`);
       await client.invalidateQueries({queryKey:["staff-organogram",site.id]});
     },
@@ -93,8 +96,26 @@ export function Workforce() {
       setError(new Error("Choose a staff member and role, then add a short reason."));
       return;
     }
-    const existing=currentStaff?.rolePlacements.find(item=>item.roleCode===roleCode&&item.state==="active");
+    const existing=editTarget??currentStaff?.rolePlacements.find(item=>item.roleCode===roleCode&&item.state==="active");
     assignment.mutate({staffUserId,roleCode,reportsToPlacementId:reportsToPlacementId||null,expectedVersion:existing?.revision??0,reason:reason.trim()});
+  }
+
+  function editPlacement(item:Placement) {
+    setEditTarget(item);setStaffUserId(item.staffUserId);setRoleCode(item.role.code);
+    setReportsToPlacementId(item.reportsToPlacementId??"");setReason("");setError(null);
+    assignmentAttempt.current=null;
+    assignmentSection.current?.scrollIntoView({behavior:"smooth",block:"start"});
+  }
+
+  function cancelEdit() {
+    setEditTarget(null);setStaffUserId("");setRoleCode("");setReportsToPlacementId("");
+    setReason("");setError(null);assignmentAttempt.current=null;
+  }
+
+  function addRoleFor(item:Placement) {
+    setEditTarget(null);setStaffUserId(item.staffUserId);setRoleCode("");setReportsToPlacementId("");
+    setReason("");setError(null);assignmentAttempt.current=null;
+    assignmentSection.current?.scrollIntoView({behavior:"smooth",block:"start"});
   }
 
   function endPlacement(item:Placement){
@@ -132,13 +153,8 @@ export function Workforce() {
       </div>
     </div>
 
-    <section className="panel mb-7" aria-labelledby="role-descriptions-title">
-      <div className="panel-heading">
-        <div>
-          <h2 id="role-descriptions-title" className="section-title">Role descriptions</h2>
-          <p className="mt-1 text-sm text-zinc-500">Review what each role is responsible for at this service centre.</p>
-        </div>
-      </div>
+    <details className="panel mb-7">
+      <summary className="cursor-pointer px-5 py-4 font-semibold text-zinc-800" id="role-descriptions-title">Role descriptions</summary>
       <ul className="grid gap-3 p-5 sm:grid-cols-2 sm:p-6">
         {data.roles.map(role=><li key={role.code} className="min-w-0 border-l-2 border-l-zinc-300 pl-4 py-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -148,28 +164,34 @@ export function Workforce() {
           <p className="mt-1 text-sm leading-5 text-zinc-600">{role.description}</p>
         </li>)}
       </ul>
-    </section>
+    </details>
 
     {!canManageRoles&&<p className="mb-5 border-l-2 border-l-amber-600 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">Your site access is read-only. You can review staff roles, but you cannot change them with this account.</p>}
-    {canManageRoles&&<section className="panel mb-7" aria-labelledby="assign-role-title">
+    {canManageRoles&&<section ref={assignmentSection} className="panel mb-7" aria-labelledby="assign-role-title">
       <div className="panel-heading">
         <div>
-          <h2 id="assign-role-title" className="section-title flex items-center gap-2"><UserRoundPlus className="size-4" aria-hidden="true"/>Assign a role</h2>
-          <p className="mt-1 text-sm text-zinc-500">Choose an existing role for a staff account. A role does not give anyone sign-off authority.</p>
+          <h2 id="assign-role-title" className="section-title flex items-center gap-2"><UserRoundPlus className="size-4" aria-hidden="true"/>{editTarget?"Edit role assignment":"Assign a role"}</h2>
+          <p className="mt-1 text-sm text-zinc-500">{editTarget?`Update the reporting manager for ${editTarget.displayName} · ${editTarget.role.label}.`:"Choose an existing role for a staff account. A role does not give anyone sign-off authority."}</p>
         </div>
       </div>
       <form onSubmit={submit} className="grid gap-4 p-5 sm:grid-cols-2 sm:p-6">
         <label className="flex flex-col gap-1 text-sm font-medium text-zinc-700" htmlFor="workforce-person">
           Staff member
-          <select id="workforce-person" value={staffUserId} onChange={event=>setStaffUserId(event.target.value)} required>
+          <select id="workforce-person" value={staffUserId} disabled={Boolean(editTarget)} onChange={event=>{setStaffUserId(event.target.value);setReportsToPlacementId("");}} required>
             <option value="">Choose a staff member</option>
+            {staffUserId&&!data.staff.some(person=>person.id===staffUserId)&&<option value={staffUserId}>{data.placements.find(item=>item.staffUserId===staffUserId)?.displayName??editTarget?.displayName??"Selected staff member"}</option>}
             {data.staff.map(person=><option key={person.id} value={person.id}>{person.displayName}</option>)}
           </select>
         </label>
         <label className="flex flex-col gap-1 text-sm font-medium text-zinc-700" htmlFor="workforce-role">
           Role
-          <select id="workforce-role" value={roleCode} onChange={event=>setRoleCode(event.target.value)} required>
+          <select id="workforce-role" value={roleCode} disabled={Boolean(editTarget)} onChange={event=>{
+            setRoleCode(event.target.value);
+            const existing=currentStaff?.rolePlacements.find(item=>item.roleCode===event.target.value&&item.state==="active");
+            setReportsToPlacementId(existing?.reportsToPlacementId??"");
+          }} required>
             <option value="">Choose a role</option>
+            {editTarget&&!assignableRoles.some(role=>role.code===editTarget.role.code)&&<option value={editTarget.role.code}>{editTarget.role.label}</option>}
             {assignableRoles.map(role=><option key={role.code} value={role.code}>{role.label}</option>)}
           </select>
         </label>
@@ -177,6 +199,7 @@ export function Workforce() {
           Reports to
           <select id="workforce-manager" value={reportsToPlacementId} onChange={event=>setReportsToPlacementId(event.target.value)}>
             <option value="">No reporting manager</option>
+            {editTarget?.reportsToPlacementId&&!availableManagers.some(item=>item.id===editTarget.reportsToPlacementId)&&<option value={editTarget.reportsToPlacementId}>{editTarget.reportsToName??"Current manager"}</option>}
             {availableManagers.map(item=><option key={item.id} value={item.id}>{item.displayName} — {item.role.label}</option>)}
           </select>
         </label>
@@ -186,17 +209,18 @@ export function Workforce() {
           <input id="workforce-reason" value={reason} onChange={event=>setReason(event.target.value)} maxLength={500} required placeholder="For example, assigned to the EV team"/>
         </label>
         {error!==null&&<div className="sm:col-span-2"><FormError error={error}/></div>}
-        <div className="sm:col-span-2">
+        <div className="sm:col-span-2 flex flex-wrap gap-3">
           <Button type="submit" disabled={!online||assignment.isPending||ending.isPending}>
-            <BriefcaseBusiness className="size-4" aria-hidden="true"/>{assignment.isPending?"Saving role…":"Save role"}
+            <BriefcaseBusiness className="size-4" aria-hidden="true"/>{assignment.isPending?"Saving role…":editTarget?"Save reporting change":"Save role"}
           </Button>
+          {editTarget&&<Button type="button" variant="secondary" disabled={assignment.isPending} onClick={cancelEdit}>Cancel</Button>}
         </div>
       </form>
     </section>}
 
     <section className="panel" aria-labelledby="staff-list-title">
       <div className="panel-heading flex-wrap">
-        <div><h2 id="staff-list-title" className="section-title">Staff roles</h2><p className="mt-1 text-sm text-zinc-500">Role changes stay in the history. A reporting line does not assign jobs.</p></div>
+        <div><h2 id="staff-list-title" className="section-title">Staff roles</h2><p className="mt-1 text-sm text-zinc-500">Add another role to the same person as needed. To replace a role, save the new role and then end the old one. Role changes stay in the history.</p></div>
         <p className="text-xs text-zinc-500">Page {page} of {maxPages}</p>
       </div>
       {data.placements.length===0?<Empty title="No staff role assignments on this page">Use the page controls to check other staff, or assign an existing role above.</Empty>:<>
@@ -207,7 +231,11 @@ export function Workforce() {
               <p className="mt-1 text-sm text-zinc-700">{item.role.label}</p>
               <p className="mt-1 text-xs text-zinc-500">{item.reportsToName?`Reports to ${item.reportsToName}`:"No reporting manager set"}</p>
             </div>
-            {item.state==="active"&&canManageRoles&&item.role.code!=="vmms-operator"?<Button type="button" variant="secondary" className="w-full sm:w-auto" disabled={!online||ending.isPending||assignment.isPending} onClick={()=>endPlacement(item)}>End role</Button>:item.state==="active"?<span className="text-xs text-zinc-500">Active</span>:<span className="text-xs text-zinc-500">Ended</span>}
+            {item.state==="active"&&canManageRoles&&item.role.code!=="vmms-operator"?<div className="flex flex-wrap gap-2">
+              <Button type="button" variant="secondary" disabled={!online||ending.isPending||assignment.isPending} onClick={()=>addRoleFor(item)}><UserRoundPlus className="size-4" aria-hidden="true"/>Add role</Button>
+              {item.role.assignableByHead&&!(item.staffUserId===session.user.id&&["head-service-centre","system-administrator"].includes(item.role.code))&&<Button type="button" variant="secondary" disabled={!online||ending.isPending||assignment.isPending} onClick={()=>editPlacement(item)}><Pencil className="size-4" aria-hidden="true"/>Edit reporting</Button>}
+              {!(item.staffUserId===session.user.id&&["head-service-centre","system-administrator"].includes(item.role.code))&&<Button type="button" variant="secondary" disabled={!online||ending.isPending||assignment.isPending} onClick={()=>endPlacement(item)}>End role</Button>}
+            </div>:item.state==="active"?<span className="text-xs text-zinc-500">Active</span>:<span className="text-xs text-zinc-500">Ended</span>}
           </li>)}
         </ul>
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-100 px-5 py-4 sm:px-6">

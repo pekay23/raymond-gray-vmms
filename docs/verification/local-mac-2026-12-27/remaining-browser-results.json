@@ -1,0 +1,101 @@
+[
+  {
+    "name": "head-overview-browser",
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "scripts/head-overview-browser.mjs"
+    ],
+    "exit": 1,
+    "seconds": 2.5
+  },
+  {
+    "name": "messages-browser",
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "scripts/messages-browser.mjs"
+    ],
+    "exit": 1,
+    "seconds": 31.0
+  },
+  {
+    "name": "my-assigned-tasks-browser",
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "scripts/my-assigned-tasks-browser.mjs"
+    ],
+    "exit": 0,
+    "seconds": 10.0
+  },
+  {
+    "name": "staff-account-browser",
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "scripts/staff-account-browser.mjs"
+    ],
+    "exit": 1,
+    "seconds": 34.2
+  },
+  {
+    "name": "work-order-checklist-report-browser",
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "scripts/work-order-checklist-report-browser.mjs"
+    ],
+    "exit": 0,
+    "seconds": 2.7
+  },
+  {
+    "name": "checklist-review-browser",
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "scripts/checklist-review-browser.mjs"
+    ],
+    "exit": 0,
+    "seconds": 2.1
+  },
+  {
+    "name": "checklist-preparation-browser",
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "scripts/checklist-preparation-browser.mjs"
+    ],
+    "exit": 0,
+    "seconds": 2.0
+  },
+  {
+    "name": "finance-configuration-browser",
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "scripts/finance-configuration-browser.mjs"
+    ],
+    "exit": 0,
+    "seconds": 0.7
+  },
+  {
+    "name": "greenfield-payroll-browser",
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "scripts/greenfield-payroll-browser.mjs"
+    ],
+    "exit": 0,
+    "seconds": 2.0
+  }
+]

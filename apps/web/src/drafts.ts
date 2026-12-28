@@ -90,7 +90,7 @@ const requestContactCorrectionPrefix = "vmms:request-contact-correction:v1:";
 const requestIntakeKey=(userId:string,siteId:string,requestId:string)=>`${requestIntakePrefix}${userId}:${siteId}:${requestId}`;
 const requestContactAttemptKey=(userId:string,siteId:string,requestId:string)=>`${requestContactAttemptPrefix}${userId}:${siteId}:${requestId}`;
 const requestContactCorrectionKey=(userId:string,siteId:string,requestId:string)=>`${requestContactCorrectionPrefix}${userId}:${siteId}:${requestId}`;
-const requestIntakeSchema=draftSchema.extend({requestVersion:z.number().int().positive()});
+const requestIntakeSchema=draftSchema.extend({requestVersion:z.number().int().positive(),submittedBody:z.string().max(50000).optional()});
 export type RequestIntakeDraft=z.infer<typeof requestIntakeSchema>;
 export function loadRequestIntakeDraft(userId:string,siteId:string,requestId:string):{draft:RequestIntakeDraft|null;error:string|null} {
   const key=requestIntakeKey(userId,siteId,requestId);

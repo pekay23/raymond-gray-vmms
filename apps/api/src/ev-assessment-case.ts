@@ -47,8 +47,9 @@ export async function readEvAssessment(pool:Database,scope:Scope,caseId:string,r
     const c=await client.query('SELECT id,work_order_id,version FROM public.ev_assessment_cases WHERE organisation_id=$1 AND site_id=$2 AND id=$3',
       [scope.organisationId,scope.siteId,caseId]);
     if(!c.rowCount) throw new ApiError(404,'CASE_NOT_FOUND','The assessment is unavailable.');
-    const revisions=await client.query(`SELECT revision,state,content,actor_id,created_at FROM public.ev_assessment_revisions
-      WHERE organisation_id=$1 AND site_id=$2 AND case_id=$3 ORDER BY revision DESC LIMIT 100`,
+    const revisions=await client.query(`SELECT r.revision,r.state,r.content,r.actor_id,r.created_at,u.display_name AS actor_name
+      FROM public.ev_assessment_revisions r LEFT JOIN public.staff_users u ON u.id=r.actor_id
+      WHERE r.organisation_id=$1 AND r.site_id=$2 AND r.case_id=$3 ORDER BY r.revision DESC LIMIT 100`,
       [scope.organisationId,scope.siteId,caseId]);
     const decisions=await client.query(`SELECT id,issued_revision,decision,insurer_reference,reason,created_at
       FROM public.ev_assessment_insurer_decisions WHERE organisation_id=$1 AND site_id=$2 AND case_id=$3
@@ -64,7 +65,7 @@ export async function readEvAssessment(pool:Database,scope:Scope,caseId:string,r
       [scope.organisationId,scope.siteId,caseId]);
     await recordSensitiveRead(client,scope,'ev-assessment-read-prepared',revisions.rowCount||0,requestId);
     return {id:c.rows[0].id,workOrderId:c.rows[0].work_order_id,version:c.rows[0].version,
-      revisions:revisions.rows.map(row=>({revision:row.revision,state:row.state,actorId:row.actor_id,
+      revisions:revisions.rows.map(row=>({revision:row.revision,state:row.state,actorId:row.actor_id,actorName:row.actor_name,
         createdAt:row.created_at,content:evAssessmentContentSchema.parse(row.content)})),
       insurerDecisions:decisions.rows.map(r=>({id:r.id,issuedRevision:r.issued_revision,decision:r.decision,
         insurerReference:r.insurer_reference,reason:r.reason,createdAt:r.created_at})),

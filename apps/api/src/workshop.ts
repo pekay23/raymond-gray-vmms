@@ -94,6 +94,8 @@ export async function detail(client: PoolClient, id: string): Promise<WorkOrderD
       (SELECT p.display_name FROM parties p WHERE p.id=w.client_party_id AND p.organisation_id=w.organisation_id) AS "clientName",
       (SELECT p.display_name FROM vehicle_owner_observations oo JOIN parties p ON p.id=oo.party_id AND p.organisation_id=oo.organisation_id WHERE oo.work_order_id=w.id ORDER BY oo.recorded_at DESC,oo.id DESC LIMIT 1) AS "reportedOwnerName",
       w.odometer_km AS "odometerKm",w.soc_percent AS "socPercent",
+      EXISTS(SELECT 1 FROM vehicle_g5_handover_decisions h WHERE h.organisation_id=w.organisation_id
+       AND h.site_id=w.site_id AND h.work_order_id=w.id) AS "handoverRecorded",
       coalesce((SELECT jsonb_agg(jsonb_build_object('reference','C'||lpad(c.ordinal::text,2,'0'),'wording',c.wording) ORDER BY c.ordinal)
         FROM complaints c WHERE c.work_order_id=w.id),'[]'::jsonb) AS complaints
     FROM work_orders w JOIN vehicles v ON v.id=w.vehicle_id
@@ -305,6 +307,8 @@ export async function listWorkOrders(pool: Database, scope: Scope, q: string, re
         OR ($3='held' AND EXISTS (
           SELECT 1 FROM holds h
           WHERE h.organisation_id=w.organisation_id AND h.site_id=w.site_id AND h.work_order_id=w.id
+            AND NOT EXISTS (SELECT 1 FROM work_order_hold_resolutions r WHERE r.organisation_id=h.organisation_id
+              AND r.site_id=h.site_id AND r.work_order_id=h.work_order_id AND r.hold_id=h.id)
         ))
         OR ($3='awaiting-operations' AND (
           NOT EXISTS (SELECT 1 FROM work_order_operations_reviews r
@@ -349,7 +353,11 @@ export async function listWorkOrders(pool: Database, scope: Scope, q: string, re
     const totalPages=Math.ceil(totalItems/pageSize);
     const effectivePage=Math.min(page,Math.max(1,totalPages));
     const found = await client.query(`${summarySql} WHERE ${where} ORDER BY w.created_at DESC,w.id LIMIT $5 OFFSET $6`,[...values,pageSize,(effectivePage-1)*pageSize]);
-    const counts = await client.query(`SELECT count(*)::int AS open,count(*) FILTER (WHERE EXISTS(SELECT 1 FROM holds h WHERE h.work_order_id=w.id))::int AS held,count(*)::int AS "intakeDrafts" FROM work_orders w`);
+    const counts = await client.query(`SELECT count(*)::int AS open,count(*) FILTER (WHERE EXISTS(SELECT 1 FROM holds h
+      WHERE h.organisation_id=w.organisation_id AND h.site_id=w.site_id AND h.work_order_id=w.id
+        AND NOT EXISTS (SELECT 1 FROM work_order_hold_resolutions r WHERE r.organisation_id=h.organisation_id
+          AND r.site_id=h.site_id AND r.work_order_id=h.work_order_id AND r.hold_id=h.id)))::int AS held,
+      count(*)::int AS "intakeDrafts" FROM work_orders w WHERE w.organisation_id=$1 AND w.site_id=$2`,[scope.organisationId,scope.siteId]);
     const projection={items:z.array(summarySchema).parse(found.rows),pagination:{page:effectivePage,pageSize,totalItems,totalPages},totals:z.object({open:z.number(),held:z.number(),intakeDrafts:z.number()}).parse(counts.rows[0]),asOf:new Date().toISOString()};
     await recordSensitiveRead(client,scope,'work-order-queue-read-prepared',projection.items.length,requestId);
     return projection;

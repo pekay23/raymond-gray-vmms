@@ -211,7 +211,7 @@ export const detailSchema = summarySchema.extend({
   closeoutPath:workOrderCloseoutPathSchema,
   completionReadiness:workOrderCompletionReadinessSchema,
   vehicle:z.object({id:uuid,vin:z.string(),registration:z.string().nullable(),make:z.string(),model:z.string(),variant:z.string().nullable(),powertrain:z.string().nullable()}),
-  vehicleHistory:z.array(z.object({id:uuid,reference:z.string(),openedAt:at,registration:z.string().nullable(),clientName:z.string().nullable(),reportedOwnerName:z.string().nullable(),odometerKm:z.number().int(),socPercent:z.number().int().nullable(),complaints:z.array(z.object({reference:z.string(),wording:z.string()}))})),
+  vehicleHistory:z.array(z.object({id:uuid,reference:z.string(),openedAt:at,registration:z.string().nullable(),clientName:z.string().nullable(),reportedOwnerName:z.string().nullable(),handoverRecorded:z.boolean(),odometerKm:z.number().int(),socPercent:z.number().int().nullable(),complaints:z.array(z.object({reference:z.string(),wording:z.string()}))})),
   odometerKm:z.number().int(),socPercent:z.number().int().nullable(),sohPercent:z.number().int().nullable().optional().default(null),
   complaints:z.array(z.object({id:uuid,reference:z.string(),wording:z.string()})),
   tasks:z.array(z.object({id:uuid,reference:z.string(),title:z.string(),complaintId:uuid,state:z.literal('planned')})),

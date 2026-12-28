@@ -1,5 +1,19 @@
 # VMMS phased delivery handoff
 
+## Current checkpoint — local Mac verification, 27 December 2026
+
+The synthetic follow-up added `scripts/vmms-local-journey-runner.mjs` and extended `apps/api/test/vehicle-billing-postgres.test.ts`. The restricted PostgreSQL test passed competing G5 handovers and a safety hold, plus concurrent refund replay with single audit history. Chrome intake, queue, evidence, learning and synthetic payroll proofs passed. Work-plan and Finance browser proofs remain open. The interactive runner opens a disposable local workspace with two synthetic jobs and private temporary staff credentials. See the [verification report](../verification/local-mac-2026-12-27/README.md) for commands and limits. No production records were changed. Keep P09 open for remaining race coverage and Finance acceptance.
+
+**Resume in the isolated implementation checkout** `/tmp/raymond-gray-vmms-p05`, branch `codex/vmms-p06-p07`, HEAD `4480f9f8edd92f288d6e09cbb1dd5999c63ba0ff`. The main checkout has unrelated changes and was not the tested candidate. No commits or deployments were made in this session. This checkpoint supersedes the older Start here and session entries below.
+
+[Local verification report](../verification/local-mac-2026-12-27/README.md) records phase evidence, commands, failures, blockers and source fingerprint. The final release suite passed all 16 checks and its evidence matched the candidate. Restricted PostgreSQL migration, restore, RLS and grant checks passed, including the P06 legacy duplicate denial and P07 signed intake. The intake browser response-loss regression passed after the fix. Extended work-plan, navigation and finance browser proofs remain open. No staff or physical-device UAT was performed.
+
+**Changed files:** `apps/web/src/pages/intake.tsx`, `apps/web/src/drafts.ts`, `apps/web/src/drafts.test.ts`, `apps/api/test/vehicle-billing-postgres.test.ts`, `apps/api/test/vehicle-services-booking-persistence.integration.ts`, `scripts/vmms-p02-database-proof.mjs`, `scripts/service-requests-real-browser.mjs`, `scripts/work-plan-browser.mjs`, plus this handoff and the local verification report and evidence. All implementation changes remain uncommitted for review.
+
+**Next action:** Review the P06 authoritative visit, approved time and consent sources with Finance and obtain the outstanding policy, tax and limit decisions. The focused G5 checks passed lock ordering and all current rejection paths; a real concurrent end-to-end race proof remains blocked until approved technical-release, invoice, payment, refund, grant and command-receipt fixture authorities are available. Resolve the failed browser proofs against the current navigation and blocker text. Arrange guided staff UAT and physical camera checks before release approval.
+
+**Release:** No production database writes, migrations, deployments, DNS changes, paid resources or real notifications. Production status was not rechecked. Technical procedures, financial policy, insurer trust and staff sign-off require their respective owners. No phase or live requirement was closed.
+
 ## Start here
 
 **Implementation first.** Resume P06 in the isolated checkout. See [implementation gaps](implementation-gaps.md). P05 acceptance remains open.
@@ -541,3 +555,187 @@ Documentation checkpoint files
 - Commit `9186922` adds `prepareTariffBillingSource` in `apps/api/src/service-pricing.ts`. It resolves no database records and creates no charge. It derives an exact amount from one approved effective rate and preserves the complete price snapshot for later independent billing approval. Shared customer and payer evidence IDs are rejected.
 - 10/10 service-pricing tests passed. API typecheck, CodeGraph sync, affected-test selection and diff checks passed. PostgreSQL and billing-command integration remain unverified and unimplemented. No rates, tax rules, payer terms or production records were changed.
 - Next agent should connect this helper to an authorised server-side visit/time/consent query only after the existing billing command contract and Finance decisions support it. Keep unresolved policy, rounding and statutory treatment blocked. P05 remains open.
+
+### 2026-12-27 UTC — Team Lead workspace review
+
+- Reviewed the local synthetic Team Lead screens and simplified intake, planning and management controls according to assignment. See [the review](../verification/team-lead-workspace-review-2026-12-27.md).
+- Web typecheck, 58 web tests, web build and the disposable PostgreSQL UI-only work-plan browser journey passed. The initial browser run failed on a collapsed section; the test was updated and the rerun passed. PDF extraction remains unverified in this run.
+- No production changes or approvals. Role-specific presentation does not change server authorization. Existing wider verification and staff acceptance remain open.
+
+### 2026-12-27 UTC — Local PDF verification
+
+- Installed Poppler 26.12.0 with Homebrew. Verified `pdftotext -v` and `pdfinfo -v`.
+- `VMMS_BROWSER_OUTPUT_NAME=team-lead-full-pdf node --import tsx scripts/vmms-local-journey-runner.mjs --check=work-plan-browser` passed all 86 checks with PDF inspection enabled. [Results](../verification/team-lead-full-pdf/results.json). No production changes.
+
+### 2026-12-27 UTC — PDF and export visual review
+
+- Reviewed rendered synthetic PDFs for work-order, workshop service, task progress, maintenance checklist, service-centre overview and signed EV assessment/post-repair reports. Corrected crowded print fields, overview footer overflow and post-repair section layout.
+- Full work-plan browser journey passed 86 checks. Checklist and overview browser checks, CSV template download, disposable PostgreSQL billing/ledger CSV assertions, EV signature tests and typecheck passed.
+- [Review and sample PDFs](../verification/report-visual-review-2026-12-27.md). No production changes or staff acceptance.
+
+### 2026-12-27 UTC — Report branding and partner references
+
+- Embedded the approved wordmark in new VMMS report, invoice and receipt PDFs. Removed redundant header branding and replaced former partner references in live learning guidance and synthetic report fixtures. Historical source provenance remains in docs/sources.
+- The branded disposable PostgreSQL browser journey passed 86 checks. Vehicle learning, checklist, overview, financial PDF and EV signature checks passed. Typecheck and diff checks passed.
+- [AutoSales integration assessment](../verification/report-brand-and-autosales-review-2026-12-27.md) covers standalone, linked and presentation reuse options. No cross-system integration, production records or existing issued PDFs changed. Supervisor is the next workshop role.
+
+### 2026-12-27 UTC — Payment receipt layout
+
+- Redesigned the receipt header, amount panel and payer/issuer columns using existing receipt data. Synthetic PDF rendering, visual inspection, typechecks and diff checks passed. Payment method, external reference and balance remain omitted pending appropriate data access. See the [receipt review](../verification/report-brand-and-autosales-review-2026-12-27.md). No issued documents or production records changed.
+
+### 2026-12-27 UTC — Supervisor workspace
+- Reviewed the logged-in synthetic Supervisor browser session and simplified the assigned-job queue and work-order presentation. Kept upstream controls available in expandable sections with existing server checks.
+- Full disposable PostgreSQL work-plan browser journey, 59 web tests, typechecks and diff checks passed. [Supervisor review](../verification/supervisor-workspace-review-2026-12-27.md).
+- Technical completion and release remain blocked pending their separate requirements. No production changes or grant changes were made.
+
+### 2026-12-27 UTC — Quality Inspector workspace
+
+- Reviewed the supplied Quality Inspector PDF and focused the role's work-order view on repair items, evidence and holds. Removed intake and customer-request shortcuts for the quality-only role.
+- Added a site-local daily report of recorded independent inspection decisions and newly opened holds, with grant enforcement and read audit. No new sign-off authority was created.
+- Disposable PostgreSQL report checks, Chrome sign-in and responsive checks, full test suite, build and P02 migration rehearsal passed. [Review and limits](../verification/quality-inspector-workspace-review-2026-12-27.md).
+- Migration 382 remains local and outside the pinned production ledger. Populated report browser review, inspection sign-off UI and staff acceptance remain pending. No production changes were made.
+
+### 2026-12-27 UTC — Quality report access correction
+
+- Removed the independent-signing grant requirement from report reads. Active site Quality Inspectors and Heads can read the report, and unrelated roles remain denied. Inspection signing retains its existing grant check.
+- Targeted PostgreSQL report checks, Chrome sign-in and responsive report checks, typecheck and diff checks passed. The previous local API instance retains its old behavior; use the newly started local workspace for verification.
+
+### 2026-12-27 UTC — Service Advisor and role navigation
+- Reviewed the live synthetic advisor workspace. Added a focused advisor job view and the active site role beneath the workspace name. Reduced customer-care shortcuts for workshop-only roles while preserving Sales request recording.
+- Seven synthetic workshop-role navigation checks and the advisor Chrome walkthrough passed. Typecheck, 61 web tests, build, isolated quality-report check and diff checks passed.
+- [Review](../verification/service-advisor-workspace-review-2026-12-27.md) records remaining role gaps. Parts & Inventory is next. A local test account is available in the newly started workspace. No production changes were made.
+
+### 2026-12-27 UTC — Complete local role selector
+- Expanded the interactive synthetic selector to cover all 27 active database role profiles. Creator, Peer and Other Tenant appear under Test scenarios with their actual roles. Other Tenant is now a Head in a separate organisation.
+- Verified 29 synthetic account sign-ins, three scenario browser journeys, selector coverage and cross-tenant denial in both directions on a disposable instance. Typecheck, web tests and diff checks passed. [Role coverage](../verification/role-account-coverage-2026-12-27.md).
+- No technical or financial grants, partner agreements, or production data were created.
+
+### 2026-12-27 UTC — Head of Service Centre workspace
+
+- Reviewed the local Head workspace and job. Corrected the pilot navigation shortcut and made scoped checklist records readable without a review grant. Recording a review still requires the existing grant.
+- Disposable PostgreSQL suite, Chrome checks, typechecks, build and diff checks passed. One API test was skipped. The browser's default Edge channel was unavailable. [Review and limits](../verification/head-workspace-review-2026-12-27.md).
+- Combined-role staffing decisions are deferred. No production changes or authority grants were made. The earlier local API process does not include the read-access correction.
+
+### 2026-12-27 UTC — Head follow-up
+
+- Corrected open-hold counts and filters after resolution, preserved microseconds in site activity pagination, and linked overview to site activity and staff messages.
+- PostgreSQL regression suite, local Chrome Head walkthrough, typecheck, build and diff checks passed. [Updated review](../verification/head-workspace-review-2026-12-27.md).
+- Post-release Head inspection remains unavailable pending approved criteria and authority. Complete audit coverage and staff acceptance remain open. No production changes.
+
+### 2026-12-27 UTC — Staff assignment editing
+
+- Added Edit reporting and Add role controls to existing staff entries for writable role managers. Reporting changes reuse the versioned assignment command and retain history. Replacing a role involves saving the new role and then ending the old one.
+- The existing API tests cover reporting revisions, cycles, stale versions and site isolation. Chrome synthetic workforce checks cover edit, add, ending and read-only controls. Typecheck, build and diff checks passed. No production data changed.
+
+### 2026-12-27 UTC — Finance overview access message
+
+- The Head navigation can expose the finance overview, but the report requires both current `finance.report.read` and `finance.invoice.read` grants. Updated the denied state to explain the site-scoped financial permissions and review path, without changing authorization.
+- `node scripts/vehicle-finance-report-access-browser.mjs`, `bun run typecheck`, `codegraph sync` and `git diff --check` passed. Browser checks used synthetic responses. No grants or production records changed.
+
+### 2026-12-27 UTC — Local finance report test access
+
+- At the owner's request, added only `finance.report.read` and `finance.invoice.read` to the synthetic Head (browser-creator) in the disposable local workspace at port 49467, site 3a9821b9-fdd1-45bd-b232-babfa6579b9f. Both grants expire after eight hours. No financial approval or payment permissions were added.
+- Reloaded the existing browser report and verified the access restriction cleared. The report shows “No posted finance records.” The temporary grant was applied only to the isolated fixture database and is not an operational authority decision.
+
+### 2026-12-27 UTC — Workspace header and local finance examples
+
+- Simplified the mobile workspace header, keeping the approved logo and navigation. The workspace name and active role are grouped below the brand, with accessible role text.
+- Seeded the existing disposable local browser site with two synthetic issued invoices, one verified payment, one allocation and one receipt using the billing command contracts. The additional test-only actor grants expire after eight hours. The fixture policy and evidence references are synthetic and have no operational authority.
+- `node --import tsx scripts/seed-local-finance-examples.ts --run-local-synthetic` passed. The script is restricted to the identified disposable container, database and site and refuses duplicate policies. Its temporary database login was removed.
+- The existing browser displayed two invoices, GHS 1,050 invoiced, GHS 300 allocated and GHS 750 outstanding. The header was visually checked. `bun run typecheck`, `bun run build`, `codegraph sync` and `git diff --check` passed. No production data or external payment was used.
+
+### 2026-12-27 UTC — Finance amounts
+
+- Vehicle finance overview now formats GHS values as GH₵ with two decimal places using the existing exact integer formatter. Other currencies retain their original currency and precision because no conversion rate is configured.
+- The synthetic Chrome report check, 61 web tests, typechecks, CodeGraph sync and diff checks passed. Stored amounts remain in minor units.
+
+### 2026-12-27 UTC — Employment and attendance review
+- Staff can read their own attendance. Reading another employee's attendance requires a current site-scoped `hr.record.read` or `hr.attendance.review` grant. Role names do not grant approval. Employment decisions require `hr.record.approve`, attendance corrections require `hr.attendance.review`, and leave decisions require `hr.leave.review`. Restricted documents require separate `hr.document.read` authority.
+- Added read-only access to the synthetic Head, Finance Billing, Finance Approver, Billing, HR and Compliance Records HR accounts in a new disposable local workspace. Three synthetic employment profiles and five attendance events were created using application commands. Only the synthetic HR preparer and compliance approver received the respective employment decision grants. Test grants expire after eight hours. No production authority or data changed.
+- Fixed cross-employee attendance reads for record-read grants and added employee names to the selection. Fixed desktop sidebar link alignment and overflow.
+- `node --import tsx scripts/vmms-local-journey-runner.mjs --interactive --no-open --seed-hr-examples` started the disposable workspace. Chrome automation signed into all six accounts and loaded the attendance selector without an access error. The earlier workspace uses the older API and does not pick up these changes.
+- `bun run typecheck`, `bun run build`, `codegraph sync`, `codegraph affected apps/api/src/vehicle-hr.ts apps/web/src/vehicle-admin-workflows.tsx apps/web/src/styles.css` and `git diff --check` passed. Full test run passed 273 API and 61 web tests, with one API test skipped. Build reported the existing large-chunk warning. Production role grants and UAT remain unverified.
+
+### 2026-12-27 UTC — Actor attribution and attendance location
+- Staff commands record actor, operation, target, reason and state in the domain event alongside the mutation, receipt and outbox in one transaction. The authority and qualification registries now also have immutable database audit entries for insert, update and delete. Administrative sessions record the database principal and any declared grant or assessment actor separately. An administrative principal alone cannot establish which human operated it. Registry audit snapshots are restricted to database administration.
+- The personal employment profile now offers Clock in and Clock out. Staff explicitly consent before requesting device location through the browser permission prompt. A denied or unavailable location can be declined and attendance recorded without location. Location is collected for the individual entry only and consent resets after saving.
+- Location is stored separately with the staff attendance entry and accuracy. It is not a verified site-presence certificate. No geofence, background tracking, mandatory location rule, or reviewer access to raw coordinates is enabled. Site coordinates, retention, access and a policy for disputed or inaccurate readings require review before operational use.
+- Local synthetic browser workspace: `node --import tsx scripts/vmms-local-journey-runner.mjs --interactive --no-open --seed-hr-examples`. Chrome tested consent gating and simulated location on both the attendance page and personal profile. Database checks confirmed the location, matching actor event and registry audit records. Registry insert/update/delete and immutability were probed in a rolled-back transaction.
+- `bun run test` against a fresh disposable PostgreSQL 17 container passed 275 API and 61 web tests, with one API test skipped. `bun run typecheck` passed. Production migration ledger and production data remain unchanged.
+
+### 2026-12-27 UTC — Human-readable attribution
+- HR requests display employee, requester and reviewer names. EV assessment revisions display the recording staff member’s name. Existing IDs remain in the stored records and authorization checks.
+- Names are resolved from current staff profiles. Missing names display “Staff name unavailable”. Historical name snapshots are not introduced by this change.
+- `bun run typecheck`, `codegraph sync`, `codegraph affected apps/api/src/vehicle-hr.ts apps/api/src/ev-assessment-case.ts apps/web/src/vehicle-admin-workflows.tsx apps/web/src/ev-assessment.tsx` and `git diff --check` passed.
+
+### 2026-12-27 UTC — Personal attendance history and denied GPS
+- Fixed the denied/unavailable location flow to clear consent automatically and enable clocking without location. While consent is active, the clock requires a successful location reading. The page explains device settings can be checked and retried.
+- My employment and pay now shows dated clock-in/out history in the site time zone. The personal profile link is available to account-only staff as well. An approved employment profile is required for clocking.
+- Chrome verified simulated permission denial, clocking without location and the dated history. `bun run typecheck`, `bun run build`, `codegraph sync`, `codegraph affected apps/web/src/vehicle-payroll-me.tsx apps/web/src/vehicle-admin-workflows.tsx apps/web/src/workspace.tsx apps/api/src/vehicle-hr.ts` and `git diff --check` passed.
+
+### 2026-12-27 UTC — Mobile attendance and independent review
+- Clock-in now requires consented device location and a declared work context. Office, workshop, client, pickup and roadside work are supported. No fixed geofence is assumed. Clock-out location remains optional.
+- The authorised attendance reviewer can inspect the selected employee’s location evidence for a chosen month and record a separate verified or unverified decision with a reason. The reviewer cannot review their own entry. Decisions are audited and do not automatically change payroll. The view is limited to 100 entries per month.
+- A Clock in button appears on Today and the clock page is available in the internal staff navigation. The local Chrome session was opened for the user. Actual device location permission remains under browser and OS control.
+- `bun run test` with disposable PostgreSQL 17 passed 276 API and 61 web tests, with one API test skipped. Chrome verified the homepage link, required consent, simulated GPS, roadside context and dated history. `bun run typecheck` passed.
+- Local migrations 383–385 remain outside the production ledger. No production data or deployment changed. Location retention, operational review procedures and any payroll consequences remain for approval.
+
+### 2026-12-27 UTC — Test employment profiles
+- The local fixture had only three employment profiles. Seeded the remaining 27 primary-site accounts in the user’s port 53277 workspace, plus the separate tenant and second-site accounts using independent synthetic HR decisions. The primary site now covers all 28 selectable accounts.
+- Repaired the Chrome fixture at port 53900 as well. Future seeded workspaces create profiles for all role accounts, including separate site and tenant profiles with separate synthetic reviewers.
+- `node --import tsx scripts/seed-local-missing-employment.ts --run-local-synthetic` and the same command with `--fixture=chrome` passed. The script is restricted to the two identified disposable databases. The Head’s live attendance page was reloaded and showed the clock and location controls.
+- A fresh seeded workspace started successfully with `node --import tsx scripts/vmms-local-journey-runner.mjs --interactive --no-open --seed-hr-examples`. No production data or authority changed.
+
+### Local staff messages availability check
+The interactive synthetic runner now explicitly enables staff messaging in its disposable test runtime. The production gate remains unchanged pending REV-042. Clarified the unavailable message to include System Administrator and writable site access.
+- `bun run typecheck` passed.
+- `git diff --check` passed.
+- `codegraph sync` and `codegraph affected apps/web/src/pages/messages.tsx apps/api/test/support/evidence-browser-runtime.ts` completed.
+- `node --import tsx scripts/vmms-local-journey-runner.mjs --interactive --no-open --seed-hr-examples` started a fresh local disposable workspace. Authenticated Head GET of staff messages returned `canSend: true`, inbox count 0. Browser compose/send journey remains unverified in this increment. Existing workspace was preserved.
+
+### Head finance totals and narrow navigation
+The owner requested automatic Head access to site finance totals. Local migration 386 adds a guarded aggregate-only projection for the active site Head. It does not assign financial grants or authorize invoice details or financial commands. The production migration ledger is unchanged. The local interactive runner supports `--reuse-accounts=<local synthetic accounts.json>` to retain test passwords across fresh disposable workspaces.
+
+Verification
+- `node --import tsx scripts/vmms-local-journey-runner.mjs --billing` passed against disposable PostgreSQL, including Head totals, raw invoice denial and cross-site denial.
+- `bun run typecheck`, `node --import tsx --test apps/api/test/migration-plan.test.ts` and `git diff --check` passed.
+- `codegraph sync` and `codegraph affected apps/web/src/styles.css apps/api/src/vehicle-finance-report.ts` completed.
+- `VMMS_LOCAL_ORIGIN=http://127.0.0.1:55041 VMMS_TEST_ACCOUNTS_FILE=<temporary synthetic accounts.json> node scripts/sidebar-responsive-browser.mjs --run` passed at 320, 375, 595, 638, 850, 900, 931 and 1280 pixels in Chrome.
+- Fresh workspace Head report returned HTTP 200 with no posted finance records. Reused the prior synthetic password. No production changes were made.
+
+### Glass navigation buttons
+Applied translucent gradients, borders and focus/active styling to workspace navigation buttons, with reduced-transparency and forced-colour fallbacks. The expanded mobile menu remains inside a bounded scrolling area.
+- `VMMS_LOCAL_ORIGIN=http://127.0.0.1:55041 VMMS_TEST_ACCOUNTS_FILE=<temporary synthetic accounts.json> node scripts/sidebar-responsive-browser.mjs --run` passed at 320, 375, 595, 638, 850, 900, 931 and 1280 pixels, including vertical containment.
+- `bun run typecheck`, `git diff --check` and `codegraph sync` passed. Visually inspected a 580px Chrome screenshot.
+
+### Compact navigation overflow correction
+The compact viewport rule used a layered important overflow declaration that overrode the later scrolling rule. Updated the owning rule to scroll vertically and stack links. Chrome inspection at 464px with More sections open confirmed computed overflow `hidden auto`, a 480px navigation viewport and 832px of scrollable content. The page below remained unobstructed.
+- `VMMS_LOCAL_ORIGIN=http://127.0.0.1:55041 VMMS_TEST_ACCOUNTS_FILE=<temporary synthetic accounts.json> node scripts/sidebar-responsive-browser.mjs --run` passed at 280, 320, 375, 464, 580, 595, 638, 850, 900, 931 and 1280 pixels. The check now verifies scrollability and access to the last link.
+- `bun run typecheck`, `git diff --check` and `codegraph sync` passed.
+
+### Head management review
+See [Head management access review](../verification/head-management-access-review-2026-12-27.md) for the read-only attendance scope, management shortcuts, browser and PostgreSQL results, and remaining limits. A fresh local workspace is available at `http://127.0.0.1:56173` with the previous synthetic passwords. Production was not changed.
+
+### Finance / Billing workspace review, 27 December 2026
+
+The local review adds Finance / Billing overview navigation, a grant-controlled billing workspace and synthetic GHS invoice, payment, receipt and PDF examples. The workspace uses existing financial commands and row policies. Local migration 388 extends the sensitive-read audit action constraint. PostgreSQL billing verification, typechecks, navigation tests and a 390px Chrome journey passed. The browser journey did not submit financial actions. See [the verification report](../verification/finance-billing-workspace-review-2026-12-27.md). Production migration and operational Finance acceptance remain pending. Changes remain uncommitted for review.
+
+### Billing record details and action placement
+
+Moved financial actions above the billing lists. Added linked, branded detail pages for invoices, charges, payments, allocations and receipts with existing row-level access checks and PDF links where permitted. PostgreSQL, typecheck and responsive Chrome navigation checks passed. See the [finance review](../verification/finance-billing-workspace-review-2026-12-27.md). The updated disposable workspace is on port 57816. Changes remain uncommitted for review.
+
+### Billing detail compatibility follow-up
+
+Corrected the old local workspace failure caused by a frontend/API version mismatch. The frontend uses the existing authorised workspace projection for summary details when the older API lacks detail routes. Chrome checks passed on both the earlier workspace and the updated API. Full detail and PDF links require the updated API. See the [finance review](../verification/finance-billing-workspace-review-2026-12-27.md).
+
+### Financial document presentation
+
+Financial document review now displays readable summaries and approved-currency amounts, with internal identifiers omitted from the review text. Document preparation accepts currency amounts. Synthetic Chrome presentation and billing regression journeys passed on port 57816. See the [finance review](../verification/finance-billing-workspace-review-2026-12-27.md). Production acceptance remains pending and changes are uncommitted.
+
+### Currency selector and shared presentation
+
+Billing forms now select currency for policies, charges and verified payments, defaulting to GHS. Chrome verified the selector without submitting a financial action. Shared presentation improvements cover saved responses, payroll reviews and partner claims. Full role-by-role presentation acceptance remains pending. See the [finance review](../verification/finance-billing-workspace-review-2026-12-27.md).
+
+### After-sales reference adoption
+
+Added linked work-order billing summaries, payer statements with print and CSV, restricted receivables drill-downs, estimate currency selection and related-visit warnings. See [implementation and verification](../verification/after-sales-adoption-2026-12-27.md). Separate Accounts estimate approval and banking evidence rules remain subject to Finance authority and policy. Production and operational acceptance remain pending. Changes are uncommitted.

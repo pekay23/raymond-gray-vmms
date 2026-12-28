@@ -1,0 +1,17 @@
+[
+  {
+    "name": "full-postgres-suite",
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "--test",
+      "apps/api/test/vehicle-billing-postgres.test.ts"
+    ],
+    "exit": 0,
+    "seconds": 4.2,
+    "database": "PostgreSQL 17",
+    "runtimeRole": "vmms_runtime / vmms_cf_runtime as applicable",
+    "disposableRemoved": true
+  }
+]

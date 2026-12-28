@@ -38,6 +38,13 @@ try {
  const page=await context.newPage();
  await page.goto(new URL('/sites/'+site+'/csv-import',origin).href);
  await page.getByRole('heading',{name:'CSV and manual entry'}).waitFor();
+ const downloadPromise=page.waitForEvent('download');
+ await page.getByRole('button',{name:'Download CSV template'}).click();
+ const download=await downloadPromise;
+ assert.equal(download.suggestedFilename(),'parties.csv');
+ const downloaded=await readFile(await download.path(),'utf8');
+ assert.equal(downloaded.trim(),templates.parties);
+
  await page.getByLabel('CSV content or manual entry').fill(templates.parties+'\nP1,organisation,Example Motors,,,EX01');
  await page.getByRole('button',{name:'Validate without importing'}).click();
  await page.getByRole('button',{name:'Import this row'}).click();
@@ -49,6 +56,8 @@ try {
  await page.getByLabel('Proposal UUID').fill(actor);
  await page.getByLabel('Review reason').fill('Reviewed fixture');
  await page.getByRole('button',{name:'Save',exact:true}).click();
+ await page.locator('#workspace-main').getByText('Record saved.',{exact:true}).waitFor();
+ await page.getByText('Saved record details',{exact:true}).click();
  await page.getByText(/"state": "approved"/).waitFor();
  assert.deepEqual(posted.body,{reason:'Reviewed fixture'});
  assert.match(posted.key,/^[0-9a-f-]{36}$/);
@@ -86,6 +95,7 @@ try {
   assert.equal(proposals.length,prior);
   await field('managerMaxTotal').fill('3000000');
   await form.getByRole('button',{name:'Save',exact:true}).click();
+  await form.getByText('Saved record details',{exact:true}).click();
   await form.getByText(/"state": "draft"/).waitFor();
   assert.equal(proposals.length,prior+1);
   const sent=proposals.at(-1);

@@ -1,7 +1,7 @@
 {
   "result": "passed",
   "mode": "mocked browser API; synthetic report only",
-  "browser": "Chromium 157.0.4341.60",
+  "browser": "Chromium 159.0.8154.113",
   "widths": [
     320,
     360,

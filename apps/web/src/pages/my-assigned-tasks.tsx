@@ -600,22 +600,21 @@ export function MyAssignedTasks() {
       <PageHeading eyebrow="Workshop" title="My assigned tasks">
         Tasks currently assigned to you under the service centre work plan.
       </PageHeading>
-      <div className="mb-6 flex gap-3 rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-sm leading-6 text-amber-950">
+      <div className="mb-4 flex gap-3 rounded-lg border border-amber-200 bg-amber-50/70 px-4 py-3 text-sm leading-5 text-amber-950">
         <ClipboardCheck className="mt-1 size-4 shrink-0 text-amber-800" aria-hidden="true" />
-        <p>
-          An assignment is for coordination only. It does not authorize you to start, diagnose, or repair.
-          Confirm the current approved instructions, safety controls and your work permission with your supervisor
-          before beginning. Updates here record progress and requests only; they cannot record completion or sign-off.
-        </p>
+        <div>
+          <p className="font-medium">An assignment does not authorize work. Confirm instructions, safety controls and permission with your supervisor before beginning.</p>
+          <details className="mt-1"><summary className="cursor-pointer underline underline-offset-2">What can I record here?</summary>
+            <p className="mt-1">Record progress, findings and requests, or send a work report for review. A report does not sign off the task or release the vehicle.</p>
+          </details>
+        </div>
       </div>
 
-      <section className="mb-6 rounded-xl border border-zinc-200 bg-zinc-50 p-4 sm:p-5" aria-labelledby="task-labor-heading">
+      <section className="mb-4 rounded-lg border border-zinc-200 bg-zinc-50 px-4 py-3" aria-labelledby="task-labor-heading">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 id="task-labor-heading" className="text-base font-semibold text-zinc-950">Task time record</h2>
-            <p className="mt-1 max-w-2xl text-sm leading-6 text-zinc-600">
-              Records elapsed time only. It does not authorize work, complete a task, or set a charge.
-            </p>
+            <p className="mt-1 text-sm text-zinc-600">Elapsed time only. No charge or sign-off is recorded.</p>
           </div>
           {labor.isPending && <span className="text-sm text-zinc-500" role="status">Checking for an active session…</span>}
           {!online && <span className="text-sm text-amber-900" role="status">Connect to the workshop network to start or stop time.</span>}

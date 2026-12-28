@@ -24,8 +24,8 @@ const kinds: Array<{ value: FactKind; label: string }> = [
   { value: "safety-observation", label: "Safety observation" },
 ];
 
-type Props = { order: WorkOrder; refresh: () => void };
-export function IntakeFacts({ order, refresh }: Props) {
+type Props = { order: WorkOrder; refresh: () => void; canRecord?: boolean };
+export function IntakeFacts({ order, refresh, canRecord = true }: Props) {
   const { site } = useStaff();
   const online = useOnline();
   const [kind, setKind] = useState<FactKind>("condition-observation");
@@ -103,14 +103,18 @@ export function IntakeFacts({ order, refresh }: Props) {
                 <p className="text-xs text-zinc-500">{item.recordedBy} · {dateTime(item.recordedAt, site.timeZone)}</p>
               </div>
               <p className="mt-2 text-sm text-zinc-700">{describeFact(item.fact)}</p>
-              {item.fact.evidenceIds.length > 0 && <p className="mt-2 text-xs text-zinc-500">{item.fact.evidenceIds.length} file{item.fact.evidenceIds.length === 1 ? "" : "s"} that passed the security check linked</p>}
+              {item.fact.evidenceIds.length > 0 && <div className="mt-2 text-xs text-zinc-500">
+                <p>Linked evidence</p><ul className="list-disc pl-4">{item.fact.evidenceIds.map(id=><li key={id}>
+                  {order.evidence.find(e=>e.evidenceId===id)?.displayName??'Evidence unavailable'}
+                </li>)}</ul>
+              </div>}
               {item.supersedesFactId && <p className="mt-2 text-xs text-zinc-500">Corrects an earlier entry · {item.correctionReason}</p>}
             </li>
           ))}
         </ul>
         {order.intakeFacts.length === 0 && <p className="text-sm text-zinc-500">No vehicle check-in notes yet.</p>}
         {notice && <p role="status" className="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900">{notice}</p>}
-        <form aria-busy={isSubmitting} className="space-y-4 border-t border-zinc-200 pt-5" onSubmit={(event) => { void submit(event); }}>
+        {canRecord && <form aria-busy={isSubmitting} className="space-y-4 border-t border-zinc-200 pt-5" onSubmit={(event) => { void submit(event); }}>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="intake-fact-kind">What are you recording?</label>
@@ -149,7 +153,7 @@ export function IntakeFacts({ order, refresh }: Props) {
           )}
           {error !== null && <FormError error={error} />}
           <div className="flex flex-wrap items-center gap-3"><Button type="submit" disabled={!online || isSubmitting}>{isSubmitting ? "Recording…" : online ? "Record observation" : "Connect to record"}</Button><p className="text-xs text-zinc-500">Server time and your staff identity are recorded automatically.</p></div>
-        </form>
+        </form>}
       </div>
     </section>
   );

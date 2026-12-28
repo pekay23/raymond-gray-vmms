@@ -1,0 +1,1254 @@
+{
+  "recordedAt": "2026-12-27T17:33:55.053Z",
+  "url": "http://127.0.0.1:64294",
+  "budgets": {
+    "workshopImageBytes": 92160,
+    "logoBytes": 46080,
+    "aboveFoldImageBytes": 138240,
+    "layoutShift": 0.01
+  },
+  "screenshotFiles": [
+    "docs/verification/browser/responsive-image-audit/phone-390.png",
+    "docs/verification/browser/responsive-image-audit/fold-820.png",
+    "docs/verification/browser/responsive-image-audit/desktop-1440.png",
+    "docs/verification/browser/responsive-image-audit/phone-retina-390.png",
+    "docs/verification/browser/responsive-image-audit/desktop-retina-1440.png",
+    "docs/verification/browser/responsive-image-audit/workspace-regular-logo.png",
+    "docs/verification/browser/responsive-image-audit/browser-zoom-400.png",
+    "docs/verification/browser/responsive-image-audit/owner-sign-in-browser-zoom-400.png"
+  ],
+  "scope": "Local Edge sign-in image selection and response-body-byte checks at 17 emulated viewports, including DPR 2, plus the authenticated no-site staff state regular logo and staff/owner 200% and 400% native browser zoom. No physical-device, folding hinge, iOS/Safari, Android, HarmonyOS, other OS or throttled-network acceptance claim.",
+  "checks": [
+    {
+      "name": "phone-280",
+      "result": "VERIFIED",
+      "cssWidth": 280,
+      "outerWidth": 500,
+      "dpr": 1,
+      "scrollWidth": 280,
+      "image": {
+        "src": "http://127.0.0.1:64294/images/workshop/workshop-square-480.avif",
+        "naturalWidth": 280,
+        "naturalHeight": 280,
+        "fit": "contain"
+      },
+      "logo": {
+        "src": "http://127.0.0.1:64294/brand/optimized/white-256.webp",
+        "width": 176,
+        "height": 55,
+        "naturalWidth": 176,
+        "naturalHeight": 55,
+        "left": 16,
+        "right": 192
+      },
+      "layoutShift": 0,
+      "main": {
+        "left": 0,
+        "right": 280
+      },
+      "controls": [
+        {
+          "name": "Team member",
+          "width": 13,
+          "height": 44,
+          "left": 29,
+          "right": 42
+        },
+        {
+          "name": "Vehicle owner",
+          "width": 13,
+          "height": 44,
+          "left": 159,
+          "right": 172
+        },
+        {
+          "name": "Continue to secure sign-in",
+          "width": 248,
+          "height": 44,
+          "left": 16,
+          "right": 264
+        }
+      ],
+      "imageResponses": {
+        "workshopBytes": 10881,
+        "logoBytes": 11340,
+        "aboveFoldBytes": 22221
+      },
+      "selectedWorkshopBytes": 10881,
+      "selectedLogoBytes": 11340
+    },
+    {
+      "name": "phone-320",
+      "result": "VERIFIED",
+      "cssWidth": 320,
+      "outerWidth": 500,
+      "dpr": 1,
+      "scrollWidth": 320,
+      "image": {
+        "src": "http://127.0.0.1:64294/images/workshop/workshop-square-480.avif",
+        "naturalWidth": 320,
+        "naturalHeight": 320,
+        "fit": "contain"
+      },
+      "logo": {
+        "src": "http://127.0.0.1:64294/brand/optimized/white-256.webp",
+        "width": 176,
+        "height": 55,
+        "naturalWidth": 176,
+        "naturalHeight": 55,
+        "left": 16,
+        "right": 192
+      },
+      "layoutShift": 0,
+      "main": {
+        "left": 0,
+        "right": 320
+      },
+      "controls": [
+        {
+          "name": "Team member",
+          "width": 15.140625,
+          "height": 44,
+          "left": 29,
+          "right": 44.140625
+        },
+        {
+          "name": "Vehicle owner",
+          "width": 15.375,
+          "height": 44,
+          "left": 179,
+          "right": 194.375
+        },
+        {
+          "name": "Continue to secure sign-in",
+          "width": 288,
+          "height": 44,
+          "left": 16,
+          "right": 304
+        }
+      ],
+      "imageResponses": {
+        "workshopBytes": 10881,
+        "logoBytes": 11340,
+        "aboveFoldBytes": 22221
+      },
+      "selectedWorkshopBytes": 10881,
+      "selectedLogoBytes": 11340
+    },
+    {
+      "name": "phone-390",
+      "result": "VERIFIED",
+      "cssWidth": 390,
+      "outerWidth": 500,
+      "dpr": 1,
+      "scrollWidth": 390,
+      "image": {
+        "src": "http://127.0.0.1:64294/images/workshop/workshop-square-480.avif",
+        "naturalWidth": 389,
+        "naturalHeight": 389,
+        "fit": "contain"
+      },
+      "logo": {
+        "src": "http://127.0.0.1:64294/brand/optimized/white-256.webp",
+        "width": 176,
+        "height": 55,
+        "naturalWidth": 176,
+        "naturalHeight": 55,
+        "left": 16,
+        "right": 192
+      },
+      "layoutShift": 0,
+      "main": {
+        "left": 0,
+        "right": 390
+      },
+      "controls": [
+        {
+          "name": "Team member",
+          "width": 16,
+          "height": 44,
+          "left": 29,
+          "right": 45
+        },
+        {
+          "name": "Vehicle owner",
+          "width": 16,
+          "height": 44,
+          "left": 214,
+          "right": 230
+        },
+        {
+          "name": "Continue to secure sign-in",
+          "width": 358,
+          "height": 44,
+          "left": 16,
+          "right": 374
+        }
+      ],
+      "imageResponses": {
+        "workshopBytes": 10881,
+        "logoBytes": 11340,
+        "aboveFoldBytes": 22221
+      },
+      "selectedWorkshopBytes": 10881,
+      "selectedLogoBytes": 11340
+    },
+    {
+      "name": "fold-540",
+      "result": "VERIFIED",
+      "cssWidth": 540,
+      "outerWidth": 540,
+      "dpr": 1,
+      "scrollWidth": 540,
+      "image": {
+        "src": "http://127.0.0.1:64294/images/workshop/workshop-square-768.avif",
+        "naturalWidth": 540,
+        "naturalHeight": 540,
+        "fit": "contain"
+      },
+      "logo": {
+        "src": "http://127.0.0.1:64294/brand/optimized/white-256.webp",
+        "width": 176,
+        "height": 55,
+        "naturalWidth": 176,
+        "naturalHeight": 55,
+        "left": 16,
+        "right": 192
+      },
+      "layoutShift": 0,
+      "main": {
+        "left": 0,
+        "right": 540
+      },
+      "controls": [
+        {
+          "name": "Team member",
+          "width": 16,
+          "height": 44,
+          "left": 91,
+          "right": 107
+        },
+        {
+          "name": "Vehicle owner",
+          "width": 16,
+          "height": 44,
+          "left": 289,
+          "right": 305
+        },
+        {
+          "name": "Continue to secure sign-in",
+          "width": 384,
+          "height": 44,
+          "left": 78,
+          "right": 462
+        }
+      ],
+      "imageResponses": {
+        "workshopBytes": 21625,
+        "logoBytes": 11340,
+        "aboveFoldBytes": 32965
+      },
+      "selectedWorkshopBytes": 21625,
+      "selectedLogoBytes": 11340
+    },
+    {
+      "name": "tablet-768",
+      "result": "VERIFIED",
+      "cssWidth": 768,
+      "outerWidth": 768,
+      "dpr": 1,
+      "scrollWidth": 768,
+      "image": {
+        "src": "http://127.0.0.1:64294/images/workshop/workshop-panorama-768.avif",
+        "naturalWidth": 768,
+        "naturalHeight": 329,
+        "fit": "contain"
+      },
+      "logo": {
+        "src": "http://127.0.0.1:64294/brand/optimized/white-256.webp",
+        "width": 176,
+        "height": 55,
+        "naturalWidth": 176,
+        "naturalHeight": 55,
+        "left": 40,
+        "right": 216
+      },
+      "layoutShift": 0,
+      "main": {
+        "left": 0,
+        "right": 768
+      },
+      "controls": [
+        {
+          "name": "Team member",
+          "width": 16,
+          "height": 44,
+          "left": 205,
+          "right": 221
+        },
+        {
+          "name": "Vehicle owner",
+          "width": 16,
+          "height": 44,
+          "left": 403,
+          "right": 419
+        },
+        {
+          "name": "Continue to secure sign-in",
+          "width": 384,
+          "height": 44,
+          "left": 192,
+          "right": 576
+        }
+      ],
+      "imageResponses": {
+        "workshopBytes": 11156,
+        "logoBytes": 11340,
+        "aboveFoldBytes": 22496
+      },
+      "selectedWorkshopBytes": 11156,
+      "selectedLogoBytes": 11340
+    },
+    {
+      "name": "fold-820",
+      "result": "VERIFIED",
+      "cssWidth": 820,
+      "outerWidth": 820,
+      "dpr": 1,
+      "scrollWidth": 820,
+      "image": {
+        "src": "http://127.0.0.1:64294/images/workshop/workshop-panorama-1024.avif",
+        "naturalWidth": 820,
+        "naturalHeight": 351,
+        "fit": "contain"
+      },
+      "logo": {
+        "src": "http://127.0.0.1:64294/brand/optimized/white-256.webp",
+        "width": 176,
+        "height": 55,
+        "naturalWidth": 176,
+        "naturalHeight": 55,
+        "left": 40,
+        "right": 216
+      },
+      "layoutShift": 0,
+      "main": {
+        "left": 0,
+        "right": 820
+      },
+      "controls": [
+        {
+          "name": "Team member",
+          "width": 16,
+          "height": 44,
+          "left": 231,
+          "right": 247
+        },
+        {
+          "name": "Vehicle owner",
+          "width": 16,
+          "height": 44,
+          "left": 429,
+          "right": 445
+        },
+        {
+          "name": "Continue to secure sign-in",
+          "width": 384,
+          "height": 44,
+          "left": 218,
+          "right": 602
+        }
+      ],
+      "imageResponses": {
+        "workshopBytes": 16862,
+        "logoBytes": 11340,
+        "aboveFoldBytes": 28202
+      },
+      "selectedWorkshopBytes": 16862,
+      "selectedLogoBytes": 11340
+    },
+    {
+      "name": "tablet-1024",
+      "result": "VERIFIED",
+      "cssWidth": 1024,
+      "outerWidth": 1024,
+      "dpr": 1,
+      "scrollWidth": 1024,
+      "image": {
+        "src": "http://127.0.0.1:64294/images/workshop/workshop-portrait-768.avif",
+        "naturalWidth": 512,
+        "naturalHeight": 682,
+        "fit": "contain"
+      },
+      "logo": {
+        "src": "http://127.0.0.1:64294/brand/optimized/white-256.webp",
+        "width": 176,
+        "height": 55,
+        "naturalWidth": 176,
+        "naturalHeight": 55,
+        "left": 64,
+        "right": 240
+      },
+      "layoutShift": 0,
+      "main": {
+        "left": 512,
+        "right": 1024
+      },
+      "controls": [
+        {
+          "name": "Team member",
+          "width": 16,
+          "height": 44,
+          "left": 589,
+          "right": 605
+        },
+        {
+          "name": "Vehicle owner",
+          "width": 16,
+          "height": 44,
+          "left": 787,
+          "right": 803
+        },
+        {
+          "name": "Continue to secure sign-in",
+          "width": 384,
+          "height": 44,
+          "left": 576,
+          "right": 960
+        }
+      ],
+      "imageResponses": {
+        "workshopBytes": 27822,
+        "logoBytes": 11340,
+        "aboveFoldBytes": 39162
+      },
+      "selectedWorkshopBytes": 27822,
+      "selectedLogoBytes": 11340
+    },
+    {
+      "name": "desktop-1440",
+      "result": "VERIFIED",
+      "cssWidth": 1440,
+      "outerWidth": 1440,
+      "dpr": 1,
+      "scrollWidth": 1440,
+      "image": {
+        "src": "http://127.0.0.1:64294/images/workshop/workshop-portrait-768.avif",
+        "naturalWidth": 719,
+        "naturalHeight": 959,
+        "fit": "contain"
+      },
+      "logo": {
+        "src": "http://127.0.0.1:64294/brand/optimized/white-256.webp",
+        "width": 176,
+        "height": 55,
+        "naturalWidth": 176,
+        "naturalHeight": 55,
+        "left": 64,
+        "right": 240
+      },
+      "layoutShift": 0,
+      "main": {
+        "left": 720,
+        "right": 1440
+      },
+      "controls": [
+        {
+          "name": "Team member",
+          "width": 16,
+          "height": 44,
+          "left": 901,
+          "right": 917
+        },
+        {
+          "name": "Vehicle owner",
+          "width": 16,
+          "height": 44,
+          "left": 1099,
+          "right": 1115
+        },
+        {
+          "name": "Continue to secure sign-in",
+          "width": 384,
+          "height": 44,
+          "left": 888,
+          "right": 1272
+        }
+      ],
+      "imageResponses": {
+        "workshopBytes": 27822,
+        "logoBytes": 11340,
+        "aboveFoldBytes": 39162
+      },
+      "selectedWorkshopBytes": 27822,
+      "selectedLogoBytes": 11340
+    },
+    {
+      "name": "desktop-1920",
+      "result": "VERIFIED",
+      "cssWidth": 1920,
+      "outerWidth": 1920,
+      "dpr": 1,
+      "scrollWidth": 1920,
+      "image": {
+        "src": "http://127.0.0.1:64294/images/workshop/workshop-portrait-1024.avif",
+        "naturalWidth": 959,
+        "naturalHeight": 1279,
+        "fit": "contain"
+      },
+      "logo": {
+        "src": "http://127.0.0.1:64294/brand/optimized/white-256.webp",
+        "width": 176,
+        "height": 55,
+        "naturalWidth": 176,
+        "naturalHeight": 55,
+        "left": 64,
+        "right": 240
+      },
+      "layoutShift": 0,
+      "main": {
+        "left": 960,
+        "right": 1920
+      },
+      "controls": [
+        {
+          "name": "Team member",
+          "width": 16,
+          "height": 44,
+          "left": 1261,
+          "right": 1277
+        },
+        {
+          "name": "Vehicle owner",
+          "width": 16,
+          "height": 44,
+          "left": 1459,
+          "right": 1475
+        },
+        {
+          "name": "Continue to secure sign-in",
+          "width": 384,
+          "height": 44,
+          "left": 1248,
+          "right": 1632
+        }
+      ],
+      "imageResponses": {
+        "workshopBytes": 42037,
+        "logoBytes": 11340,
+        "aboveFoldBytes": 53377
+      },
+      "selectedWorkshopBytes": 42037,
+      "selectedLogoBytes": 11340
+    },
+    {
+      "name": "desktop-2560",
+      "result": "VERIFIED",
+      "cssWidth": 2560,
+      "outerWidth": 2560,
+      "dpr": 1,
+      "scrollWidth": 2560,
+      "image": {
+        "src": "http://127.0.0.1:64294/images/workshop/workshop-portrait-1086.avif",
+        "naturalWidth": 1280,
+        "naturalHeight": 1706,
+        "fit": "contain"
+      },
+      "logo": {
+        "src": "http://127.0.0.1:64294/brand/optimized/white-256.webp",
+        "width": 176,
+        "height": 55,
+        "naturalWidth": 176,
+        "naturalHeight": 55,
+        "left": 64,
+        "right": 240
+      },
+      "layoutShift": 0,
+      "main": {
+        "left": 1280,
+        "right": 2560
+      },
+      "controls": [
+        {
+          "name": "Team member",
+          "width": 16,
+          "height": 44,
+          "left": 1741,
+          "right": 1757
+        },
+        {
+          "name": "Vehicle owner",
+          "width": 16,
+          "height": 44,
+          "left": 1939,
+          "right": 1955
+        },
+        {
+          "name": "Continue to secure sign-in",
+          "width": 384,
+          "height": 44,
+          "left": 1728,
+          "right": 2112
+        }
+      ],
+      "imageResponses": {
+        "workshopBytes": 45874,
+        "logoBytes": 11340,
+        "aboveFoldBytes": 57214
+      },
+      "selectedWorkshopBytes": 45874,
+      "selectedLogoBytes": 11340
+    },
+    {
+      "name": "phone-landscape-568",
+      "result": "VERIFIED",
+      "cssWidth": 568,
+      "outerWidth": 568,
+      "dpr": 1,
+      "scrollWidth": 568,
+      "image": {
+        "src": "http://127.0.0.1:64294/images/workshop/workshop-square-768.avif",
+        "naturalWidth": 568,
+        "naturalHeight": 568,
+        "fit": "contain"
+      },
+      "logo": {
+        "src": "http://127.0.0.1:64294/brand/optimized/white-256.webp",
+        "width": 176,
+        "height": 55,
+        "naturalWidth": 176,
+        "naturalHeight": 55,
+        "left": 16,
+        "right": 192
+      },
+      "layoutShift": 0,
+      "main": {
+        "left": 0,
+        "right": 568
+      },
+      "controls": [
+        {
+          "name": "Team member",
+          "width": 16,
+          "height": 44,
+          "left": 105,
+          "right": 121
+        },
+        {
+          "name": "Vehicle owner",
+          "width": 16,
+          "height": 44,
+          "left": 303,
+          "right": 319
+        },
+        {
+          "name": "Continue to secure sign-in",
+          "width": 384,
+          "height": 44,
+          "left": 92,
+          "right": 476
+        }
+      ],
+      "imageResponses": {
+        "workshopBytes": 21625,
+        "logoBytes": 11340,
+        "aboveFoldBytes": 32965
+      },
+      "selectedWorkshopBytes": 21625,
+      "selectedLogoBytes": 11340
+    },
+    {
+      "name": "phone-landscape-844",
+      "result": "VERIFIED",
+      "cssWidth": 844,
+      "outerWidth": 844,
+      "dpr": 1,
+      "scrollWidth": 844,
+      "image": {
+        "src": "http://127.0.0.1:64294/images/workshop/workshop-panorama-1024.avif",
+        "naturalWidth": 843,
+        "naturalHeight": 361,
+        "fit": "contain"
+      },
+      "logo": {
+        "src": "http://127.0.0.1:64294/brand/optimized/white-256.webp",
+        "width": 176,
+        "height": 55,
+        "naturalWidth": 176,
+        "naturalHeight": 55,
+        "left": 40,
+        "right": 216
+      },
+      "layoutShift": 0,
+      "main": {
+        "left": 0,
+        "right": 844
+      },
+      "controls": [
+        {
+          "name": "Team member",
+          "width": 16,
+          "height": 44,
+          "left": 243,
+          "right": 259
+        },
+        {
+          "name": "Vehicle owner",
+          "width": 16,
+          "height": 44,
+          "left": 441,
+          "right": 457
+        },
+        {
+          "name": "Continue to secure sign-in",
+          "width": 384,
+          "height": 44,
+          "left": 230,
+          "right": 614
+        }
+      ],
+      "imageResponses": {
+        "workshopBytes": 16862,
+        "logoBytes": 11340,
+        "aboveFoldBytes": 28202
+      },
+      "selectedWorkshopBytes": 16862,
+      "selectedLogoBytes": 11340
+    },
+    {
+      "name": "fold-landscape-720",
+      "result": "VERIFIED",
+      "cssWidth": 720,
+      "outerWidth": 720,
+      "dpr": 1,
+      "scrollWidth": 720,
+      "image": {
+        "src": "http://127.0.0.1:64294/images/workshop/workshop-panorama-768.avif",
+        "naturalWidth": 719,
+        "naturalHeight": 308,
+        "fit": "contain"
+      },
+      "logo": {
+        "src": "http://127.0.0.1:64294/brand/optimized/white-256.webp",
+        "width": 176,
+        "height": 55,
+        "naturalWidth": 176,
+        "naturalHeight": 55,
+        "left": 40,
+        "right": 216
+      },
+      "layoutShift": 0,
+      "main": {
+        "left": 0,
+        "right": 720
+      },
+      "controls": [
+        {
+          "name": "Team member",
+          "width": 16,
+          "height": 44,
+          "left": 181,
+          "right": 197
+        },
+        {
+          "name": "Vehicle owner",
+          "width": 16,
+          "height": 44,
+          "left": 379,
+          "right": 395
+        },
+        {
+          "name": "Continue to secure sign-in",
+          "width": 384,
+          "height": 44,
+          "left": 168,
+          "right": 552
+        }
+      ],
+      "imageResponses": {
+        "workshopBytes": 11156,
+        "logoBytes": 11340,
+        "aboveFoldBytes": 22496
+      },
+      "selectedWorkshopBytes": 11156,
+      "selectedLogoBytes": 11340
+    },
+    {
+      "name": "fold-landscape-1180",
+      "result": "VERIFIED",
+      "cssWidth": 1180,
+      "outerWidth": 1180,
+      "dpr": 1,
+      "scrollWidth": 1180,
+      "image": {
+        "src": "http://127.0.0.1:64294/images/workshop/workshop-portrait-768.avif",
+        "naturalWidth": 590,
+        "naturalHeight": 786,
+        "fit": "contain"
+      },
+      "logo": {
+        "src": "http://127.0.0.1:64294/brand/optimized/white-256.webp",
+        "width": 176,
+        "height": 55,
+        "naturalWidth": 176,
+        "naturalHeight": 55,
+        "left": 64,
+        "right": 240
+      },
+      "layoutShift": 0,
+      "main": {
+        "left": 590,
+        "right": 1180
+      },
+      "controls": [
+        {
+          "name": "Team member",
+          "width": 16,
+          "height": 44,
+          "left": 706,
+          "right": 722
+        },
+        {
+          "name": "Vehicle owner",
+          "width": 16,
+          "height": 44,
+          "left": 904,
+          "right": 920
+        },
+        {
+          "name": "Continue to secure sign-in",
+          "width": 384,
+          "height": 44,
+          "left": 693,
+          "right": 1077
+        }
+      ],
+      "imageResponses": {
+        "workshopBytes": 27822,
+        "logoBytes": 11340,
+        "aboveFoldBytes": 39162
+      },
+      "selectedWorkshopBytes": 27822,
+      "selectedLogoBytes": 11340
+    },
+    {
+      "name": "desktop-wide-2560",
+      "result": "VERIFIED",
+      "cssWidth": 2560,
+      "outerWidth": 2560,
+      "dpr": 1,
+      "scrollWidth": 2560,
+      "image": {
+        "src": "http://127.0.0.1:64294/images/workshop/workshop-square-1254.avif",
+        "naturalWidth": 1279,
+        "naturalHeight": 1279,
+        "fit": "contain"
+      },
+      "logo": {
+        "src": "http://127.0.0.1:64294/brand/optimized/white-256.webp",
+        "width": 176,
+        "height": 55,
+        "naturalWidth": 176,
+        "naturalHeight": 55,
+        "left": 64,
+        "right": 240
+      },
+      "layoutShift": 0,
+      "main": {
+        "left": 1280,
+        "right": 2560
+      },
+      "controls": [
+        {
+          "name": "Team member",
+          "width": 16,
+          "height": 44,
+          "left": 1741,
+          "right": 1757
+        },
+        {
+          "name": "Vehicle owner",
+          "width": 16,
+          "height": 44,
+          "left": 1939,
+          "right": 1955
+        },
+        {
+          "name": "Continue to secure sign-in",
+          "width": 384,
+          "height": 44,
+          "left": 1728,
+          "right": 2112
+        }
+      ],
+      "imageResponses": {
+        "workshopBytes": 44140,
+        "logoBytes": 11340,
+        "aboveFoldBytes": 55480
+      },
+      "selectedWorkshopBytes": 44140,
+      "selectedLogoBytes": 11340
+    },
+    {
+      "name": "phone-retina-390",
+      "result": "VERIFIED",
+      "cssWidth": 390,
+      "outerWidth": 500,
+      "dpr": 2,
+      "scrollWidth": 390,
+      "image": {
+        "src": "http://127.0.0.1:64294/images/workshop/workshop-square-1024.avif",
+        "naturalWidth": 390,
+        "naturalHeight": 390,
+        "fit": "contain"
+      },
+      "logo": {
+        "src": "http://127.0.0.1:64294/brand/optimized/white-384.webp",
+        "width": 176,
+        "height": 55,
+        "naturalWidth": 176,
+        "naturalHeight": 54,
+        "left": 16,
+        "right": 192
+      },
+      "layoutShift": 0,
+      "main": {
+        "left": 0,
+        "right": 390
+      },
+      "controls": [
+        {
+          "name": "Team member",
+          "width": 16,
+          "height": 44,
+          "left": 29,
+          "right": 45
+        },
+        {
+          "name": "Vehicle owner",
+          "width": 16,
+          "height": 44,
+          "left": 214,
+          "right": 230
+        },
+        {
+          "name": "Continue to secure sign-in",
+          "width": 358,
+          "height": 44,
+          "left": 16,
+          "right": 374
+        }
+      ],
+      "imageResponses": {
+        "workshopBytes": 32691,
+        "logoBytes": 19372,
+        "aboveFoldBytes": 52063
+      },
+      "selectedWorkshopBytes": 32691,
+      "selectedLogoBytes": 19372
+    },
+    {
+      "name": "desktop-retina-1440",
+      "result": "VERIFIED",
+      "cssWidth": 1440,
+      "outerWidth": 1440,
+      "dpr": 2,
+      "scrollWidth": 1440,
+      "image": {
+        "src": "http://127.0.0.1:64294/images/workshop/workshop-portrait-1086.avif",
+        "naturalWidth": 720,
+        "naturalHeight": 960,
+        "fit": "contain"
+      },
+      "logo": {
+        "src": "http://127.0.0.1:64294/brand/optimized/white-384.webp",
+        "width": 176,
+        "height": 55,
+        "naturalWidth": 176,
+        "naturalHeight": 54,
+        "left": 64,
+        "right": 240
+      },
+      "layoutShift": 0,
+      "main": {
+        "left": 720,
+        "right": 1440
+      },
+      "controls": [
+        {
+          "name": "Team member",
+          "width": 16,
+          "height": 44,
+          "left": 901,
+          "right": 917
+        },
+        {
+          "name": "Vehicle owner",
+          "width": 16,
+          "height": 44,
+          "left": 1099,
+          "right": 1115
+        },
+        {
+          "name": "Continue to secure sign-in",
+          "width": 384,
+          "height": 44,
+          "left": 888,
+          "right": 1272
+        }
+      ],
+      "imageResponses": {
+        "workshopBytes": 45874,
+        "logoBytes": 19372,
+        "aboveFoldBytes": 65246
+      },
+      "selectedWorkshopBytes": 45874,
+      "selectedLogoBytes": 19372
+    },
+    {
+      "name": "workspace-regular-logo",
+      "result": "VERIFIED",
+      "src": "http://127.0.0.1:64294/brand/optimized/standard-384.webp",
+      "width": 176,
+      "height": 51.328125,
+      "naturalWidth": 176,
+      "naturalHeight": 51,
+      "layoutShift": 0,
+      "logoBytes": 23786,
+      "scope": "Authenticated staff account with no assigned site"
+    },
+    {
+      "name": "browser-zoom-200",
+      "result": "VERIFIED",
+      "cssWidth": 720,
+      "outerWidth": 1440,
+      "dpr": 2,
+      "scrollWidth": 720,
+      "image": {
+        "src": "http://127.0.0.1:64294/images/workshop/workshop-panorama-1440.avif",
+        "naturalWidth": 720,
+        "naturalHeight": 308,
+        "fit": "contain"
+      },
+      "logo": {
+        "src": "http://127.0.0.1:64294/brand/optimized/white-384.webp",
+        "width": 176,
+        "height": 55,
+        "naturalWidth": 176,
+        "naturalHeight": 54,
+        "left": 40,
+        "right": 216
+      },
+      "layoutShift": 0,
+      "main": {
+        "left": 0,
+        "right": 720
+      },
+      "controls": [
+        {
+          "name": "Team member",
+          "width": 16,
+          "height": 44,
+          "left": 181,
+          "right": 197
+        },
+        {
+          "name": "Vehicle owner",
+          "width": 16,
+          "height": 44,
+          "left": 379,
+          "right": 395
+        },
+        {
+          "name": "Continue to secure sign-in",
+          "width": 384,
+          "height": 44,
+          "left": 168,
+          "right": 552
+        }
+      ],
+      "imageResponses": {
+        "workshopBytes": 28985,
+        "logoBytes": 19372,
+        "aboveFoldBytes": 48357
+      },
+      "selectedWorkshopBytes": 28985,
+      "selectedLogoBytes": 19372
+    },
+    {
+      "name": "browser-zoom-400",
+      "result": "VERIFIED",
+      "cssWidth": 360,
+      "outerWidth": 1440,
+      "dpr": 4,
+      "scrollWidth": 360,
+      "image": {
+        "src": "http://127.0.0.1:64294/images/workshop/workshop-square-1254.avif",
+        "naturalWidth": 360,
+        "naturalHeight": 360,
+        "fit": "contain"
+      },
+      "logo": {
+        "src": "http://127.0.0.1:64294/brand/optimized/white-640.webp",
+        "width": 176,
+        "height": 55.2734375,
+        "naturalWidth": 176,
+        "naturalHeight": 55,
+        "left": 16,
+        "right": 192
+      },
+      "layoutShift": 0,
+      "main": {
+        "left": 0,
+        "right": 360
+      },
+      "controls": [
+        {
+          "name": "Team member",
+          "width": 16,
+          "height": 44,
+          "left": 29,
+          "right": 45
+        },
+        {
+          "name": "Vehicle owner",
+          "width": 16,
+          "height": 44,
+          "left": 199,
+          "right": 215
+        },
+        {
+          "name": "Continue to secure sign-in",
+          "width": 328,
+          "height": 44,
+          "left": 16,
+          "right": 344
+        }
+      ],
+      "imageResponses": {
+        "workshopBytes": 44140,
+        "logoBytes": 40702,
+        "aboveFoldBytes": 84842
+      },
+      "selectedWorkshopBytes": 44140,
+      "selectedLogoBytes": 40702
+    },
+    {
+      "name": "owner-sign-in-browser-zoom-200",
+      "result": "VERIFIED",
+      "cssWidth": 720,
+      "outerWidth": 1440,
+      "dpr": 2,
+      "scrollWidth": 720,
+      "image": {
+        "src": "http://127.0.0.1:64294/images/workshop/workshop-panorama-1440.avif",
+        "naturalWidth": 720,
+        "naturalHeight": 308,
+        "fit": "contain"
+      },
+      "logo": {
+        "src": "http://127.0.0.1:64294/brand/optimized/white-384.webp",
+        "width": 176,
+        "height": 55,
+        "naturalWidth": 176,
+        "naturalHeight": 54,
+        "left": 40,
+        "right": 216
+      },
+      "layoutShift": 0,
+      "main": {
+        "left": 0,
+        "right": 720
+      },
+      "controls": [
+        {
+          "name": "Team member",
+          "width": 16,
+          "height": 44,
+          "left": 181,
+          "right": 197
+        },
+        {
+          "name": "Vehicle owner",
+          "width": 16,
+          "height": 44,
+          "left": 379,
+          "right": 395
+        },
+        {
+          "name": "Continue as vehicle owner",
+          "width": 384,
+          "height": 44,
+          "left": 168,
+          "right": 552
+        }
+      ],
+      "imageResponses": {
+        "workshopBytes": 28985,
+        "logoBytes": 19372,
+        "aboveFoldBytes": 48357
+      },
+      "selectedWorkshopBytes": 28985,
+      "selectedLogoBytes": 19372
+    },
+    {
+      "name": "owner-sign-in-browser-zoom-400",
+      "result": "VERIFIED",
+      "cssWidth": 360,
+      "outerWidth": 1440,
+      "dpr": 4,
+      "scrollWidth": 360,
+      "image": {
+        "src": "http://127.0.0.1:64294/images/workshop/workshop-square-1254.avif",
+        "naturalWidth": 360,
+        "naturalHeight": 360,
+        "fit": "contain"
+      },
+      "logo": {
+        "src": "http://127.0.0.1:64294/brand/optimized/white-640.webp",
+        "width": 176,
+        "height": 55.2734375,
+        "naturalWidth": 176,
+        "naturalHeight": 55,
+        "left": 16,
+        "right": 192
+      },
+      "layoutShift": 0,
+      "main": {
+        "left": 0,
+        "right": 360
+      },
+      "controls": [
+        {
+          "name": "Team member",
+          "width": 16,
+          "height": 44,
+          "left": 29,
+          "right": 45
+        },
+        {
+          "name": "Vehicle owner",
+          "width": 16,
+          "height": 44,
+          "left": 199,
+          "right": 215
+        },
+        {
+          "name": "Continue as vehicle owner",
+          "width": 328,
+          "height": 44,
+          "left": 16,
+          "right": 344
+        }
+      ],
+      "imageResponses": {
+        "workshopBytes": 44140,
+        "logoBytes": 40702,
+        "aboveFoldBytes": 84842
+      },
+      "selectedWorkshopBytes": 44140,
+      "selectedLogoBytes": 40702
+    }
+  ],
+  "pageErrors": []
+}

@@ -1,0 +1,51 @@
+{
+  "recordedAt": "2026-12-27T20:47:11.179Z",
+  "result": "PASS",
+  "results": [
+    {
+      "role": "Head of Service Centre",
+      "requests": true,
+      "intake": true,
+      "workOrders": "PASS"
+    },
+    {
+      "role": "EV Team Lead",
+      "requests": false,
+      "intake": false,
+      "workOrders": "PASS"
+    },
+    {
+      "role": "Supervisor",
+      "requests": false,
+      "intake": false,
+      "workOrders": "PASS"
+    },
+    {
+      "role": "Technician / Engineer / Trainee",
+      "requests": false,
+      "intake": false,
+      "workOrders": "PASS"
+    },
+    {
+      "role": "Service Advisor",
+      "requests": true,
+      "intake": true,
+      "workOrders": "PASS"
+    },
+    {
+      "role": "Quality Inspector",
+      "requests": false,
+      "intake": false,
+      "workOrders": "PASS"
+    },
+    {
+      "role": "Parts & Inventory",
+      "requests": false,
+      "intake": false,
+      "workOrders": "PASS"
+    }
+  ],
+  "limitations": [
+    "Synthetic workshop roles only. No write authority or production acceptance tested."
+  ]
+}

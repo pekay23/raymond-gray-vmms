@@ -176,4 +176,11 @@ export const migrationChecksums: Readonly<Record<string,string>> = {
   '379_staff_verified_enrollment.sql': 'f70c4450d02bfd23cd4aa04af38823bd44a5c1dc68063165c38cce639b661c40',
   '380_vehicle_services_pricing_grant.sql': 'a2c9ef0d53b6704d943a122661faf4db93cff12855298f30634d21d2e5a3251b',
   '381_vehicle_g5_handover_grant.sql': '334831896010a53db1a3c5f0416c276a4f4d0682946d033ac2c5f6b2c3b97626',
+  '382_quality_inspection_report_audit.sql': 'fd51e77e8dae42a02a16b855ada127d05f2c5f93105482d23d2bec67561e488d',
+  '383_staff_authority_registry_audit.sql': 'dd4794e354d25dcf3f2898751d123063d33efaf4c689dc1f8e6f4974b4f667e3',
+  '384_attendance_location_consent.sql': 'b986a0af3807e59156e7a281373036e90c9c1f80a15005c7a6f9d72478f4506b',
+  '385_attendance_location_review.sql': '4bc6a639820eea2dfffbdfabab3e4824f66273138937f8d31a155352dac56d67',
+  '386_head_finance_totals.sql': 'cc8f465f192d7b7c038022ecdb85843a7488f61029a120d7318bb47c6c2f3f68',
+  '387_head_attendance_read.sql': '798bb195a3fcc750c4767270c93dc2ee7e34633c4771f173fa887c7ba019e00a',
+  '388_billing_workspace_read_audit.sql': '72e685d3ad54ec691cb2eb84b28eea15ad120bb5d9cc4da0384e93b5aec1f924',
 };

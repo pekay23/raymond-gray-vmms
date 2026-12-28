@@ -24,7 +24,7 @@ export function PlatformBookingTransfers() {
   const transfers=useQuery({queryKey:['platform-booking-transfers',site.id,filter,page],
     queryFn:()=>request(path,schema),enabled:allowed,retry:false});
   if(!allowed) return null;
-  return <section className="panel mb-6" aria-labelledby="platform-booking-transfers-title">
+  const content=<section className="panel mb-6" aria-labelledby="platform-booking-transfers-title">
     <div className="panel-heading">
       <div><h2 id="platform-booking-transfers-title" className="section-title">Website booking transfers</h2>
         <p className="mt-1 text-sm text-zinc-600">Bookings that need staff review appear here with their original reference.</p></div>
@@ -53,4 +53,7 @@ export function PlatformBookingTransfers() {
       </div>}
     </div>
   </section>;
+  return transfers.isSuccess && transfers.data.totalCount===0 && filter==='needs-review'
+    ? <details className="mb-4 rounded-lg border border-zinc-200"><summary className="cursor-pointer px-4 py-3 text-sm font-medium text-zinc-700">Website booking transfers · None to review</summary>{content}</details>
+    : content;
 }

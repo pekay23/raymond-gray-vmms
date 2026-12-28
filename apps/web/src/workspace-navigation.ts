@@ -50,6 +50,39 @@ const systemAdministratorRoleCodes = [
   "system-admin",
 ] as const;
 
+export function isTeamLeadOnly(roleCodes: readonly string[]) {
+  return roleCodes.length > 0 && roleCodes.every(role => role === "ev-team-lead" || role === "ice-team-lead");
+}
+
+export function isSupervisorOnly(roleCodes: readonly string[]) {
+  return roleCodes.length > 0 && roleCodes.every(role => role === "supervisor");
+}
+
+export function isQualityInspectorOnly(roleCodes: readonly string[]) {
+  return roleCodes.length > 0 && roleCodes.every(role => role === "quality-inspector");
+}
+
+export function isServiceAdvisorOnly(roleCodes: readonly string[]) {
+  return roleCodes.length > 0 && roleCodes.every(role => role === "service-advisor");
+}
+
+const roleLabels: Record<string,string> = {
+  "head-service-centre":"Head of Service Centre", "service-advisor":"Service Advisor",
+  "ev-team-lead":"EV Team Lead", "ice-team-lead":"ICE Team Lead", supervisor:"Supervisor",
+  "technician-engineer-trainee":"Technician / Engineer / Trainee", "quality-inspector":"Quality Inspector",
+  "parts-inventory":"Parts & Inventory", "warranty-customer-support":"Warranty / Customer Support",
+  "finance-billing":"Finance / Billing", "compliance-records-hr":"Compliance / Records / HR",
+  "ev-hv-specialist":"EV / HV Specialist", "sales-representative":"Sales Representative",
+  "pdi-observer":"PDI Observer", "vmms-operator":"VMMS Operator", "system-administrator":"System Administrator",
+  "managing-director":"Managing Director", "general-manager":"General Manager", dispatcher:"Dispatcher",
+  hr:"Human Resources", "payroll-preparer":"Payroll Preparer", "payroll-approver":"Payroll Approver",
+  billing:"Billing", "finance-approver":"Finance Approver", auditor:"Auditor",
+  "partner-administrator":"Partner Administrator", "partner-technician":"Partner Technician",
+};
+export function workspaceRoleLabels(roleCodes: readonly string[]) {
+  return [...new Set(roleCodes)].map(role=>roleLabels[role]??role.split("-").map(word=>word.charAt(0).toUpperCase()+word.slice(1)).join(" "));
+}
+
 export function workspaceCapabilities(site: Pick<Site, "roleCodes" | "canWrite">) {
   const roles = new Set(site.roleCodes);
   const isSystemAdministrator = systemAdministratorRoleCodes.some((role) => roles.has(role));
@@ -59,6 +92,8 @@ export function workspaceCapabilities(site: Pick<Site, "roleCodes" | "canWrite">
   const canViewVehicleHistory = isSystemAdministrator || vehicleHistoryRoleCodes.some((role) => roles.has(role));
   const hasOperatorRole = roles.has("vmms-operator");
   const operatorOnly = hasOperatorRole && !hasStaffRole;
+  const technicianOnly = roles.size > 0 && [...roles].every(role => role === "technician-engineer-trainee");
+  const customerCare = ["system-administrator","system-admin","head-service-centre","service-advisor","dispatcher","warranty-customer-support"].some(role=>roles.has(role));
 
   return {
     hasStaffRole,
@@ -66,7 +101,7 @@ export function workspaceCapabilities(site: Pick<Site, "roleCodes" | "canWrite">
     hasWorkOrderRole,
     isSystemAdministrator,
     canOpenToday: hasStaffRole || isSystemAdministrator,
-    canOpenRequests: hasStaffRole || isSystemAdministrator,
+    canOpenRequests: customerCare || roles.has("sales-representative"),
     canOpenWorkOrders: hasWorkOrderRole,
     canOpenVehicleHistory: canViewVehicleHistory,
     canOpenSalesDeliveries: pilotModules.salesDeliveries && canViewVehicleHistory,
@@ -79,8 +114,10 @@ export function workspaceCapabilities(site: Pick<Site, "roleCodes" | "canWrite">
     canManageStaffAccounts: hasOperatorRole || isSystemAdministrator,
     canOpenDocuments: hasStaffRole || operatorOnly || isSystemAdministrator,
     canOpenVehicleLearning: isSystemAdministrator || vehicleLearningRoleCodes.some((role) => roles.has(role)),
+    canOpenFinanceOverview: ["finance-billing","billing","finance-approver","head-service-centre","managing-director","general-manager","system-administrator","system-admin"].some(role=>roles.has(role)),
     canOpenFinanceSetup: pilotModules.financeSetup && roles.has("finance-billing"),
-    canRegisterVisit: hasWorkOrderRole && site.canWrite,
+    canRegisterVisit: customerCare && site.canWrite && !technicianOnly,
+    canOpenQualityReport: roles.has("quality-inspector") || roles.has("head-service-centre"),
     operatorOnly: operatorOnly && !isSystemAdministrator,
   };
 }

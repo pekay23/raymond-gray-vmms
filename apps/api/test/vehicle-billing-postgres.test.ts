@@ -9,13 +9,16 @@ import { approveVehicleBillingPolicy,proposeVehicleBillingSource,approveVehicleB
 import { recordVerifiedExternalPayment } from '../src/external-payment.js';
 import { proposeRefundPolicy,approveRefundPolicy,proposeVehicleRefund,approveVehicleRefund,verifyVehicleRefund,
  closeVehicleFinancePeriod,readVehicleRefunds } from '../src/vehicle-refunds.js';
-import { readVehicleFinanceReport } from '../src/vehicle-finance-report.js';
-import { requestVehicleHr,decideVehicleHr,recordVehicleAttendance,readVehicleHr,
+import { readVehicleBillingWorkspace,readVehicleBillingRecord,readWorkOrderBilling,listVehicleStatementPayers,readVehiclePayerStatement } from '../src/vehicle-billing-workspace.js';
+import { readVehicleFinanceReport,readVehicleReceivablesDetail } from '../src/vehicle-finance-report.js';
+import { requestVehicleHr,decideVehicleHr,recordVehicleAttendance,reviewAttendanceLocation,readVehicleHr,
  recordVehicleHrDocument,readVehicleHrDocuments } from '../src/vehicle-hr.js';
 import { requestVehicleLedger,decideVehicleLedger,reportVehicleLedger,vehicleLedgerCsv } from '../src/vehicle-management-ledger.js';
 import { proposeVehicleDocument,decideVehicleDocument,requestVehicleDocumentDelivery,downloadVehicleDocument,
  processVehicleDocumentDelivery,readVehicleDocuments } from '../src/vehicle-financial-documents.js';
 import { proposeVehicleRate,decideVehicleRate,readPublishedVehicleRates } from '../src/vehicle-service-rates.js';
+import { recordG5CommercialHandover } from '../src/vehicle-g5-handover.js';
+import { openHold } from '../src/workshop.js';
 
 const ownerUrl=process.env.MIGRATION_DATABASE_URL;
 const runtimeUrl=process.env.DATABASE_URL;
@@ -31,9 +34,9 @@ const admin=new pg.Pool({connectionString:adminUrl.toString()});
 const runtime=makePool(scopedUrl.toString());
 const org=randomUUID(),site=randomUUID(),payer=randomUUID(),customer=randomUUID(),vehicle=randomUUID(),
  visit=randomUUID(),order=randomUUID(),evidence=randomUUID(),payerEvidence=randomUUID(),proposer=randomUUID(),approver=randomUUID(),
- checker=randomUUID(),issuer=randomUUID(),verifier=randomUUID(),allocator=randomUUID(),receiptIssuer=randomUUID();
+ checker=randomUUID(),issuer=randomUUID(),verifier=randomUUID(),allocator=randomUUID(),receiptIssuer=randomUUID(),head=randomUUID();
 const scope=(actorId:string)=>({organisationId:org,siteId:site,actorId});
-const actors=[proposer,approver,checker,issuer,verifier,allocator,receiptIssuer];
+const actors=[proposer,approver,checker,issuer,verifier,allocator,receiptIssuer,head];
 before(async()=>{
  const role=await owner.query("SELECT 1 FROM pg_roles WHERE rolname='vmms_runtime'");
  if(!role.rowCount) await owner.query("CREATE ROLE vmms_runtime LOGIN PASSWORD 'vmms_runtime_local_development_only' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS");
@@ -48,6 +51,9 @@ before(async()=>{
    [id,`bill-${index}-${id}`,`Billing actor ${index}`,'synthetic-test-only']);
   await admin.query('INSERT INTO memberships(user_id,site_id,can_write) VALUES($1,$2,true)',[id,site]);
  }
+ const placement=randomUUID();
+ await admin.query("INSERT INTO aggregate_roots(id,organisation_id,site_id,aggregate_type) VALUES($1,$2,$3,'staff-role-placement')",[placement,org,site]);
+ await admin.query("INSERT INTO staff_role_placements(id,organisation_id,site_id,staff_user_id,role_code,revision,created_by,updated_by) VALUES($1,$2,$3,$4,'head-service-centre',1,$4,$4)",[placement,org,site,head]);
  for(const [index,capability] of ['finance.policy.approve','finance.source.propose','finance.source.approve',
    'invoice.check','invoice.issue','payment.verify','payment.allocate','receipt.issue'].entries()){
   const person=[approver,proposer,approver,checker,issuer,verifier,allocator,receiptIssuer][index]!;
@@ -95,6 +101,24 @@ test('approved source through checked invoice, allocation and receipt',async()=>
   proposalId,workOrderId:order,kind:'approved-labour',sourceRecordId:randomUUID(),
   currency:'GHS',amountMinor:'30000',evidenceId:evidence,payerApprovalEvidenceId:payerEvidence,reason:'Reviewed labour attestation',
  });
+ // Simulate a proposal written before distinct evidence was enforced. Only the
+ // disposable fixture owner may alter this immutable history during setup.
+ const legacyId=randomUUID();
+ await proposeVehicleBillingSource(runtime,scope(proposer),randomUUID(),{
+  proposalId:legacyId,workOrderId:order,kind:'approved-labour',sourceRecordId:randomUUID(),
+  currency:'GHS',amountMinor:'30000',evidenceId:evidence,payerApprovalEvidenceId:payerEvidence,reason:'Legacy fixture',
+ });
+ const fixture=await admin.connect();
+ try {
+  await fixture.query('BEGIN');
+  await fixture.query('ALTER TABLE public.vehicle_billing_source_proposals DISABLE TRIGGER vehicle_billing_source_proposals_immutable');
+  await fixture.query('UPDATE public.vehicle_billing_source_proposals SET payer_approval_evidence_id=evidence_id WHERE id=$1',[legacyId]);
+  await fixture.query('ALTER TABLE public.vehicle_billing_source_proposals ENABLE TRIGGER vehicle_billing_source_proposals_immutable');
+  await fixture.query('COMMIT');
+ } catch(error) { await fixture.query('ROLLBACK'); throw error; } finally { fixture.release(); }
+ await assert.rejects(()=>approveVehicleBillingSource(runtime,scope(approver),randomUUID(),{
+  proposalId:legacyId,approvedSourceId:randomUUID(),approvalReference:'Legacy duplicate evidence review',
+ }),error=>error instanceof Error && 'code' in error && error.code==='DISTINCT_EVIDENCE_REQUIRED');
  const approvedSourceId=randomUUID();
  await assert.rejects(()=>approveVehicleBillingSource(runtime,scope(proposer),randomUUID(),{
   proposalId,approvedSourceId,approvalReference:'Self approval attempt',
@@ -163,8 +187,18 @@ test('approved source through checked invoice, allocation and receipt',async()=>
  }));
  const key=randomUUID(),verification={id:randomUUID(),externalReference:'TEST-REFUND',evidenceId:evidence,originalRouteVerified:true,
   creditNote:{id:randomUUID(),reference:'TEST-CREDIT',evidenceId:payerEvidence},reason:'Verified external refund'};
- const posted=await verifyVehicleRefund(runtime,scope(verifier),key,refundId,verification);
+ const [posted,replayed]=await Promise.all([
+  verifyVehicleRefund(runtime,scope(verifier),key,refundId,verification),
+  verifyVehicleRefund(runtime,scope(verifier),key,refundId,verification),
+ ]);
  assert.equal(posted.state,'verified');
+ assert.deepEqual(replayed,posted);
+ const refundHistory=await admin.query(`SELECT
+  (SELECT count(*)::int FROM vehicle_refund_postings WHERE refund_id=$1) AS postings,
+  (SELECT count(*)::int FROM vehicle_refund_credit_notes WHERE refund_id=$1) AS credits,
+  (SELECT count(*)::int FROM command_receipts WHERE actor_id=$2 AND command_id=$3) AS receipts,
+  (SELECT count(*)::int FROM domain_events WHERE aggregate_id=$1 AND event_type='refund.verified') AS events`,[refundId,verifier,key]);
+ assert.deepEqual(refundHistory.rows[0],{postings:1,credits:1,receipts:1,events:1});
  assert.deepEqual(await verifyVehicleRefund(runtime,scope(verifier),key,refundId,verification),posted);
  assert.equal((await readVehicleRefunds(runtime,scope(verifier))).items[0].state,'verified');
  const report=await readVehicleFinanceReport(runtime,scope(approver));
@@ -172,6 +206,84 @@ test('approved source through checked invoice, allocation and receipt',async()=>
  assert.equal(report.items[0].allocatedMinor,'25000');
  assert.equal(report.items[0].refundedMinor,'5000');
  assert.equal(report.items[0].netVerifiedPaymentMinor,'25000');
+ const detail=await readVehicleReceivablesDetail(runtime,scope(approver));
+ assert(Array.isArray(detail.openInvoices));
+ assert(detail.months.some(m=>m.currency==='GHS'));
+ await assert.rejects(()=>readVehicleReceivablesDetail(runtime,scope(head)),/reporting and invoice-read/);
+ const payers=await listVehicleStatementPayers(runtime,scope(approver));
+ assert(payers.payers.some(p=>p.id===payer));
+ const statement=await readVehiclePayerStatement(runtime,scope(approver),payer);
+ assert.deepEqual(statement.entries.map(e=>e.kind),['invoice','allocation','credit-note','refund']);
+ assert.equal(statement.entries.reduce((n,e)=>n+(e.kind==='invoice'||e.kind==='refund'?1n:-1n)*BigInt(e.amount),0n),0n);
+ const commercial=await readWorkOrderBilling(runtime,scope(approver),order);
+ assert.equal(commercial.invoices[0]?.revisionId,issuedRevisionId);
+ assert.equal(commercial.sources[0]?.id,approvedSourceId);
+ assert.equal(commercial.allocations[0]?.id,allocationId);
+ await assert.rejects(()=>readVehiclePayerStatement(runtime,scope(head),payer),/reporting and invoice-read/);
+ await assert.rejects(()=>readWorkOrderBilling(runtime,scope(head),order),/reporting and invoice-read/);
+ await assert.rejects(()=>readVehiclePayerStatement(runtime,{...scope(approver),siteId:randomUUID()},payer));
+ const workspace=await readVehicleBillingWorkspace(runtime,scope(issuer));
+ assert(workspace.actions.includes('invoice.issue'));
+ assert.equal(workspace.invoices.length,1);
+ assert.equal(workspace.invoices[0].state,'issued');
+ assert(workspace.invoices[0].version>=2);
+ const invoiceDetail=await readVehicleBillingRecord(runtime,scope(issuer),'invoice',issuedRevisionId);
+ assert.equal(invoiceDetail.title,issued.number);
+ assert.equal(invoiceDetail.lines[0].amountMinor,'30000');
+ assert.equal((await readVehicleBillingRecord(runtime,scope(issuer),'charge',approvedSourceId)).amountMinor,'30000');
+ assert.equal((await readVehicleBillingRecord(runtime,scope(verifier),'payment',paymentId)).status,'Verified');
+ assert.equal((await readVehicleBillingRecord(runtime,scope(allocator),'allocation',allocationId)).amountMinor,'30000');
+ assert.equal((await readVehicleBillingRecord(runtime,scope(receiptIssuer),'receipt',receipt.receiptId)).title,receipt.number);
+ await assert.rejects(()=>readVehicleBillingRecord(runtime,scope(head),'invoice',issuedRevisionId),/Current billing authority/);
+ await assert.rejects(()=>readVehicleBillingRecord(runtime,{...scope(issuer),siteId:randomUUID()},'invoice',issuedRevisionId));
+
+ await assert.rejects(()=>readVehicleBillingWorkspace(runtime,scope(head)),/Current billing authority/);
+ await assert.rejects(()=>readVehicleBillingWorkspace(runtime,{...scope(issuer),siteId:randomUUID()}));
+ const headReport=await readVehicleFinanceReport(runtime,scope(head));
+ assert.deepEqual(headReport.items,report.items);
+ const {scoped}=await import('../src/db.js');
+ await scoped(runtime,scope(head),async client=>{
+  const raw=await client.query('SELECT id FROM public.vehicle_invoice_revisions WHERE organisation_id=$1 AND site_id=$2',[org,site]);
+  assert.equal(raw.rowCount,0,'Head totals do not grant raw invoice access');
+ });
+ await assert.rejects(()=>readVehicleFinanceReport(runtime,{...scope(head),siteId:randomUUID()}));
+ // Model a historical technical release only inside this disposable fixture.
+ // Its policy stays draft. This does not exercise or authorize technical sign-off.
+ const document=randomUUID(),revision=randomUUID(),technicalPolicy=randomUUID(),completion=randomUUID(),release=randomUUID();
+ const technicalGrant=randomUUID(),releaseGrant=randomUUID(),g5Grant=randomUUID();
+ for(const [id,actor,cap] of [[technicalGrant,checker,'work-order.complete-technical'],
+  [releaseGrant,issuer,'work-order.release-technical'],[g5Grant,allocator,'work-order.commercial-handover']] as const) {
+  await admin.query(`INSERT INTO staff_authority_grants(id,organisation_id,site_id,staff_user_id,capability,grant_revision,granted_by,basis_reference,valid_from)
+   VALUES($1,$2,$3,$4,$5,1,$4,'Synthetic isolated race fixture',now()-interval '1 day')`,[id,org,site,actor,cap]);
+ }
+ await admin.query('INSERT INTO controlled_documents(id,organisation_id,site_id,reference,created_by) VALUES($1,$2,$3,$4,$5)',
+  [document,org,site,'SYNTHETIC-RACE',proposer]);
+ await admin.query(`INSERT INTO controlled_document_revisions(id,organisation_id,site_id,document_id,revision,title,document_owner,status,created_by)
+  VALUES($1,$2,$3,$4,'1','Synthetic draft','Test fixture','draft',$5)`,[revision,org,site,document,proposer]);
+ await admin.query("INSERT INTO aggregate_roots(id,organisation_id,site_id,aggregate_type) VALUES($1,$2,$3,'vehicle-technical-policy')",[technicalPolicy,org,site]);
+ await admin.query(`INSERT INTO vehicle_technical_policy_packages(id,organisation_id,site_id,task_class,instruction_revision_id,inspection_required,required_qualification_code,evidence_id,created_by,reason)
+  VALUES($1,$2,$3,'repair',$4,false,'TEST-ONLY',$5,$6,'Synthetic draft fixture')`,[technicalPolicy,org,site,revision,evidence,proposer]);
+ const version=Number((await admin.query('SELECT version FROM work_orders WHERE id=$1',[order])).rows[0].version);
+ await admin.query(`INSERT INTO vehicle_technical_completion_decisions(id,organisation_id,site_id,work_order_id,policy_id,work_order_version,signed_by,sign_grant_id,sign_grant_revision,reason,qualification_snapshot)
+  VALUES($1,$2,$3,$4,$5,$6,$7,$8,1,'Synthetic historical fixture','[]')`,[completion,org,site,order,technicalPolicy,version,checker,technicalGrant]);
+ await admin.query(`INSERT INTO vehicle_technical_release_decisions(id,organisation_id,site_id,work_order_id,completion_id,policy_id,work_order_version,released_by,release_grant_id,release_grant_revision,reason)
+  VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,1,'Synthetic historical fixture')`,[release,org,site,order,completion,technicalPolicy,version,issuer,releaseGrant]);
+ await admin.query('UPDATE work_orders SET version=version+1 WHERE id=$1',[order]);
+ const g5={workOrderId:order,expectedWorkOrderVersion:version+1,technicalReleaseId:release,
+  invoiceRevisionId:issuedRevisionId,recipientName:'Synthetic recipient',custodyReference:'TEST-CUSTODY',handoverNotes:'Synthetic race'};
+ const contenders=await Promise.allSettled([
+  recordG5CommercialHandover(runtime,scope(allocator),randomUUID(),g5),
+  recordG5CommercialHandover(runtime,scope(allocator),randomUUID(),g5),
+  openHold(runtime,scope(proposer),randomUUID(),order,{expectedVersion:version+1,scope:{kind:'workOrder'},
+   category:'safety',severity:'stop',reason:'Synthetic race hold',source:'Test fixture'}),
+ ]);
+ assert.equal(contenders.filter(result=>result.status==='fulfilled').length,1);
+ for(const result of contenders) if(result.status==='rejected') assert.equal(result.reason.code,'STALE_VERSION');
+ const race=await admin.query(`SELECT (SELECT count(*)::int FROM vehicle_g5_handover_decisions WHERE work_order_id=$1) AS handovers,
+  (SELECT count(*)::int FROM holds WHERE work_order_id=$1) AS holds,
+  (SELECT version FROM work_orders WHERE id=$1) AS version`,[order]);
+ assert.equal(race.rows[0].handovers+race.rows[0].holds,1);
+ assert.equal(race.rows[0].version,version+2);
  for(const [actor,cap] of [[proposer,'finance.management.prepare'],[approver,'finance.management.approve'],
   [verifier,'finance.management.read']] as const) {
   await admin.query(`INSERT INTO staff_authority_grants(id,organisation_id,site_id,staff_user_id,capability,grant_revision,granted_by,basis_reference,valid_from)
@@ -200,7 +312,13 @@ test('approved source through checked invoice, allocation and receipt',async()=>
  assert.equal(ledger.totals[0]?.revenueMinor,'25000');
  assert.equal(ledger.totals[0]?.expenseMinor,'1000');
  assert.equal(ledger.items.find(r=>r.unit==='mobile')?.expenseMinor,'400');
- assert.match(vehicleLedgerCsv(ledger),/operatingResultMinor/);
+ const csv=vehicleLedgerCsv(ledger);
+ const csvLines=csv.trimEnd().split('\r\n');
+ assert.equal(csvLines.length,1+ledger.items.length+ledger.totals.length);
+ assert.match(csvLines[0]!,/^currency,unit,revenueMinor,expenseMinor,grossProfitMinor,operatingResultMinor,/);
+ assert(csvLines.some(row=>row.startsWith('"GHS","consolidated","25000","1000"')));
+ assert(csvLines.some(row=>row.startsWith('"GHS","mobile","0","400"')));
+ assert(csv.endsWith('\r\n'));
  const duplicate=await requestVehicleLedger(runtime,scope(proposer),randomUUID(),{kind:'allocation',
   content:{postingDate:day,sourceJournalId:shared,targets:[{unit:'mobile',weight:10000}]},reason:'Duplicate'});
  await assert.rejects(()=>decideVehicleLedger(runtime,scope(approver),randomUUID(),duplicate.id,{approved:true,reason:'Duplicate'}));
@@ -251,7 +369,8 @@ test('approved source through checked invoice, allocation and receipt',async()=>
   invoiceId,issuedRevisionId,allocationId,receiptId:randomUUID(),expectedVersion:4,reason:'Closed period',
  }),/period is closed/);
  for(const [actor,cap] of [[proposer,'hr.record.prepare'],[approver,'hr.record.approve'],
-  [approver,'hr.leave.review'],[approver,'hr.attendance.review'],[verifier,'hr.document.manage'],[verifier,'hr.document.read']] as const) {
+  [approver,'hr.leave.review'],[approver,'hr.attendance.review'],[verifier,'hr.document.manage'],[verifier,'hr.document.read'],
+  [proposer,'hr.record.read']] as const) {
   await admin.query(`INSERT INTO staff_authority_grants(id,organisation_id,site_id,staff_user_id,capability,grant_revision,granted_by,basis_reference,valid_from)
    VALUES($1,$2,$3,$4,$5,1,$4,'Synthetic HR authority',now()-interval '1 day')`,[randomUUID(),org,site,actor,cap]);
  }
@@ -261,8 +380,22 @@ test('approved source through checked invoice, allocation and receipt',async()=>
    displayJobTitle:'Technician',expectedRevision:0}});
  await assert.rejects(()=>decideVehicleHr(runtime,scope(proposer),randomUUID(),prof.id,{decision:'approved',reason:'Self'}));
  await decideVehicleHr(runtime,scope(approver),randomUUID(),prof.id,{decision:'approved',reason:'Verified'});
- const clockIn=await recordVehicleAttendance(runtime,scope(subject),randomUUID(),{kind:'in'});
+ const location={consent:true,latitude:5,longitude:-0.2,accuracyMetres:10};
+ await assert.rejects(()=>recordVehicleAttendance(runtime,scope(subject),randomUUID(),{kind:'in'}),/location/);
+ await assert.rejects(()=>recordVehicleAttendance(runtime,scope(subject),randomUUID(),{kind:'in',location}),/where you are working/);
+ const clockIn=await recordVehicleAttendance(runtime,scope(subject),randomUUID(),{kind:'in',location,workContext:{kind:'roadside',reference:'Synthetic job'}});
  await assert.rejects(()=>recordVehicleAttendance(runtime,scope(subject),randomUUID(),{kind:'in'}));
+ await assert.rejects(()=>reviewAttendanceLocation(runtime,scope(proposer),randomUUID(),clockIn.id,{decision:'verified',reason:'No review grant'}));
+ const locationEvidence=await readVehicleHr(runtime,scope(approver),subject);
+ assert.equal(locationEvidence.locationReviews.length,1);
+ assert.equal(locationEvidence.locationReviews[0].workContext,'roadside');
+ assert.equal(locationEvidence.locationReviews[0].workReference,'Synthetic job');
+ await reviewAttendanceLocation(runtime,scope(approver),randomUUID(),clockIn.id,{decision:'verified',reason:'Synthetic job corroborated'});
+ await assert.rejects(()=>reviewAttendanceLocation(runtime,scope(approver),randomUUID(),clockIn.id,{decision:'unverified',reason:'Duplicate'}));
+ const reviewed=await readVehicleHr(runtime,scope(approver),subject);
+ assert.equal(reviewed.locationReviews[0].decision,'verified');
+ assert(reviewed.locationReviews[0].reviewerName);
+
  const corr=await requestVehicleHr(runtime,scope(subject),randomUUID(),{kind:'attendance-correction',subjectId:subject,
   reason:'Clock correction',content:{eventId:clockIn.id,correctedAt:new Date(Date.now()-60000).toISOString()}});
  await decideVehicleHr(runtime,scope(approver),randomUUID(),corr.id,{decision:'approved',reason:'Verified correction'});
@@ -279,6 +412,20 @@ test('approved source through checked invoice, allocation and receipt',async()=>
  const hr=await readVehicleHr(runtime,scope(approver),subject);
  assert.equal(hr.attendance.length,2);
  assert.equal(hr.profiles[0].subjectId,subject);
+ const headHr=await readVehicleHr(runtime,scope(head),subject);
+ assert.equal(headHr.canReviewSiteAttendance,true);
+ assert.equal(headHr.originalTimesOnly,true);
+ assert.equal(headHr.attendance.length,2);
+ assert.equal(headHr.profiles[0].subjectId,subject);
+ assert.deepEqual(headHr.locationReviews,[]);
+ assert.deepEqual(headHr.actions,[]);
+ await assert.rejects(()=>readVehicleHrDocuments(runtime,scope(head),subject));
+ await assert.rejects(()=>reviewAttendanceLocation(runtime,scope(head),randomUUID(),clockIn.id,{decision:'verified',reason:'No HR grant'}));
+ const readOnlyHr=await readVehicleHr(runtime,scope(proposer),subject);
+ assert.equal(readOnlyHr.attendance.length,2);
+ assert.equal(readOnlyHr.profiles[0].subjectId,subject);
+ assert(readOnlyHr.actions.includes('hr.record.read'));
+ assert(!readOnlyHr.actions.includes('hr.record.approve'));
  await recordVehicleHrDocument(runtime,scope(verifier),randomUUID(),{subjectId:subject,category:'employment',restrictedReference:'restricted:fixture'});
  assert.equal((await readVehicleHrDocuments(runtime,scope(verifier),subject)).items.length,1);
  await assert.rejects(()=>readVehicleHrDocuments(runtime,scope(subject),subject));

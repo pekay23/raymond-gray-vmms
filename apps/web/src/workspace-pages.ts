@@ -2,6 +2,10 @@ import { matchPath } from "react-router-dom";
 
 /** Navigation descriptions only. Access is enforced by the route and server. */
 export const workspacePages = [
+  ["attendance-clock", "Clock in and out", "Record and review your attendance.", "Personal access"],
+  ["vehicle-billing", "Billing workspace", "Review permitted billing records and actions.", "Restricted finance"],
+  ["vehicle-billing/:kind/:recordId", "Billing record", "Review the selected billing record.", "Restricted finance"],
+  ["vehicle-payer-statements", "Payer statements", "Review permitted payer balances and transactions.", "Restricted finance"],
   ["today", "Today", "Review work and follow-ups for your role.", "Internal staff"],
   ["overview", "Service-centre overview", "Review service-centre performance and outstanding work.", "Management"],
   ["activity", "Site activity", "Review permitted site audit activity.", "Management, audit"],
@@ -16,6 +20,7 @@ export const workspacePages = [
   ["staff/accounts", "Staff accounts", "Review controlled staff account access.", "Operator, administration"],
   ["messages", "Staff messages", "Review and send permitted staff messages.", "Management, administration"],
   ["documents", "Documents", "Find controlled service-centre references.", "Internal staff, operator"],
+  ["quality-inspection-report", "Daily inspection report", "Review recorded independent inspection results.", "Quality and Head, subject to inspection grant"],
   ["vehicle-learning", "Vehicle learning", "Review vehicle learning resources.", "Workshop, relevant staff"],
   ["vehicle-payroll", "Vehicle payroll", "Review vehicle payroll workflows.", "Restricted payroll"],
   ["my-employment", "My employment and pay", "Review your employment and pay information.", "Personal access"],

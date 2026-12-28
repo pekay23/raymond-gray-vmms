@@ -4,7 +4,7 @@ import { readdir,readFile } from 'node:fs/promises';
 import test from 'node:test';
 import pg from 'pg';
 import { makePool,scoped } from '../src/db.js';
-import { acceptVehicleServicesBooking } from '../src/vehicle-services-booking-intake.js';
+import { acceptVehicleServicesBooking, vehicleServicesBookingReference } from '../src/vehicle-services-booking-intake.js';
 import { acceptPlatformBooking } from '../src/platform-booking-intake.js';
 import { digestBookingBody,bookingSignature } from '../src/platform-booking-envelope.js';
 import { createApp } from '../src/routes.js';
@@ -49,6 +49,14 @@ test('direct intake migration, grants, isolation and durable retry',async()=>{
     console.log('Applied '+names.length+' migrations to empty disposable fixture');
     const role=await runtime.query('SELECT rolsuper,rolbypassrls,rolcreatedb,rolcreaterole FROM pg_roles WHERE rolname=current_user');
     assert.deepEqual(role.rows[0],{rolsuper:false,rolbypassrls:false,rolcreatedb:false,rolcreaterole:false});
+    const rateFunctions=await runtime.query(`SELECT p.proname,has_function_privilege(current_user,p.oid,'EXECUTE') AS executable,
+      EXISTS(SELECT 1 FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0 AND a.privilege_type='EXECUTE') AS public_execute
+      FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+      WHERE n.nspname='public' AND p.proname IN ('lock_vehicle_rate_grant','vehicle_rate_access') ORDER BY p.proname`);
+    assert.deepEqual(rateFunctions.rows,[
+      {proname:'lock_vehicle_rate_grant',executable:true,public_execute:false},
+      {proname:'vehicle_rate_access',executable:true,public_execute:false},
+    ]);
     const org=randomUUID(),site=randomUUID(),otherSite=randomUUID(),actor=randomUUID(),legacyActor=randomUUID();
     const scope={organisationId:org,siteId:site,actorId:actor};
     const legacyScope={...scope,actorId:legacyActor};
@@ -56,7 +64,7 @@ test('direct intake migration, grants, isolation and durable retry',async()=>{
     await owner.query('INSERT INTO sites(id,organisation_id,code,name) VALUES($1,$2,$3,$4),($5,$2,$6,$7)',[site,org,'X','Synthetic site',otherSite,'Y','Synthetic other site']);
     await owner.query('INSERT INTO staff_users(id,username,display_name,password_hash) VALUES($1,$2,$3,$4),($5,$6,$7,$4)',[actor,'synthetic-direct','Synthetic direct','not-a-login-credential',legacyActor,'synthetic-legacy','Synthetic legacy']);
     await owner.query('INSERT INTO memberships(user_id,site_id,can_write) VALUES($1,$2,true),($3,$2,true),($1,$4,true)',[actor,site,legacyActor,otherSite]);
-    const b={sourceSystem:'raymond-gray-vehicle-services' as const,bookingId:'synthetic-request',bookingReference:'RGVS-00001',revision:1,serviceKind:'repair' as const,concern:'Synthetic repair',reportedContactName:null,reportedContactPhone:null,reportedVehicle:null,reportedServicePackage:'A1' as const};
+    const b={sourceSystem:'raymond-gray-vehicle-services' as const,bookingId:'synthetic-request',revision:1,serviceKind:'repair' as const,concern:'Synthetic repair',reportedContactName:null,reportedContactPhone:null,reportedVehicle:null,reportedServicePackage:'A1' as const};
     const digest=(value:unknown)=>digestBookingBody(Buffer.from(JSON.stringify(value)));
     const delivery=randomUUID();
     const accept=(value=b, id=delivery, current=scope)=>acceptVehicleServicesBooking(runtime,current,id,digest(value),value);
@@ -71,7 +79,8 @@ test('direct intake migration, grants, isolation and durable retry',async()=>{
     assert.equal((await accept(b,randomUUID())).outcome,'already-applied');
     await assert.rejects(accept({...b,concern:'Conflicting synthetic concern'}),/delivery ID was already used/);
     await assert.rejects(accept({...b,concern:'Conflicting synthetic concern'},randomUUID()),/conflicts/);
-    await assert.rejects(accept({...b,bookingId:'other-booking'},randomUUID()),/reference belongs/);
+    assert.equal(first.bookingReference,vehicleServicesBookingReference(b.bookingId));
+    assert.notEqual(vehicleServicesBookingReference('other-booking'),first.bookingReference);
     const revision={...b,revision:2,concern:'Review only'};
     assert.equal((await accept(revision,randomUUID())).outcome,'needs-review');
     await assert.rejects(accept({...revision,concern:'Conflicting revision'},randomUUID()),/conflicts/);
@@ -117,8 +126,8 @@ test('direct intake migration, grants, isolation and durable retry',async()=>{
         'x-vehicle-services-delivery-id':details.deliveryId,'x-vehicle-services-body-sha256':details.bodyDigest,
         'x-vehicle-services-signature':bookingSignature(Buffer.from(signSecret),'POST',signPath,details)}};
     };
-    const httpBooking={...b,bookingId:'synthetic-http-request',bookingReference:'RGVS-00002'};
-    const tracking={bookingId:httpBooking.bookingId,bookingReference:httpBooking.bookingReference};
+    const httpBooking={...b,bookingId:'synthetic-http-request'};
+    const tracking={bookingId:httpBooking.bookingId,bookingReference:vehicleServicesBookingReference(httpBooking.bookingId)};
     const request=signed(httpBooking,paths.intake);
     const withApp=async(config:Config,run:(app:Awaited<ReturnType<typeof createApp>>)=>Promise<void>)=>{
       const app=await makeApp(config);
@@ -152,7 +161,7 @@ test('direct intake migration, grants, isolation and durable retry',async()=>{
       assert.equal(responses[1].statusCode,201);
       assert.deepEqual(responses[0].json(),responses[1].json());
       const result=responses[0].json();
-      assert.equal(result.bookingReference,httpBooking.bookingReference);
+      assert.equal(result.bookingReference,tracking.bookingReference);
       assert.equal(result.outcome,'created');
       assert.ok(result.requestId);
       assert.equal((await app.inject(signed({...httpBooking,concern:'Conflicting HTTP request'},paths.intake,request.headers['x-vehicle-services-delivery-id']))).statusCode,409);
@@ -163,7 +172,7 @@ test('direct intake migration, grants, isolation and durable retry',async()=>{
       const trackingResponse=await app.inject(signed(tracking,paths.tracking));
       assert.equal(trackingResponse.statusCode,200);
       assert.equal(trackingResponse.headers['cache-control'],'no-store');
-      assert.deepEqual(trackingResponse.json(),{bookingReference:httpBooking.bookingReference,status:'open',version:1,pricing:{state:'unavailable'}});
+      assert.deepEqual(trackingResponse.json(),{bookingReference:tracking.bookingReference,status:'open',version:1,pricing:{state:'unavailable'}});
       assert.equal((await app.inject(signed({...tracking,bookingReference:'RGVS-99999'},paths.tracking))).statusCode,404);
       assert.equal((await app.inject(signed({...tracking,bookingReference:'RGV-00001'},paths.tracking))).statusCode,400);
       assert.equal((await app.inject(signed({...tracking,requestId:result.requestId},paths.tracking))).statusCode,400);
@@ -173,6 +182,9 @@ test('direct intake migration, grants, isolation and durable retry',async()=>{
       assert.equal(pricing.statusCode,200);
       assert.equal(pricing.headers['cache-control'],'no-store');
       assert.deepEqual(pricing.json(),{available:false,rates:[]});
+      await withApp({...directConfig,VEHICLE_SERVICES_INTAKE_SITE_ID:otherSite},async otherSiteApp=>{
+        assert.equal((await otherSiteApp.inject(signed({},paths.pricing))).statusCode,403);
+      });
       assert.equal((await app.inject(signed({includeDrafts:true},paths.pricing))).statusCode,400);
       assert.equal((await app.inject(signed({},paths.pricing,randomUUID(),paths.tracking))).statusCode,401);
       for (const [staff, capability] of [[actor,'finance.rate-card.prepare'],[actor,'finance.rate-card.approve'],[legacyActor,'finance.rate-card.approve']] as const) {

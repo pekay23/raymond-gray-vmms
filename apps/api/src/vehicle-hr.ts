@@ -22,7 +22,12 @@ const request=z.discriminatedUnion('kind',[
  z.object({kind:z.literal('attendance-correction'),subjectId:uuid,content:correction,reason:text}).strict(),
 ]);
 const decision=z.object({decision:z.enum(['approved','declined']),reason:text}).strict();
-const attendance=z.object({kind:z.enum(['in','out'])}).strict();
+const attendance=z.object({kind:z.enum(['in','out']),location:z.object({
+ consent:z.literal(true),latitude:z.number().min(-90).max(90),longitude:z.number().min(-180).max(180),
+ accuracyMetres:z.number().positive().max(100000),
+}).strict().optional(),workContext:z.object({
+ kind:z.enum(['office','workshop','client','pickup','roadside','other']),reference:z.string().trim().min(1).max(200).optional(),
+}).strict().optional()}).strict();
 const document=z.object({subjectId:uuid,category:z.enum(['employment','qualification','leave','other']),restrictedReference:text}).strict();
 const result=z.object({id:uuid,state:z.string()}).strict();
 const args=(s:Scope,id:string)=>[s.organisationId,s.siteId,id];
@@ -107,11 +112,36 @@ export async function recordVehicleAttendance(db:Database,s:Scope,key:string,raw
   if((i.kind==='in'&&last?.kind==='in')||(i.kind==='out'&&last?.kind!=='in'))
    throw new ApiError(409,'ATTENDANCE_SEQUENCE','Attendance event does not follow the current state.');
   if(last&&last.occurred_at.getTime()>Date.now()) throw new ApiError(409,'ATTENDANCE_TIME','Correct the future attendance event first.');
+  if(i.kind==='in'&&!i.location) throw new ApiError(400,'ATTENDANCE_LOCATION_REQUIRED','Share your device location to clock in.');
+  if(i.kind==='in'&&!i.workContext) throw new ApiError(400,'WORK_CONTEXT_REQUIRED','Select where you are working to clock in.');
   await root(c,s,id);
   await c.query('INSERT INTO vehicle_attendance_events(id,organisation_id,site_id,subject_id,kind,recorded_by,command_id) VALUES($1,$2,$3,$4,$5,$4,$6)',
    [id,s.organisationId,s.siteId,s.actorId,i.kind,key]);
-  return change(id,i.kind,'Employee attendance');
+  if(i.location) await c.query(`INSERT INTO public.vehicle_attendance_locations
+   (organisation_id,site_id,attendance_id,subject_id,latitude,longitude,accuracy_metres,consent_version,work_context,work_reference)
+   VALUES($1,$2,$3,$4,$5,$6,$7,'attendance-location-v1',$8,$9)`,
+   [s.organisationId,s.siteId,id,s.actorId,i.location.latitude,i.location.longitude,i.location.accuracyMetres,i.workContext?.kind??null,i.workContext?.reference??null]);
+  return {...change(id,i.kind,'Employee attendance'),next:{state:i.kind,locationProvided:!!i.location,workContext:i.workContext?.kind??null}};
  },project:async()=>({id,state:i.kind})});
+}
+export async function reviewAttendanceLocation(db:Database,s:Scope,key:string,attendanceId:string,raw:unknown) {
+ const target=uuid.parse(attendanceId),body=z.object({decision:z.enum(['verified','unverified']),reason:text}).strict().parse(raw);
+ let grantId:string;
+ return runStaffCommand(db,{scope:s,commandId:key,operation:'vehicle.attendance-location-reviewed',targetAggregateId:target,
+  payload:body,responseSchema:result,lockSerializationRoots:c=>lockAdvisoryRoots(c,[`attendance-review:${s.organisationId}:${s.siteId}:${target}`]),
+  authorize:async(c,m)=>{writable(m);grantId=await grant(c,'hr.attendance.review');},
+  apply:async c=>{
+   const found=await c.query('SELECT subject_id FROM public.vehicle_attendance_locations WHERE organisation_id=$1 AND site_id=$2 AND attendance_id=$3',args(s,target));
+   if(!found.rowCount)throw new ApiError(404,'LOCATION_NOT_FOUND','Attendance location is unavailable.');
+   if(found.rows[0].subject_id===s.actorId)throw new ApiError(403,'INDEPENDENT_REVIEW_REQUIRED','A different staff member must review your location.');
+   const prior=await c.query('SELECT 1 FROM public.vehicle_attendance_location_reviews WHERE organisation_id=$1 AND site_id=$2 AND attendance_id=$3',args(s,target));
+   if(prior.rowCount)throw new ApiError(409,'ALREADY_REVIEWED','This attendance location has already been reviewed.');
+   await root(c,s,key);
+   await c.query(`INSERT INTO public.vehicle_attendance_location_reviews
+    (id,organisation_id,site_id,attendance_id,reviewer_id,grant_id,decision,reason,command_id)
+    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$1)`,[key,s.organisationId,s.siteId,target,s.actorId,grantId,body.decision,body.reason]);
+   return {...change(key,body.decision,body.reason),next:{attendanceId:target,decision:body.decision}};
+  },project:async()=>({id:key,state:body.decision})});
 }
 export async function decideVehicleHr(db:Database,s:Scope,key:string,id:string,raw:unknown) {
  const i=decision.parse(raw);let row:{subject_id:string;kind:string;requested_by:string;payload:{content:unknown;reason:string}};let g:string;
@@ -180,24 +210,52 @@ export async function recordVehicleHrDocument(db:Database,s:Scope,key:string,raw
   return change(id,'recorded','Restricted document reference recorded');
  },project:async()=>({id,state:'recorded'})});
 }
-export async function readVehicleHr(db:Database,s:Scope,subject=s.actorId) {
+export async function readVehicleHr(db:Database,s:Scope,subject=s.actorId,month?:string) {
  return scoped(db,s,async c=>{
   await requireActiveReadMembership(c,s);
   const capabilities=['hr.record.prepare','hr.record.approve','hr.record.read','hr.attendance.review','hr.leave.review','hr.document.manage','hr.document.read'];
   const access=await c.query('SELECT cap FROM unnest($1::text[]) cap WHERE public.vehicle_hr_can(cap)',[capabilities]);
   uuid.parse(subject);
-  if(subject!==s.actorId) await grant(c,'hr.attendance.review');
-  const requests=await c.query(`SELECT r.id,r.subject_id AS "subjectId",r.kind,r.payload,d.decision
+  const capabilitiesGranted=access.rows.map(r=>r.cap as string);
+  const head=await c.query('SELECT public.current_site_head_reader() AS allowed');
+  const canReviewSiteAttendance=head.rows[0]?.allowed===true||capabilitiesGranted.includes('hr.record.read')||capabilitiesGranted.includes('hr.attendance.review');
+  if(subject!==s.actorId&&!canReviewSiteAttendance)
+   throw new ApiError(403,'HR_GRANT_REQUIRED','Current HR record-read or attendance-review authority is required.');
+  const requests=await c.query(`SELECT r.id,r.subject_id AS "subjectId",subject.display_name AS "subjectName",
+   requester.display_name AS "requestedByName",decider.display_name AS "decidedByName",r.kind,r.payload,d.decision
    FROM vehicle_hr_requests r LEFT JOIN vehicle_hr_decisions d ON d.organisation_id=r.organisation_id AND d.site_id=r.site_id AND d.request_id=r.id
+   LEFT JOIN staff_users subject ON subject.id=r.subject_id
+   LEFT JOIN staff_users requester ON requester.id=r.requested_by
+   LEFT JOIN staff_users decider ON decider.id=d.decided_by
    WHERE r.organisation_id=$1 AND r.site_id=$2 ORDER BY r.created_at DESC LIMIT 100`,[s.organisationId,s.siteId]);
-  const attendance=await effectiveEvents(c,s,subject);
-  const profiles=await c.query(`SELECT DISTINCT ON(staff_user_id) staff_user_id AS "subjectId",
+  const originalTimesOnly=subject!==s.actorId&&head.rows[0]?.allowed===true&&
+   !capabilitiesGranted.includes('hr.record.read')&&!capabilitiesGranted.includes('hr.attendance.review');
+  const attendance=originalTimesOnly?(await c.query(`SELECT id,kind,occurred_at FROM public.vehicle_attendance_events
+   WHERE organisation_id=$1 AND site_id=$2 AND subject_id=$3 ORDER BY occurred_at,id`,args(s,subject))).rows
+   :await effectiveEvents(c,s,subject);
+  const locationReviews=capabilitiesGranted.includes('hr.attendance.review') ? (await c.query(`
+   SELECT l.attendance_id AS "attendanceId",e.occurred_at AS "occurredAt",l.latitude,l.longitude,
+    l.accuracy_metres AS "accuracyMetres",l.work_context AS "workContext",l.work_reference AS "workReference",
+    r.decision,r.reason,u.display_name AS "reviewerName"
+   FROM public.vehicle_attendance_locations l JOIN public.vehicle_attendance_events e
+    ON e.organisation_id=l.organisation_id AND e.site_id=l.site_id AND e.id=l.attendance_id
+   LEFT JOIN public.vehicle_attendance_location_reviews r
+    ON r.organisation_id=l.organisation_id AND r.site_id=l.site_id AND r.attendance_id=l.attendance_id
+   LEFT JOIN public.staff_users u ON u.id=r.reviewer_id
+   WHERE l.organisation_id=$1 AND l.site_id=$2 AND l.subject_id=$3 AND e.kind='in'
+   AND ($4::text IS NULL OR to_char(e.occurred_at AT TIME ZONE
+    (SELECT time_zone FROM public.sites WHERE organisation_id=$1 AND id=$2),'YYYY-MM')=$4)
+   ORDER BY e.occurred_at DESC LIMIT 100`,[...args(s,subject),month??null])).rows : [];
+
+  const profiles=await c.query(`SELECT DISTINCT ON(p.staff_user_id) p.staff_user_id AS "subjectId",u.display_name AS "displayName",
    employment_class AS "employmentClass",employment_start::text AS "employmentStart",employment_end::text AS "employmentEnd",
    payroll_start::text AS "payrollStart",display_job_title AS "displayJobTitle",profile_revision AS revision
-   FROM vehicle_employee_profiles WHERE organisation_id=$1 AND site_id=$2 ORDER BY staff_user_id,profile_revision DESC LIMIT 100`,
+   FROM vehicle_employee_profiles p JOIN staff_users u ON u.id=p.staff_user_id
+   WHERE p.organisation_id=$1 AND p.site_id=$2 ORDER BY p.staff_user_id,profile_revision DESC LIMIT 100`,
    [s.organisationId,s.siteId]);
-  await recordSensitiveRead(c,s,'vehicle-hr-read-prepared',requests.rowCount??0,randomUUID());
-  return {requests:requests.rows,attendanceSubjectId:subject,attendance,profiles:profiles.rows,actions:access.rows.map(r=>r.cap as string)};
+  await recordSensitiveRead(c,s,'vehicle-hr-read-prepared',Math.max(requests.rowCount??0,locationReviews.length,profiles.rowCount??0),randomUUID());
+  return {requests:requests.rows,attendanceSubjectId:subject,attendance,locationReviews,profiles:profiles.rows,
+   canReviewSiteAttendance,originalTimesOnly,actions:access.rows.map(r=>r.cap as string)};
  });
 }
 export async function readVehicleHrDocuments(db:Database,s:Scope,subject:string) {

@@ -148,7 +148,7 @@ export function Messages() {
 
       {site.canWrite && !messages.data.canSend && (
         <p role="status" className="panel mb-6 border-l-2 border-l-zinc-500 p-4 text-sm leading-6 text-zinc-700">
-          Sending is not available for this account. Only the Head of Service Centre can send staff messages, and sending may be disabled while service-centre rules are being reviewed.
+          Sending is unavailable here. The Head of Service Centre or System Administrator needs writable site access, and staff messaging must be enabled for this workspace. You can still read messages addressed to you.
         </p>
       )}
 

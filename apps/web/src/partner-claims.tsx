@@ -4,6 +4,8 @@ import { NavLink } from 'react-router-dom';
 import { z } from 'zod';
 import { request, sitePath } from './api';
 import { Button, Empty, Failure, Loading, PageHeading, useOnline, useToast } from './ui';
+import { recordedMoney } from './record-presentation';
+import { parseCurrencyAmountToMinorUnits } from './formatting';
 import { useStaff } from './workspace';
 
 const id=z.string().uuid();
@@ -40,11 +42,13 @@ export function PartnerClaims() {
   }});
   const chosen=data.data?.choices.find(c=>c.reservationId===choice);
   const active=data.data?.items.find(c=>c.id===selected);
+  const [amountError,setAmountError]=useState('');
   function submit(event:FormEvent) {
     event.preventDefault();
     if(!chosen)return;
+    try {if(BigInt(parseCurrencyAmountToMinorUnits(amount,chosen.currency))===0n)throw new Error('Enter a positive amount.');setAmountError('');} catch(error){setAmountError(error instanceof Error?error.message:'Invalid amount.');return;}
     command.mutate({url:path,body:{agreementId:chosen.agreementId,reservationId:chosen.reservationId,
-      amountMinor:amount,currency:chosen.currency,reason}});
+      amountMinor:parseCurrencyAmountToMinorUnits(amount,chosen.currency),currency:chosen.currency,reason}});
   }
   function review(event:FormEvent) {
     event.preventDefault();if(!active)return;
@@ -58,8 +62,9 @@ export function PartnerClaims() {
       {data.data.choices.length>0&&<form className="panel space-y-4 p-5" onSubmit={submit}>
         <h2 className="section-title">Submit a claim</h2>
         <label>Released reservation<select required value={choice} onChange={e=>setChoice(e.target.value)}><option value="">Select a reservation</option>
-          {data.data.choices.map(c=><option key={c.reservationId} value={c.reservationId}>{c.reservationId} · {c.currency} · maximum {c.maximumMinor} minor units</option>)}</select></label>
-        <label>Amount in minor units<input required pattern="[1-9][0-9]{0,17}" inputMode="numeric" value={amount} onChange={e=>setAmount(e.target.value)}/></label>
+          {data.data.choices.map((c,i)=><option key={c.reservationId} value={c.reservationId}>Reservation {i+1} · maximum {recordedMoney(c.maximumMinor,c.currency)}</option>)}</select></label>
+        <label>Amount {chosen?`(${chosen.currency})`:''}<input required inputMode="decimal" value={amount} onChange={e=>setAmount(e.target.value)}/></label>
+        {amountError&&<p role="alert">{amountError}</p>}
         <label>Reason<textarea required maxLength={1000} value={reason} onChange={e=>setReason(e.target.value)}/></label>
         <Button disabled={!online||command.isPending||!chosen}>Submit claim</Button>
       </form>}
@@ -76,7 +81,7 @@ export function PartnerClaims() {
       <section className="panel mt-5 p-5"><h2 className="section-title">Claims</h2>
         {data.data.items.length===0?<Empty title="No claims">Claims for your authorised agreements appear here.</Empty>:
           <ul className="divide-y divide-zinc-200">{data.data.items.map(c=><li key={c.id} className="py-3">
-            <strong>{c.currency} {c.amountMinor} minor units</strong><p className="text-sm">{c.state} · Version {c.version}</p>
+            <strong>{recordedMoney(c.amountMinor,c.currency)}</strong><p className="text-sm">{c.state} · Version {c.version}</p>
             {((c.state==='submitted'&&data.data.actions.includes('partner.claim.review'))||
               (c.state==='approved'&&data.data.actions.includes('partner.claim.settle')))&&
               <Button variant="secondary" onClick={()=>{setSelected(c.id);setReason('');setEvidence('');setReference('');}}>Open decision</Button>}

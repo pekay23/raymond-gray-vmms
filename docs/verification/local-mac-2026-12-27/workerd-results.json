@@ -1,0 +1,68 @@
+[
+  {
+    "name": "web-build",
+    "command": [
+      "npm",
+      "run",
+      "cloudflare:build",
+      "--workspace",
+      "@vmms/web"
+    ],
+    "exit": 0,
+    "seconds": 2.0
+  },
+  {
+    "name": "api-bundle",
+    "command": [
+      "./node_modules/.bin/wrangler",
+      "deploy",
+      "--dry-run",
+      "--config",
+      "apps/api/wrangler.production.jsonc",
+      "--outdir",
+      "/tmp/vmms-local-verification-20261227/workerd/api"
+    ],
+    "exit": 0,
+    "seconds": 1.8
+  },
+  {
+    "name": "web-bundle",
+    "command": [
+      "./node_modules/.bin/wrangler",
+      "deploy",
+      "--dry-run",
+      "--config",
+      "apps/web/wrangler.production.jsonc",
+      "--env=",
+      "--outdir",
+      "/tmp/vmms-local-verification-20261227/workerd/web"
+    ],
+    "exit": 0,
+    "seconds": 0.4
+  },
+  {
+    "name": "miniflare-install",
+    "command": [
+      "npm",
+      "install",
+      "--prefix",
+      "/tmp/vmms-local-verification-20261227/workerd/runtime",
+      "--ignore-scripts",
+      "--no-audit",
+      "--no-fund",
+      "--save-exact",
+      "miniflare@5.20261217.1"
+    ],
+    "exit": 0,
+    "seconds": 6.2
+  },
+  {
+    "name": "workerd-proof",
+    "command": [
+      "node",
+      "scripts/vmms-p01-workerd-proof.mjs"
+    ],
+    "exit": 0,
+    "seconds": 4.1
+  }
+]

@@ -214,13 +214,12 @@ try {
   await page.getByRole('button',{name:'Register visit for Operations review'}).click();
   await page.getByText(/The server could not be reached/).waitFor();
   await page.reload();
-  await page.getByLabel('I confirmed the paying client, vehicle and visit match this request').check();
-  await page.getByRole('button',{name:'Register visit for Operations review'}).click();
+  await page.getByRole('button',{name:'Retry previous submission'}).click();
   await page.getByRole('heading',{name:'Related requests'}).waitFor();
   await page.getByRole('region',{name:'Related requests'}).getByText('Synthetic new arrival',{exact:true}).waitFor();
   const allJobs=await context.request.get(`${origin}/api/v1/sites/${runtime.siteId}/work-orders`);assert.equal(allJobs.status(),200);
   assert.equal((await allJobs.json()).pagination.totalItems,2,'The retry must not create another visit.');
-  for(const width of [320,390,768,1440]) {await page.setViewportSize({width,height:900});const d=await page.evaluate(()=>({client:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth}));assert.ok(d.scroll<=d.client,JSON.stringify({width,...d}));}
+  for(const width of [320,390,768,1440]) {await page.setViewportSize({width,height:900});await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));const d=await page.evaluate(()=>({client:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth}));assert.ok(d.scroll<=d.client,JSON.stringify({width,...d}));}
   const axe=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();assert.deepEqual(axe.violations.map(v=>({id:v.id,nodes:v.nodes.map(n=>n.target)})),[]);
   assert.deepEqual(errors,[]);console.log('PASS: real local API/PostgreSQL response-loss retry, contact, close/reopen history, four widths and automated accessibility');
 } catch(error) {failed=true;console.error(error);} finally {

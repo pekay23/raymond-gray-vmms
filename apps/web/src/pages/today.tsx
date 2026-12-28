@@ -55,7 +55,8 @@ export function Today() {
       icon: ClipboardList,
     });
   }
-  if (capabilities.canOpenMyTasks) {
+  const queues = todayWorkQueues(site.roleCodes);
+  if (capabilities.canOpenMyTasks && !queues.some(queue => queue.kind === "assigned-tasks")) {
     actions.push({
       title: "My assigned tasks",
       description: "Review your current assignments and record progress or requests.",
@@ -64,13 +65,31 @@ export function Today() {
       icon: ClipboardCheck,
     });
   }
-  if (capabilities.canOpenVehicleHistory) {
+  if (capabilities.canOpenSalesDeliveries) {
     actions.push({
       title: "Sales and PDI history",
       description: "Review recorded deliveries, PDI observations and available vehicle history.",
       href: `${base}/sales-deliveries`,
       action: "Open vehicles",
       icon: CarFront,
+    });
+  }
+  if (capabilities.canOpenServiceHistory) {
+    actions.push({
+      title: "Service history",
+      description: "Find previous service visits by vehicle identification number.",
+      href: `${base}/service-history`,
+      action: "Open service history",
+      icon: CarFront,
+    });
+  }
+  if (capabilities.canOpenFinanceOverview) {
+    actions.push({
+      title: "Vehicle finance overview",
+      description: "Review site totals where your current access permits.",
+      href: `${base}/vehicle-finance-report`,
+      action: "Open finance overview",
+      icon: Gauge,
     });
   }
   if (capabilities.canOpenHeadOverview) {
@@ -100,30 +119,41 @@ export function Today() {
       icon: BookOpen,
     });
   }
+  if (capabilities.canOpenQualityReport) {
+    actions.unshift({
+      title: "Daily inspection report",
+      description: "Review recorded quality results for the daily report and morning meeting.",
+      href: `${base}/quality-inspection-report`,
+      action: "Open inspection report",
+      icon: ClipboardCheck,
+    });
+  }
 
   return (
     <>
       <PageHeading eyebrow={site.name} title="Today">
         Start with what needs your attention.
       </PageHeading>
+      <section className="panel mb-5 flex flex-wrap items-center justify-between gap-3 p-5">
+        <div><h2 className="section-title">Attendance clock</h2><p className="mt-1 text-sm text-zinc-600">Clock in with your device location or review your attendance.</p></div>
+        <Link to={`${base}/attendance-clock`} className="inline-flex min-h-11 items-center gap-2 rounded-md bg-emerald-700 px-4 font-semibold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Clock in <ArrowRight className="size-4" aria-hidden="true"/></Link>
+      </section>
       {capabilities.canOpenRequests && <CallbacksDue />}
-      <TodayWorkQueuePreview queues={todayWorkQueues(site.roleCodes)} />
+      <TodayWorkQueuePreview queues={queues} />
       <section aria-labelledby="today-work-areas" className="space-y-4">
         <h2 id="today-work-areas" className="text-base font-semibold text-zinc-950">Your work areas</h2>
-        <ul className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <ul className="grid min-w-0 gap-x-6 sm:grid-cols-2 xl:grid-cols-3">
           {actions.map(({ title, description, href, action, icon: Icon }) => (
             <li key={href} className="min-w-0">
-              <article className="panel flex h-full min-w-0 flex-col p-5">
-                <div className="flex items-start gap-3">
-                  <Icon className="mt-0.5 size-5 shrink-0 text-zinc-600" aria-hidden="true" />
-                  <div className="min-w-0">
-                    <h3 className="text-base font-semibold text-zinc-950">{title}</h3>
-                    <p className="mt-2 text-pretty text-sm leading-6 text-zinc-600">{description}</p>
-                  </div>
-                </div>
-                <Link className="mt-5 inline-flex min-h-11 items-center gap-2 self-start rounded-md font-semibold text-blue-800 underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-800" to={href}>
+              <article className="flex min-w-0 gap-3 border-b border-zinc-200 py-3">
+                <Icon className="mt-1 size-5 shrink-0 text-zinc-600" aria-hidden="true" />
+                <div className="min-w-0">
+                  <h3 className="text-base font-semibold text-zinc-950">{title}</h3>
+                  <p className="mt-1 text-sm text-zinc-600">{description}</p>
+                <Link className="inline-flex min-h-11 items-center gap-2 rounded-md text-sm font-semibold text-blue-800 underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-800" to={href}>
                   {action}<ArrowRight className="size-4" aria-hidden="true" />
                 </Link>
+                </div>
               </article>
             </li>
           ))}

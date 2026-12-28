@@ -1,13 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { ArrowRight, ClipboardList, FileText, UsersRound } from "lucide-react";
+import { ArrowRight, ClipboardCheck, ClipboardList, FileText, MessageSquareText, UsersRound, Wallet } from "lucide-react";
 import { ApiError, request, workforceOverviewPath, workforceOverviewSchema } from "../api";
 import { dateTime, Failure, Loading, PageHeading, useOnline } from "../ui";
 import { useStaff } from "../workspace";
+import { workspaceCapabilities } from "../workspace-navigation";
 
-function Metric({ label, value, href }: { label: string; value: number; href?: string }) {
+function Metric({ label, value, href }: { label: string; value: number; href?: string | undefined }) {
   return (
-    <div className="panel min-w-0 p-5 sm:p-6">
+    <div className="panel min-w-0 p-4 sm:p-5">
       <dt className="text-sm leading-5 text-zinc-600">
         {href ? (
           <Link to={href} className="inline-flex min-h-6 items-center gap-2 underline decoration-zinc-300 underline-offset-4 hover:text-blue-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">
@@ -15,7 +16,7 @@ function Metric({ label, value, href }: { label: string; value: number; href?: s
           </Link>
         ) : label}
       </dt>
-      <dd className="mt-3 text-3xl font-semibold tabular-nums text-zinc-950 sm:text-4xl">
+      <dd className="mt-2 text-2xl font-semibold tabular-nums text-zinc-950 sm:text-3xl">
         {value.toLocaleString("en-GH")}
       </dd>
     </div>
@@ -24,6 +25,8 @@ function Metric({ label, value, href }: { label: string; value: number; href?: s
 
 export function HeadOverview() {
   const { site } = useStaff();
+  const capabilities = workspaceCapabilities(site);
+  const workLink = (suffix = "") => capabilities.canOpenWorkOrders ? `/sites/${site.id}/work-orders${suffix}` : undefined;
   const online = useOnline();
   const overview = useQuery({
     queryKey: ["workforce-overview", site.id],
@@ -52,9 +55,9 @@ export function HeadOverview() {
           <p className="text-xs font-semibold uppercase text-zinc-500">Staff access</p>
           <h1 id="overview-restricted" className="mt-2 text-xl font-semibold text-zinc-950">This overview is for the Head of Service Centre</h1>
           <p className="mt-2 text-sm leading-6 text-zinc-600">Your access has not changed. Open the work orders available to your role or ask your Head if you need an update.</p>
-          <Link className="button button-secondary mt-5 inline-flex" to={`/sites/${site.id}/work-orders`}>
+          {capabilities.canOpenWorkOrders && <Link className="button button-secondary mt-5 inline-flex" to={`/sites/${site.id}/work-orders`}>
             Go to work orders <ArrowRight className="size-4" aria-hidden="true" />
-          </Link>
+          </Link>}
         </section>
       );
     }
@@ -75,22 +78,48 @@ export function HeadOverview() {
         A current view of open work, review queues and staff at {site.name}.
       </PageHeading>
 
+      {site.roleCodes.includes("head-service-centre") && (
+        <section aria-labelledby="management-shortcuts" className="mb-8">
+          <h2 id="management-shortcuts" className="mb-3 text-lg font-semibold text-zinc-950">Management shortcuts</h2>
+          <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {[
+              { path: "quality-inspection-report", title: "Daily inspection report", description: "Review recorded inspection results.", icon: ClipboardCheck },
+              { path: "vehicle-finance-report", title: "Vehicle finance overview", description: "Review site totals and outstanding balances.", icon: Wallet },
+              { path: "vehicle-hr", title: "Employment and attendance", description: "Review staff profiles and recorded clock times.", icon: UsersRound },
+              { path: "staff", title: "People and roles", description: "Review staff placements and reporting lines.", icon: UsersRound },
+              { path: "messages", title: "Staff messages", description: "Open your staff inbox and permitted messaging tools.", icon: MessageSquareText },
+              { path: "activity", title: "Site activity", description: "Review attributed work-order changes.", icon: ClipboardList },
+            ].map(({ path, title, description, icon: Icon }) => (
+              <Link key={path} to={`/sites/${site.id}/${path}`}
+                className="panel flex min-w-0 items-start gap-3 p-4 hover:border-zinc-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+                <Icon className="mt-0.5 size-5 shrink-0 text-slate-600" aria-hidden="true" />
+                <span className="min-w-0 flex-1">
+                  <span className="block font-semibold text-zinc-950">{title}</span>
+                  <span className="mt-1 block text-sm text-zinc-600">{description}</span>
+                </span>
+                <ArrowRight className="mt-0.5 size-4 shrink-0 text-zinc-500" aria-hidden="true" />
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
       <section aria-labelledby="work-summary-title" className="mb-8">
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 id="work-summary-title" className="text-lg font-semibold text-zinc-950">Work orders</h2>
             <p className="mt-1 text-sm text-zinc-600">Current jobs and the next operations steps.</p>
           </div>
-          <Link className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-zinc-700 hover:text-zinc-950" to={`/sites/${site.id}/work-orders`}>
+          {capabilities.canOpenWorkOrders && <Link className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-zinc-700 hover:text-zinc-950" to={`/sites/${site.id}/work-orders`}>
             Open work orders <ArrowRight className="size-4" aria-hidden="true" />
-          </Link>
+          </Link>}
         </div>
         <dl className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          <Metric label="Active jobs" value={data.workOrders.active} href={`/sites/${site.id}/work-orders`} />
-          <Metric label="Jobs on hold" value={data.workOrders.held} href={`/sites/${site.id}/work-orders?queue=held`} />
-          <Metric label="Awaiting Operations review" value={data.workOrders.awaitingOperationsReview} href={`/sites/${site.id}/work-orders?queue=awaiting-operations`} />
-          <Metric label="Awaiting team-lead assignment" value={data.workOrders.awaitingTeamLead} href={`/sites/${site.id}/work-orders?queue=awaiting-lead`} />
-          <Metric label="Assigned to a team lead" value={data.workOrders.assignedToTeamLead} href={`/sites/${site.id}/work-orders?queue=assigned`} />
+          <Metric label="Active jobs" value={data.workOrders.active} href={workLink()} />
+          <Metric label="Jobs on hold" value={data.workOrders.held} href={workLink("?queue=held")} />
+          <Metric label="Awaiting Operations review" value={data.workOrders.awaitingOperationsReview} href={workLink("?queue=awaiting-operations")} />
+          <Metric label="Awaiting team-lead assignment" value={data.workOrders.awaitingTeamLead} href={workLink("?queue=awaiting-lead")} />
+          <Metric label="Assigned to a team lead" value={data.workOrders.assignedToTeamLead} href={workLink("?queue=assigned")} />
         </dl>
         {data.workOrders.active === 0 && (
           <p className="mt-4 rounded-lg border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm text-zinc-600" role="status">
@@ -128,9 +157,9 @@ export function HeadOverview() {
                 </div>
                 <h3 className="mt-3 break-words text-sm font-semibold text-zinc-950">{item.taskReference} · {item.taskTitle}</h3>
                 <p className="mt-1 break-words text-sm text-zinc-600">{item.bookingReference} · Assigned to {item.assigneeName}</p>
-                <Link className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-medium text-blue-800 underline underline-offset-4 hover:text-blue-950" to={`/sites/${site.id}/work-orders/${encodeURIComponent(item.workOrderId)}`}>
+                {capabilities.canOpenWorkOrders && <Link className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-medium text-blue-800 underline underline-offset-4 hover:text-blue-950" to={`/sites/${site.id}/work-orders/${encodeURIComponent(item.workOrderId)}`}>
                   Open work order <ArrowRight className="size-4" aria-hidden="true" />
-                </Link>
+                </Link>}
               </li>
             ))}
           </ol>
@@ -149,11 +178,18 @@ export function HeadOverview() {
           <Metric label="Active staff accounts" value={data.staff.active} />
           <Metric label="Active staff role assignments" value={data.staff.activeRolePlacements} />
         </dl>
-        <Link className="button button-secondary mt-5 inline-flex" to={`/sites/${site.id}/staff`}>
+        {capabilities.canManageTeam && <Link className="button button-secondary mt-5 inline-flex" to={`/sites/${site.id}/staff`}>
           <UsersRound className="size-4" aria-hidden="true" />
           View staff and roles
-        </Link>
+        </Link>}
       </section>
+
+      {(capabilities.canOpenSiteActivity || capabilities.canSendStaffMessages) && (
+        <nav aria-label="Operations records and communication" className="mt-8 flex flex-wrap gap-3">
+          {capabilities.canOpenSiteActivity && <Link className="button button-secondary inline-flex" to={`/sites/${site.id}/activity`}>View site activity <ArrowRight className="size-4" aria-hidden="true" /></Link>}
+          {capabilities.canSendStaffMessages && <Link className="button button-secondary inline-flex" to={`/sites/${site.id}/messages`}>Open staff messages <ArrowRight className="size-4" aria-hidden="true" /></Link>}
+        </nav>
+      )}
 
       <p className="mt-8 flex items-center gap-2 text-xs text-zinc-600" aria-live="polite">
         <ClipboardList className="size-3.5" aria-hidden="true" />

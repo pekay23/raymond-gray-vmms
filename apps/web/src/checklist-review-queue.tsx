@@ -46,15 +46,16 @@ export function ChecklistReviewQueue({ pageSize = 5 }: { pageSize?: number }) {
         ) : (
           <>
             {!online && <p role="status" className="mb-3 border-l-2 border-amber-600 pl-3 text-sm text-zinc-700">Offline — showing the last loaded list. Reconnect before recording a review.</p>}
-            {!query.data.canReview ? (
+            {!query.data.canReview && query.data.items.length>0 && (
               <p role="status" className="border-l-2 border-amber-600 pl-3 text-sm text-zinc-700">
-                A current checklist-record review grant is required. Ask the authorized technical manager to review access.
+                You can view these records. A current checklist-review grant is required to confirm or return them.
               </p>
-            ) : query.data.items.length === 0 ? (
+            )}
+            {query.data.items.length === 0 ? (
               <p className="text-sm text-zinc-600">No checklist records are waiting for review in your current work scope.</p>
             ) : (
               <ul className="divide-y divide-zinc-200">
-                {query.data.items.map(item => <ReviewCard key={item.outcomeRevisionId} item={item} siteId={site.id} timeZone={site.timeZone} />)}
+                {query.data.items.map(item => <ReviewCard key={item.outcomeRevisionId} item={item} siteId={site.id} timeZone={site.timeZone} canReview={query.data.canReview} />)}
               </ul>
             )}
             {query.data.pagination.totalPages > 1 && (
@@ -71,7 +72,7 @@ export function ChecklistReviewQueue({ pageSize = 5 }: { pageSize?: number }) {
   );
 }
 
-function ReviewCard({ item, siteId, timeZone }: { item: ReviewItem; siteId: string; timeZone: string }) {
+function ReviewCard({ item, siteId, timeZone,canReview }: { item: ReviewItem; siteId: string; timeZone: string;canReview:boolean }) {
   const online = useOnline();
   const queryClient = useQueryClient();
   const toast = useToast();
@@ -142,7 +143,7 @@ function ReviewCard({ item, siteId, timeZone }: { item: ReviewItem; siteId: stri
       {item.evidence.length > 0 && <p className="mt-1 break-words text-xs text-zinc-600"><span className="font-semibold">Accepted evidence:</span> {item.evidence.map(file => file.displayName).join(', ')}</p>}
       {item.hasOpenHold && <p role="status" className="mt-3 border-l-4 border-amber-600 bg-amber-50 px-3 py-2 text-sm leading-5 text-amber-950">A safety hold is open. You may return this record for correction; confirming is blocked until the hold is resolved.</p>}
       {item.evidenceRequired && !item.evidenceCurrent && <p role="status" className="mt-3 border-l-4 border-amber-600 bg-amber-50 px-3 py-2 text-sm leading-5 text-amber-950">Current accepted evidence is required before this record can be confirmed.</p>}
-      <label className="mt-3 block text-sm font-medium text-zinc-800" htmlFor={`checklist-review-reason-${item.outcomeRevisionId}`}>
+      {canReview&&<><label className="mt-3 block text-sm font-medium text-zinc-800" htmlFor={`checklist-review-reason-${item.outcomeRevisionId}`}>
         Review reason
         <textarea id={`checklist-review-reason-${item.outcomeRevisionId}`} value={reason} maxLength={1200} onChange={event => setReason(event.target.value)} className="mt-1 block min-h-20 w-full rounded-lg border border-zinc-300 bg-white p-2 text-sm" aria-describedby={`checklist-review-help-${item.outcomeRevisionId}`} />
       </label>
@@ -151,7 +152,7 @@ function ReviewCard({ item, siteId, timeZone }: { item: ReviewItem; siteId: stri
       <div className="mt-3 flex flex-wrap gap-2">
         <Button type="button" disabled={!online || mutation.isPending || confirmationBlocked} onClick={() => submit('record-confirmed')}>Confirm record</Button>
         <Button type="button" variant="secondary" disabled={!online || mutation.isPending} onClick={() => submit('returned-for-correction')}>Return for correction</Button>
-      </div>
+      </div></>}
     </li>
   );
 }

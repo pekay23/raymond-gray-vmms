@@ -2,6 +2,7 @@ import { createHash,randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import PDFDocument from 'pdfkit';
+import { drawReportBrand, drawReportWebsite } from './report-brand.js';
 import { z } from 'zod';
 import type { PoolClient } from 'pg';
 import { type Database,type Scope,uuid,scoped } from './db.js';
@@ -62,8 +63,8 @@ async function approved(c:PoolClient,s:Scope,id:string,kind:string) {
 }
 const require=createRequire(import.meta.url);
 let font:Buffer|undefined;
-async function render(snapshot:Record<string,unknown>) {
- const doc=new PDFDocument({size:'A4',margin:48,info:{Title:'Raymond Gray '+String(snapshot.kind)}});
+export async function renderVehicleFinancialDocument(snapshot:Record<string,unknown>) {
+ const doc=new PDFDocument({size:'A4',margin:48,bufferPages:true,info:{Title:'Raymond Gray '+String(snapshot.kind)}});
  const chunks:Buffer[]=[];
  const done=new Promise<Buffer>((resolve,reject)=>{doc.on('data',(b:Buffer)=>chunks.push(b));doc.on('end',()=>resolve(Buffer.concat(chunks)));doc.on('error',reject);});
  font??=readFileSync(require.resolve('@expo-google-fonts/noto-sans/400Regular/NotoSans_400Regular.ttf'));
@@ -71,24 +72,96 @@ async function render(snapshot:Record<string,unknown>) {
   const n=BigInt(String(v)),precision=Number(snapshot.precision),scale=10n**BigInt(precision);
   return String(snapshot.currency)+' '+(n/scale).toString()+(precision?'.'+(n%scale).toString().padStart(precision,'0'):'');
  };
- const heading=(v:string)=>doc.moveDown(.7).fontSize(13).fillColor('#a74440').text(v).fillColor('#20303a').fontSize(10).moveDown(.3);
- doc.font(font).fillColor('#20303a').fontSize(19).text('RAYMOND GRAY').fontSize(14)
-  .text(snapshot.kind==='invoice'?'Invoice':'Payment receipt').fontSize(10).moveDown();
- doc.text('Number  '+String(snapshot.number)).text('Invoice  '+String(snapshot.invoiceNumber))
-  .text('Issued  '+String(snapshot.issuedAt));
- heading('From');doc.text(String(snapshot.legalName)).text(String(snapshot.legalAddress))
-  .text('Registration  '+String(snapshot.registrationReference));
+ const heading=(v:string)=>{
+  doc.moveDown(.8).fillColor('#a74440').fontSize(13).text(v).fillColor('#20303a').fontSize(10).moveDown(.3);
+ };
+ const line=(label:string,value:unknown)=>doc.text(label+'  '+String(value??'Not recorded')).moveDown(.2);
+ if(snapshot.kind==='receipt') {
+  drawReportBrand(doc);
+  const left=48,right=doc.page.width-48;
+  const date=(value:unknown)=>{
+   const d=new Date(String(value));
+   return Number.isNaN(d.getTime())?'Not recorded':new Intl.DateTimeFormat('en-GB',
+    {day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(d);
+  };
+  const metaX=left+245,metaWidth=right-metaX;
+  const number=String(snapshot.number);
+  doc.font(font).fillColor('#65717a').fontSize(9).text('Receipt number',metaX,42,{width:metaWidth,align:'right'});
+  doc.fillColor('#20303a').fontSize(11).text(number,metaX,doc.y+2,{width:metaWidth,align:'right'});
+  doc.fillColor('#65717a').fontSize(9).text('Receipt date',metaX,doc.y+5,{width:metaWidth,align:'right'});
+  doc.fillColor('#20303a').fontSize(11).text(date(snapshot.receiptIssuedAt??snapshot.issuedAt),metaX,doc.y+2,{width:metaWidth,align:'right'});
+  const titleY=Math.max(100,doc.y+14);
+  doc.fillColor('#20303a').fontSize(22).text('Payment receipt',left,titleY,{width:right-left});
+  const y=doc.y+12;
+  doc.roundedRect(left,y,right-left,74,7).fill('#eef3f5');
+  doc.fillColor('#52616b').fontSize(10).text('Amount received',left+16,y+11,{width:right-left-32});
+  doc.fillColor('#20303a').fontSize(23).text(format(snapshot.totalMinor),left+16,y+28,{width:right-left-32});
+  doc.x=left;doc.y=y+88;
+  doc.fillColor('#65717a').fontSize(9).text('Invoice reference',left,doc.y,{width:right-left});
+  doc.fillColor('#20303a').fontSize(11).text(String(snapshot.invoiceNumber??'Not recorded'),left,doc.y+2,{width:right-left});
+  const columnWidth=(right-left-22)/2;
+  const columns=[
+   {title:'Paid by',values:[snapshot.billingName,snapshot.billingAddress]},
+   {title:'Issued by',values:[snapshot.legalName,snapshot.legalAddress,'Registration: '+String(snapshot.registrationReference??'Not recorded')]}
+  ];
+  const columnHeight=(values:unknown[])=>{
+   doc.font(font!).fontSize(11);
+   return values.reduce<number>((h,v)=>h+doc.heightOfString(String(v??'Not recorded'),{width:columnWidth})+5,0);
+  };
+  const blockHeight=Math.max(...columns.map(c=>columnHeight(c.values)))+30;
+  if(doc.y+blockHeight+20>doc.page.height-55) doc.addPage();
+  const top=doc.y+22;
+  columns.forEach((column,index)=>{
+   const x=left+index*(columnWidth+22);
+   doc.fillColor('#a74440').fontSize(13).text(column.title,x,top,{width:columnWidth});
+   let cursor=top+24;
+   for(const value of column.values) {
+    const content=String(value??'Not recorded');
+    doc.fillColor('#20303a').fontSize(11).text(content,x,cursor,{width:columnWidth});
+    cursor+=doc.heightOfString(content,{width:columnWidth})+5;
+   }
+  });
+  doc.x=left;doc.y=top+blockHeight;
+ } else {
+ drawReportBrand(doc);
+ doc.font(font).fillColor('#20303a').fontSize(17)
+  .text(snapshot.kind==='invoice'?'Invoice':'Payment receipt').fontSize(10).moveDown(.6);
+ line('Number',snapshot.number);
+ if(snapshot.kind==='receipt') line('Invoice',snapshot.invoiceNumber);
+ line('Issued',snapshot.issuedAt);
+ heading('From');doc.text(String(snapshot.legalName)).text(String(snapshot.legalAddress));
+ line('Registration',snapshot.registrationReference);
  heading('Bill to');doc.text(String(snapshot.billingName)).text(String(snapshot.billingAddress));
  const lines=snapshot.lines as {description:string;amountMinor:string}[];
  const taxes=snapshot.taxes as {label:string;amountMinor:string}[];
+ const amountRow=(label:string,amount:string)=>{
+  const left=48,right=doc.page.width-48,amountWidth=120,gap=12;
+  const labelWidth=right-left-amountWidth-gap;
+  const height=Math.max(doc.heightOfString(label,{width:labelWidth}),doc.heightOfString(amount,{width:amountWidth}));
+  if(doc.y+height+12>doc.page.height-55) doc.addPage();
+  const y=doc.y;
+  doc.text(label,left,y,{width:labelWidth});
+  doc.text(amount,right-amountWidth,y,{width:amountWidth,align:'right'});
+  doc.y=y+height+5;doc.x=left;
+  doc.moveTo(left,doc.y).lineTo(right,doc.y).strokeColor('#d7dce0').stroke();
+  doc.y+=4;
+ };
  if(snapshot.kind==='invoice') {
   heading('Approved work');
-  for(const l of lines)doc.text(l.description+'   '+format(l.amountMinor)).moveDown(.2);
-  heading('Tax and totals');doc.text('Net  '+format(snapshot.netMinor));
-  for(const t of taxes)doc.text(t.label+'  '+format(t.amountMinor));
+  for(const l of lines) amountRow(l.description,format(l.amountMinor));
+  heading('Tax and totals');amountRow('Net',format(snapshot.netMinor));
+  for(const t of taxes)amountRow(t.label,format(t.amountMinor));
  } else heading('Payment received');
- doc.fontSize(13).text('Total  '+format(snapshot.totalMinor));
+ doc.moveDown(.5).fontSize(13);amountRow('Total',format(snapshot.totalMinor));doc.fontSize(10);
  if(snapshot.kind==='invoice') {heading('Payment terms');doc.text(String(snapshot.terms));}
+ }
+ const pages=doc.bufferedPageRange();
+ for(let i=pages.start;i<pages.start+pages.count;i++){
+  doc.switchToPage(i);
+  doc.font(font).fontSize(8).fillColor('#65717a').text((snapshot.kind==='invoice'?'Invoice':'Receipt')+'  |  '+(i+1)+' / '+pages.count,
+   48,doc.page.height-35,{lineBreak:false});
+  drawReportWebsite(doc);
+ }
  doc.end();return done;
 }
 async function issueArtifact(c:PoolClient,s:Scope,id:string,input:z.infer<typeof document>) {
@@ -97,6 +170,7 @@ async function issueArtifact(c:PoolClient,s:Scope,id:string,input:z.infer<typeof
  if(contactInfo.validUntil<new Date().toISOString().slice(0,10))throw new ApiError(409,'CONTACT_EXPIRED','The verified billing contact has expired.');
  let payer:string,cc:string,total:string,number:string,invoiceNumber:string;
  let sourceLines:{id:string;source_kind:string;amount_minor:string}[]=[];
+ let receiptDetails:{receiptIssuedAt:string}|undefined;
  if(input.sourceKind==='invoice') {
   const r=await c.query("SELECT * FROM vehicle_invoice_revisions WHERE organisation_id=$1 AND site_id=$2 AND id=$3 AND state='issued'",args(s,input.sourceId));
   if(!r.rowCount)throw new ApiError(409,'ISSUED_INVOICE_REQUIRED','An issued invoice is required.');
@@ -108,23 +182,25 @@ async function issueArtifact(c:PoolClient,s:Scope,id:string,input:z.infer<typeof
   if(BigInt(input.netMinor)+input.taxes.reduce((v,t)=>v+BigInt(t.amountMinor),0n)!==BigInt(total))
    throw new ApiError(409,'TAX_TOTAL_MISMATCH','Net and tax amounts must equal the issued total.');
  } else {
-  const r=await c.query(`SELECT r.receipt_number,r.amount_minor,r.currency_code,i.payer_party_id,i.number_text
+  const r=await c.query(`SELECT r.receipt_number,r.amount_minor,r.currency_code,i.payer_party_id,i.number_text,
+    r.created_at AS receipt_issued_at
    FROM vehicle_receipts r JOIN vehicle_invoice_revisions i ON i.organisation_id=r.organisation_id AND i.site_id=r.site_id AND i.id=r.invoice_revision_id
    WHERE r.organisation_id=$1 AND r.site_id=$2 AND r.id=$3`,args(s,input.sourceId));
   if(!r.rowCount)throw new ApiError(409,'RECEIPT_REQUIRED','A verified receipt is required.');
   const x=r.rows[0];payer=x.payer_party_id;cc=x.currency_code;total=String(x.amount_minor);number=x.receipt_number;invoiceNumber=x.number_text;
+  receiptDetails={receiptIssuedAt:new Date(x.receipt_issued_at).toISOString()};
   if(input.lines.length||input.taxes.length||input.netMinor!==total)throw new ApiError(409,'RECEIPT_AMOUNT_MISMATCH','Receipt must match its verified allocation.');
  }
  if(p.currency!==cc||contactInfo.payerId!==payer)throw new ApiError(409,'DOCUMENT_PARTY_MISMATCH','Profile and verified payer contact must match the source.');
  const prior=await c.query('SELECT 1 FROM vehicle_financial_artifacts WHERE organisation_id=$1 AND site_id=$2 AND source_kind=$3 AND source_id=$4',
   [s.organisationId,s.siteId,input.sourceKind,input.sourceId]);
  if(prior.rowCount)throw new ApiError(409,'DOCUMENT_EXISTS','This source already has an issued document.');
- const snapshot={kind:input.sourceKind,number,invoiceNumber,issuedAt:new Date().toISOString(),legalName:p.legalName,
+ const snapshot={kind:input.sourceKind,number,invoiceNumber,...receiptDetails,issuedAt:new Date().toISOString(),legalName:p.legalName,
   legalAddress:p.legalAddress,registrationReference:p.registrationReference,billingName:contactInfo.billingName,
   billingAddress:contactInfo.billingAddress,currency:cc,precision:p.precision,totalMinor:total,netMinor:input.netMinor,
   taxPolicyReference:p.taxPolicyReference,taxes:input.taxes,terms:p.terms,
   lines:input.lines.map(l=>({description:l.description,amountMinor:String(sourceLines.find(a=>a.id===l.sourceId)?.amount_minor??0)}))};
- const pdf=await render(snapshot),hash=createHash('sha256').update(pdf).digest('hex');
+ const pdf=await renderVehicleFinancialDocument(snapshot),hash=createHash('sha256').update(pdf).digest('hex');
  await c.query('INSERT INTO vehicle_financial_artifacts(id,organisation_id,site_id,source_kind,source_id,snapshot,pdf,sha256) VALUES($1,$2,$3,$4,$5,$6,$7,$8)',
   [id,s.organisationId,s.siteId,input.sourceKind,input.sourceId,JSON.stringify({...snapshot,contactId:input.contactId,profileId:input.profileId}),pdf,hash]);
 }

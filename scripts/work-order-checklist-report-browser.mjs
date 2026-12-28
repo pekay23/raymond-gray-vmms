@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { saveReportVisuals } from './report-pdf-visual.mjs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { chromium } from 'playwright';
@@ -34,7 +35,7 @@ try {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   await context.route('**/api/v1/session', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
     authenticated: true, user: { id: actorId, displayName: 'Synthetic Head of Service Centre' },
-    sites: [{ id: siteId, name: 'EV Afriq After Sales Service Centre', code: 'CITY-GALLERIA', timeZone: 'Africa/Accra', canWrite: true, roleCodes: ['head-service-centre'] }],
+    sites: [{ id: siteId, name: 'Synthetic Service Centre', code: 'SYNTHETIC', timeZone: 'Africa/Accra', canWrite: true, roleCodes: ['head-service-centre'] }],
   }) }));
   await context.route('**/api/v1/owner/session', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ authenticated: false }) }));
   await context.route(`**${reportPath}*`, async route => {
@@ -43,7 +44,7 @@ try {
     apiPages.push({ page: pageNumber, expectedChecklistVersion: url.searchParams.get('expectedChecklistVersion') });
     const rows = pageNumber === 1 ? full.slice(0, 50) : full.slice(50);
     return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'cache-control': 'no-store' }, body: JSON.stringify({
-      workOrderId: orderId, bookingReference: 'EV-SR-00017', siteName: 'EV Afriq After Sales Service Centre',
+      workOrderId: orderId, bookingReference: 'EV-SR-00017', siteName: 'Synthetic Service Centre',
       vehicle: { registration: 'GT-1234-26', make: 'BYD', model: 'Sealion 06', variant: 'Premium', powertrain: 'EV' },
       checklist: { id: checklistId, kind: 'routine-maintenance', state: 'in-progress', version: 7, scheduleBasis: 'verified-history', odometerAtStartKm: 10000, templateCode: 'RM-BYD-SEALION-06', templateRevision: 2,
         sources: [{ reference: 'SOP-RM-001', title: 'Routine maintenance source', revision: '1.0', status: 'effective', effectiveFrom: '2026-01-01T00:00:00.000Z', effectiveUntil: null, current: true }] },
@@ -62,6 +63,8 @@ try {
   assert.deepEqual(apiPages, [{ page: 1, expectedChecklistVersion: null }, { page: 2, expectedChecklistVersion: '7' }], 'The print page should fetch every report page with the same checklist version.');
   for (const width of [320, 360, 390, 430, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });
+    await page.waitForFunction(() => document.documentElement.dataset.vmmsCompactViewport === (window.innerWidth <= 640 ? 'true' : 'false'));
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => resolve())));
     const bounds = await page.evaluate(() => ({ viewport: document.documentElement.clientWidth, document: document.documentElement.scrollWidth, report: document.querySelector('.task-progress-report').getBoundingClientRect().width }));
     assert(bounds.document <= bounds.viewport, `Horizontal overflow at ${width}px: ${JSON.stringify(bounds)}`);
     assert(bounds.report > 0 && bounds.report <= bounds.viewport, `Report width invalid at ${width}px: ${JSON.stringify(bounds)}`);
@@ -76,6 +79,10 @@ try {
   assert.equal(printView.toolbarDisplay, 'none');
   assert.match(printView.title, /EV-SR-00017 maintenance checklist/);
   assert.deepEqual(pageErrors, [], `Browser errors: ${pageErrors.join('; ')}`);
+  assert.equal(await page.locator('.report-brand').evaluate(image => image.complete && image.naturalWidth > 0), true, 'Report logo must load before printing.');
+  const pdf = await page.pdf({ printBackground: true });
+  assert.equal(pdf.subarray(0, 5).toString('ascii'), '%PDF-');
+  await saveReportVisuals(pdf, resolve(root, 'docs/verification/report-visual-review-2026-12-27'), 'maintenance-checklist');
   await page.emulateMedia({ media: 'screen' });
   await mkdir(resolve(root, 'docs/verification/work-order-checklist-report-2026-11-18'), { recursive: true });
   await writeFile(resolve(root, 'docs/verification/work-order-checklist-report-2026-11-18/browser-results.json'), JSON.stringify({ result: 'passed', mode: 'mocked browser API; synthetic report only', browser: `Chromium ${browser.version()}`, widths: [320, 360, 390, 430, 768, 1024, 1440], pagesFetched: apiPages, axeViolations: axe.violations.length, printView, pageErrors }, null, 2) + '\n');

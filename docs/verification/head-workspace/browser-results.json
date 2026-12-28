@@ -1,0 +1,14 @@
+{
+  "recordedAt": "2026-12-27T21:46:16.968Z",
+  "result": "PASS",
+  "checks": [
+    "Head role and service history visible, pilot-excluded sales shortcut absent",
+    "Job exposes Operations review and current next step",
+    "No horizontal overflow at 320, 390, 768 and 1440 pixels",
+    "Overview links to site activity and staff messages",
+    "Sidebar links stay in one vertical column at desktop widths 900, 931, 1024 and 1440"
+  ],
+  "limitations": [
+    "Synthetic local account; no approval commands submitted."
+  ]
+}

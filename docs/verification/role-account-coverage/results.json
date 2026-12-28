@@ -1,0 +1,160 @@
+{
+  "recordedAt": "2026-12-27T20:58:26.301Z",
+  "result": "PASS",
+  "accounts": 29,
+  "distinctRoles": 27,
+  "selectorMatches": true,
+  "separateTenantDeniedBothDirections": true,
+  "peerIsDistinct": true,
+  "scenarioBrowserSignIns": true,
+  "results": [
+    {
+      "account": "creator",
+      "role": "head-service-centre",
+      "result": "PASS"
+    },
+    {
+      "account": "peer",
+      "role": "ev-team-lead",
+      "result": "PASS"
+    },
+    {
+      "account": "otherTenant",
+      "role": "head-service-centre",
+      "result": "PASS"
+    },
+    {
+      "account": "teamLead",
+      "role": "ev-team-lead",
+      "result": "PASS"
+    },
+    {
+      "account": "supervisor",
+      "role": "supervisor",
+      "result": "PASS"
+    },
+    {
+      "account": "technician",
+      "role": "technician-engineer-trainee",
+      "result": "PASS"
+    },
+    {
+      "account": "advisor",
+      "role": "service-advisor",
+      "result": "PASS"
+    },
+    {
+      "account": "qualityInspector",
+      "role": "quality-inspector",
+      "result": "PASS"
+    },
+    {
+      "account": "partsInventory",
+      "role": "parts-inventory",
+      "result": "PASS"
+    },
+    {
+      "account": "role:auditor",
+      "role": "auditor",
+      "result": "PASS"
+    },
+    {
+      "account": "role:billing",
+      "role": "billing",
+      "result": "PASS"
+    },
+    {
+      "account": "role:compliance-records-hr",
+      "role": "compliance-records-hr",
+      "result": "PASS"
+    },
+    {
+      "account": "role:dispatcher",
+      "role": "dispatcher",
+      "result": "PASS"
+    },
+    {
+      "account": "role:ev-hv-specialist",
+      "role": "ev-hv-specialist",
+      "result": "PASS"
+    },
+    {
+      "account": "role:finance-approver",
+      "role": "finance-approver",
+      "result": "PASS"
+    },
+    {
+      "account": "role:finance-billing",
+      "role": "finance-billing",
+      "result": "PASS"
+    },
+    {
+      "account": "role:general-manager",
+      "role": "general-manager",
+      "result": "PASS"
+    },
+    {
+      "account": "role:hr",
+      "role": "hr",
+      "result": "PASS"
+    },
+    {
+      "account": "role:ice-team-lead",
+      "role": "ice-team-lead",
+      "result": "PASS"
+    },
+    {
+      "account": "role:managing-director",
+      "role": "managing-director",
+      "result": "PASS"
+    },
+    {
+      "account": "role:partner-administrator",
+      "role": "partner-administrator",
+      "result": "PASS"
+    },
+    {
+      "account": "role:partner-technician",
+      "role": "partner-technician",
+      "result": "PASS"
+    },
+    {
+      "account": "role:payroll-approver",
+      "role": "payroll-approver",
+      "result": "PASS"
+    },
+    {
+      "account": "role:payroll-preparer",
+      "role": "payroll-preparer",
+      "result": "PASS"
+    },
+    {
+      "account": "role:pdi-observer",
+      "role": "pdi-observer",
+      "result": "PASS"
+    },
+    {
+      "account": "role:sales-representative",
+      "role": "sales-representative",
+      "result": "PASS"
+    },
+    {
+      "account": "role:system-administrator",
+      "role": "system-administrator",
+      "result": "PASS"
+    },
+    {
+      "account": "role:vmms-operator",
+      "role": "vmms-operator",
+      "result": "PASS"
+    },
+    {
+      "account": "role:warranty-customer-support",
+      "role": "warranty-customer-support",
+      "result": "PASS"
+    }
+  ],
+  "limitations": [
+    "Synthetic role placements only. No technical, financial or partner authority is implied."
+  ]
+}

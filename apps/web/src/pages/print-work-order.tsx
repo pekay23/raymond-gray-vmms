@@ -1,3 +1,4 @@
+import { ReportBrand, ReportWebsite } from "../report-brand";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import { useEffect } from "react";
@@ -107,9 +108,10 @@ function WorkOrderSummary({ report, siteName, siteId, timeZone }: { report: Serv
 
       <article className="work-order-print mx-auto max-w-4xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-10" aria-labelledby="print-title">
         <header className="work-order-print-header border-b-2 border-zinc-900 pb-6">
+          <ReportBrand />
           <div className="flex flex-wrap items-start justify-between gap-6">
             <div>
-              <p className="text-xs font-bold uppercase tracking-[0.16em] text-zinc-600">Raymond Gray · {siteName}</p>
+              <p className="text-xs font-bold uppercase tracking-[0.16em] text-zinc-600">{siteName}</p>
               <h1 id="print-title" className="mt-3 text-2xl font-semibold text-zinc-950 sm:text-3xl">Workshop service report</h1>
               <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-600">A structured account of the visit, reported concerns, recorded findings, work history and outstanding items.</p>
             </div>
@@ -196,9 +198,9 @@ function WorkOrderSummary({ report, siteName, siteId, timeZone }: { report: Serv
               <p className="mt-2 text-xs text-zinc-600">Recorded by {finding.recordedBy}. A finding does not approve repair or confirm a fix.</p>
             </li>)}
           </ul>}
-          {order.evidence.length > 0 && <ul className="mt-4 grid gap-2 sm:grid-cols-2">
-            {order.evidence.map((file) => <li key={file.evidenceId} className="flex flex-wrap justify-between gap-x-4 text-sm">
-              <span className="break-words">{file.displayName}</span><span className="text-xs font-medium text-zinc-600">{evidenceStateLabel(file.state)}</span>
+          {order.evidence.length > 0 && <ul className="mt-4 grid gap-2">
+            {order.evidence.map((file) => <li key={file.evidenceId} className="keep-together flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-zinc-200 pb-2 text-sm">
+              <span className="min-w-0 break-all">{file.displayName}</span><span className="text-xs font-medium text-zinc-600">{evidenceStateLabel(file.state)}</span>
             </li>)}
           </ul>}
         </section>}
@@ -261,7 +263,7 @@ function WorkOrderSummary({ report, siteName, siteId, timeZone }: { report: Serv
               <p className="mt-1 text-xs text-zinc-600">Recorded by {hold.openedBy} · {dateTime(hold.openedAt, timeZone)}</p>
             </li>)}
           </ul>}
-          <ul className="mt-4 grid gap-2 sm:grid-cols-2">
+          <ul className="mt-4 grid gap-2">
             {order.gates.map((gate) => <li key={gate.code} className="keep-together border-t border-zinc-200 pt-2">
               <p className="text-sm font-semibold">{gate.label}: Pending</p>
               {gate.missing.length > 0 && <p className="mt-1 text-xs leading-5 text-zinc-600">Still needed: {gate.missing.join("; ")}</p>}
@@ -272,6 +274,7 @@ function WorkOrderSummary({ report, siteName, siteId, timeZone }: { report: Serv
         <footer className="mt-8 border-t-2 border-zinc-900 pt-4 text-xs leading-5 text-zinc-700">
           <p className="font-semibold">Workshop service report · Not a work authorization. Staff entries are recorded statements and are not technical sign-off, independent inspection, vehicle release, payment receipt or collection approval.</p>
           <p className="mt-1">Use the live VMMS record to confirm current information before acting. This printed copy may be out of date.</p>
+          <ReportWebsite />
         </footer>
       </article>
     </main>

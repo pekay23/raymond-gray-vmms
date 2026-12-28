@@ -1,3 +1,4 @@
+import { readVehicleBillingWorkspace,readVehicleBillingRecord,billingRecordKinds,readWorkOrderBilling,listVehicleStatementPayers,readVehiclePayerStatement } from './vehicle-billing-workspace.js';
 import { clientNetworkKey } from './cloudflare-ingress.js';
 import { payrollWorkspaceActions,readPayrollWorkspace } from './vehicle-payroll-calculations.js';
 import { proposePayrollContribution,approvePayrollContribution,preparePayrollCalculation,proposePayrollAdjustment,approvePayrollAdjustment } from './vehicle-payroll-calculations.js';
@@ -35,19 +36,20 @@ import { deliveryHeadersSchema, platformBookingSchema, verifyBookingDelivery } f
 import { createVehicleTechnicalPolicyDraft, approveVehicleTechnicalPolicy, draftPolicySchema } from './vehicle-technical-policy.js';
 import { approveVehicleBillingPolicy, proposeVehicleBillingSource, approveVehicleBillingSource, checkVehicleInvoice, issueVehicleInvoice, allocateVehicleInvoicePayment, issueVehicleReceipt } from './vehicle-billing-commands.js';
 import { proposeRefundPolicy,approveRefundPolicy,closeVehicleFinancePeriod,proposeVehicleRefund,approveVehicleRefund,verifyVehicleRefund,readVehicleRefunds } from './vehicle-refunds.js';
-import { requestVehicleHr,recordVehicleAttendance,decideVehicleHr,recordVehicleHrDocument,readVehicleHr,readVehicleHrDocuments } from './vehicle-hr.js';
+import { requestVehicleHr,recordVehicleAttendance,reviewAttendanceLocation,decideVehicleHr,recordVehicleHrDocument,readVehicleHr,readVehicleHrDocuments } from './vehicle-hr.js';
 import { requestVehicleLedger,decideVehicleLedger,readVehicleLedger,reportVehicleLedger,vehicleLedgerCsv } from './vehicle-management-ledger.js';
 import { proposeVehicleDocument,decideVehicleDocument,requestVehicleDocumentDelivery,readVehicleDocuments,downloadVehicleDocument } from './vehicle-financial-documents.js';
 import { proposeVehicleRate,decideVehicleRate,readVehicleRates,readPublishedVehicleRates } from './vehicle-service-rates.js';
 import { signVehicleTechnicalCompletion, releaseVehicleTechnically } from './vehicle-closeout-commands.js';
 import { proposeVehiclePayrollRoster, approveVehiclePayrollRoster } from './vehicle-payroll-roster.js';
 import { recordVehicleInspection, vehicleInspectionSchema } from './vehicle-inspection.js';
+import { readQualityInspectionReport } from './quality-inspection-report.js';
 import { proposeVehiclePayrollPolicy, approveVehiclePayrollPolicy, vehiclePayrollPolicyContent } from './vehicle-payroll-policy.js';
 import { approveVehiclePayrollPeriod } from './vehicle-payroll-approval.js';
 import { postVehiclePayrollPayables } from './vehicle-payroll-payables.js';
 import { prepareVehiclePayrollPeriod, lockVehiclePayrollPeriod, readOwnVehiclePayrollStatements, readOwnVehicleEmployeeProfile } from './vehicle-payroll-periods.js';
 import { readPlatformFailedTransfers } from './platform-failed-transfers.js';
-import { readVehicleFinanceReport } from './vehicle-finance-report.js';
+import { readVehicleFinanceReport,readVehicleReceivablesDetail } from './vehicle-finance-report.js';
 import { listPartnerClaims, submitPartnerClaim, reviewPartnerClaim, settlePartnerClaim, approvePartnerAgreement, assignPartnerManager } from './partner-claims.js';
 import { acceptPlatformBooking } from './platform-booking-intake.js';
 import { registerVehicleServicesBookingRoutes } from './vehicle-services-booking-routes.js';
@@ -357,6 +359,11 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
     const {siteId}=z.object({siteId:uuid}).parse(request.params);
     return reply.code(201).send(await assignPartnerManager(pool,await authorisedScope(pool,request,siteId,true),uuid.parse(request.headers['idempotency-key']),request.body));
   });
+  app.get('/api/v1/sites/:siteId/quality-inspection-report',async (request,reply)=>{
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    reply.header('Cache-Control','no-store');
+    return readQualityInspectionReport(pool,await authorisedScope(pool,request,siteId,false),request.id,request.query);
+  });
   app.post('/api/v1/sites/:siteId/work-orders/:orderId/independent-inspections',async(request,reply)=>{
     const {siteId,orderId}=z.object({siteId:uuid,orderId:uuid}).parse(request.params);
     return reply.code(201).send(await recordVehicleInspection(pool,await authorisedScope(pool,request,siteId,true),
@@ -439,6 +446,11 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
         uuid.parse(request.headers['idempotency-key']),request.body));
     });
   }
+  app.post('/api/v1/sites/:siteId/vehicle-hr/attendance/:id/location-review',async(request,reply)=>{
+    const {siteId,id}=z.object({siteId:uuid,id:uuid}).parse(request.params);
+    return reply.code(201).send(await reviewAttendanceLocation(pool,await authorisedScope(pool,request,siteId,true),
+      uuid.parse(request.headers['idempotency-key']),id,request.body));
+  });
   app.post('/api/v1/sites/:siteId/vehicle-hr/requests/:id/decision',async(request,reply)=>{
     const {siteId,id}=z.object({siteId:uuid,id:uuid}).parse(request.params);
     return reply.code(201).send(await decideVehicleHr(pool,await authorisedScope(pool,request,siteId,true),
@@ -446,8 +458,8 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
   });
   app.get('/api/v1/sites/:siteId/vehicle-hr',async request=>{
     const {siteId}=z.object({siteId:uuid}).parse(request.params);
-    const {subjectId}=z.object({subjectId:uuid.optional()}).parse(request.query);
-    return readVehicleHr(pool,await authorisedScope(pool,request,siteId,false),subjectId);
+    const {subjectId,month}=z.object({subjectId:uuid.optional(),month:z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/).optional()}).parse(request.query);
+    return readVehicleHr(pool,await authorisedScope(pool,request,siteId,false),subjectId,month);
   });
   app.get('/api/v1/sites/:siteId/vehicle-hr/documents',async request=>{
     const {siteId}=z.object({siteId:uuid}).parse(request.params);
@@ -498,6 +510,26 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
         uuid.parse(request.headers['idempotency-key']),id,request.body));
     });
   }
+  app.get('/api/v1/sites/:siteId/vehicle-billing/records/:kind/:recordId',async request=>{
+    const {siteId,kind,recordId}=z.object({siteId:uuid,kind:z.enum(billingRecordKinds),recordId:uuid}).parse(request.params);
+    return readVehicleBillingRecord(pool,await authorisedScope(pool,request,siteId,false),kind,recordId);
+  });
+  app.get('/api/v1/sites/:siteId/vehicle-billing/workspace',async request=>{
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    return readVehicleBillingWorkspace(pool,await authorisedScope(pool,request,siteId,false));
+  });
+  app.get('/api/v1/sites/:siteId/vehicle-billing/work-orders/:orderId',async request=>{
+    const {siteId,orderId}=z.object({siteId:uuid,orderId:uuid}).parse(request.params);
+    return readWorkOrderBilling(pool,await authorisedScope(pool,request,siteId,false),orderId);
+  });
+  app.get('/api/v1/sites/:siteId/vehicle-billing/statements',async request=>{
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    return listVehicleStatementPayers(pool,await authorisedScope(pool,request,siteId,false));
+  });
+  app.get('/api/v1/sites/:siteId/vehicle-billing/statements/:payerId',async request=>{
+    const {siteId,payerId}=z.object({siteId:uuid,payerId:uuid}).parse(request.params);
+    return readVehiclePayerStatement(pool,await authorisedScope(pool,request,siteId,false),payerId);
+  });
   app.get('/api/v1/sites/:siteId/vehicle-billing/refunds',async request=>{
     const {siteId}=z.object({siteId:uuid}).parse(request.params);
     return readVehicleRefunds(pool,await authorisedScope(pool,request,siteId,false));
@@ -527,6 +559,10 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
   app.get('/api/v1/sites/:siteId/platform-failed-transfers',async request=>{
     const {siteId}=z.object({siteId:uuid}).parse(request.params);
     return readPlatformFailedTransfers(pool,await authorisedScope(pool,request,siteId,false),config,request.query);
+  });
+  app.get('/api/v1/sites/:siteId/vehicle-finance-report/detail',async request=>{
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    return readVehicleReceivablesDetail(pool,await authorisedScope(pool,request,siteId,false));
   });
   app.get('/api/v1/sites/:siteId/vehicle-finance-report',async request=>{
     const {siteId}=z.object({siteId:uuid}).parse(request.params);

@@ -1,3 +1,4 @@
+import { isQualityInspectorOnly, isServiceAdvisorOnly, isSupervisorOnly, isTeamLeadOnly } from "../workspace-navigation";
 import { safetyGateGuidance } from "../safety-gate-guidance";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
@@ -23,6 +24,7 @@ import {
 import { ApiError, detailSchema, diagnosticObservationSchema, eligibleSupervisorsPath, eligibleSupervisorsSchema, eligibleTeamLeadsPath, eligibleTeamLeadsSchema, operationsReviewResultSchema, orderPath, request, workPlanResultSchema } from "../api";
 import type { DiagnosticObservation, WorkOrder } from "../api";
 import { BackToQueue, useStaff } from "../workspace";
+import { WorkOrderCommercialSummary } from "../vehicle-commercial-summary";
 import { WorkOrderEvidence } from "../work-order-evidence";
 import { WorkOrderScopeProposals } from "../work-order-scope-proposals";
 import { IntakeFacts } from "../intake-facts";
@@ -97,9 +99,16 @@ export function WorkOrderDetail() {
             void detail.refetch();
           }}
         />
+      ) : isServiceAdvisorOnly(site.roleCodes) ? (
+        <AdvisorWorkOrderView order={detail.data} refresh={()=>void detail.refetch()}/>
+      ) : isQualityInspectorOnly(site.roleCodes) ? (
+        <QualityWorkOrderView order={detail.data} refresh={()=>void detail.refetch()}/>
       ) : (
         <>
-          <RelatedRequests orderId={detail.data.id} />
+          {isSupervisorOnly(site.roleCodes) ? <details className="panel mb-4">
+            <summary className="cursor-pointer px-5 py-3 font-semibold">Related customer requests</summary>
+            <RelatedRequests orderId={detail.data.id} />
+          </details> : <RelatedRequests orderId={detail.data.id} />}
           <Order
             order={detail.data}
             refresh={() => {
@@ -108,8 +117,112 @@ export function WorkOrderDetail() {
           />
         </>
       )}
+      {detail.isSuccess&&<WorkOrderCommercialSummary orderId={detail.data.id}/>}
     </>
   );
+}
+
+function AdvisorWorkOrderView({order,refresh}:{order:WorkOrder;refresh:()=>void}) {
+  const {site}=useStaff();
+  const online=useOnline();
+  const [panel,setPanel]=useState<"concern"|"hold"|null>(null);
+  const [notice,setNotice]=useState(false);
+  const saved=()=>{setPanel(null);setNotice(true);refresh();};
+  return <>
+    <PageHeading eyebrow="Service Advisor" title={order.reference}>
+      {order.vehicleLabel} · {order.registration||"Registration not recorded"}
+    </PageHeading>
+    {notice&&<p role="status" className="mb-4 text-sm text-emerald-800">Saved to this visit.</p>}
+    <RelatedRequests orderId={order.id}/>
+    <section className="panel mb-5 p-5" aria-label="Customer and visit">
+      <h2 className="section-title">Customer and visit</h2>
+      <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
+        <div><dt className="text-zinc-600">Paying client</dt><dd className="font-medium">{order.client?.name??"Not recorded"}</dd></div>
+        <div><dt className="text-zinc-600">Vehicle identification number</dt><dd className="break-all font-mono">{order.vin}</dd></div>
+      </dl>
+      <Link className="button button-secondary mt-4" to={`/sites/${site.id}/work-orders/${order.id}/print`}>Print service report</Link>
+    </section>
+    <RelatedVisitNotice order={order}/>
+    <section className="panel mb-5 p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="section-title">Customer concerns</h2>
+        {site.canWrite&&<Button variant="secondary" disabled={!online} onClick={()=>{setNotice(false);setPanel(panel==="concern"?null:"concern");}}>{panel==="concern"?"Close form":"Add concern"}</Button>}
+      </div>
+      <ul className="mt-3 space-y-2">{order.complaints.map(item=><li key={item.id} className="text-sm"><strong>{item.reference}</strong> · {item.wording}</li>)}</ul>
+      {panel==="concern"&&<ComplaintForm order={order} onSaved={saved} onClose={()=>setPanel(null)}/>}
+    </section>
+    <WorkOrderScopeProposals order={order} refresh={refresh} audience="advisor"/>
+    <section className="panel mb-5 p-5">
+      <h2 className="section-title">Workshop findings</h2>
+      {order.diagnosticFindings.length===0?<p className="mt-2 text-sm text-zinc-600">No findings have been recorded yet.</p>:
+        <ul className="mt-3 space-y-3">{order.diagnosticFindings.map(f=><li key={f.id} className="text-sm">
+          <p className="font-semibold">{f.summary}</p><p>{f.certainty.explanation}</p>
+          <p className="text-zinc-600">Residual risk: {f.residualRisk}</p>
+          {f.restrictions&&<p className="text-zinc-600">Restrictions: {f.restrictions}</p>}
+        </li>)}</ul>}
+    </section>
+    <IntakeFacts order={order} refresh={refresh} canRecord={site.canWrite}/>
+    <WorkOrderEvidence order={order} refresh={refresh} canModify={site.canWrite}/>
+    <section className="panel mb-5 p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="section-title">Holds</h2>
+        {site.canWrite&&<Button variant="secondary" disabled={!online} onClick={()=>setPanel(panel==="hold"?null:"hold")}>{panel==="hold"?"Close form":"Report hold"}</Button>}
+      </div>
+      <p className="mt-2 text-sm">{order.openHoldCount} open holds</p>
+      <ul className="mt-2 space-y-2">{order.holds.map(h=><li key={h.id} className="text-sm">{h.resolution?"Resolved":"Open"} · {h.reason}</li>)}</ul>
+      {panel==="hold"&&<HoldForm order={order} onSaved={saved} onClose={()=>setPanel(null)}/>}
+    </section>
+    <p className="text-sm text-zinc-600">Technical completion, inspection and release decisions remain with the authorised staff.</p>
+  </>;
+}
+
+function RelatedVisitNotice({order}:{order:WorkOrder}) {
+  const {site}=useStaff();
+  const visits=order.vehicleHistory.filter(v=>v.id!==order.id&&v.handoverRecorded===false);
+  if(!visits.length)return null;
+  return <section className="panel mb-5 border-l-4 border-amber-500 p-5">
+    <h2 className="section-title">Other visits without recorded handover</h2>
+    <p className="mt-1 text-sm">Review these visits before creating another job for this vehicle. Each visit may still be valid.</p>
+    <ul className="mt-3 divide-y">{visits.map(v=><li key={v.id} className="py-2">
+      <Link className="font-medium text-emerald-800 underline" to={`/sites/${site.id}/work-orders/${v.id}`}>{v.reference}</Link>
+      <span className="ml-2 text-sm text-zinc-600">{dateTime(v.openedAt,site.timeZone)}</span>
+    </li>)}</ul>
+  </section>;
+}
+
+function QualityWorkOrderView({order,refresh}:{order:WorkOrder;refresh:()=>void}) {
+  const {site}=useStaff();
+  const [reporting,setReporting]=useState(false);
+  return <>
+    <PageHeading eyebrow="Quality review" title={order.reference}>
+      {order.vehicleLabel} · {order.registration||"Registration not recorded"}
+    </PageHeading>
+    <div className="mb-5 flex flex-wrap gap-3">
+      <Link className="button button-secondary" to={`/sites/${site.id}/quality-inspection-report`}>Daily inspection report</Link>
+      <Link className="button button-secondary" to={`/sites/${site.id}/work-orders/${order.id}/print`}>Print service report</Link>
+    </div>
+    <section className="panel mb-5 p-5">
+      <h2 className="section-title">Repair items and concerns</h2>
+      <p className="mt-2 text-sm text-zinc-600">Review the recorded work and applicable approved inspection instructions.</p>
+      {order.complaints.length===0?<p className="mt-3 text-sm">No customer concerns recorded.</p>:
+        <ul className="mt-3 space-y-2">{order.complaints.map(c=><li key={c.id} className="text-sm"><strong>{c.reference}</strong> · {c.wording}</li>)}</ul>}
+      {order.tasks.length===0?<p className="mt-3 text-sm text-zinc-600">No planned repair items recorded.</p>:
+        <ul className="mt-3 space-y-2">{order.tasks.map(t=><li key={t.id} className="text-sm"><strong>{t.reference}</strong> · {t.title}</li>)}</ul>}
+    </section>
+    <section className="panel mb-5 p-5">
+      <h2 className="section-title">Inspection evidence</h2>
+      {order.evidence.length===0?<p className="mt-2 text-sm text-zinc-600">No work-order evidence is attached.</p>:
+        <ul className="mt-2 space-y-2">{order.evidence.map(e=><li key={e.evidenceId} className="text-sm">{e.displayName} · {e.state}</li>)}</ul>}
+      <p className="mt-3 text-sm text-zinc-600">Independent inspection requires an effective approved policy and a current inspection grant. This view does not sign off work.</p>
+    </section>
+    <section className="panel mb-5 p-5">
+      <h2 className="section-title">Safety holds</h2>
+      <p className="mt-2 text-sm">{order.openHoldCount} open holds</p>
+      <ul className="mt-2 space-y-2">{order.holds.map(h=><li key={h.id} className="text-sm">{h.resolution?"Resolved":"Open"} · {h.reason}</li>)}</ul>
+      {site.canWrite&&<Button className="mt-3" variant="secondary" onClick={()=>setReporting(v=>!v)}>{reporting?"Close hold form":"Report hold"}</Button>}
+      {reporting&&<HoldForm order={order} onSaved={()=>{setReporting(false);refresh();}} onClose={()=>setReporting(false)}/>}
+    </section>
+  </>;
 }
 
 const workflowStageLabels: Record<WorkOrder["workflowContext"]["stage"], string> = {
@@ -154,7 +267,7 @@ const workflowBlockMessages: Record<Exclude<WorkOrder["workflowContext"]["blockR
   "planned-tasks-required": "Add at least one task to the work plan.",
 };
 
-function WorkOrderWorkflowContext({ context }: { context: WorkOrder["workflowContext"] }) {
+function WorkOrderWorkflowContext({ context, waitingForSupervisor = false }: { context: WorkOrder["workflowContext"]; waitingForSupervisor?: boolean }) {
   const { site } = useStaff();
   const responsibility = context.responsibility.name
     ? `${workflowRoleLabels[context.responsibility.role]} · ${context.responsibility.name}`
@@ -195,7 +308,7 @@ function WorkOrderWorkflowContext({ context }: { context: WorkOrder["workflowCon
         {context.actionReadiness === "available" && (
           <p className="text-sm leading-6 text-zinc-600">This step is available to your account. The server checks permission again when you save.</p>
         )}
-        <Link
+        {waitingForSupervisor ? <p className="text-sm text-zinc-600">The Team Lead must hand over a current work plan to your account before you can manage its tasks.</p> : <Link
           className="inline-flex min-h-11 items-center rounded font-semibold text-blue-800 underline decoration-blue-300 underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700"
           to={`#${workOrderWorkflowSectionTarget(context.nextAction)}`}
           onClick={(event) => {
@@ -203,6 +316,9 @@ function WorkOrderWorkflowContext({ context }: { context: WorkOrder["workflowCon
             const targetId = workOrderWorkflowSectionTarget(context.nextAction);
             const target = document.getElementById(targetId);
             if (!target) return;
+            for (let parent = target.parentElement; parent; parent = parent.parentElement) {
+              if (parent instanceof HTMLDetailsElement) parent.open = true;
+            }
             window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}#${targetId}`);
             target.focus({ preventScroll: true });
             const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
@@ -224,7 +340,7 @@ function WorkOrderWorkflowContext({ context }: { context: WorkOrder["workflowCon
           }}
         >
           Go to the {workflowStageLabels[context.stage]} section
-        </Link>
+        </Link>}
         {context.stage === "supervisor-task-work" && (
           <p role="note" className="border-l-4 border-amber-500 bg-amber-50/60 px-3 py-2 text-sm leading-6 text-amber-950">
             Record task progress, requests and evidence here. This step cannot sign off technical completion or release the vehicle; those sign-off steps are not configured yet.
@@ -321,6 +437,21 @@ function useOrderCommand(
 
 function Order({ order, refresh }: { order: WorkOrder; refresh: () => void }) {
   const { session, site } = useStaff();
+  const technicianOnly = site.roleCodes.length > 0 && site.roleCodes.every(role => role === "technician-engineer-trainee");
+  const leadOnly = isTeamLeadOnly(site.roleCodes);
+  const supervisorOnly = isSupervisorOnly(site.roleCodes);
+  const assignedSupervisor = Boolean(order.supervisorHandoff?.isCurrent && order.supervisorHandoff.supervisorUserId === session.user.id);
+  const assignedLead = order.teamLeadAssignment?.leadUserId === session.user.id;
+  const upstreamManagement = <>
+      <OperationsReview order={order} refresh={refresh} />
+      <OperationsAssignment order={order} refresh={refresh} />
+      {order.teamLeadAssignment && <TeamLeadWorkPlan order={order} refresh={refresh} />}
+      <SupervisorHandoff order={order} refresh={refresh} />
+  </>;
+  const managementReview = <>
+    {upstreamManagement}
+    {order.supervisorHandoff && <TaskAllocations siteId={site.id} workOrderId={order.id} workOrderVersion={order.version} />}
+  </>;
   const online = useOnline();
   const [panel, setPanel] = useState<"complaint" | "task" | "hold" | "diagnostic" | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -381,7 +512,7 @@ function Order({ order, refresh }: { order: WorkOrder; refresh: () => void }) {
         <dl className="grid gap-4 sm:grid-cols-3">
           <div>
             <dt className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Next step</dt>
-            <dd className="mt-1 text-sm font-semibold text-zinc-900">{workflowNextActionLabels[order.workflowContext.nextAction]}</dd>
+            <dd className="mt-1 text-sm font-semibold text-zinc-900">{supervisorOnly && !assignedSupervisor ? "Awaiting a current handover to you" : workflowNextActionLabels[order.workflowContext.nextAction]}</dd>
           </div>
           <div>
             <dt className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Paying client</dt>
@@ -396,18 +527,24 @@ function Order({ order, refresh }: { order: WorkOrder; refresh: () => void }) {
         </dl>
       </section>
       <nav aria-label="Jump to job details" className="mb-6 flex flex-wrap gap-2 text-sm">
+        {technicianOnly && <Link className={detailLinkClass} to={`/sites/${site.id}/my-tasks`}>My assigned tasks</Link>}
+        {leadOnly && <Link className={detailLinkClass} to={`/sites/${site.id}/work-orders?queue=team-lead`}>My assigned jobs</Link>}
         <a className={detailLinkClass} href="#scope-proposals-title">Approvals</a>
         <a className={detailLinkClass} href="#tasks-title">Tasks</a>
         <a className={detailLinkClass} href="#holds-title">Holds ({order.openHoldCount} open)</a>
         <a className={detailLinkClass} href="#visit-title">Visit record</a>
         <a className={detailLinkClass} href="#gates-title">Safety gates</a>
       </nav>
-      <WorkOrderWorkflowContext context={order.workflowContext} />
+      <WorkOrderWorkflowContext context={order.workflowContext} waitingForSupervisor={supervisorOnly && !assignedSupervisor} />
       <details className="mb-6 rounded-xl border border-zinc-200 bg-white">
         <summary className="cursor-pointer px-5 py-4 font-semibold text-zinc-800">Job stages and release requirements</summary>
         <WorkOrderCloseoutPath stages={order.closeoutPath} />
       </details>
-      <WorkOrderCompletionReadiness
+      {supervisorOnly && assignedSupervisor && <TaskAllocations siteId={site.id} workOrderId={order.id} workOrderVersion={order.version} />}
+      {technicianOnly || leadOnly || (supervisorOnly && !assignedSupervisor) ? <details className="panel mb-6">
+        <summary className="cursor-pointer px-5 py-3 font-semibold text-zinc-800">Supervisor completion preparation · sign-off blocked</summary>
+        <WorkOrderCompletionReadiness readiness={order.completionReadiness} siteId={site.id} workOrderId={order.id} canOpenTaskAssignments={Boolean(leadOnly && assignedLead && order.completionReadiness.currentSupervisorHandoff)} />
+      </details> : <WorkOrderCompletionReadiness
         readiness={order.completionReadiness}
         siteId={site.id}
         workOrderId={order.id}
@@ -416,15 +553,31 @@ function Order({ order, refresh }: { order: WorkOrder; refresh: () => void }) {
           || order.teamLeadAssignment?.leadUserId === session.user.id
           || order.supervisorHandoff?.supervisorUserId === session.user.id
         ))}
-      />
-      <WorkOrderChecklists order={order} siteId={site.id} canWrite={site.canWrite} />
-      <WorkOrderScopeProposals order={order} refresh={refresh} />
-      <SourceReportCapture order={order} refresh={refresh} />
-      <OperationsReview order={order} refresh={refresh} />
-      <OperationsAssignment order={order} refresh={refresh} />
-      {order.teamLeadAssignment && <TeamLeadWorkPlan order={order} refresh={refresh} />}
-      <SupervisorHandoff order={order} refresh={refresh} />
-      {order.supervisorHandoff && <TaskAllocations siteId={site.id} workOrderId={order.id} workOrderVersion={order.version} />}
+      />}
+      {supervisorOnly ? <details className="panel mb-6">
+        <summary className="cursor-pointer px-5 py-3 font-semibold text-zinc-800">Checklist, scope and source reports</summary>
+        <div className="space-y-4 p-4">
+          <WorkOrderChecklists order={order} siteId={site.id} canWrite={site.canWrite} />
+          <WorkOrderScopeProposals order={order} refresh={refresh} />
+          <SourceReportCapture order={order} refresh={refresh} />
+        </div>
+      </details> : <>
+        <WorkOrderChecklists order={order} siteId={site.id} canWrite={site.canWrite} />
+        <WorkOrderScopeProposals order={order} refresh={refresh} />
+        <SourceReportCapture order={order} refresh={refresh} />
+      </>}
+      {supervisorOnly ? <details className="panel mb-6">
+        <summary className="cursor-pointer px-5 py-3 font-semibold text-zinc-800">Upstream management and handover</summary>
+        <div className="space-y-4 p-4">
+          <p className="text-sm text-zinc-600">{order.supervisorHandoff
+            ? `Supervisor handover ${order.supervisorHandoff.isCurrent ? "current" : "needs updating"} · ${order.supervisorHandoff.supervisorName}`
+            : "A Team Lead must prepare the work plan and hand it over to a qualified Supervisor."}</p>
+          {upstreamManagement}
+        </div>
+      </details> : technicianOnly || (leadOnly && !assignedLead && !order.canReviewOperations) ? <details className="panel mb-6">
+        <summary className="cursor-pointer px-5 py-3 font-semibold text-zinc-800">Management review and assignments</summary>
+        {managementReview}
+      </details> : managementReview}
       <div className="grid gap-6 xl:grid-cols-3">
         <div className="min-w-0 space-y-6 xl:col-span-2">
           <section className="panel" aria-labelledby="visit-title">
@@ -493,7 +646,7 @@ function Order({ order, refresh }: { order: WorkOrder; refresh: () => void }) {
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="text-sm font-semibold text-zinc-900">
-                        {visit.reference}
+                        {visit.id!==order.id?<Link className="text-emerald-800 underline" to={`/sites/${site.id}/work-orders/${visit.id}`}>{visit.reference}</Link>:visit.reference}
                         {visit.id === order.id && (
                           <span className="ml-2 align-middle">
                             <Badge>Current visit</Badge>
@@ -529,8 +682,8 @@ function Order({ order, refresh }: { order: WorkOrder; refresh: () => void }) {
               </ol>
             </div>
           </section>
-          <WorkOrderEvidence order={order} refresh={refresh} />
-          <IntakeFacts order={order} refresh={refresh} />
+          <WorkOrderEvidence order={order} refresh={refresh} canModify={(!leadOnly || assignedLead) && (!supervisorOnly || assignedSupervisor)} />
+          <IntakeFacts order={order} refresh={refresh} canRecord={!technicianOnly && !leadOnly && !supervisorOnly} />
           <section className="panel" aria-labelledby="complaints-title">
             <div className="panel-heading">
               <div className="flex items-center gap-3">
@@ -543,7 +696,7 @@ function Order({ order, refresh }: { order: WorkOrder; refresh: () => void }) {
                 </h2>
                 <Badge>{order.complaints.length}</Badge>
               </div>
-              {site.canWrite && (
+              {site.canWrite && !technicianOnly && !leadOnly && !supervisorOnly && (
                 <Button
                   variant="secondary"
                   id="open-complaint-form"
@@ -589,7 +742,7 @@ function Order({ order, refresh }: { order: WorkOrder; refresh: () => void }) {
                 </h2>
                 <Badge>{order.tasks.length}</Badge>
               </div>
-              {site.canWrite && (
+              {site.canWrite && !technicianOnly && !supervisorOnly && (!leadOnly || order.canPrepareWorkPlan) && (
                 <Button
                   variant="secondary"
                   id="open-task-form"
@@ -605,8 +758,7 @@ function Order({ order, refresh }: { order: WorkOrder; refresh: () => void }) {
             </div>
             {order.tasks.length === 0 ? (
               <div className="px-6 py-7 text-sm leading-6 text-zinc-500">
-                No tasks planned. Link each proposed task to a customer concern
-                before its scope is reviewed.
+                {technicianOnly ? "No tasks are planned for this visit. Your assignments appear in My assigned tasks after your supervisor allocates them." : "No tasks planned. Link each proposed task to a customer concern before its scope is reviewed."}
               </div>
             ) : (
               <ul className="divide-y divide-zinc-100">
@@ -656,9 +808,9 @@ function Order({ order, refresh }: { order: WorkOrder; refresh: () => void }) {
                 onClose={closePanel}
               />
             )}
-            <p className="border-t border-zinc-100 px-6 py-3 text-xs leading-5 text-zinc-500">
+            {!technicianOnly && <p className="border-t border-zinc-100 px-6 py-3 text-xs leading-5 text-zinc-500">
               Planning a task does not authorise work or assign a technician.
-            </p>
+            </p>}
           </section>
           <section className="panel" aria-labelledby="diagnostics-title">
             <div className="panel-heading">
@@ -667,7 +819,7 @@ function Order({ order, refresh }: { order: WorkOrder; refresh: () => void }) {
                 <h2 id="diagnostics-title" className="section-title">Diagnostic findings</h2>
                 <Badge>{order.diagnosticFindings.length}</Badge>
               </div>
-              {site.canWrite && (
+              {site.canWrite && (!supervisorOnly || assignedSupervisor) && (!leadOnly || assignedLead) && (
                 <Button
                   variant="secondary"
                   id="open-diagnostic-form"
@@ -861,8 +1013,9 @@ function Order({ order, refresh }: { order: WorkOrder; refresh: () => void }) {
             </div>
             <ol className="divide-y divide-zinc-100">
               {order.gates.map((gate) => (
-                <li className="p-5" key={gate.code}>
-                  <div className="flex items-center gap-3">
+                <li className="px-5 py-3" key={gate.code}>
+                  <details open={gate.code === 'G4' && order.openHoldCount > 0 ? true : undefined}>
+                  <summary className="group flex cursor-pointer items-center gap-3">
                     <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-zinc-200 font-mono text-xs font-semibold text-zinc-500">
                       {gate.code}
                     </span>
@@ -878,7 +1031,8 @@ function Order({ order, refresh }: { order: WorkOrder; refresh: () => void }) {
                       className="ml-auto size-4 shrink-0 text-zinc-300"
                       aria-label="Pending"
                     />
-                  </div>
+                    <ChevronRight className="size-4 shrink-0 text-zinc-500 group-open:rotate-90" aria-hidden="true" />
+                  </summary>
                   <ul className="mt-3 space-y-2">
                     {gate.missing.map((missing) => (
                       <li
@@ -904,24 +1058,11 @@ function Order({ order, refresh }: { order: WorkOrder; refresh: () => void }) {
                       Diagnostic consent allows diagnosis only. It does not authorize repair, replacement parts, or additional costs.
                     </p>
                   )}
+                  </details>
                 </li>
               ))}
             </ol>
           </section>
-          <div className="rounded-xl border border-zinc-200 p-5">
-            <FileText
-              className="mb-3 size-5 text-zinc-500"
-              aria-hidden="true"
-            />
-            <h2 className="text-sm font-semibold text-zinc-800">
-              A draft is the starting point
-            </h2>
-            <p className="mt-2 text-xs leading-6 text-zinc-700">
-              Record concerns, proposed tasks and holds here. Approved scope,
-              technical completion, quality release and commercial closure need
-              separate decisions.
-            </p>
-          </div>
         </aside>
       </div>
     </>

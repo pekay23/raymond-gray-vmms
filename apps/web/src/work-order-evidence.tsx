@@ -22,6 +22,7 @@ import { Badge, Button, Empty, FormError, dateTime, useOnline } from "./ui";
 type Props = {
   order: WorkOrder;
   refresh: () => void;
+  canModify?: boolean;
 };
 
 type UploadProgress = { sent: number; total: number };
@@ -68,7 +69,7 @@ function statusTone(state: WorkOrder["evidence"][number]["state"]) {
   return "neutral" as const;
 }
 
-export function WorkOrderEvidence({ order, refresh }: Props) {
+export function WorkOrderEvidence({ order, refresh, canModify = true }: Props) {
   const { session, site } = useStaff();
   const online = useOnline();
   const queryClient = useQueryClient();
@@ -352,7 +353,7 @@ export function WorkOrderEvidence({ order, refresh }: Props) {
                   )}
                 </div>
                 <div className="flex shrink-0 flex-wrap gap-2">
-                  {!attached && item.state === "accepted" && site.canWrite && (
+                  {!attached && item.state === "accepted" && site.canWrite && canModify && (
                     <Button variant="secondary" disabled={!online || attach.isPending} onClick={() => attach.mutate(item.evidenceId)} aria-label={`Attach ${item.displayName} to work order`}>
                       {attach.isPending ? "Attaching…" : "Attach to work order"}
                     </Button>
@@ -370,7 +371,7 @@ export function WorkOrderEvidence({ order, refresh }: Props) {
         </ul>
       )}
 
-      {site.canWrite && (
+      {site.canWrite && canModify && (
         <div className="space-y-4 border-t border-zinc-200 bg-zinc-50 p-5 sm:p-6">
           <div>
             <h3 className="text-sm font-semibold text-zinc-900">Add a photo or PDF</h3>

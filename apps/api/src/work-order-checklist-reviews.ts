@@ -235,10 +235,7 @@ export async function readChecklistReviewQueue(
     }
     const grant = await client.query(`SELECT public.lock_work_order_authority_grant('work-order.checklist.item-review') AS snapshot`);
     const values = [scope.organisationId, scope.siteId, scope.actorId, Boolean(role.is_head)];
-    if (!grant.rows[0]?.snapshot) {
-      await recordSensitiveRead(client, scope, 'work-order-checklist-review-queue-read-prepared', 0, requestId);
-      return checklistReviewQueueSchema.parse({ canReview: false, blockReason: 'authority-required', items: [], pagination: { page: 1, pageSize, totalItems: 0, totalPages: 0 } });
-    }
+    const canReview=Boolean(grant.rows[0]?.snapshot);
     const totalResult = await client.query(`${queueSql} SELECT count(*)::int AS total FROM pending`, values);
     const totalItems = z.number().int().nonnegative().parse(totalResult.rows[0]?.total);
     const totalPages = Math.ceil(totalItems / pageSize);
@@ -246,7 +243,7 @@ export async function readChecklistReviewQueue(
     const result = await client.query(`${queueSql} SELECT * FROM pending
       ORDER BY "recordedAt" ASC,"workOrderId" ASC,"itemCode" ASC LIMIT $5 OFFSET $6`,
     [...values, pageSize, (effectivePage - 1) * pageSize]);
-    const projection = checklistReviewQueueSchema.parse({ canReview: true, blockReason: null, items: result.rows,
+    const projection = checklistReviewQueueSchema.parse({ canReview, blockReason: canReview?null:'authority-required', items: result.rows,
       pagination: { page: effectivePage, pageSize, totalItems, totalPages } });
     await recordSensitiveRead(client, scope, 'work-order-checklist-review-queue-read-prepared', projection.items.length, requestId);
     return projection;

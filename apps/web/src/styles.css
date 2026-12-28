@@ -39,10 +39,19 @@
   label {
     @apply mb-2 block text-sm font-medium text-zinc-700;
   }
-  input,
+  input:not([type="checkbox"]):not([type="radio"]),
   select,
   textarea {
     @apply min-h-11 w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-sm text-zinc-900 shadow-xs;
+  }
+  input[type="checkbox"],
+  input[type="radio"] {
+    @apply size-5 shrink-0 cursor-pointer accent-emerald-700;
+    margin: 0.125rem 0 0;
+  }
+  label:has(> input[type="checkbox"]),
+  label:has(> input[type="radio"]) {
+    @apply flex min-h-11 items-start gap-3 py-2;
   }
   input::placeholder,
   textarea::placeholder {
@@ -211,13 +220,23 @@
     padding: 0.75rem 1rem !important;
   }
   html[data-vmms-compact-viewport="true"] #workspace-navigation > nav {
-    flex: initial !important;
-    flex-direction: row !important;
-    flex-wrap: wrap !important;
+    grid-column: 1 / -1 !important;
+    flex: 0 1 auto !important;
+    flex-direction: column !important;
+    flex-wrap: nowrap !important;
+    align-items: stretch !important;
     width: 100% !important;
     min-height: 0 !important;
+    max-height: min(60dvh, 30rem, max(6rem, calc(100dvh - 11rem))) !important;
     margin-top: 0 !important;
-    overflow: visible !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+  }
+  html[data-vmms-compact-viewport="true"] #workspace-navigation > nav details > div {
+    flex-direction: column !important;
+    flex-wrap: nowrap !important;
+    align-items: stretch !important;
   }
   html[data-vmms-zoom-compact-viewport="true"] #workspace-navigation {
   position: relative !important;
@@ -303,6 +322,7 @@
   #workspace-shell[data-navigation-collapsed="true"] .brand-caption,
   #workspace-shell[data-navigation-collapsed="true"] .workspace-site-kicker,
   #workspace-shell[data-navigation-collapsed="true"] .workspace-site-name,
+  #workspace-shell[data-navigation-collapsed="true"] .workspace-site-role,
   #workspace-shell[data-navigation-collapsed="true"] .workspace-user-name,
   #workspace-shell[data-navigation-collapsed="true"] .workspace-user-caption,
   #workspace-shell[data-navigation-collapsed="true"] .workspace-nav-label,
@@ -338,6 +358,19 @@
 }
 
 @media (max-width: 56.249rem) {
+  #workspace-navigation .brand-caption {
+    display: none;
+  }
+  #workspace-navigation .workspace-site-context {
+    margin-top: 0.25rem;
+    padding-top: 0.5rem;
+  }
+  #workspace-navigation .workspace-site-name {
+    margin-top: 0.125rem;
+  }
+  #workspace-navigation .workspace-site-role {
+    margin-top: 0.125rem;
+  }
   .workspace-content > header {
     position: static;
   }
@@ -407,6 +440,51 @@ html[data-vmms-compact-viewport="true"] #workspace-shell[data-mobile-navigation-
 html[data-vmms-compact-viewport="true"] #workspace-shell[data-mobile-navigation-open="true"] #workspace-primary-navigation {
   display: flex !important;
 }
+/* Keep the expanded menu inside the header at narrow widths and browser zoom. */
+@media (max-width: 56.249rem) {
+  #workspace-navigation #workspace-primary-navigation,
+  #workspace-navigation #workspace-primary-navigation details > div {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    min-width: 0;
+    width: 100%;
+  }
+  #workspace-navigation #workspace-primary-navigation {
+    grid-column: 1 / -1;
+    max-height: min(60dvh, 30rem);
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+  }
+  #workspace-navigation #workspace-primary-navigation > *,
+  #workspace-navigation #workspace-primary-navigation details > div > * {
+    flex: 0 0 auto;
+    width: 100%;
+    min-width: 0;
+  }
+}
+html[data-vmms-compact-viewport="true"] #workspace-navigation #workspace-primary-navigation {
+  grid-column: 1 / -1;
+  flex-direction: column !important;
+  flex-wrap: nowrap !important;
+  align-items: stretch;
+  max-height: min(60dvh, 30rem);
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  overscroll-behavior: contain;
+}
+html[data-vmms-compact-viewport="true"] #workspace-navigation #workspace-primary-navigation details > div {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+}
+html[data-vmms-compact-viewport="true"] #workspace-navigation #workspace-primary-navigation > *,
+html[data-vmms-compact-viewport="true"] #workspace-navigation #workspace-primary-navigation details > div > * {
+  flex: 0 0 auto;
+  width: 100%;
+  min-width: 0;
+}
 html[data-vmms-compact-viewport="true"] .workspace-sidebar-account {
   grid-column: 3;
   grid-row: 1;
@@ -417,6 +495,9 @@ html[data-vmms-compact-viewport="true"] .workspace-mobile-menu-toggle {
   display: inline-flex !important;
   grid-column: 2;
   grid-row: 1;
+}
+html[data-vmms-compact-viewport="true"] #workspace-navigation {
+  grid-template-columns: minmax(0, 1fr) auto auto !important;
 }
 html[data-vmms-compact-viewport="true"] .workspace-collapse-toggle {
   display: none !important;
@@ -517,7 +598,43 @@ html[data-vmms-compact-viewport="true"] .workspace-collapse-toggle {
     box-shadow: none !important;
     color: #111 !important;
   }
-  .overview-report-section { break-inside: avoid-page; }
+  .work-order-print-header dl,
+  .work-order-print .print-section > dl,
+  .task-progress-report header dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    column-gap: 6mm !important;
+    row-gap: 3mm !important;
+  }
+  .work-order-print,
+  .task-progress-report,
+  .overview-report {
+    overflow-wrap: anywhere;
+    line-height: 1.45;
+  }
+  .work-order-print h2,
+  .task-progress-report h2,
+  .overview-report h2 {
+    break-after: avoid-page;
+  }
+  .work-order-print footer,
+  .task-progress-report footer,
+  .overview-report footer {
+    break-inside: avoid-page;
+  }
+  .overview-report .report-brand { width: 26mm !important; margin-bottom: 2mm !important; }
+  .overview-report p, .overview-report dd, .overview-report dt { line-height: 1.25 !important; }
+  .overview-report-section h2 { font-size: 14pt !important; margin-top: 1mm !important; padding-bottom: 1mm !important; }
+  .overview-report-section {
+    margin-top: 3mm !important;
+    break-inside: avoid-page;
+  }
+  .overview-report header { padding-bottom: 3mm !important; }
+  .overview-report footer {
+    margin-top: 3mm !important;
+    padding-top: 2mm !important;
+  }
+  .overview-report-section dl { margin-top: 2mm !important; gap: 2mm !important; }
+  .overview-report-section dl > div { padding: 2mm 3mm !important; }
   .overview-report h2, .overview-report dl > div { break-inside: avoid; }
   .task-progress-report-section { margin-top: 7mm !important; break-inside: auto; }
   .task-progress-report-section h2,
@@ -556,4 +673,101 @@ html[data-vmms-compact-viewport="true"] .workspace-collapse-toggle {
 .workspace-sidebar::-webkit-scrollbar,
 .workspace-primary-nav::-webkit-scrollbar {
   display: none;
+}
+
+@media (min-width: 56.25rem) {
+  #workspace-navigation .workspace-primary-nav {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #475569 transparent;
+    overscroll-behavior: contain;
+  }
+  #workspace-navigation .workspace-primary-nav > *,
+  #workspace-navigation .workspace-primary-nav details > div > * {
+    flex: 0 0 auto;
+    min-width: 0;
+    width: 100%;
+  }
+  #workspace-navigation .workspace-primary-nav details > div {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+  }
+  #workspace-navigation .workspace-primary-nav::-webkit-scrollbar {
+    display: block;
+    width: 6px;
+  }
+  #workspace-navigation .workspace-primary-nav::-webkit-scrollbar-thumb {
+    background: #475569;
+    border-radius: 999px;
+  }
+}
+
+/* Translucent navigation buttons retain a solid, high-contrast fallback. */
+#workspace-navigation .nav-link {
+  background: linear-gradient(135deg, #263e52, #172b3e);
+  background: linear-gradient(135deg, rgb(116 156 184 / 20%), rgb(36 65 86 / 45%));
+  border: 1px solid rgb(176 207 229 / 22%);
+  box-shadow: inset 0 1px 0 rgb(225 242 255 / 12%), 0 2px 6px rgb(3 15 26 / 15%);
+  color: #e0ebf4;
+  overflow-wrap: anywhere;
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+#workspace-navigation .nav-link:hover {
+  background: linear-gradient(135deg, #37566c, #223e54);
+  border-color: rgb(190 220 241 / 45%);
+  color: white;
+}
+#workspace-navigation .nav-link-active {
+  background: linear-gradient(135deg, #34536a, #203c51);
+  border-color: rgb(185 216 238 / 48%);
+  border-left: 3px solid #fbbf24;
+  color: white;
+}
+#workspace-navigation #workspace-primary-navigation {
+  box-sizing: border-box;
+  min-height: 0;
+  padding: 4px;
+  isolation: isolate;
+}
+@media (max-width: 56.249rem) {
+  #workspace-navigation #workspace-primary-navigation {
+    max-height: min(60dvh, 30rem, max(6rem, calc(100dvh - 11rem)));
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+}
+html[data-vmms-compact-viewport="true"] #workspace-navigation #workspace-primary-navigation {
+  max-height: min(60dvh, 30rem, max(6rem, calc(100dvh - 11rem)));
+}
+@media (max-width: 56.249rem) {
+  #workspace-navigation #workspace-primary-navigation {
+    scrollbar-width: thin;
+    scrollbar-color: #7091a8 transparent;
+    scrollbar-gutter: stable;
+  }
+  #workspace-navigation #workspace-primary-navigation::-webkit-scrollbar {
+    display: block;
+    width: 6px;
+  }
+  #workspace-navigation #workspace-primary-navigation::-webkit-scrollbar-thumb {
+    background: #7091a8;
+    border-radius: 999px;
+  }
+}
+html[data-vmms-compact-viewport="true"] #workspace-navigation #workspace-primary-navigation {
+  scrollbar-width: thin;
+  scrollbar-color: #7091a8 transparent;
+}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  #workspace-navigation .nav-link {
+    background: #20384b;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
 }

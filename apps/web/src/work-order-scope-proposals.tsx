@@ -7,7 +7,7 @@ import { Button, Failure, Loading, useOnline, useToast } from './ui';
 import { useStaff } from './workspace';
 import { formatCurrencyMinorUnits, parseCurrencyAmountToMinorUnits } from './formatting';
 
-export function WorkOrderScopeProposals({order,refresh}:{order:WorkOrder;refresh:()=>void}) {
+export function WorkOrderScopeProposals({order,refresh,audience="technical"}:{order:WorkOrder;refresh:()=>void;audience?:"technical"|"advisor"}) {
   const {site}=useStaff();
   const online=useOnline();
   const client=useQueryClient();
@@ -100,7 +100,7 @@ export function WorkOrderScopeProposals({order,refresh}:{order:WorkOrder;refresh
   function toggleTask(id:string,checked:boolean){
     setTaskIds(current=>checked?[...current,id]:current.filter(item=>item!==id));
   }
-  return <section className="panel mb-6 border-l-4 border-l-amber-500" aria-labelledby="scope-proposals-title">
+  return <section className="panel mb-6 min-w-0 break-words border-l-4 border-l-amber-500" aria-labelledby="scope-proposals-title">
     <div className="panel-heading"><div><h2 id="scope-proposals-title" className="section-title">Proposed work scope</h2><p className="mt-1 text-sm text-zinc-600">Record the exact tasks being considered for approval.</p></div></div>
     <div className="space-y-5 p-5 sm:p-6">
       <p role="note" className="border-l-4 border-amber-500 bg-amber-50/60 px-3 py-2 text-sm leading-6 text-zinc-800">
@@ -110,9 +110,10 @@ export function WorkOrderScopeProposals({order,refresh}:{order:WorkOrder;refresh
       :query.isPending?<Loading label="Loading scope proposals"/>
       :query.isError?<Failure error={query.error} retry={()=>void query.refetch()}/>
       :<>
-        {!query.data.canPrepare&&<p role="status" className="text-sm text-amber-800">{query.data.blockReason==='read-only'?'Your account can view, but not change, this job.':'A current scope-proposal permission is required. Ask the authorized manager to review access.'}</p>}
+        {audience==="technical"&&!query.data.canPrepare&&<p role="status" className="text-sm text-amber-800">{query.data.blockReason==='read-only'?'Your account can view, but not change, this job.':'A current scope-proposal permission is required. Ask the authorized manager to review access.'}</p>}
+        {audience==="advisor"&&!query.data.canRecordPayerResponse&&query.data.proposals.length>0&&<p className="text-sm text-zinc-600">You can review the estimate and consent history. Recording a payer response requires current authority.</p>}
         {query.data.proposals.length>0&&<ol className="space-y-3" aria-label="Scope proposal history">
-          {query.data.proposals.map(proposal=><li key={proposal.id} className="rounded-lg border border-zinc-200 border-l-4 border-l-amber-500 p-4">
+          {query.data.proposals.map(proposal=><li key={proposal.id} className="min-w-0 rounded-lg border border-zinc-200 border-l-4 border-l-amber-500 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold text-zinc-900">Draft {proposal.revision} · {proposal.requestedKind==='diagnosis'?'Diagnosis':'Repair'}</h3><span className="rounded-full border border-amber-300 px-2.5 py-1 text-xs font-medium text-amber-900">{proposal.payerResponse
               ?proposal.requestedKind==='diagnosis'&&proposal.payerResponse.decision==='approved'?'Diagnosis consent recorded · checks remain'
                 :proposal.requestedKind==='diagnosis'?'Diagnosis declined'
@@ -198,7 +199,7 @@ export function WorkOrderScopeProposals({order,refresh}:{order:WorkOrder;refresh
             </form>:null}
           </li>)}
         </ol>}
-        {query.data.plannedTasks.length===0?<p className="text-sm text-zinc-600">Add proposed tasks to this job before preparing a scope proposal.</p>
+        {query.data.plannedTasks.length===0?<p className="text-sm text-zinc-600">{audience==="advisor"?"No proposed tasks are ready yet. The technical team must prepare the scope before you can review an estimate or record consent.":"Add proposed tasks to this job before preparing a scope proposal."}</p>
         :query.data.canPrepare&&<form onSubmit={submit} className="space-y-4 border-t border-zinc-100 pt-5">
           <fieldset className="space-y-2">
             <legend className="text-sm font-semibold text-zinc-900">What kind of work is being proposed?</legend>
@@ -213,7 +214,9 @@ export function WorkOrderScopeProposals({order,refresh}:{order:WorkOrder;refresh
               <input className="mt-1 block w-full" inputMode="decimal" autoComplete="off" value={estimateAmount} onChange={event=>{setEstimateAmount(event.target.value);setProposalFormError('');}} placeholder="0.00" aria-describedby="scope-estimate-help" required/>
             </label>
             <label className="block text-sm font-medium text-zinc-800">Currency code
-              <input className="mt-1 block w-full uppercase" autoComplete="off" maxLength={3} value={estimateCurrency} onChange={event=>{setEstimateCurrency(event.target.value.toUpperCase());setProposalFormError('');}} required/>
+              <select className="mt-1 block w-full" value={estimateCurrency} onChange={event=>{setEstimateCurrency(event.target.value);setProposalFormError('');}} required>
+                {Intl.supportedValuesOf('currency').map(code=><option key={code} value={code}>{code} · {new Intl.DisplayNames(['en'],{type:'currency'}).of(code)??code}</option>)}
+              </select>
             </label>
             <p id="scope-estimate-help" className="field-hint sm:col-span-2">Enter the amount you will read to the paying client. VMMS stores it exactly; it does not add tax, calculate an invoice, or authorize repair.</p>
           </div>}

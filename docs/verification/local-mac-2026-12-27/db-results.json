@@ -1,0 +1,57 @@
+[
+  {
+    "name": "p02-postgres",
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "scripts/vmms-p02-database-proof.mjs"
+    ],
+    "exit": 1,
+    "seconds": 9.3,
+    "database": "PostgreSQL 17",
+    "runtimeRole": "vmms_runtime / vmms_cf_runtime as applicable",
+    "disposableRemoved": true
+  },
+  {
+    "name": "p03-postgres",
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "scripts/vmms-p03-restricted-migration-proof.mjs"
+    ],
+    "exit": 0,
+    "seconds": 7.7,
+    "database": "PostgreSQL 17",
+    "runtimeRole": "vmms_runtime / vmms_cf_runtime as applicable",
+    "disposableRemoved": true
+  },
+  {
+    "name": "p07-direct-postgres",
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "--test",
+      "apps/api/test/vehicle-services-booking-persistence.integration.ts"
+    ],
+    "exit": 1,
+    "seconds": 7.2,
+    "database": "PostgreSQL 17",
+    "runtimeRole": "vmms_runtime / vmms_cf_runtime as applicable",
+    "disposableRemoved": true
+  },
+  {
+    "name": "full-postgres-suite",
+    "command": [
+      "npm",
+      "test"
+    ],
+    "exit": 0,
+    "seconds": 114.8,
+    "database": "PostgreSQL 17",
+    "runtimeRole": "vmms_runtime / vmms_cf_runtime as applicable",
+    "disposableRemoved": true
+  }
+]

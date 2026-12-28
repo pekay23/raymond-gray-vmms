@@ -87,9 +87,9 @@ try {
   await page.goto(`${webOrigin}/sites/${runtime.siteId}/vehicle-learning`);
   await page.getByRole('heading', { name: 'Vehicle learning', exact: true }).waitFor();
   assert((await page.locator('body').innerText()).includes('Vehicle identification exercise'));
-  await page.getByText('Source exercise: EV Afriq Service Centre', { exact: true }).click();
+  await page.getByText('Vehicle identification guidance', { exact: true }).click();
   assert((await page.locator('body').innerText()).includes('It is a student exercise, not an approved service procedure'),
-    'The supplied PDF must be identified as a learning worksheet, not approved work instructions.');
+    'Historical guidance must be identified as a learning worksheet, not approved work instructions.');
 
   phase = 'save-revise-comment-submit';
   await page.getByLabel('Exercise title', { exact: true }).fill('Synthetic browser learning exercise');
@@ -218,9 +218,9 @@ try {
   });
 
   phase = 'accessibility-and-responsive';
-  const sourceSummary = page.getByText('Source exercise: EV Afriq Service Centre', { exact: true });
+  const sourceSummary = page.getByText('Vehicle identification guidance', { exact: true });
   await sourceSummary.click();
-  const sourceTranscript = page.locator('pre[aria-label="Complete EV Afriq Service Centre source transcription"]');
+  const sourceTranscript = page.locator('pre[aria-label="Vehicle identification exercise guidance"]');
   await sourceSummary.focus();
   await page.keyboard.press('Tab');
   assert.equal(await sourceTranscript.evaluate(element => element === document.activeElement), true,

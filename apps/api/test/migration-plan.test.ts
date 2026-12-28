@@ -4,10 +4,12 @@ import {readdir,readFile} from 'node:fs/promises';
 import {migrationPlan,assertReviewedManifest,assertMigrationChecksum} from '../src/migration-plan.js';
 import {migrationChecksums} from '../src/migration-checksums.js';
 import {productionLedger} from '../src/cloudflare-production-ledger.js';
+import {localMigrationLedger} from '../src/local-migration-ledger.js';
 
 test('reviewed manifest matches files and accepts numbering gaps and duplicate prefixes',async()=>{
   const files=(await readdir(new URL('../migrations/',import.meta.url))).filter(x=>x.endsWith('.sql')).sort();
-  assertReviewedManifest(files,productionLedger);
+  assertReviewedManifest(files,localMigrationLedger);
+  assert.throws(()=>assertReviewedManifest(files,productionLedger));
   for(const file of files) assertMigrationChecksum(file,await readFile(new URL('../migrations/'+file,import.meta.url),'utf8'),migrationChecksums);
   assert.throws(()=>assertMigrationChecksum(files[0]!,'modified SQL',migrationChecksums));
   assert.deepEqual(migrationPlan(files,files.slice(0,-1)),[files.at(-1)]);

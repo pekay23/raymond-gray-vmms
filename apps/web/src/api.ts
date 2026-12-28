@@ -402,6 +402,7 @@ export const detailSchema = summarySchema.extend({
     registration: z.string().nullable(),
     clientName: z.string().nullable(),
     reportedOwnerName: z.string().nullable(),
+    handoverRecorded:z.boolean().optional(),
     odometerKm: z.number().int(),
     socPercent: z.number().int().nullable(),
     complaints: z.array(z.object({ reference: z.string(), wording: z.string() })),

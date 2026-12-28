@@ -1,0 +1,131 @@
+[
+  {
+    "name": "docs-check",
+    "command": [
+      "npm",
+      "run",
+      "docs:check"
+    ],
+    "exit": 0,
+    "seconds": 0.4
+  },
+  {
+    "name": "traceability",
+    "command": [
+      "npm",
+      "run",
+      "docs:test"
+    ],
+    "exit": 0,
+    "seconds": 0.7
+  },
+  {
+    "name": "phase-index",
+    "command": [
+      "python3",
+      "scripts/build-phase-acceptance-index.py",
+      "--check"
+    ],
+    "exit": 0,
+    "seconds": 0.2
+  },
+  {
+    "name": "templates",
+    "command": [
+      "npm",
+      "run",
+      "historical:templates:check"
+    ],
+    "exit": 0,
+    "seconds": 0.4
+  },
+  {
+    "name": "template-tests",
+    "command": [
+      "npm",
+      "run",
+      "historical:templates:test"
+    ],
+    "exit": 0,
+    "seconds": 0.3
+  },
+  {
+    "name": "staging-tests",
+    "command": [
+      "npm",
+      "run",
+      "historical:stage:test"
+    ],
+    "exit": 0,
+    "seconds": 0.8
+  },
+  {
+    "name": "backup-tests",
+    "command": [
+      "npm",
+      "run",
+      "evidence:backup:test"
+    ],
+    "exit": 0,
+    "seconds": 1.6
+  },
+  {
+    "name": "release-evidence-tests",
+    "command": [
+      "npm",
+      "run",
+      "verify:release-evidence:test"
+    ],
+    "exit": 0,
+    "seconds": 0.4
+  },
+  {
+    "name": "typecheck",
+    "command": [
+      "npm",
+      "run",
+      "typecheck"
+    ],
+    "exit": 0,
+    "seconds": 9.3
+  },
+  {
+    "name": "unit-api-web",
+    "command": [
+      "npm",
+      "test"
+    ],
+    "exit": 1,
+    "seconds": 24.1
+  },
+  {
+    "name": "build",
+    "command": [
+      "npm",
+      "run",
+      "build"
+    ],
+    "exit": 0,
+    "seconds": 9.5
+  },
+  {
+    "name": "draft-migration",
+    "command": [
+      "npm",
+      "run",
+      "verify:draft-migration"
+    ],
+    "exit": 0,
+    "seconds": 0.5
+  },
+  {
+    "name": "diff-check",
+    "command": [
+      "git",
+      "diff",
+      "--check"
+    ],
+    "exit": 0,
+    "seconds": 0.0
+  }
+]

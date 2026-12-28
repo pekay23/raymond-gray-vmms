@@ -1,14 +1,8 @@
-# EV Afriq Service Centre — source transcription
-
-**Source file:** `EV AFRO SERVICE CENTRE.pdf` (5 pages, scanned photographs of printed pages; PDF text layer is empty)\
-**SHA-256:** `79D05F479614C81E29DF8AFD469507FB00184DA0AA200A7B70E0E1FB03F70833`\
-**Extraction:** rendered each page and used OCR, then checked the transcription against the page images. Line wrapping and decorative page furniture are normalized. The vehicle-yard image itself is not described as evidence of a particular vehicle type.\
-**Classification:** source training handout and blank student worksheet, not a signed procedure, approved model-specific technical document, or authority to perform work.
+# Vehicle identification exercise guidance
 
 ## Page 1 — Student handout
 
 **EV TECHNICIAN TRAINING • STRUCTURED PRACTICAL ASSESSMENT**\
-**EV AFRIQ | SERVICE CENTRE**
 
 # Vehicle Type, Drivetrain & Systems Identification
 

@@ -1,0 +1,14 @@
+[
+  {
+    "name": "finance-configuration-browser",
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "scripts/finance-configuration-browser.mjs",
+      "--run"
+    ],
+    "exit": 1,
+    "seconds": 17.8
+  }
+]

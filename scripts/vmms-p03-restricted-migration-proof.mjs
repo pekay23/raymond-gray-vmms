@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile,readdir} from 'node:fs/promises';
 import pg from 'pg';
 import {productionLedger} from '../apps/api/src/cloudflare-production-ledger.ts';
+import {localMigrationLedger} from '../apps/api/src/local-migration-ledger.ts';
 assert.equal(process.env.VMMS_P03_DISPOSABLE,'yes');
 const url=new URL(process.env.VMMS_P03_DISPOSABLE_URL??'');
 assert.equal(url.hostname,'127.0.0.1');
@@ -21,7 +22,8 @@ try {
   await owner.query('CREATE ROLE '+role+' LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS');
  }
  const dir=new URL('../apps/api/migrations/',import.meta.url);
- assert.deepEqual((await readdir(dir)).filter(n=>n.endsWith('.sql')).sort(),productionLedger);
+ assert.deepEqual((await readdir(dir)).filter(n=>n.endsWith('.sql')).sort(),localMigrationLedger);
+ assert.deepEqual(localMigrationLedger.slice(0,productionLedger.length),productionLedger);
  await owner.query('CREATE TABLE public.schema_migrations(name text PRIMARY KEY,applied_at timestamptz NOT NULL DEFAULT now())');
  const apply=async(pool,name)=>{
   const c=await pool.connect();

@@ -125,6 +125,7 @@ function IntakeForm({source}:{source?:{id:string;version:number;currentVersion:n
   const [saveOnThisTab, setSaveOnThisTab] = useState(Boolean(initial.draft));
   const draftId = useRef(initial.draft?.draftId ?? crypto.randomUUID());
   const commandId = useRef(initial.draft?.commandId ?? crypto.randomUUID());
+  const submittedBody=useRef(source?loadRequestIntakeDraft(session.user.id,site.id,source.id).draft?.submittedBody:undefined);
   const [vinSearch,setVinSearch]=useState("");
   const [vehicleEdit,setVehicleEdit]=useState<{registration:string;make:string;model:string;variant:string;powertrain:string;reason:string}|null>(null);
   const suffixLookup=useMutation({
@@ -275,7 +276,12 @@ function IntakeForm({source}:{source?:{id:string;version:number;currentVersion:n
     }
   }
   const save = useMutation({
-    mutationFn: () => {
+    mutationFn: (retry:boolean) => {
+      if(retry&&source&&submittedBody.current) {
+        return request(`${sitePath(site.id)}/service-requests/${source.id}/reception`,detailSchema,{
+          method:"POST",commandId:commandId.current,body:JSON.parse(submittedBody.current),
+        });
+      }
       const intakeBody = {
           client: selectedClient
             ? { kind: "existing" as const, partyId: selectedClient.id }
@@ -308,8 +314,19 @@ function IntakeForm({source}:{source?:{id:string;version:number;currentVersion:n
           warrantyConfirmationNote: fields.warrantyConfirmationNote.trim(),
           complaint: fields.complaint.trim(),
         };
+      const body=source?{expectedVersion:source.version,reason:'Visit registered from request.',intake:intakeBody}:intakeBody;
+      if(source&&saveOnThisTab) {
+        const serialized=JSON.stringify(body);
+        saveRequestIntakeDraft(session.user.id,site.id,source.id,{
+          draftId:draftId.current,commandId:commandId.current,fields,
+          selectedClientId:selectionIds.client,selectedVehicleId:selectionIds.vehicle,
+          clientSelectionNeedsReview:selectionReview.client,vehicleSelectionNeedsReview:selectionReview.vehicle,
+          savedAt:new Date().toISOString(),requestVersion:source.version,submittedBody:serialized,
+        });
+        submittedBody.current=serialized;
+      }
       return request(source?`${sitePath(site.id)}/service-requests/${source.id}/reception`:`${sitePath(site.id)}/intake-drafts`, detailSchema, {
-        method:"POST",commandId:commandId.current,body:source?{expectedVersion:source.version,reason:'Visit registered from request.',intake:intakeBody}:intakeBody,
+        method:"POST",commandId:commandId.current,body,
       });
     },
     onError: (error) => {
@@ -360,6 +377,7 @@ function IntakeForm({source}:{source?:{id:string;version:number;currentVersion:n
     const nextCommandId = crypto.randomUUID();
     setFields(nextFields);
     commandId.current = nextCommandId;
+    submittedBody.current=undefined;
     if (saveOnThisTab) {
       const now = new Date().toISOString();
       try {
@@ -436,7 +454,7 @@ function IntakeForm({source}:{source?:{id:string;version:number;currentVersion:n
       setSelectionMessage("Review the vehicle before submitting this visit.");
       return;
     }
-    save.mutate();
+    save.mutate(false);
   }
   const input = (name: keyof IntakeFields) => ({
     value: fields[name],
@@ -496,8 +514,9 @@ function IntakeForm({source}:{source?:{id:string;version:number;currentVersion:n
         <form onSubmit={submit} className="space-y-5">
           {source && source.version !== source.currentVersion && <div role="alert" className="error-box">
             <p>This request changed since the draft was started. Review the current details above before continuing.</p>
+            {submittedBody.current&&<Button type="button" variant="secondary" className="mt-3" disabled={!online||save.isPending} onClick={()=>save.mutate(true)}>Retry previous submission</Button>}
             <Button type="button" variant="secondary" className="mt-3" onClick={()=>{
-              source.onReview(); setConfirmed(false); commandId.current=crypto.randomUUID(); save.reset();
+              source.onReview(); setConfirmed(false); commandId.current=crypto.randomUUID(); submittedBody.current=undefined; save.reset();
             }}>Use reviewed request version</Button>
           </div>}
           {source&&<label className="panel block p-4"><input type="checkbox" checked={confirmed} onChange={event=>setConfirmed(event.target.checked)} required/> I confirmed the paying client, vehicle and visit match this request</label>}

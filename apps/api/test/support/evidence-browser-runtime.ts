@@ -1,4 +1,6 @@
+import { seedBillingExamples } from './seed-billing-examples.js';
 import assert from 'node:assert/strict';
+import { seedBrowserExamples } from './seed-browser-examples.js';
 import { randomBytes, randomUUID, createHash } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import { Readable } from 'node:stream';
@@ -66,6 +68,12 @@ export async function startEvidenceBrowserRuntime(options: {
   runtimeDatabaseUrl: string | undefined;
   webOrigin: string;
   evidenceMode?: 'synthetic' | 'configured';
+  localStaffSignOut?: boolean;
+  includeQualityInspector?: boolean;
+  includePartsInventory?: boolean;
+  includeAllRoles?: boolean;
+  enableSyntheticStaffMessages?: boolean;
+  syntheticAccountPassword?: string;
 }) {
   assert(process.env.NODE_ENV !== 'production', 'Browser recovery tests cannot run in production.');
   const web = new URL(options.webOrigin);
@@ -190,7 +198,19 @@ export async function startEvidenceBrowserRuntime(options: {
     assert(!workerRole.rolsuper && !workerRole.rolbypassrls);
     const organisationId = randomUUID(), otherOrganisationId = randomUUID();
     const siteId = randomUUID(), secondSiteId = randomUUID(), otherSiteId = randomUUID();
-    const password = randomBytes(24).toString('hex');
+    const password = options.syntheticAccountPassword ?? randomBytes(24).toString('hex');
+    assert(/^[a-f0-9]{48}$/.test(password), 'Synthetic account password must be a 24-byte hex token.');
+    const existingRoleCodes=new Set(['head-service-centre','ev-team-lead','supervisor',
+      'technician-engineer-trainee','service-advisor',
+      ...(options.includeQualityInspector?['quality-inspector']:[]),
+      ...(options.includePartsInventory?['parts-inventory']:[])]);
+    const catalogue=options.includeAllRoles
+      ? z.array(z.object({code:z.string().regex(/^[a-z][a-z0-9-]+$/),label:z.string()}))
+        .parse((await dbOwner.query('SELECT code,label FROM staff_role_profiles WHERE active ORDER BY label,code')).rows)
+      : [];
+    const extraRoles=catalogue.filter(role=>!existingRoleCodes.has(role.code));
+    const extraActors:Record<string,{id:string;username:string;password:string}>=Object.fromEntries(
+      extraRoles.map(role=>['role:'+role.code,{id:randomUUID(),username:'browser-role-'+role.code,password}]));
     const actors = {
       creator: { id: randomUUID(), username: 'browser-creator', password },
       peer: { id: randomUUID(), username: 'browser-peer', password },
@@ -199,12 +219,29 @@ export async function startEvidenceBrowserRuntime(options: {
       supervisor: { id: randomUUID(), username: 'browser-supervisor', password },
       technician: { id: randomUUID(), username: 'browser-technician', password },
       advisor: { id: randomUUID(), username: 'browser-advisor', password },
+      ...(options.includeQualityInspector ? {
+        qualityInspector: { id: randomUUID(), username: 'browser-quality-inspector', password },
+      } : {}),
+      ...(options.includePartsInventory ? {
+        partsInventory: { id: randomUUID(), username: 'browser-parts-inventory', password },
+      } : {}),
+      ...extraActors,
     };
     const passwordHash = await hashPassword(password);
     await dbOwner.query('INSERT INTO organisations(id,name) VALUES($1,$2),($3,$4)', [organisationId, 'Synthetic Browser Organisation', otherOrganisationId, 'Synthetic Other Organisation']);
     await dbOwner.query('INSERT INTO sites(id,organisation_id,code,name) VALUES($1,$2,$3,$4),($5,$2,$6,$7),($8,$9,$10,$11)', [siteId, organisationId, 'BROWSE', 'Synthetic Browser Site', secondSiteId, 'SECOND', 'Synthetic Second Site', otherSiteId, otherOrganisationId, 'OTHER', 'Synthetic Other Site']);
     for (const actor of Object.values(actors)) await dbOwner.query('INSERT INTO staff_users(id,username,display_name,password_hash) VALUES($1,$2,$3,$4)', [actor.id, actor.username, `Synthetic ${actor.username}`, passwordHash]);
     await dbOwner.query('INSERT INTO memberships(user_id,site_id,can_write) VALUES($1,$2,true),($1,$3,true),($4,$2,true),($5,$6,true),($7,$2,true),($8,$2,true),($9,$2,true),($10,$2,true)', [actors.creator.id, siteId, secondSiteId, actors.peer.id, actors.otherTenant.id, otherSiteId, actors.teamLead.id, actors.supervisor.id, actors.technician.id, actors.advisor.id]);
+    if (actors.qualityInspector) {
+      await dbOwner.query('INSERT INTO memberships(user_id,site_id,can_write) VALUES($1,$2,true)', [actors.qualityInspector.id, siteId]);
+    }
+    if (actors.partsInventory) {
+      await dbOwner.query('INSERT INTO memberships(user_id,site_id,can_write) VALUES($1,$2,true)', [actors.partsInventory.id, siteId]);
+    }
+    for(const role of extraRoles) {
+      await dbOwner.query('INSERT INTO memberships(user_id,site_id,can_write) VALUES($1,$2,true)',
+        [extraActors['role:'+role.code]!.id,siteId]);
+    }
     const placements = new Map<string, string>();
     for (const [staffUserId, roleCode] of [
       [actors.creator.id, 'head-service-centre'],
@@ -213,6 +250,9 @@ export async function startEvidenceBrowserRuntime(options: {
       [actors.supervisor.id, 'supervisor'],
       [actors.technician.id, 'technician-engineer-trainee'],
       [actors.advisor.id, 'service-advisor'],
+      ...(actors.qualityInspector ? [[actors.qualityInspector.id, 'quality-inspector'] as const] : []),
+      ...(actors.partsInventory ? [[actors.partsInventory.id, 'parts-inventory'] as const] : []),
+      ...extraRoles.map(role=>[extraActors['role:'+role.code]!.id,role.code] as const),
     ] as const) {
       const placementId = randomUUID();
       placements.set(staffUserId, placementId);
@@ -220,6 +260,46 @@ export async function startEvidenceBrowserRuntime(options: {
       const reportsToPlacementId = staffUserId === actors.technician.id ? placements.get(actors.supervisor.id)! : null;
       await dbOwner.query('INSERT INTO staff_role_placements(id,organisation_id,site_id,staff_user_id,role_code,reports_to_placement_id,revision,created_by,updated_by) VALUES($1,$2,$3,$4,$5,$6,1,$7,$7)', [placementId, organisationId, siteId, staffUserId, roleCode, reportsToPlacementId, actors.creator.id]);
       await dbOwner.query("INSERT INTO staff_role_placement_history(organisation_id,site_id,placement_id,revision,staff_user_id,role_code,reports_to_placement_id,state,changed_by) VALUES($1,$2,$3,1,$4,$5,$6,'active',$7)", [organisationId, siteId, placementId, staffUserId, roleCode, reportsToPlacementId, actors.creator.id]);
+    }
+    if(options.includeAllRoles) {
+      // A separate organisation exercises tenant isolation with a usable account.
+      const placementId=randomUUID();
+      await dbOwner.query("INSERT INTO aggregate_roots(id,organisation_id,site_id,aggregate_type) VALUES($1,$2,$3,'staff-role-placement')",
+        [placementId,otherOrganisationId,otherSiteId]);
+      await dbOwner.query(`INSERT INTO staff_role_placements
+        (id,organisation_id,site_id,staff_user_id,role_code,revision,created_by,updated_by)
+        VALUES($1,$2,$3,$4,'head-service-centre',1,$4,$4)`,
+        [placementId,otherOrganisationId,otherSiteId,actors.otherTenant.id]);
+      await dbOwner.query(`INSERT INTO staff_role_placement_history
+        (organisation_id,site_id,placement_id,revision,staff_user_id,role_code,state,changed_by)
+        VALUES($1,$2,$3,1,$4,'head-service-centre','active',$4)`,
+        [otherOrganisationId,otherSiteId,placementId,actors.otherTenant.id]);
+    }
+    const accountLabels:Record<string,string>={
+      [actors.creator.username]:'Creator · Head of Service Centre',
+      [actors.peer.username]:'Peer · EV Team Lead',
+      [actors.otherTenant.username]:'Other tenant · Head of Service Centre (separate organisation)',
+      [actors.teamLead.username]:'EV Team Lead',
+      [actors.supervisor.username]:'Supervisor',
+      [actors.technician.username]:'Technician / Engineer / Trainee',
+      [actors.advisor.username]:'Service Advisor',
+      ...(actors.qualityInspector?{[actors.qualityInspector.username]:'Quality Inspector'}:{}),
+      ...(actors.partsInventory?{[actors.partsInventory.username]:'Parts & Inventory'}:{}),
+    };
+    for(const role of extraRoles) accountLabels[extraActors['role:'+role.code]!.username]=role.label;
+    const accountRoleCodes:Record<string,string>={
+      [actors.creator.username]:'head-service-centre',[actors.peer.username]:'ev-team-lead',
+      [actors.teamLead.username]:'ev-team-lead',[actors.supervisor.username]:'supervisor',
+      [actors.technician.username]:'technician-engineer-trainee',[actors.advisor.username]:'service-advisor',
+      ...(options.includeAllRoles?{[actors.otherTenant.username]:'head-service-centre'}:{}),
+      ...(actors.qualityInspector?{[actors.qualityInspector.username]:'quality-inspector'}:{}),
+      ...(actors.partsInventory?{[actors.partsInventory.username]:'parts-inventory'}:{}),
+    };
+    for(const role of extraRoles) accountRoleCodes[extraActors['role:'+role.code]!.username]=role.code;
+    if(options.includeAllRoles) {
+      const covered=new Set(Object.values(accountRoleCodes));
+      assert(catalogue.every(role=>covered.has(role.code)),'Every active role must have a synthetic account.');
+      assert.equal(new Set(Object.values(actors).map(actor=>actor.username)).size,Object.keys(actors).length);
     }
     for (const [staffUserId, capability, revision] of [
       [actors.creator.id, 'work-order.operations-review', 1],
@@ -249,12 +329,25 @@ export async function startEvidenceBrowserRuntime(options: {
       OIDC_CALLBACK_URL: 'http://127.0.0.1:1/unused', PORT: 4100, HOST: '127.0.0.1', NODE_ENV: 'test',
       OIDC_LOGOUT_CALLBACK_URL: 'http://127.0.0.1:1/api/v1/auth/oidc/logout/callback',
       TRUSTED_PROXY_CIDRS: [],
-      STAFF_MESSAGES_ENABLED: false,
+      STAFF_MESSAGES_ENABLED: options.enableSyntheticStaffMessages === true,
     };
-    app = await createApp(config, runtime, undefined, apiEvidenceServices, undefined, dbOwner);
+    // The interactive fixture has no shared identity provider. Register the
+    // logout route so it can revoke the local session and report that clearly.
+    const unavailableProvider = options.localStaffSignOut ? {
+      async createAuthorizationUrl(): Promise<URL> { throw new Error('Shared sign-in is unavailable in this fixture.'); },
+      async exchangeAuthorizationCode(): Promise<never> { throw new Error('Shared sign-in is unavailable in this fixture.'); },
+      async createLogoutUrl(): Promise<URL> { throw new Error('Shared sign-out is unavailable in this fixture.'); },
+    } : undefined;
+    app = await createApp(config, runtime, unavailableProvider, apiEvidenceServices, undefined, dbOwner);
     const apiOrigin = await app.listen({ host: '127.0.0.1', port: 0 });
     return {
-      apiOrigin, databaseName, actors, siteId, secondSiteId, otherSiteId,
+      apiOrigin, databaseName, actors, accountLabels, accountRoleCodes, organisationId, siteId, secondSiteId, otherSiteId,
+      async seedBillingExamplesForTest() {
+        await seedBillingExamples(dbOwner,runtime,organisationId,siteId,Object.values(actors));
+      },
+      async seedHrExamplesForTest() {
+        await seedBrowserExamples(dbOwner, runtime, organisationId, siteId, Object.values(actors), otherOrganisationId, otherSiteId, secondSiteId);
+      },
       databasePoolStats() {
         return { totalConnections: runtime.totalCount, idleConnections: runtime.idleCount, waitingRequests: runtime.waitingCount };
       },

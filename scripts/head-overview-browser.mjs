@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { saveReportVisuals } from './report-pdf-visual.mjs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { chromium } from 'playwright';
@@ -82,6 +83,8 @@ try {
   assert.equal(await page.locator('main li').count(),2,'Older activity should append without replacing the newest event.');
   for(const width of [280,390,768,1440]){
     await page.setViewportSize({width,height:900});
+    await page.waitForFunction(() => document.documentElement.dataset.vmmsCompactViewport === (window.innerWidth <= 640 ? 'true' : 'false'));
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => resolve())));
     const layout=await page.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,main:document.querySelector('main')?.getBoundingClientRect().width}));
     assert(layout.scroll<=layout.width+1,`${width}px Head activity overflowed horizontally: ${JSON.stringify(layout)}`);
     assert(layout.main&&layout.main>0,`${width}px Head activity main content was not visible.`);
@@ -92,14 +95,17 @@ try {
   checks.push('Head site activity appends a keyset page without replacing newer events, stays within four device widths, and passes automated WCAG 2.1 A/AA checks');
   const loadingActivity=await context.newPage();
   await sessionRoutes(loadingActivity,headId,'Synthetic Head');
+  let finishLoading;
+  const loadingGate=new Promise(resolve=>{finishLoading=resolve;});
   await loadingActivity.route(`**/api/v1/sites/${siteId}/workforce/activity**`,async route=>{
-    await new Promise(resolve=>setTimeout(resolve,350));
+    await loadingGate;
     return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({items:[],nextCursor:null,pageSize:25})});
   });
   await loadingActivity.goto(`${origin.origin}/sites/${siteId}/activity`);
   await loadingActivity.getByRole('status').getByText('Loading site activity',{exact:false}).waitFor();
   const loadingAudit=await new AxeBuilder({page:loadingActivity}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();
   assert.deepEqual(loadingAudit.violations.map(item=>({id:item.id,impact:item.impact})),[],`Head site activity loading state has automated accessibility violations: ${JSON.stringify(loadingAudit.violations.map(item=>({id:item.id,nodes:item.nodes.map(node=>({target:node.target,summary:node.failureSummary}))})))}`);
+  finishLoading();
   await loadingActivity.getByText('No activity has been recorded for this service centre yet.').waitFor();
   checks.push('Head site activity announces its accessible loading state before displaying the empty state');
   await loadingActivity.close();
@@ -147,6 +153,8 @@ try {
   assert.match(await page.title(),/Synthetic Service Centre service-centre report/);
   for(const width of [280,390,768,1440]){
     await page.setViewportSize({width,height:900});
+    await page.waitForFunction(() => document.documentElement.dataset.vmmsCompactViewport === (window.innerWidth <= 640 ? 'true' : 'false'));
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => resolve())));
     const reportLayout=await page.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,report:document.querySelector('.overview-report')?.getBoundingClientRect().width}));
     assert(reportLayout.scroll<=reportLayout.width+1,`${width}px service-centre report overflows: ${JSON.stringify(reportLayout)}`);
     assert(reportLayout.report&&reportLayout.report>0,`${width}px service-centre report is not visible.`);
@@ -159,7 +167,9 @@ try {
   const printState=await page.evaluate(()=>({visibility:getComputedStyle(document.querySelector('.overview-report')).visibility,toolbar:getComputedStyle(document.querySelector('.overview-report-toolbar')).display}));
   assert.equal(printState.visibility,'visible');
   assert.equal(printState.toolbar,'none');
+  assert.equal(await page.locator('.report-brand').evaluate(image => image.complete && image.naturalWidth > 0), true, 'Report logo must load before printing.');
   const pdf=await page.pdf({printBackground:true});
+  await saveReportVisuals(pdf,resolve('docs/verification/report-visual-review-2026-12-27'),'service-centre-overview');
   assert.equal(pdf.subarray(0,5).toString('ascii'),'%PDF-');
   assert(pdf.length>2500,'The purpose-built service-centre report should produce substantive printable content.');
   checks.push('Service-centre report passes automated accessibility checks and prints its HTML report template as a selectable-text PDF, without page controls');

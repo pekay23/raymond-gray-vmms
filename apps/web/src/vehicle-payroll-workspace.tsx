@@ -4,6 +4,7 @@ import { NavLink } from 'react-router-dom';
 import { z } from 'zod';
 import { request,sitePath } from './api';
 import { useStaff } from './workspace';
+import { RecordSummary } from './record-presentation';
 import { CommandForm,type Field } from './vehicle-admin-workflows';
 import { Failure,Loading,PageHeading } from './ui';
 
@@ -90,7 +91,7 @@ export function VehiclePayrollWorkspace() {
  <p>Inspect the source, amounts and basis before approving. Each category shows up to ten records per page.</p>
  {records.isPending?<Loading label="Loading payroll records"/>:records.isError?<Failure error={records.error} retry={()=>void records.refetch()}/>:
  Object.entries(records.data).map(([kind,rows])=><details key={kind}><summary className="cursor-pointer font-medium">{kind} · {rows.length}</summary>
- {rows.length?rows.map((row,i)=><pre key={String(row.id??i)} className="my-2 overflow-auto rounded border p-3 text-xs">{JSON.stringify(row,null,2)}</pre>):<p>No records on this page.</p>}</details>)}
+ {rows.length?rows.map((row,i)=><article key={String(row.id??i)} className="my-2 rounded border p-3"><RecordSummary value={row}/></article>):<p>No records on this page.</p>}</details>)}
  <div className="flex gap-3"><button disabled={page===0} onClick={()=>setPage(p=>p-1)}>Previous</button>
  <button disabled={records.isFetching||!records.data||!Object.values(records.data).some(rows=>rows.length===10)} onClick={()=>setPage(p=>p+1)}>Next</button><span>Page {page+1}</span></div>
  </section>

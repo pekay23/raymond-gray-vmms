@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BookOpenCheck, Save, Send } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { request, sitePath, vehicleLearningEntrySchema, vehicleLearningListSchema } from '../api';
-import sourceText from '../assets/ev-afro-service-centre-transcription.md?raw';
+import guidanceText from '../assets/vehicle-identification-guidance.md?raw';
 import { useStaff } from '../workspace';
 import { VehicleLearningActivity } from '../vehicle-learning-activity';
 import { VehicleLearningLibrary } from '../vehicle-learning-library';
@@ -124,7 +124,7 @@ export function VehicleLearning() {
           <BookOpenCheck aria-hidden="true" />
           <h2 id="exercise-heading" className="text-xl font-semibold">Vehicle identification exercise</h2>
         </div>
-        <p className="mt-2 text-sm text-zinc-600">The form follows the supplied EV Afriq exercise. A photo, badge or appearance alone cannot confirm a vehicle type or driven axle.</p>
+        <p className="mt-2 text-sm text-zinc-600">Use this exercise to record observations and supporting evidence. A photo, badge or appearance alone cannot confirm a vehicle type or driven axle.</p>
 
         <div className="mt-5 grid gap-4 sm:grid-cols-2">
           <label className="grid gap-1 text-sm font-medium">Exercise title
@@ -261,9 +261,9 @@ export function VehicleLearning() {
       <VehicleLearningReviewQueue siteId={site.id} timeZone={site.timeZone} />
 
       <details className="rounded-xl border border-zinc-200 bg-white p-5">
-        <summary className="cursor-pointer text-lg font-semibold">Source exercise: EV Afriq Service Centre</summary>
-        <p className="mt-2 text-sm text-zinc-600">The complete source transcription is shown below. It is a student exercise, not an approved service procedure or model-specific technical reference.</p>
-        <pre tabIndex={0} aria-label="Complete EV Afriq Service Centre source transcription" className="mt-4 max-h-[70vh] overflow-auto whitespace-pre-wrap break-words rounded-lg bg-zinc-50 p-4 text-xs leading-6">{sourceText}</pre>
+        <summary className="cursor-pointer text-lg font-semibold">Vehicle identification guidance</summary>
+        <p className="mt-2 text-sm text-zinc-600">This learning guidance is adapted from a historical worksheet. It is a student exercise, not an approved service procedure or model-specific technical reference.</p>
+        <pre tabIndex={0} aria-label="Vehicle identification exercise guidance" className="mt-4 max-h-[70vh] overflow-auto whitespace-pre-wrap break-words rounded-lg bg-zinc-50 p-4 text-xs leading-6">{guidanceText}</pre>
       </details>
     </div>
   );

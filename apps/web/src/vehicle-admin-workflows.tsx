@@ -1,10 +1,12 @@
 import { useRef,useState,type FormEvent } from 'react';
 import { useQuery,useQueryClient } from '@tanstack/react-query';
-import { NavLink } from 'react-router-dom';
+import { Link,NavLink } from 'react-router-dom';
+import { currencyMinorUnitDigits,formatCurrencyMinorUnits,parseCurrencyAmountToMinorUnits } from './formatting';
 import { z } from 'zod';
 import { request,sitePath } from './api';
 import { Button,Empty,Failure,Loading,PageHeading,useOnline,useToast } from './ui';
 import { useStaff } from './workspace';
+import { RecordSummary,recordedMoney,isInternalId } from './record-presentation';
 
 const id=z.string().uuid();
 type Option=readonly [string,string];
@@ -21,10 +23,7 @@ const n=(d:FormData,k:string)=>Number(s(d,k));
 const nullable=(d:FormData,k:string)=>s(d,k)||null;
 const opt=(value:string,label=value):Option=>[value,label];
 function Details({value}:{value:unknown}) {
- if(Array.isArray(value))return <ul className="ml-4 list-disc">{value.map((v,i)=><li key={i}><Details value={v}/></li>)}</ul>;
- if(value!==null&&typeof value==='object')return <dl className="ml-3 grid gap-1">{Object.entries(value).map(([k,v])=><div key={k}>
-  <dt className="text-xs font-medium text-zinc-600">{k.replace(/([A-Z])/g,' $1')}</dt><dd><Details value={v}/></dd></div>)}</dl>;
- return <span>{value==null?'Not recorded':String(value)}</span>;
+ return <RecordSummary value={value}/>;
 }
 
 function Fields({fields}:{fields:Field[]}) {
@@ -32,14 +31,14 @@ function Fields({fields}:{fields:Field[]}) {
   <span>{x.label}{x.optional?' (optional)':''}</span>
   {x.type==='select'?<select name={x.name} required={!x.optional} defaultValue={x.initial??''}>
     <option value="">{x.optional?'None':'Select an option'}</option>
-    {x.options?.map(([v,label])=><option key={v} value={v}>{label}</option>)}</select>:
+    {x.options?.map(([v,label],i)=><option key={v} value={v}>{isInternalId(label)?'Record '+(i+1):label}</option>)}</select>:
    x.type==='textarea'?<textarea name={x.name} required={!x.optional} maxLength={500}/>:
    <input name={x.name} type={x.type??'text'} required={!x.optional} defaultValue={x.initial??''}
     {...(x.type==='number'?{min:0,step:1}:{})} maxLength={500}/>}
  </label>)}</div>;
 }
-export function CommandForm({title,path,fields,build,children}:{title:string;path:string|((d:FormData)=>string);fields:Field[];
- build:(d:FormData,key:string)=>unknown;children?:React.ReactNode}) {
+export function CommandForm({title,path,fields,build,children,collapsible=false,submitLabel="Save",onSaved,submitDisabled=false,compact=false}:{title:string;path:string|((d:FormData)=>string);fields:Field[];
+ build:(d:FormData,key:string)=>unknown;children?:React.ReactNode;collapsible?:boolean;submitLabel?:string;onSaved?:()=>void;submitDisabled?:boolean;compact?:boolean}) {
  const cache=useQueryClient(),notify=useToast(),online=useOnline();
  const attempt=useRef<{fingerprint:string;key:string}|null>(null);
  const formRef=useRef<HTMLFormElement>(null);
@@ -53,15 +52,16 @@ export function CommandForm({title,path,fields,build,children}:{title:string;pat
   try {
    const response=await request(typeof path==='function'?path(d):path,z.record(z.string(),z.unknown()),{method:'POST',commandId:key,body:build(d,key)});
    setSaved(response);
-   attempt.current=null;form.reset();notify('Record saved.');void cache.invalidateQueries();
+   attempt.current=null;form.reset();onSaved?.();notify('Record saved.');void cache.invalidateQueries();
   } catch(err){setError(err);} finally {setBusy(false);}
  }
- return <form ref={formRef} className="panel mt-4 space-y-4 p-5" onSubmit={submit}>
-  <h2 className="section-title">{title}</h2><Fields fields={fields}/>{children}
+ const form=<form ref={formRef} className={compact?"space-y-3":collapsible?"space-y-4 p-5":"panel mt-4 space-y-4 p-5"} onSubmit={submit}>
+  {!collapsible&&!compact&&<h2 className="section-title">{title}</h2>}<Fields fields={fields}/>{children}
   {error!=null&&<Failure error={error} retry={()=>formRef.current?.requestSubmit()}/>}
-  {saved!=null&&<pre role="status" className="overflow-auto text-sm">{JSON.stringify(saved,null,2)}</pre>}
-  <Button disabled={busy||!online} type="submit">{busy?'Saving…':'Save'}</Button>
+  {saved!=null&&<div role="status" className="text-sm">Record saved.</div>}
+  <Button disabled={busy||!online||submitDisabled} type="submit">{busy?'Saving…':submitLabel}</Button>
  </form>;
+ return collapsible?<details className="panel mt-4"><summary className="cursor-pointer px-5 py-4 font-semibold text-zinc-800">{title}</summary>{form}</details>:form;
 }
 function Choice({label,values,value,onChange}:{label:string;values:Option[];value:string;onChange:(v:string)=>void}) {
  return <label className="block space-y-1 text-sm font-medium"><span>{label}</span>
@@ -70,16 +70,100 @@ function Choice({label,values,value,onChange}:{label:string;values:Option[];valu
 }
 function useSitePath(){const {site,session}=useStaff();return {site,session,path:sitePath(site.id)};}
 const hrSchema=z.object({
- requests:z.array(z.object({id,subjectId:id,kind:z.string(),payload:z.object({content:z.record(z.string(),z.unknown()),reason:z.string()}),
+ canReviewSiteAttendance:z.boolean().default(false),originalTimesOnly:z.boolean().default(false),
+ requests:z.array(z.object({id,subjectId:id,subjectName:z.string().nullable().optional(),
+  requestedByName:z.string().nullable().optional(),decidedByName:z.string().nullable().optional(),kind:z.string(),payload:z.object({content:z.record(z.string(),z.unknown()),reason:z.string()}),
   decision:z.enum(['approved','declined']).nullable()})),
- profiles:z.array(z.object({subjectId:id,employmentClass:z.string(),employmentStart:z.string(),employmentEnd:z.string().nullable(),
+ profiles:z.array(z.object({subjectId:id,displayName:z.string().optional(),employmentClass:z.string(),employmentStart:z.string(),employmentEnd:z.string().nullable(),
   payrollStart:z.string().nullable(),displayJobTitle:z.string().nullable(),revision:z.number()})),
- attendance:z.array(z.object({id,kind:z.enum(['in','out']),occurred_at:z.string()})),actions:z.array(z.string()),
+ attendance:z.array(z.object({id,kind:z.enum(['in','out']),occurred_at:z.string()})),
+ locationReviews:z.array(z.object({attendanceId:id,occurredAt:z.string(),latitude:z.number(),longitude:z.number(),
+  accuracyMetres:z.number(),workContext:z.string().nullable(),workReference:z.string().nullable(),
+  decision:z.enum(['verified','unverified']).nullable(),reason:z.string().nullable(),reviewerName:z.string().nullable()})).optional(),
+ actions:z.array(z.string()),
 });
+type AttendanceLocation={latitude:number;longitude:number;accuracyMetres:number;receivedAt:number};
+export function AttendanceClock({path,lastKind}:{path:string;lastKind:'in'|'out'|undefined}) {
+ const [consent,setConsent]=useState(false),[loc,setLoc]=useState<AttendanceLocation|null>(null);
+ const [message,setMessage]=useState(''),[locating,setLocating]=useState(false);
+ const [locationKey,setLocationKey]=useState(0);
+ const locationAttempt=useRef(0);
+ const [workContext,setWorkContext]=useState(''),[workReference,setWorkReference]=useState('');
+ const online=useOnline();
+ function locate() {
+  if(!consent||locating)return;
+  if(!window.isSecureContext){setConsent(false);setLoc(null);setMessage('Location requires HTTPS or localhost. Open the secure site in your browser.');return;}
+  if(!navigator.geolocation){setConsent(false);setLoc(null);setMessage('This browser does not support location. Try Chrome or Safari.');return;}
+  const attempt=++locationAttempt.current;
+  setLocating(true);setLoc(null);setMessage('Requesting a precise device location…');setLocationKey(k=>k+1);
+  const success=(position:GeolocationPosition)=>{
+   if(attempt!==locationAttempt.current)return;
+   setLoc({latitude:position.coords.latitude,longitude:position.coords.longitude,
+    accuracyMetres:Math.max(1,position.coords.accuracy),receivedAt:Date.now()});
+   setLocating(false);setMessage(`Location ready. Device accuracy is about ${Math.round(position.coords.accuracy)} m.`);
+   setLocationKey(k=>k+1);
+  };
+  const failure=(error:GeolocationPositionError)=>{
+   if(attempt!==locationAttempt.current)return;
+   setLocating(false);setConsent(false);setLoc(null);setLocationKey(k=>k+1);
+   const guidance=error.code===1
+    ?'Location permission was denied. Allow location for this site in your browser.'
+    :error.code===3
+     ?'Location timed out. Check Location Services and your Wi-Fi connection, then retry.'
+     :'The device location provider is unavailable. Check Wi-Fi and Location Services, then retry.';
+   setMessage(guidance+(error.message?` Browser detail: ${error.message.slice(0,180)}`:''));
+  };
+  navigator.geolocation.getCurrentPosition(success,error=>{
+   if(attempt!==locationAttempt.current)return;
+   if(error.code===2||error.code===3) {
+    setMessage('Precise location was unavailable. Trying an approximate device reading…');
+    navigator.geolocation.getCurrentPosition(success,failure,{enableHighAccuracy:false,timeout:15000,maximumAge:0});
+   } else failure(error);
+  },{enableHighAccuracy:true,timeout:10000,maximumAge:0});
+ }
+ return <section className="panel mb-4 space-y-3 p-5">
+  <h2 className="section-title">My attendance</h2>
+  <p className="text-sm">Clock in or out here. The server records the time and your staff account.</p>
+  {lastKind!=='in'&&<div className="space-y-2">
+   <label className="block text-sm font-medium">Where are you working?
+    <select className="mt-1 block w-full" value={workContext} onChange={e=>setWorkContext(e.target.value)}>
+     <option value="">Choose a location type</option>
+     {['office','workshop','client','pickup','roadside','other'].map(v=><option key={v} value={v}>{v==='pickup'?'Pickup point':v==='roadside'?'Roadside assistance':v==='client'?'Client location':v[0]!.toUpperCase()+v.slice(1)}</option>)}
+    </select>
+   </label>
+   <label className="block text-sm font-medium">Job or visit reference (optional)
+    <input className="mt-1 block w-full" value={workReference} maxLength={200} onChange={e=>setWorkReference(e.target.value)}/>
+   </label>
+  </div>}
+  <label className="flex items-start gap-2 text-sm">
+   <input type="checkbox" checked={consent} onChange={e=>{setConsent(e.target.checked);if(!e.target.checked){locationAttempt.current++;setLocating(false);setLoc(null);setMessage('Location consent removed.');setLocationKey(k=>k+1);}}}/>
+   <span>I agree to share this device’s location for this attendance entry.</span>
+  </label>
+  <p className="text-sm text-zinc-600">{lastKind==='in'?'Location is optional when clocking out.':'Clocking in requires your location and work context for independent review. Your browser may ask for permission.'}</p>
+  <Button type="button" variant="secondary" disabled={!consent||locating||!online} onClick={locate}>
+   {locating?'Getting location…':'Request device location'}
+  </Button>
+  {message&&<p role="status" className="text-sm">{message}</p>}
+  <CommandForm key={String(lastKind??'none')+':'+locationKey} title="Attendance clock" path={path} fields={[]}
+   compact submitDisabled={locating||(lastKind!=='in'&&(!consent||!loc||!workContext))||(consent&&!loc)}
+   submitLabel={lastKind==='in'?'Clock out':'Clock in'}
+   onSaved={()=>{setConsent(false);setLoc(null);setWorkContext('');setWorkReference('');setMessage('Attendance recorded.');setLocationKey(k=>k+1);}} build={()=>{
+    if(lastKind!=='in'&&(!consent||!loc))throw Error('Share your device location to clock in.');
+    if(consent&&!loc)throw Error('Request device location first, or remove consent to clock out without it.');
+    const fresh=consent&&loc&&Date.now()-loc.receivedAt<60000;
+    if(consent&&loc&&!fresh)throw Error('Location expired. Request it again before clocking.');
+    const {latitude,longitude,accuracyMetres}=fresh?loc:{latitude:0,longitude:0,accuracyMetres:0};
+    return {kind:lastKind==='in'?'out':'in',...(fresh?{location:{consent:true,latitude,longitude,accuracyMetres}}:{}),
+     ...(lastKind!=='in'&&workContext?{workContext:{kind:workContext,...(workReference.trim()?{reference:workReference.trim()}:{})}}:{})};
+   }}/>
+ </section>;
+}
 export function VehicleHr() {
  const {site,path,session}=useSitePath(),[subject,setSubject]=useState(''),[selected,setSelected]=useState('');
+ const [reviewLocation,setReviewLocation]=useState('');
+ const [reviewMonth,setReviewMonth]=useState(()=>new Intl.DateTimeFormat('sv-SE',{timeZone:site.timeZone,year:'numeric',month:'2-digit'}).format(new Date()));
  const base=path+'/vehicle-hr';
- const data=useQuery({queryKey:['vehicle-hr',site.id,subject],queryFn:()=>request(base+(subject?'?subjectId='+encodeURIComponent(subject):''),hrSchema),retry:false});
+ const data=useQuery({queryKey:['vehicle-hr',site.id,subject,reviewMonth],queryFn:()=>request(base+(subject?'?subjectId='+encodeURIComponent(subject)+'&month='+encodeURIComponent(reviewMonth):''),hrSchema),retry:false});
  const [mode,setMode]=useState('leave');
  const actions=data.data?.actions??[];
  const can=(cap:string)=>actions.includes(cap);
@@ -99,21 +183,58 @@ export function VehicleHr() {
  const modes=[opt('leave','Request leave'),opt('attendance-correction','Request attendance correction'),
   ...(can('hr.record.prepare')?[opt('profile','Propose employment profile'),opt('entitlement','Propose leave entitlement')]:[])];
  const current=data.data?.requests.find(r=>r.id===selected);
- return <><PageHeading eyebrow="Private vehicle HR" title="Employment and attendance">Manage your attendance and leave. Authorised reviewers can approve employment records and corrections.</PageHeading>
+ return <><PageHeading eyebrow="Staff records" title="Employment and attendance">Manage your attendance and leave. Authorised reviewers can approve employment records and corrections.</PageHeading>
   {data.isPending?<Loading label="Loading HR records"/>:data.isError?<Failure error={data.error} retry={()=>void data.refetch()}/>:<>
-   <section className="panel p-5"><h2 className="section-title">Employment profiles</h2>
-    {data.data.profiles.length?data.data.profiles.map(p=><p className="mt-2" key={p.subjectId}>{p.subjectId} · {p.employmentClass} · revision {p.revision}</p>):<Empty title="No profiles">An authorised HR reviewer must approve a profile.</Empty>}
-   </section>
-   {can('hr.attendance.review')&&<form className="panel mt-4 space-y-3 p-5" onSubmit={e=>{e.preventDefault();setSubject(s(new FormData(e.currentTarget),'subjectId'));}}>
-    <h2 className="section-title">Review attendance</h2><Fields fields={[f('subjectId','Employee ID')]}/><Button>Load attendance</Button>
+   {!subject&&<AttendanceClock path={base+'/attendance'} lastKind={data.data.attendance.at(-1)?.kind}/>}
+   <details className="panel mt-4">
+    <summary className="cursor-pointer px-5 py-4 font-semibold text-zinc-800">Employment profiles ({data.data.profiles.length})</summary>
+    <div className="px-5 pb-5">
+     {data.data.profiles.length?<ul className="divide-y divide-zinc-200">{data.data.profiles.map(p=><li className="py-3" key={p.subjectId}>
+      <p className="font-semibold">{p.displayName??'Staff name unavailable'}</p>
+      <p className="text-sm text-zinc-600">{p.displayJobTitle??p.employmentClass} · {p.employmentClass} · Started {p.employmentStart}</p>
+     </li>)}</ul>:<Empty title="No profiles">No employment profiles are available to this account.</Empty>}
+    </div>
+   </details>
+   {data.data.canReviewSiteAttendance&&<form className="panel mt-4 space-y-3 p-5" onSubmit={e=>{e.preventDefault();setSubject(s(new FormData(e.currentTarget),'subjectId'));}}>
+    <h2 className="section-title">Review staff attendance</h2>
+    <label className="block text-sm font-medium">Employee
+      <select key={subject} className="mt-1 block w-full" name="subjectId" defaultValue={subject} required>
+        <option value="">Choose an employee</option>
+        {data.data.profiles.map(p=><option key={p.subjectId} value={p.subjectId}>{p.displayName??'Staff name unavailable'}</option>)}
+      </select>
+    </label>
+    {!data.data.profiles.length&&<p className="text-sm text-zinc-600">No employment profiles are available to select.</p>}
+    <Button disabled={!data.data.profiles.length}>Load attendance</Button>
     <Button type="button" variant="secondary" onClick={()=>setSubject('')}>Return to my attendance</Button>
    </form>}
    <section className="panel mt-4 p-5"><h2 className="section-title">Attendance history</h2>
-    {data.data.attendance.length?data.data.attendance.map(e=><p className="mt-2" key={e.id}>{e.kind} · {new Date(e.occurred_at).toLocaleString()} · {e.id}</p>):<Empty title="No attendance events">Clock events appear here.</Empty>}
+    <p className="mt-1 text-sm text-zinc-600">{subject
+      ? data.data.profiles.find(p=>p.subjectId===subject)?.displayName??'Selected employee'
+      : 'Your attendance'} · Times shown in {site.timeZone}</p>
+    {data.data.originalTimesOnly&&<p className="mt-2 text-sm text-zinc-600">Original clock times are shown. Authorised HR reviewers can check approved corrections and location evidence.</p>}
+    {data.data.attendance.length?data.data.attendance.map(e=><p className="mt-2" key={e.id}>{e.kind} · {new Date(e.occurred_at).toLocaleString('en-GH',{timeZone:site.timeZone})}</p>):<Empty title="No attendance events">Clock events appear here.</Empty>}
    </section>
-   {!subject&&<CommandForm title="Record attendance" path={base+'/attendance'} fields={[f('kind','Event','select',options(['in','out']))]} build={d=>({kind:s(d,'kind')})}/>}
-   <section className="panel mt-4 space-y-3 p-5"><h2 className="section-title">HR request</h2>
-    <Choice label="Request type" values={modes} value={mode} onChange={setMode}/></section>
+   {can('hr.attendance.review')&&subject&&subject!==session.user.id&&<section className="panel mt-4 space-y-3 p-5">
+    <h2 className="section-title">Location verification</h2>
+    <p className="text-sm">Independently check the location against the job, pickup or roadside records before recording a decision. Up to 100 entries are shown per month.</p>
+    <label className="block text-sm font-medium">Review month
+     <input type="month" className="mt-1 block" value={reviewMonth} onChange={e=>{if(e.target.value){setReviewMonth(e.target.value);setReviewLocation('');}}}/>
+    </label>
+    {!data.data.locationReviews?.length?<Empty title="No location evidence">No clock-in location evidence is available for this employee.</Empty>:
+     data.data.locationReviews.map(entry=><article key={entry.attendanceId} className="border-t py-3">
+      <p>{new Date(entry.occurredAt).toLocaleString(undefined,{timeZone:site.timeZone})} · {entry.workContext??'Context not recorded'}</p>
+      <p className="text-sm">Location {entry.latitude}, {entry.longitude} · accuracy ±{Math.round(entry.accuracyMetres)} m</p>
+      {entry.workReference&&<p className="text-sm">Reference {entry.workReference}</p>}
+      {entry.decision?<p className="text-sm">Reviewed by {entry.reviewerName??'Staff name unavailable'} · {entry.decision} · {entry.reason}</p>:
+       <Button variant="secondary" onClick={()=>setReviewLocation(entry.attendanceId)}>Review location</Button>}
+     </article>)}
+    {reviewLocation&&data.data.locationReviews?.some(e=>e.attendanceId===reviewLocation&&!e.decision)&&
+     <CommandForm key={reviewLocation} title="Record independent review" path={base+'/attendance/'+reviewLocation+'/location-review'}
+      fields={[f('decision','Decision','select',options(['verified','unverified'])),reason]}
+      build={d=>({decision:s(d,'decision'),reason:s(d,'reason')})} onSaved={()=>setReviewLocation('')}/>}
+   </section>}
+   <details className="panel mt-4"><summary className="cursor-pointer px-5 py-4 font-semibold text-zinc-800">HR request</summary><div className="space-y-3 px-5 pb-5">
+    <Choice label="Request type" values={modes} value={mode} onChange={setMode}/>
    <CommandForm key={mode} title="Prepare request" path={base+'/requests'} fields={fields[mode]!} build={d=>{
     const content=mode==='profile'?{employmentClass:s(d,'employmentClass'),employmentStart:s(d,'employmentStart'),
      employmentEnd:nullable(d,'employmentEnd'),payrollStart:nullable(d,'payrollStart'),displayJobTitle:nullable(d,'displayJobTitle'),expectedRevision:n(d,'expectedRevision')}:
@@ -122,9 +243,12 @@ export function VehicleHr() {
      {eventId:s(d,'eventId'),correctedAt:s(d,'correctedAt')};
     return {kind:mode,subjectId:s(d,'subjectId')||session.user.id,content,reason:s(d,'reason')};
    }}/>
+   </div></details>
    <section className="panel mt-4 p-5"><h2 className="section-title">Requests</h2>
     {data.data.requests.length?data.data.requests.map(r=><article key={r.id} className="border-t py-3">
-     <strong>{r.kind}</strong><p>{r.subjectId} · {r.decision??'Awaiting review'}</p>
+     <strong>{r.kind}</strong><p>{r.subjectName??'Staff name unavailable'} · {r.decision??'Awaiting review'}</p>
+     <p className="text-sm">Requested by {r.requestedByName??'Staff name unavailable'}</p>
+     {r.decision&&<p className="text-sm">Reviewed by {r.decidedByName??'Staff name unavailable'}</p>}
      <p className="text-sm">{r.payload.reason}</p>
      <details className="mt-2"><summary className="cursor-pointer">Review request details</summary><Details value={r.payload.content}/></details>
      {!r.decision&&can(r.kind==='leave'?'hr.leave.review':r.kind==='attendance-correction'?'hr.attendance.review':'hr.record.approve')&&
@@ -133,7 +257,7 @@ export function VehicleHr() {
    </section>
    {current&&!current.decision&&<CommandForm key={current.id} title="Review request" path={base+'/requests/'+current.id+'/decision'}
     fields={[f('decision','Decision','select',options(['approved','declined'])),reason]} build={d=>({decision:s(d,'decision'),reason:s(d,'reason')})}/>}
-   {can('hr.document.manage')&&<CommandForm title="Record restricted document reference" path={base+'/documents'}
+   {can('hr.document.manage')&&<CommandForm collapsible title="Record restricted document reference" path={base+'/documents'}
     fields={[f('subjectId','Employee ID'),f('category','Category','select',options(['employment','qualification','leave','other'])),f('restrictedReference','Restricted repository reference')]}
     build={d=>({subjectId:s(d,'subjectId'),category:s(d,'category'),restrictedReference:s(d,'restrictedReference')})}/>}
    {can('hr.document.read')&&<HrDocuments base={base}/>}
@@ -179,8 +303,8 @@ export function VehicleRefunds() {
  ];
  const policies=data.data?.policies??[],items=data.data?.items??[];
  const selectedItem=items.find(r=>r.id===selected);
- const policyChoices=policies.filter(p=>mode==='policy-approve'?!p.approved:p.approved).map(p=>opt(p.id,p.currency+' · '+p.id));
- const refundChoices=items.filter(r=>r.state===(mode==='approve'?'proposed':'approved')).map(r=>opt(r.id,r.currency+' '+r.amountMinor+' · '+r.id));
+ const policyChoices=policies.filter(p=>mode==='policy-approve'?!p.approved:p.approved).map(p=>opt(p.id,p.currency+' · '+recordedMoney(p.maxMinor,p.currency)));
+ const refundChoices=items.filter(r=>r.state===(mode==='approve'?'proposed':'approved')).map(r=>opt(r.id,recordedMoney(r.amountMinor,r.currency)+' · '+r.reasonKind));
  const modeFields:Record<string,Field[]>={
   policy:[f('currency','Currency'),f('maxMinor','Maximum refund in minor units','number'),
    ...refundKinds.map(k=>f(k,k,'checkbox',undefined,true)),f('taxReference','Approved tax treatment reference'),
@@ -203,10 +327,10 @@ export function VehicleRefunds() {
  return <><PageHeading eyebrow="Vehicle finance" title="Refunds and corrections">Record approved external corrections and credit notes. These actions do not move money.</PageHeading>
   {data.isPending?<Loading label="Loading corrections"/>:data.isError?<Failure error={data.error} retry={()=>void data.refetch()}/>:<>
    <section className="panel p-5"><h2 className="section-title">Refund policies</h2>
-    {policies.length?policies.map(p=><p key={p.id} className="mt-2">{p.currency} · {p.maxMinor} minor units · {p.approved?'Approved':'Awaiting approval'} · {p.id}</p>):
+    {policies.length?policies.map(p=><p key={p.id} className="mt-2">{recordedMoney(p.maxMinor,p.currency)} · {p.approved?'Approved':'Awaiting approval'}</p>):
      <Empty title="No policies">An independently approved policy is required.</Empty>}</section>
    <section className="panel mt-4 p-5"><h2 className="section-title">Corrections</h2>
-    {items.length?items.map(r=><p className="mt-2" key={r.id}>{r.reasonKind} · {r.currency} {r.amountMinor} · {r.state} · {r.id}</p>):
+    {items.length?items.map(r=><p className="mt-2" key={r.id}>{r.reasonKind} · {recordedMoney(r.amountMinor,r.currency)} · {r.state}</p>):
      <Empty title="No corrections">Proposed corrections will appear here.</Empty>}</section>
    {modes.length>0&&<section className="panel mt-4 p-5"><Choice label="Correction action" values={modes} value={mode} onChange={v=>{setMode(v);setSelected('');}}/></section>}
    {['policy-approve','approve','verify'].includes(mode)&&<section className="panel mt-4 p-5">
@@ -287,8 +411,8 @@ export function VehicleManagementLedger() {
      {[...report.data.items,...report.data.totals].map((r,i)=><article className="border-t pt-3" key={r.currency+r.unit+i}>
       <h3 className="font-semibold">{r.unit} · {r.currency}</h3>
       <dl className="grid gap-2 sm:grid-cols-2">{summaryFields.map(k=><div key={k}><dt className="text-sm">{k.replace(/([A-Z])/g,' $1')}</dt>
-       <dd>{r[k]??'Unavailable'}</dd></div>)}</dl></article>)}
-     <p className="text-sm">Amounts are in minor units. Break-even requires classified fixed and variable costs.</p>
+       <dd>{k.endsWith('Minor')?recordedMoney(r[k],r.currency):r[k]??'Unavailable'}</dd></div>)}</dl></article>)}
+     <p className="text-sm">Break-even requires classified fixed and variable costs.</p>
     </>}
    </section>
    <section className="panel mt-4 p-5"><h2 className="section-title">Approved accounts</h2>
@@ -314,7 +438,7 @@ export function VehicleManagementLedger() {
    <section className="panel mt-4 p-5"><h2 className="section-title">Proposals</h2>
     {data.data.requests.length?data.data.requests.map(r=><article className="border-t py-3" key={r.id}>
      <strong>{r.kind}</strong> · {r.approved===null?'Awaiting review':r.approved?'Approved':'Declined'}
-     <p>{r.payload.reason} · {r.id}</p>
+     <p>{r.payload.reason}</p>
      <details className="mt-2"><summary className="cursor-pointer">Review proposal details</summary><Details value={r.payload.content}/></details>
      {r.approved===null&&actions.includes('finance.management.approve')&&<Button variant="secondary" onClick={()=>setSelected(r.id)}>Review</Button>}
     </article>):<Empty title="No proposals">Ledger proposals appear here.</Empty>}</section>
@@ -330,17 +454,85 @@ const documentsSchema=z.object({
  artifacts:z.array(z.object({id,sourceKind:z.enum(['invoice','receipt']),sha256:z.string()})),
  intents:z.array(z.object({id,artifactId:id,state:z.string()})),actions:z.array(z.string()),
 });
-function DocumentLines() {
+function DocumentLines({sources}:{sources:Option[]}) {
  const [lines,setLines]=useState(1),[taxes,setTaxes]=useState(0);
  return <><fieldset className="space-y-3"><legend className="font-semibold">Invoice source descriptions</legend>
   <p className="text-sm">Describe every approved source line. Receipts require no lines or taxes.</p>
-  {Array.from({length:lines},(_,i)=><Fields key={i} fields={[f('source'+i,'Approved source ID','text',undefined,true),f('description'+i,'Customer-facing description','text',undefined,true)]}/>)}
+  {Array.from({length:lines},(_,i)=><Fields key={i} fields={[f('source'+i,'Approved charge',sources.length?'select':'text',sources.length?sources:undefined,true),f('description'+i,'Customer-facing description','text',undefined,true)]}/>)}
   <div className="flex gap-2"><Button type="button" variant="secondary" onClick={()=>setLines(v=>Math.min(100,v+1))}>Add source</Button>
    <Button type="button" variant="secondary" onClick={()=>setLines(v=>Math.max(1,v-1))}>Remove source</Button></div></fieldset>
   <fieldset className="space-y-3"><legend className="font-semibold">Approved tax amounts</legend>
-   {Array.from({length:taxes},(_,i)=><Fields key={i} fields={[f('taxLabel'+i,'Tax label'),f('taxAmount'+i,'Amount in minor units','number')]}/>)}
+   {Array.from({length:taxes},(_,i)=><Fields key={i} fields={[f('taxLabel'+i,'Tax label'),f('taxAmount'+i,'Tax amount in document currency')]}/>)}
    <div className="flex gap-2"><Button type="button" variant="secondary" onClick={()=>setTaxes(v=>Math.min(10,v+1))}>Add tax</Button>
     <Button type="button" variant="secondary" onClick={()=>setTaxes(v=>Math.max(0,v-1))}>Remove tax</Button></div></fieldset></>;
+}
+type DocumentRequest=z.infer<typeof documentsSchema>['requests'][number];
+function documentCurrency(requests:DocumentRequest[],profileId:unknown) {
+ const profile=requests.find(r=>r.id===profileId&&r.kind==='profile'&&r.approved)?.payload.content;
+ if(typeof profile?.currency!=='string'||typeof profile.precision!=='number'||
+    !Number.isInteger(profile.precision)||profile.precision<0||profile.precision>4)return undefined;
+ return {currency:profile.currency,precision:profile.precision};
+}
+function documentAmount(value:unknown,profile:ReturnType<typeof documentCurrency>) {
+ if(!profile||typeof value!=='string'||!/^(0|[1-9][0-9]*)$/.test(value))return 'Amount unavailable';
+ const {currency,precision}=profile;
+ try {
+  if(currencyMinorUnitDigits(currency)===precision)return formatCurrencyMinorUnits(value,currency);
+  const scale=10n**BigInt(precision),amount=BigInt(value);
+  return currency+' '+(amount/scale).toString()+(precision?'.'+(amount%scale).toString().padStart(precision,'0'):'');
+ } catch {return 'Amount unavailable';}
+}
+function documentUnits(value:string,profile:ReturnType<typeof documentCurrency>) {
+ if(!profile)throw new Error('Select an approved legal profile with a currency and precision.');
+ const {currency,precision}=profile;
+ if(currencyMinorUnitDigits(currency)===precision)return parseCurrencyAmountToMinorUnits(value,currency);
+ const match=/^(0|[1-9][0-9]*)(?:\.([0-9]+))?$/.exec(value.trim());
+ if(!match||(match[2]?.length??0)>precision)throw new Error('Enter an amount using the approved currency precision.');
+ const result=BigInt(match[1]!)*10n**BigInt(precision)+BigInt((match[2]??'').padEnd(precision,'0')||'0');
+ if(result.toString().length>18)throw new Error('Amount is too large.');
+ return result.toString();
+}
+function documentLabel(r:DocumentRequest) {
+ const c=r.payload.content??{};
+ if(r.kind==='document') {
+  const source=c.sourceKind==='receipt'?'Payment receipt':c.sourceKind==='invoice'?'Invoice document':'Financial document';
+  return source;
+ }
+ if(r.kind==='profile')return typeof c.legalName==='string'?c.legalName:'Legal profile';
+ return typeof c.billingName==='string'?c.billingName:'Restricted billing contact';
+}
+function DocumentReview({record,requests,siteId}:{record:DocumentRequest;requests:DocumentRequest[];siteId:string}) {
+ const c=record.payload.content??{},profile=documentCurrency(requests,c.profileId);
+ const nameFor=(id:unknown,kind:DocumentRequest['kind'])=>{
+  const item=requests.find(r=>r.id===id&&r.kind===kind);
+  return item?documentLabel(item):'Restricted or unavailable';
+ };
+ const lines=Array.isArray(c.lines)?c.lines as Record<string,unknown>[]:[];
+ const taxes=Array.isArray(c.taxes)?c.taxes as Record<string,unknown>[]:[];
+ const text=(v:unknown)=>typeof v==='string'||typeof v==='number'?String(v):'Not recorded';
+ const profileFields:Record<string,string>={legalName:'Legal entity',legalAddress:'Legal address',registrationReference:'Registration reference',
+  currency:'Currency',precision:'Decimal places',taxPolicyReference:'Tax policy reference',terms:'Payment terms',senderReference:'Sender reference'};
+ const contactFields:Record<string,string>={billingName:'Billing name',billingAddress:'Billing address',email:'Verified email',
+  consentReference:'Consent reference',validUntil:'Valid until'};
+ return <div className="mt-3 space-y-3 rounded-lg bg-zinc-50 p-4">
+  {record.kind==='document'?<>
+   <dl className="grid gap-3 sm:grid-cols-2">
+    <div><dt className="text-sm text-zinc-600">Document type</dt><dd>{c.sourceKind==='receipt'?'Payment receipt':'Invoice'}</dd></div>
+    <div><dt className="text-sm text-zinc-600">Net amount</dt><dd className="font-semibold">{documentAmount(c.netMinor,profile)}</dd></div>
+    <div><dt className="text-sm text-zinc-600">Legal profile</dt><dd>{nameFor(c.profileId,'profile')}</dd></div>
+    <div><dt className="text-sm text-zinc-600">Billing contact</dt><dd>{nameFor(c.contactId,'contact')}</dd></div>
+   </dl>
+   {typeof c.sourceId==='string'&&id.safeParse(c.sourceId).success&&['invoice','receipt'].includes(String(c.sourceKind))&&
+    <Link className="font-medium text-emerald-800 underline" to={`/sites/${siteId}/vehicle-billing/${String(c.sourceKind)}/${c.sourceId}`}>View {c.sourceKind==='receipt'?'receipt':'issued invoice'}</Link>}
+   {!!lines.length&&<section><h3 className="font-semibold">Invoice charges</h3>
+    {lines.map((line,i)=><p key={i} className="border-t py-2">{text(line.description)}</p>)}</section>}
+   {!!taxes.length&&<section><h3 className="font-semibold">Approved taxes</h3>{taxes.map((tax,i)=>
+    <p key={i}>{text(tax.label)} · {documentAmount(tax.amountMinor,profile)}</p>)}</section>}
+  </>:<dl className="grid gap-3 sm:grid-cols-2">{Object.entries(record.kind==='profile'?profileFields:contactFields)
+    .filter(([key])=>c[key]!=null).map(([key,label])=><div key={key}><dt className="text-sm text-zinc-600">{label}</dt><dd className="break-words">{text(c[key])}</dd></div>)}
+    {!Object.keys(c).length&&<p>Details are restricted or unavailable.</p>}</dl>}
+  <p className="text-sm"><span className="font-medium">Reason</span> · {record.payload.reason}</p>
+ </div>;
 }
 export function VehicleFinancialDocuments() {
  const {site,path}=useSitePath(),base=path+'/vehicle-financial-documents';
@@ -348,6 +540,24 @@ export function VehicleFinancialDocuments() {
  const [mode,setMode]=useState(''),[selected,setSelected]=useState('');
  const actions=data.data?.actions??[],requests=data.data?.requests??[],artifacts=data.data?.artifacts??[];
  const current=requests.find(r=>r.id===selected);
+ const billing=useQuery({queryKey:['vehicle-document-billing-options',site.id],enabled:data.isSuccess,
+  queryFn:()=>request(path+'/vehicle-billing/workspace',z.object({
+   invoices:z.array(z.object({revisionId:id,number:z.string().nullable(),currency:z.string(),amountMinor:z.string()})),
+   sources:z.array(z.object({id,kind:z.string(),currency:z.string(),amountMinor:z.string()})),
+   allocations:z.array(z.object({receiptId:id.nullable(),receiptNumber:z.string().nullable()})).optional(),
+  })),retry:false});
+ const sourceOptions=(billing.data?.sources??[]).map(x=>opt(x.id,x.kind.replaceAll('-',' ')+' · '+formatCurrencyMinorUnits(x.amountMinor,x.currency)));
+ const documentOptions=(billing.data?.invoices??[]).filter(x=>x.number).map(x=>opt(x.revisionId,'Invoice '+x.number+' · '+formatCurrencyMinorUnits(x.amountMinor,x.currency)))
+  .concat((billing.data?.allocations??[]).filter(x=>x.receiptId).map(x=>opt(x.receiptId!,'Receipt '+(x.receiptNumber??''))));
+ const sourceLabel=(r:DocumentRequest)=>{
+  const c=r.payload.content??{};
+  const option=documentOptions.find(o=>o[0]===c.sourceId);
+  return option?.[1]??documentLabel(r);
+ };
+ const artifactLabel=(artifactId:string)=>{
+  const artifact=artifacts.find(a=>a.id===artifactId);
+  return artifact?.sourceKind==='receipt'?'Payment receipt PDF':'Invoice PDF';
+ };
  const modes:Option[]=[
   ...(actions.includes('finance.document.prepare')?[opt('profile','Propose legal document profile'),opt('contact','Propose verified billing contact'),opt('document','Prepare invoice or receipt document')]:[]),
   ...(actions.includes('finance.document.approve')||actions.includes('finance.contact.verify')?[opt('decision','Review document request')]:[]),
@@ -360,29 +570,29 @@ export function VehicleFinancialDocuments() {
   contact:[f('payerId','Paying party ID'),f('billingName','Billing name'),f('billingAddress','Billing address'),
    f('email','Verified billing email'),f('verificationEvidenceId','Accepted verification evidence ID'),
    f('consentReference','Contact and privacy approval reference'),f('validUntil','Valid until','date'),reason],
-  document:[f('sourceKind','Document type','select',options(['invoice','receipt'])),f('sourceId','Issued invoice revision or receipt ID'),
-   f('profileId','Approved legal profile','select',requests.filter(r=>r.kind==='profile'&&r.approved).map(r=>opt(r.id))),
-   f('contactId','Approved billing contact','select',requests.filter(r=>r.kind==='contact'&&r.approved).map(r=>opt(r.id))),
-   f('netMinor','Net amount in minor units','number'),reason],
+  document:[f('sourceKind','Document type','select',options(['invoice','receipt'])),f('sourceId','Issued invoice or receipt',documentOptions.length?'select':'text',documentOptions.length?documentOptions:undefined),
+   f('profileId','Approved legal profile','select',requests.filter(r=>r.kind==='profile'&&r.approved).map(r=>opt(r.id,documentLabel(r)))),
+   f('contactId','Approved billing contact','select',requests.filter(r=>r.kind==='contact'&&r.approved).map(r=>opt(r.id,documentLabel(r)))),
+   f('netAmount','Net amount in document currency'),reason],
   decision:[f('approved','Decision','select',options(['approve','decline'])),reason],
-  delivery:[f('artifactId','Issued document','select',artifacts.map(a=>opt(a.id,a.sourceKind+' · '+a.id))),reason],
+  delivery:[f('artifactId','Issued document','select',artifacts.map(a=>opt(a.id,artifactLabel(a.id)))),reason],
  };
  return <><PageHeading eyebrow="Vehicle finance" title="Financial documents">Prepare reviewed, immutable invoice and receipt documents and request delivery to verified contacts.</PageHeading>
   {data.isPending?<Loading label="Loading financial documents"/>:data.isError?<Failure error={data.error} retry={()=>void data.refetch()}/>:<>
    <section className="panel p-5"><h2 className="section-title">Issued documents</h2>
-    {artifacts.length?artifacts.map(a=><p key={a.id} className="mt-3">{a.sourceKind} · {a.id} <a className="button button-secondary"
+    {artifacts.length?artifacts.map(a=><p key={a.id} className="mt-3">{artifactLabel(a.id)} <a className="button button-secondary"
      href={'/api/v1'+base+'/'+a.id+'/pdf'}>Download PDF</a></p>):<Empty title="No issued documents">Approve a document request first.</Empty>}</section>
    <section className="panel mt-4 p-5"><h2 className="section-title">Delivery status</h2>
-    {data.data.intents.length?data.data.intents.map(i=><p key={i.id}>{i.artifactId} · {i.state}</p>):
+    {data.data.intents.length?data.data.intents.map(i=><p key={i.id}>{artifactLabel(i.artifactId)} · {i.state}</p>):
      <Empty title="No delivery requests">Delivery requires an approved sender and verified billing contact.</Empty>}
     <p className="mt-3 text-sm">Queued delivery requires an approved transport. No message is sent from this screen.</p></section>
    <section className="panel mt-4 p-5"><h2 className="section-title">Document requests</h2>
-    {requests.map(r=><article key={r.id} className="border-t py-3"><strong>{r.kind}</strong> · {r.approved===null?'Awaiting review':r.approved?'Approved':'Declined'} · {r.id}
-     <details><summary className="cursor-pointer">Review details</summary><Details value={r.payload}/></details></article>)}</section>
+    {requests.map(r=><article key={r.id} className="border-t py-3"><strong>{r.kind==='document'?sourceLabel(r):documentLabel(r)}</strong> · {r.approved===null?'Awaiting review':r.approved?'Approved':'Declined'}
+     <details><summary className="cursor-pointer text-emerald-800">Review details</summary><DocumentReview record={r} requests={requests} siteId={site.id}/></details></article>)}</section>
    {modes.length>0&&<section className="panel mt-4 p-5"><Choice label="Document action" values={modes} value={mode}
     onChange={v=>{setMode(v);setSelected('');}}/></section>}
    {mode==='decision'&&<section className="panel mt-4 p-5"><Choice label="Request to review"
-    values={requests.filter(r=>r.approved===null&&actions.includes(r.kind==='contact'?'finance.contact.verify':'finance.document.approve')).map(r=>opt(r.id,r.kind+' · '+r.id))}
+    values={requests.filter(r=>r.approved===null&&actions.includes(r.kind==='contact'?'finance.contact.verify':'finance.document.approve')).map(r=>opt(r.id,documentLabel(r)))}
     value={selected} onChange={setSelected}/></section>}
    {mode&&fields[mode]&&(mode!=='decision'||current)&&<CommandForm key={mode+selected} title="Complete document action"
     path={base+(mode==='decision'?'/requests/'+selected+'/decision':mode==='delivery'?'/delivery-intents':'/requests')}
@@ -393,11 +603,11 @@ export function VehicleFinancialDocuments() {
       currency:s(d,'currency'),precision:n(d,'precision'),taxPolicyReference:s(d,'taxPolicyReference'),terms:s(d,'terms'),senderReference:nullable(d,'senderReference')}:
       mode==='contact'?{payerId:s(d,'payerId'),billingName:s(d,'billingName'),billingAddress:s(d,'billingAddress'),email:s(d,'email'),
        verificationEvidenceId:s(d,'verificationEvidenceId'),consentReference:s(d,'consentReference'),validUntil:s(d,'validUntil')}:
-      {sourceKind:s(d,'sourceKind'),sourceId:s(d,'sourceId'),profileId:s(d,'profileId'),contactId:s(d,'contactId'),netMinor:s(d,'netMinor'),
+      {sourceKind:s(d,'sourceKind'),sourceId:s(d,'sourceId'),profileId:s(d,'profileId'),contactId:s(d,'contactId'),netMinor:documentUnits(s(d,'netAmount'),documentCurrency(requests,s(d,'profileId'))),
        lines:Array.from({length:100},(_,i)=>i).filter(i=>s(d,'source'+i)).map(i=>({sourceId:s(d,'source'+i),description:s(d,'description'+i)})),
-       taxes:Array.from({length:10},(_,i)=>i).filter(i=>d.has('taxLabel'+i)).map(i=>({label:s(d,'taxLabel'+i),amountMinor:s(d,'taxAmount'+i)}))};
+       taxes:Array.from({length:10},(_,i)=>i).filter(i=>d.has('taxLabel'+i)).map(i=>({label:s(d,'taxLabel'+i),amountMinor:documentUnits(s(d,'taxAmount'+i),documentCurrency(requests,s(d,'profileId')))}))};
      return {kind:mode,content,reason:s(d,'reason')};
-    }}>{mode==='document'&&<DocumentLines/>}</CommandForm>}
+    }}>{mode==='document'&&<DocumentLines sources={sourceOptions}/>}</CommandForm>}
   </>}
  </>;
 }

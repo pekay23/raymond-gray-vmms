@@ -1,3 +1,4 @@
+import { ReportBrand, ReportWebsite } from "../report-brand";
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
@@ -151,9 +152,10 @@ export function PrintTaskProgressReport() {
 
       <article className="task-progress-report mx-auto max-w-4xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-10" aria-labelledby="task-progress-report-title">
         <header className="border-b-2 border-zinc-900 pb-6">
+          <ReportBrand />
           <div className="flex flex-wrap items-start justify-between gap-6">
             <div>
-              <p className="text-xs font-bold uppercase tracking-[0.16em] text-zinc-600">Raymond Gray · {site.name}</p>
+              <p className="text-xs font-bold uppercase tracking-[0.16em] text-zinc-600">{site.name}</p>
               <h1 id="task-progress-report-title" className="mt-3 text-2xl font-semibold text-zinc-950 sm:text-3xl">Work order progress report</h1>
               <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-600">A record of task assignments and updates shared by the workshop team.</p>
             </div>
@@ -205,6 +207,7 @@ export function PrintTaskProgressReport() {
           <p className="font-semibold">Internal workshop report</p>
           <p className="mt-1">These entries record team acknowledgements, progress, requests and comments. They do not confirm that repairs are complete, provide inspection or release approval, confirm payment, or authorize vehicle collection.</p>
           <p className="mt-2">Prepared from the current handed-over work plan. This report does not include updates from earlier or replaced work plans.</p>
+          <ReportWebsite />
         </footer>
       </article>
     </main>

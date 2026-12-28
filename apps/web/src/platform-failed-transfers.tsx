@@ -15,7 +15,7 @@ export function PlatformFailedTransfers() {
  const data=useQuery({queryKey:['platform-failed-transfers',site.id,cursor,view],
   queryFn:()=>request(`${sitePath(site.id)}/platform-failed-transfers?view=${view}${cursor?'&cursor='+encodeURIComponent(cursor):''}`,schema),retry:false});
  if(data.error instanceof ApiError && [403,404].includes(data.error.status))return null;
- return <section className="panel mb-6 p-5"><h2 className="section-title">Platform delivery failures</h2>
+ const content=<section className="panel mb-6 p-5"><h2 className="section-title">Platform delivery failures</h2>
   <Button variant="secondary" onClick={()=>{setView(view==='failed'?'all':'failed');setCursors([undefined]);}}>{view==='failed'?'Show all transfers':'Show failures'}</Button>
   <p className="mt-1 text-sm text-zinc-600">Website transfers awaiting review or retry. Delivery changes are managed on the platform.</p>
   {data.isPending?<Loading label="Loading platform transfers"/>:data.isError?<Failure error={data.error} retry={()=>void data.refetch()}/>:
@@ -27,4 +27,7 @@ export function PlatformFailedTransfers() {
   <div className="mt-3 flex gap-3"><Button variant="secondary" disabled={cursors.length===1} onClick={()=>setCursors(cursors.slice(0,-1))}>Previous</Button>
    <Button variant="secondary" disabled={!data.data?.nextCursor} onClick={()=>{if(data.data?.nextCursor)setCursors([...cursors,data.data.nextCursor]);}}>Next</Button></div>
  </section>;
+ return data.isSuccess && data.data.items.length===0 && view==='failed'
+  ? <details className="mb-4 rounded-lg border border-zinc-200"><summary className="cursor-pointer px-4 py-3 text-sm font-medium text-zinc-700">Platform delivery failures · None to review</summary>{content}</details>
+  : content;
 }

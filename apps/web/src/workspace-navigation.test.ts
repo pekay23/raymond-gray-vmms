@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Site } from "./api";
-import { todayWorkQueues, workspaceCapabilities, workspaceHomePath } from "./workspace-navigation";
+import { isServiceAdvisorOnly, todayWorkQueues, workspaceCapabilities, workspaceHomePath, workspaceRoleLabels } from "./workspace-navigation";
 
 function site(roleCodes: string[], id = "10000000-0000-4000-8000-000000000001"): Site {
   return {
@@ -13,6 +13,18 @@ function site(roleCodes: string[], id = "10000000-0000-4000-8000-000000000001"):
     roleCodes,
   };
 }
+
+test("workspace identifies active roles and keeps customer-care shortcuts role-specific",()=>{
+  assert.deepEqual(workspaceRoleLabels(["service-advisor","supervisor","service-advisor"]),["Service Advisor","Supervisor"]);
+  assert.equal(isServiceAdvisorOnly(["service-advisor"]),true);
+  assert.equal(isServiceAdvisorOnly(["service-advisor","supervisor"]),false);
+  for(const role of ["ev-team-lead","ice-team-lead","supervisor","technician-engineer-trainee","quality-inspector","parts-inventory"]) {
+    assert.equal(workspaceCapabilities(site([role])).canOpenRequests,false,role);
+    assert.equal(workspaceCapabilities(site([role])).canRegisterVisit,false,role);
+  }
+  assert.equal(workspaceCapabilities(site(["service-advisor"])).canRegisterVisit,true);
+  assert.equal(workspaceCapabilities(site(["parts-inventory","service-advisor"])).canRegisterVisit,true);
+});
 
 test("workshop roles receive operational destinations but Operator stays account-only", () => {
   const capabilities = workspaceCapabilities(site(["head-service-centre", "vmms-operator"]));
@@ -72,6 +84,8 @@ test("Technician landing exposes personal task queue and not vehicle or Head rep
   assert.equal(capabilities.canOpenVehicleHistory, false);
   assert.equal(capabilities.canOpenServiceHistory, true);
   assert.equal(capabilities.canOpenHeadOverview, false);
+  assert.equal(capabilities.canRegisterVisit, false);
+  assert.equal(workspaceCapabilities(site(["technician-engineer-trainee", "service-advisor"])).canRegisterVisit, true);
 });
 
 test("service history is available to workshop roles without granting it to sales-only staff or the Operator", () => {
@@ -155,4 +169,36 @@ test("P03 partner and management destinations stay separate", () => {
   }
   assert.equal(workspaceCapabilities(site(["auditor"])).canOpenSiteActivity,true);
   assert.equal(workspaceCapabilities(site(["ev-hv-specialist"])).canOpenVehicleLearning,true);
+});
+
+test("team leads use assigned jobs without registering visits unless they also hold an intake role", () => {
+  for (const roles of [["ev-team-lead"], ["ice-team-lead"], ["ev-team-lead", "ice-team-lead"]]) {
+    assert.equal(workspaceCapabilities(site(roles)).canRegisterVisit, false);
+    assert.equal(workspaceCapabilities(site(roles)).canOpenWorkOrders, true);
+  }
+  assert.equal(workspaceCapabilities(site(["ev-team-lead", "service-advisor"])).canRegisterVisit, true);
+});
+
+test("Supervisors use assigned jobs and can register visits only with another applicable role", () => {
+  assert.equal(workspaceCapabilities(site(["supervisor"])).canRegisterVisit, false);
+  assert.equal(workspaceCapabilities(site(["supervisor", "service-advisor"])).canRegisterVisit, true);
+  assert.equal(workspaceCapabilities(site(["supervisor"])).canOpenWorkOrders, true);
+});
+
+test("Quality Inspectors see quality reporting without intake or customer-care shortcuts", () => {
+  const quality=workspaceCapabilities(site(["quality-inspector"]));
+  assert.equal(quality.canOpenQualityReport,true);
+  assert.equal(quality.canOpenWorkOrders,true);
+  assert.equal(quality.canOpenRequests,false);
+  assert.equal(quality.canRegisterVisit,false);
+  assert.equal(workspaceCapabilities(site(["quality-inspector","service-advisor"])).canOpenRequests,true);
+});
+
+test("Finance overview is discoverable independently of disabled Finance setup", () => {
+  for (const role of ["finance-billing","billing","finance-approver","head-service-centre"]) {
+    const capabilities=workspaceCapabilities(site([role]));
+    assert.equal(capabilities.canOpenFinanceOverview,true,role);
+    assert.equal(capabilities.canOpenFinanceSetup,false,role);
+  }
+  assert.equal(workspaceCapabilities(site(["service-advisor"])).canOpenFinanceOverview,false);
 });

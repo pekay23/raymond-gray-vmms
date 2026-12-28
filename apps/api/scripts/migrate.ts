@@ -5,6 +5,7 @@ import pg from 'pg';
 import { z } from 'zod';
 import { migrationPlan, assertReviewedManifest, assertMigrationChecksum } from '../src/migration-plan.js';
 import { productionLedger } from '../src/cloudflare-production-ledger.js';
+import { localMigrationLedger } from '../src/local-migration-ledger.js';
 import { migrationChecksums } from '../src/migration-checksums.js';
 
 loadEnv({path:fileURLToPath(new URL('../../../.env',import.meta.url)),quiet:true});
@@ -21,7 +22,7 @@ if (migrationTarget==='production') {
 }
 const directory=new URL('../migrations/',import.meta.url);
 const files=(await readdir(directory)).filter(name=>name.endsWith('.sql')).sort();
-assertReviewedManifest(files,productionLedger);
+assertReviewedManifest(files,migrationTarget==='production'?productionLedger:localMigrationLedger);
 const contents=new Map<string,string>();
 for (const name of files) {
   const sql=await readFile(new URL(name,directory),'utf8');

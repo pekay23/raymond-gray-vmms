@@ -1,0 +1,13 @@
+{
+  "recordedAt": "2026-12-27T20:39:03.849Z",
+  "result": "PASS",
+  "checks": [
+    "Synthetic Quality Inspector sign-in and report navigation",
+    "Quality Inspector can read the daily report without a signing grant",
+    "No horizontal overflow at 320, 390, 768 and 1440 pixels",
+    "No uncaught page errors"
+  ],
+  "limitations": [
+    "Synthetic local session. No production identity, real inspection grant or staff UAT verified."
+  ]
+}

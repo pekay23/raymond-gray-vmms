@@ -8,7 +8,9 @@ import AxeBuilder from '@axe-core/playwright';
 const root = resolve(import.meta.dirname, '..');
 const siteId = '10000000-0000-4000-8000-000000000002';
 const staffId = '10000000-0000-4000-8000-000000000013';
-const reportPath = resolve(root, 'docs/verification/browser/my-assigned-tasks.json');
+const reportName = process.env.VMMS_TASK_BROWSER_REPORT_NAME || 'my-assigned-tasks';
+assert(/^[a-z0-9][a-z0-9-]{0,63}$/.test(reportName), 'Report name must be a single safe filename.');
+const reportPath = resolve(root, `docs/verification/browser/${reportName}.json`);
 const now = '2026-11-11T12:00:00.000Z';
 const viewportWidths = [320, 390, 768, 1024, 1440];
 const report = {
@@ -233,7 +235,9 @@ try {
   await page.getByRole('heading', { name: 'Current assignments', exact: true }).waitFor();
   assert.equal(await page.locator('main ul[aria-label="Tasks currently assigned to you"] > li').count(), 25);
   assert.equal(await page.getByRole('link', { name: 'My assigned tasks' }).count(), 1);
-  assert.match(await page.locator('main').innerText(), /does not authorize you to start, diagnose, or repair/i);
+  assert.match(await page.locator('main').innerText(), /An assignment does not authorize work/i);
+  await page.getByText('What can I record here?', { exact: true }).click();
+  assert.match(await page.locator('main').innerText(), /A report does not sign off the task or release the vehicle/i);
   assert.equal(await page.getByRole('button', { name: 'Previous' }).isDisabled(), true);
   assert.equal(await page.getByRole('button', { name: 'Next' }).isEnabled(), true);
   report.checks.push({ name: 'Populated first page shows 25 current assignments and the explicit authority boundary.', result: 'VERIFIED' });

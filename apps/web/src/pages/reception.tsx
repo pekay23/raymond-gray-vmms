@@ -11,6 +11,7 @@ import {
 import { Link, useSearchParams } from "react-router-dom";
 import { listSchema, request, sitePath, vehicleMatchSchema } from "../api";
 import { useStaff } from "../workspace";
+import { isQualityInspectorOnly, isSupervisorOnly } from "../workspace-navigation";
 import {
   Badge,
   Button,
@@ -36,6 +37,8 @@ const queueLabels: Record<Queue, string> = {
 
 export function Reception() {
   const { site } = useStaff();
+  const supervisorOnly = isSupervisorOnly(site.roleCodes);
+  const qualityOnly = isQualityInspectorOnly(site.roleCodes);
   const [searchParams, setSearchParams] = useSearchParams();
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
@@ -58,7 +61,7 @@ export function Reception() {
   const requestedQueue = searchParams.get("queue");
   const queue = requestedQueue && Object.hasOwn(queueLabels, requestedQueue)
     ? requestedQueue as Queue
-    : "all";
+    : supervisorOnly ? "supervisor" : "all";
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
   const orders = useQuery({
@@ -90,7 +93,7 @@ export function Reception() {
   function selectQueue(nextQueue: Queue) {
     setSearchParams((current) => {
       const next = new URLSearchParams(current);
-      if (nextQueue === "all") next.delete("queue");
+      if (nextQueue === "all" && !supervisorOnly) next.delete("queue");
       else next.set("queue", nextQueue);
       return next;
     });
@@ -99,10 +102,10 @@ export function Reception() {
   return (
     <>
       <PageHeading
-        eyebrow="Service advisor"
+        eyebrow="Workshop"
         title="Work orders"
         action={
-          site.canWrite && (
+          site.canWrite && !supervisorOnly && !qualityOnly && (
             <Link
               to={`/sites/${site.id}/intake`}
               className="button button-primary"
@@ -113,7 +116,9 @@ export function Reception() {
           )
         }
       >
-        Each vehicle visit has one work order. Add every concern from that visit to the same record.
+        {qualityOnly ? "Review repair items and recorded evidence. Independent inspection requires current authority." :
+          supervisorOnly ? "Review jobs handed over to you and follow your team’s task progress." :
+          "Each vehicle visit has one work order. Add every concern from that visit to the same record."}
       </PageHeading>
       <section className="panel mb-6 p-5" aria-labelledby="work-order-vin-title">
         <h2 id="work-order-vin-title" className="section-title">Find work orders by VIN</h2>
@@ -148,7 +153,7 @@ export function Reception() {
         />
       ) : (
         <>
-          <dl className="mb-7 grid gap-4 sm:grid-cols-3">
+          {!supervisorOnly && <dl className="mb-7 grid gap-4 sm:grid-cols-3">
             <div className="panel px-5 py-5">
               <dt className="text-sm text-zinc-500">Open work orders</dt>
               <dd className="mt-2 text-3xl font-semibold tabular-nums text-zinc-950">
@@ -179,7 +184,7 @@ export function Reception() {
                 Handover details, condition photos or safety checks still needed
               </dd>
             </div>
-          </dl>
+          </dl>}
           <section className="panel" aria-labelledby="queue-title" aria-busy={orders.isFetching}>
             <div className="panel-heading">
               <div>
@@ -199,7 +204,7 @@ export function Reception() {
                   onChange={(event) => selectQueue(event.target.value as Queue)}
                   className="min-h-11 w-full sm:min-w-52"
                 >
-                  {(Object.keys(queueLabels) as Queue[]).map((value) => (
+                  {(supervisorOnly ? [...new Set<Queue>(["supervisor", "all", "held", queue])] : Object.keys(queueLabels) as Queue[]).map((value) => (
                     <option key={value} value={value}>{queueLabels[value]}</option>
                   ))}
                 </select>
@@ -239,11 +244,13 @@ export function Reception() {
                 title={
                   query
                     ? "No matching work orders"
+                    : queue === "supervisor"
+                      ? "No jobs assigned to you"
                     : queue === "all"
                       ? "Ready for the first vehicle"
                       : `No work orders in ${queueLabels[queue].toLowerCase()}`
                 }
-                {...(!query && queue === "all" && site.canWrite
+                {...(!query && queue === "all" && site.canWrite && !qualityOnly && !supervisorOnly
                   ? {
                       href: `/sites/${site.id}/intake`,
                       action: "Start an intake",
@@ -252,6 +259,8 @@ export function Reception() {
               >
                 {query
                   ? "Try a different booking number, vehicle identification number, registration or client name."
+                  : queue === "supervisor"
+                    ? "Jobs appear here after a Team Lead hands over a work plan to your account."
                   : queue === "all"
                     ? "Create a reception draft to record the vehicle and the customer’s first concern."
                     : "New work will appear here when it reaches this stage or is assigned to your account."}
@@ -297,7 +306,7 @@ export function Reception() {
                           {order.clientName ?? "Paying client not recorded"}
                         </div>
                         <div className="flex flex-wrap items-center gap-2 md:col-span-3">
-                          <Badge>Visit draft</Badge>
+                          <Badge>{queue === "supervisor" ? "Assigned to you" : "Work order"}</Badge>
                           {order.openHoldCount > 0 && (
                             <Badge tone="warning">
                               <CircleAlert

@@ -17,6 +17,7 @@ const outcomeIds = [
 const actorId = '60000000-0000-4000-8000-000000000001';
 const now = '2026-11-19T12:00:00.000Z';
 const reviews = [];
+let canReview = false;
 let vite;
 let browser;
 const pageErrors = [];
@@ -43,7 +44,7 @@ try {
     status: 200,
     contentType: 'application/json',
     body: JSON.stringify({ authenticated: true, user: { id: actorId, displayName: 'Synthetic Head of Service Centre' }, sites: [
-      { id: siteId, name: 'EV Afriq After Sales Service Centre', code: 'CITY-GALLERIA', timeZone: 'Africa/Accra', canWrite: true, roleCodes: ['head-service-centre'] },
+      { id: siteId, name: 'Synthetic Service Centre', code: 'SYNTHETIC', timeZone: 'Africa/Accra', canWrite: true, roleCodes: ['head-service-centre'] },
     ] }),
   }));
   await context.route('**/api/v1/owner/session', route => route.fulfill({
@@ -64,7 +65,7 @@ try {
     }]);
     return route.fulfill({
       status: 200, contentType: 'application/json', headers: { 'cache-control': 'no-store' },
-      body: JSON.stringify({ canReview: true, blockReason: null, items,
+      body: JSON.stringify({ canReview, blockReason: canReview ? null : 'authority-required', items,
         pagination: { page: 1, pageSize: 5, totalItems: items.length, totalPages: items.length ? 1 : 0 } }),
     });
   });
@@ -90,6 +91,12 @@ try {
   await page.goto(`${origin}/sites/${siteId}`, { waitUntil: 'domcontentloaded' });
   const panel = page.getByRole('article', { name: 'Checklist records to review' });
   await panel.waitFor();
+  await panel.getByText('Inspect the reported condition', { exact: true }).waitFor();
+  await panel.getByText('You can view these records. A current checklist-review grant is required to confirm or return them.').waitFor();
+  assert.equal(await panel.getByRole('button', { name: 'Confirm record', exact: true }).count(), 0);
+  assert.equal(await panel.getByRole('button', { name: 'Return for correction', exact: true }).count(), 0);
+  canReview = true;
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await panel.getByText('Inspect the reported condition', { exact: true }).waitFor();
   assert.equal(await panel.getByRole('button', { name: 'Confirm record', exact: true }).first().isDisabled(), true,
     'A record requiring evidence cannot be confirmed before accepted evidence is available.');
@@ -132,7 +139,7 @@ try {
 
   const report = {
     recordedAt: new Date().toISOString(),
-    scope: 'Synthetic API responses in Chromium; checklist evidence block, required reason, return/confirm actions, idempotency header, queue refresh and automated accessibility scan.',
+    scope: 'Synthetic API responses in Chromium; read-only access without a review grant, checklist evidence block, required reason, return/confirm actions, idempotency header, queue refresh and automated accessibility scan.',
     result: 'PASS',
     browser: `Chromium ${browser.version()}`,
     reviews,

@@ -1,0 +1,38 @@
+[
+  {
+    "name": "vmms-p03-browser-proof",
+    "command": [
+      "node",
+      "scripts/vmms-p03-browser-proof.mjs"
+    ],
+    "exit": 0,
+    "seconds": 11.0
+  },
+  {
+    "name": "vmms-p04-browser-proof",
+    "command": [
+      "node",
+      "scripts/vmms-p04-browser-proof.mjs"
+    ],
+    "exit": 0,
+    "seconds": 42.3
+  },
+  {
+    "name": "vmms-p04-route-proof",
+    "command": [
+      "node",
+      "scripts/vmms-p04-route-proof.mjs"
+    ],
+    "exit": 0,
+    "seconds": 8.7
+  },
+  {
+    "name": "vmms-p04-zoom-proof",
+    "command": [
+      "node",
+      "scripts/vmms-p04-zoom-proof.mjs"
+    ],
+    "exit": 0,
+    "seconds": 14.4
+  }
+]

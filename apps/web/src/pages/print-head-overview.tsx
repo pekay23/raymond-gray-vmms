@@ -1,3 +1,4 @@
+import { ReportBrand, ReportWebsite } from "../report-brand";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { Link } from "react-router-dom";
@@ -42,7 +43,8 @@ export function PrintHeadOverview() {
       </div>
       <article className="overview-report mx-auto max-w-4xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-10" aria-labelledby="overview-report-title">
         <header className="border-b-2 border-zinc-900 pb-6">
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-zinc-600">Raymond Gray · {site.name}</p>
+          <ReportBrand />
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-zinc-600">{site.name}</p>
           <h1 id="overview-report-title" className="mt-3 text-3xl font-semibold text-zinc-950">Service-centre operations</h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-600">A point-in-time summary of current workload, review queues and staffing.</p>
           <dl className="mt-6 grid gap-4 border-t border-zinc-200 pt-4 sm:grid-cols-2">
@@ -103,6 +105,7 @@ export function PrintHeadOverview() {
 
         <footer className="mt-8 border-t border-zinc-300 pt-4 text-xs leading-5 text-zinc-600">
           This report contains current site-scoped counts and latest reported task progress. It is not a work authorization, vehicle release, invoice or financial statement. Open the relevant record in VMMS for its current status and history.
+          <ReportWebsite />
         </footer>
       </article>
     </main>

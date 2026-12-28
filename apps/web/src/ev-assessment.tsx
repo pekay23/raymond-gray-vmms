@@ -9,7 +9,7 @@ import { EvGovernanceActions } from './ev-governance-actions';
 const caseSchema = z.object({
   id: z.string().uuid(), workOrderId: z.string().uuid(), version: z.number().int().positive(),
   revisions: z.array(z.object({ revision: z.number().int().positive(), state: z.enum(['draft', 'issued']),
-    actorId: z.string().uuid(), createdAt: z.string(), content: z.unknown() })),
+    actorId: z.string().uuid(), actorName:z.string().nullable().optional(), createdAt: z.string(), content: z.unknown() })),
 });
 
 export function EvAssessment({ caseId }: { caseId: string }) {
@@ -22,7 +22,7 @@ export function EvAssessment({ caseId }: { caseId: string }) {
       assessment.data.revisions.length === 0 ? <Empty title="No report revisions">Create a draft when the assessment evidence is ready.</Empty> :
         <section className="panel p-5"><h2 className="section-title">Report revisions</h2>
           <ul className="mt-4 divide-y divide-zinc-200">{assessment.data.revisions.map(revision => <li key={revision.revision} className="flex flex-wrap items-center justify-between gap-3 py-4">
-            <div><strong>Revision {revision.revision}</strong><p className="text-sm text-zinc-600">{revision.state} · {new Date(revision.createdAt).toLocaleString()}</p></div>
+            <div><strong>Revision {revision.revision}</strong><p className="text-sm text-zinc-600">{revision.state} · {revision.actorName??"Staff name unavailable"} · {new Date(revision.createdAt).toLocaleString()}</p></div>
             {revision.state === 'issued' && <div className="flex gap-2"><Button variant="secondary" onClick={() => window.open(`${path}/reports/${revision.revision}.pdf`, '_blank', 'noopener,noreferrer')}>Download PDF</Button><Button variant="secondary" onClick={() => window.open(`${path}/reports/${revision.revision}/signature`, '_blank', 'noopener,noreferrer')}>View signature</Button></div>}
           </li>)}</ul>
           <p className="mt-4 text-sm text-zinc-600">Issuance remains unavailable until the configured Ed25519 signing key, complete report details and independent review are present.</p>

@@ -1,0 +1,14 @@
+[
+  {
+    "name": "service-requests-real-browser",
+    "command": [
+      "node",
+      "--import",
+      "tsx",
+      "scripts/service-requests-real-browser.mjs",
+      "--run"
+    ],
+    "exit": 0,
+    "seconds": 10.6
+  }
+]

@@ -42,6 +42,9 @@ test('request visit drafts stay separate by account, site and request',()=>{
   const draft={draftId:randomUUID(),commandId:randomUUID(),fields:emptyIntake,selectedClientId:null,selectedVehicleId:null,clientSelectionNeedsReview:false,vehicleSelectionNeedsReview:false,savedAt:new Date().toISOString(),requestVersion:4};
   saveRequestIntakeDraft(user,site,requestId,draft);
   assert.deepEqual(loadRequestIntakeDraft(user,site,requestId).draft,draft);
+  const submitted={...draft,submittedBody:JSON.stringify({expectedVersion:4,intake:{complaint:'Synthetic'}})};
+  saveRequestIntakeDraft(user,site,requestId,submitted);
+  assert.deepEqual(loadRequestIntakeDraft(user,site,requestId).draft,submitted);
   assert.equal(loadRequestIntakeDraft(user,site,randomUUID()).draft,null);
   assert.equal(loadRequestIntakeDraft(user,randomUUID(),requestId).draft,null);
   assert.equal(loadRequestIntakeDraft(randomUUID(),site,requestId).draft,null);

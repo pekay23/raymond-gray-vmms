@@ -31,13 +31,14 @@ await mkdir(checksDir,{recursive:true});
 const browser=await chromium.launch({headless:true,channel:process.env.VMMS_BROWSER_CHANNEL||'msedge'});
 try {
   const context=await browser.newContext({viewport:{width:1280,height:900},serviceWorkers:'block'});
+  await context.route('**/api/v1/**',route=>route.fulfill({status:404,contentType:'application/json',body:JSON.stringify({error:{code:'NOT_STUBBED',message:'No synthetic response configured.'}})}));
   const page=await context.newPage();
   page.on('pageerror',error=>process.stderr.write(`Browser page error: ${error.message}\n`));
   page.on('console',message=>{if(message.type()==='error')process.stderr.write(`Browser console error: ${message.text()}\n`);});
   page.on('response',response=>{if(response.url().includes('/api/v1/'))process.stdout.write(`API ${response.status()} ${new URL(response.url()).pathname}\n`);});
   const commands=[];
   const organogram=(pageNumber=1)=>({
-    roles,placements:pageNumber===1?[activeHead]:[],
+    roles,placements:pageNumber===1?[activeHead,{...assigned,reportsToPlacementId:null,reportsToName:null,revision:7}]:[],
     staff:[
       {id:headId,displayName:'Synthetic Head',username:'synthetic-head',roleCodes:['head-service-centre'],rolePlacements:[{id:headPlacementId,roleCode:'head-service-centre',revision:1,state:'active',reportsToPlacementId:null,reportsToName:null}]},
       staffMember,
@@ -59,20 +60,18 @@ try {
     commands.push({kind:'assign',body:route.request().postDataJSON()});
     await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(assigned)});
   });
-  await page.route(`**/api/v1/sites/${siteId}/staff/role-placements/${headPlacementId}/end`,async route=>{
+  await page.route(`**/api/v1/sites/${siteId}/staff/role-placements/${staffPlacementId}/end`,async route=>{
     assert.equal(route.request().method(),'POST');
     assert.match(route.request().headers()['idempotency-key']??'',/^[0-9a-f-]{36}$/i);
     commands.push({kind:'end',body:route.request().postDataJSON()});
-    await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(ended)});
+    await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({...assigned,state:'ended',revision:8})});
   });
-  await page.goto(`${origin.origin}/sites/${siteId}/work-orders`);
-  await page.getByRole('heading',{level:1,name:'Work orders'}).waitFor();
-  await page.getByRole('link',{name:'People and roles'}).click();
+  await page.goto(`${origin.origin}/sites/${siteId}/staff?audience=staff`);
   await page.waitForTimeout(500);
   await page.screenshot({path:resolve(checksDir,'workforce-debug.png'),fullPage:true});
   if(await page.getByRole('heading',{level:1,name:'Staff and roles'}).count()!==1)
     throw new Error(`Workforce page did not render at ${page.url()}. Session: ${JSON.stringify(await page.evaluate(async()=>await (await fetch('/api/v1/session')).json()))}. Body: ${(await page.locator('body').innerText()).slice(0,1000)}`);
-  assert.equal(await page.getByText('Synthetic Advisor',{exact:true}).count(),1);
+  assert.equal(await page.getByText('Synthetic Advisor',{exact:true}).count(),2);
   for(const {width,height} of viewports){
     await page.setViewportSize({width,height});
     const layout=await page.evaluate(()=>({width:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth,main:document.querySelector('main')?.getBoundingClientRect().width}));
@@ -96,10 +95,26 @@ try {
   assert.equal(commands[0]?.body.reportsToPlacementId,headPlacementId);
   checks.push('Role assignment submits the selected staff member current revision and manager with an idempotency key');
 
+  await page.getByRole('listitem').filter({hasText:'Synthetic Advisor'}).getByRole('button',{name:'Edit reporting'}).click();
+  await page.getByRole('heading',{name:'Edit role assignment'}).waitFor();
+  assert.equal(await page.locator('#workforce-manager').inputValue(),'');
+  await page.locator('#workforce-manager').selectOption(headPlacementId);
+  await page.locator('#workforce-reason').fill('Set the missing reporting manager.');
+  await page.getByRole('button',{name:'Save reporting change'}).click();
+  await page.getByRole('heading',{name:'Assign a role'}).waitFor();
+  assert.equal(commands[1]?.body.expectedVersion,7);
+  assert.equal(commands[1]?.body.reportsToPlacementId,headPlacementId);
+  checks.push('Existing assignment can be edited without ending the role');
+
+  await page.getByRole('listitem').filter({hasText:'Synthetic Advisor'}).getByRole('button',{name:'Add role'}).click();
+  assert.equal(await page.locator('#workforce-person').inputValue(),staffId);
+  assert.equal(await page.locator('#workforce-role').inputValue(),'');
+  checks.push('Add role preselects the staff member without changing their existing role');
+
   page.once('dialog',dialog=>dialog.accept());
-  await page.getByRole('button',{name:'End role'}).click();
-  await page.getByText('Head of Service Centre / Operations Admin role ended for Synthetic Head.',{exact:true}).waitFor();
-  assert.equal(commands[1]?.body.expectedVersion,1);
+  await page.getByRole('listitem').filter({hasText:'Synthetic Advisor'}).getByRole('button',{name:'End role'}).click();
+  await page.getByText('Service Advisor role ended for Synthetic Advisor.',{exact:true}).waitFor();
+  assert.equal(commands[2]?.body.expectedVersion,7);
   checks.push('Role ending requires browser confirmation and sends the displayed revision');
 
   const restrictedPage=await context.newPage();
@@ -109,9 +124,10 @@ try {
   await restrictedPage.route('**/api/v1/owner/session',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({authenticated:false})}));
   await restrictedPage.route(`**/api/v1/sites/${siteId}/work-orders*`,route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({items:[],pagination:{page:1,pageSize:25,totalItems:0,totalPages:0},totals:{open:0,held:0,intakeDrafts:0},asOf:new Date().toISOString()})}));
   await restrictedPage.route(`**/api/v1/sites/${siteId}/staff/organogram*`,route=>route.fulfill({status:403,contentType:'application/json',body:JSON.stringify({error:{code:'ROLE_REQUIRED',message:'Restricted'}})}));
-  await restrictedPage.goto(`${origin.origin}/sites/${siteId}/staff`);
-  await restrictedPage.getByRole('heading',{name:'This section is for the Head of Service Centre'}).waitFor();
-  checks.push('Staff without the Head role sees a clear restricted state without staff directory data');
+  await restrictedPage.goto(`${origin.origin}/sites/${siteId}/staff?audience=staff`);
+  await restrictedPage.getByRole('heading',{name:'Today',exact:true}).waitFor();
+  assert.equal(await restrictedPage.getByRole('heading',{name:'Staff and roles'}).count(),0);
+  checks.push('Staff without the Head role is redirected away from the staff directory');
   await restrictedPage.close();
 
   const readOnlyPage=await context.newPage();
@@ -121,13 +137,14 @@ try {
   await readOnlyPage.route('**/api/v1/owner/session',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({authenticated:false})}));
   await readOnlyPage.route(`**/api/v1/sites/${siteId}/work-orders*`,route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({items:[],pagination:{page:1,pageSize:25,totalItems:0,totalPages:0},totals:{open:0,held:0,intakeDrafts:0},asOf:new Date().toISOString()})}));
   await readOnlyPage.route(`**/api/v1/sites/${siteId}/staff/organogram*`,route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(organogram())}));
-  await readOnlyPage.goto(`${origin.origin}/sites/${siteId}/work-orders`);
-  await readOnlyPage.getByRole('heading',{level:1,name:'Work orders'}).waitFor();
-  await readOnlyPage.getByRole('link',{name:'People and roles'}).click();
+  await readOnlyPage.goto(`${origin.origin}/sites/${siteId}/staff?audience=staff`);
   await readOnlyPage.getByText('Your site access is read-only. You can review staff roles, but you cannot change them with this account.',{exact:true}).waitFor();
   assert.equal(await readOnlyPage.getByRole('heading',{name:'Assign a role'}).count(),0);
   assert.equal(await readOnlyPage.getByRole('button',{name:'End role'}).count(),0);
+  assert.equal(await readOnlyPage.getByRole('button',{name:'Edit reporting'}).count(),0);
+  assert.equal(await readOnlyPage.getByRole('button',{name:'Add role'}).count(),0);
   assert((await readOnlyPage.getByText('Synthetic Head',{exact:true}).count())>=1,'Read-only Head should be able to view current role placements.');
+  await readOnlyPage.getByText('Role descriptions',{exact:true}).click();
   await readOnlyPage.getByText('Manages user accounts and approved access.',{exact:true}).waitFor();
   await readOnlyPage.getByText('Account management is separate',{exact:true}).waitFor();
   checks.push('Read-only Head can review role descriptions but does not see role-change controls');

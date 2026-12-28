@@ -156,6 +156,8 @@ export async function readHeadOverview(pool:Database,scope:Scope,requestId:strin
           count(*) FILTER (WHERE w.status='intakeDraft')::int AS active,
           count(*) FILTER (WHERE EXISTS (
             SELECT 1 FROM public.holds h WHERE h.organisation_id=w.organisation_id AND h.site_id=w.site_id AND h.work_order_id=w.id
+              AND NOT EXISTS (SELECT 1 FROM public.work_order_hold_resolutions r WHERE r.organisation_id=h.organisation_id
+                AND r.site_id=h.site_id AND r.work_order_id=h.work_order_id AND r.hold_id=h.id)
           ))::int AS held,
           count(*) FILTER (WHERE (latest_review.id IS NULL OR latest_review.reviewed_work_order_version<>w.version)
             AND (latest_review.id IS NULL OR latest_assignment.operations_review_id IS DISTINCT FROM latest_review.id))::int AS "awaitingOperationsReview",
@@ -326,7 +328,7 @@ export async function readHeadSiteActivity(pool:Database,scope:Scope,requestId:s
         AND (g.valid_until IS NULL OR g.valid_until>clock_timestamp())`,
     [scope.organisationId,scope.siteId,scope.actorId]);
     if(!audit.rowCount) await requireHeadRole(client,scope);
-    const rows=await client.query(`SELECT event.id,event.created_at AS "createdAt",event.event_type AS "eventType",
+    const rows=await client.query(`SELECT event.id,to_char(event.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt",event.event_type AS "eventType",
       event.aggregate_type AS "aggregateType",event.aggregate_version AS "aggregateVersion",
       CASE WHEN event.aggregate_type='work-order' THEN order_row.reference ELSE NULL END AS "workOrderReference",
       actor.display_name AS "actorName"

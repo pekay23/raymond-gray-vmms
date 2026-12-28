@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { saveReportVisuals } from './report-pdf-visual.mjs';
 import { spawnSync } from 'node:child_process';
 import { copyFile, mkdir, mkdtemp, rm, unlink, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -20,6 +21,7 @@ if (!process.argv.includes('--run')) {
 loadEnv({ path: resolve(root, '.env'), quiet: true });
 
 const outputName = process.env.VMMS_BROWSER_OUTPUT_NAME || 'browser-work-plan';
+const inspectPdf = process.env.VMMS_BROWSER_UI_ONLY !== '1';
 assert(/^[a-z0-9][a-z0-9-]{0,63}$/.test(outputName), 'Browser output name must be a single safe directory name.');
 const output = resolve(root, 'docs/verification', outputName);
 const report = {
@@ -27,7 +29,7 @@ const report = {
   scope: 'Synthetic, disposable PostgreSQL scenario with operations reviewer, assigned qualified team lead, receiving Supervisor, direct-report Technician, real VMMS API and browser work-plan/assigned-task UI.',
   result: 'RUNNING',
   checks: [],
-  limitations: ['Physical-device, production role schedule, SOP and management approval remain untested.', 'This draft does not authorize repairs or satisfy G2.'],
+  limitations: [...(inspectPdf ? [] : ['PDF text extraction and pagination inspection skipped in UI-only mode.']), 'Physical-device, production role schedule, SOP and management approval remain untested.', 'This draft does not authorize repairs or satisfy G2.'],
 };
 const uuid = z.uuid();
 const reportEvidenceName = 'synthetic-work-entry-evidence.pdf';
@@ -457,9 +459,11 @@ async function buildWorkOrder() {
   await page.getByLabel('Show jobs').selectOption('operations');
   await page.getByText(current.reference, { exact: true }).waitFor();
   await page.getByText(current.reference, { exact: true }).click();
+  await page.getByText('Job stages and release requirements', {exact:true}).click();
   await page.getByRole('list', { name: 'Workshop job stages' })
     .getByRole('heading', { name: 'Operations review', exact: true }).waitFor();
   await page.getByRole('heading', { name: 'Process gates', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Authorised scope', exact: true }).click();
   await page.getByText('Diagnostic consent allows diagnosis only. It does not authorize repair, replacement parts, or additional costs.', { exact: true }).waitFor();
   check('The G2 gate distinguishes diagnostic consent from repair, parts and added-cost authorization.');
   await page.getByRole('region', { name: 'Current job step' }).getByText('Review the job before assigning a team lead.', { exact: true }).waitFor();
@@ -952,6 +956,8 @@ try {
   const scopeWidths = [];
   for (const width of [280, 320, 390, 540, 768, 820, 1024, 1280, 1440]) {
     await page.setViewportSize({ width, height: 850 });
+    await page.waitForFunction(() => document.documentElement.dataset.vmmsCompactViewport === (window.innerWidth <= 640 ? 'true' : 'false'));
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     const layout = await page.evaluate(() => ({ viewport: document.documentElement.clientWidth, content: document.documentElement.scrollWidth }));
     assert(layout.content <= layout.viewport + 1, `Payer-response page overflows at ${width}px: ${JSON.stringify(layout)}`);
     scopeWidths.push(width);
@@ -1000,9 +1006,12 @@ try {
   assert.equal(printLayout.workspaceHeader, 'hidden', JSON.stringify(printLayout));
   assert.equal(printLayout.toolbar, 'none', JSON.stringify(printLayout));
   assert.match(printLayout.disclaimer, /Not a work authorization/);
+  assert.equal(await page.locator('.report-brand').evaluate(image => image.complete && image.naturalWidth > 0), true, 'Report logo must load before printing.');
   const printable = await page.pdf({ printBackground: true });
+  await saveReportVisuals(printable, resolve(output, 'pdf-visuals'), 'work-order-summary');
   assert.equal(Buffer.from(printable).subarray(0, 5).toString('ascii'), '%PDF-');
   assert(Buffer.from(printable).length > 4000, 'The purpose-built report should produce substantive PDF content.');
+  if (inspectPdf) {
   const printTemp = await mkdtemp(resolve(tmpdir(), 'vmms-work-order-print-'));
   try {
     const basePdf = resolve(printTemp, 'work-order-summary.pdf');
@@ -1045,6 +1054,7 @@ try {
   } finally {
     await rm(printTemp, { recursive: true, force: true });
   }
+  } else check('PDF text extraction and pagination inspection skipped in UI-only mode.');
   await page.emulateMedia({ media: 'screen' });
   check('Purpose-built workshop service report prints its recorded details while excluding the workspace and report controls');
   await page.goto(`${webOrigin}${orderPath(fixture.orderId)}`);
@@ -1186,19 +1196,27 @@ try {
   await login(supervisor, runtime.actors.supervisor);
   const supervisorPage = await supervisor.newPage();
   await supervisorPage.goto(`${webOrigin}/sites/${runtime.siteId}/work-orders`);
+  await supervisorPage.getByLabel('Show jobs').waitFor();
+  assert.equal(await supervisorPage.getByLabel('Show jobs').inputValue(), 'supervisor',
+    'Supervisor work orders must default to the assigned queue.');
+  assert.equal(await supervisorPage.getByRole('link', { name: 'Register a vehicle visit' }).count(), 0,
+    'A Supervisor-only account must not see intake registration.');
   await supervisorPage.getByLabel('Show jobs').selectOption('supervisor');
   await supervisorPage.getByText(afterHandoff.reference, { exact: true }).waitFor();
   await assertQueueResponsive(supervisorPage, 'supervisor');
   phase = 'supervisor-technician-allocation';
   await supervisorPage.goto(`${webOrigin}${orderPath(fixture.orderId)}`);
+  assert.equal(await supervisorPage.getByRole('button', { name: 'Plan task', exact: true }).count(), 0,
+    'Supervisor task assignment must not present upstream task planning.');
+  await supervisorPage.getByText('Upstream management and handover', { exact: true }).waitFor();
   await supervisorPage.getByRole('region', { name: 'Current job step' }).getByText('Assign tasks and record work progress.', { exact: true }).waitFor();
   await followWorkflowStep(supervisorPage, 'task-allocations-title', 'Task assignment and progress');
   await supervisorPage.getByRole('region', { name: 'Current job step' }).getByRole('note').getByText('This step cannot sign off technical completion or release the vehicle; those sign-off steps are not configured yet.', { exact: false }).waitFor();
   const completionPreparation = supervisorPage.getByRole('region', { name: 'Supervisor completion preparation' });
   await completionPreparation.getByText('Sign-off blocked', { exact: true }).waitFor();
-  await completionPreparation.getByText('No approved, effective instruction package is available for this vehicle and work scope.', { exact: true }).waitFor();
-  await completionPreparation.getByText('This view does not verify current task-execution grants or qualifications. Recorded task notes are not proof of authorized completion.', { exact: true }).waitFor();
-  await completionPreparation.getByText('Supervisor technical completion is not yet enabled. This readiness view does not sign off the work.', { exact: true }).waitFor();
+  await completionPreparation.getByText('Select an approved policy for this service class.', { exact: true }).waitFor();
+  await completionPreparation.getByText('The current scope response does not authorize technical work; effective G2 approval is not available.', { exact: true }).waitFor();
+  await completionPreparation.getByText('This checklist cannot sign off work. Technical completion requires a separate authorised Supervisor decision.', { exact: true }).waitFor();
   const taskReviewLink = completionPreparation.getByRole('link', { name: /^Review task T\d+$/ }).first();
   await taskReviewLink.waitFor();
   const taskReviewUrl = new URL(await taskReviewLink.getAttribute('href'), webOrigin);
@@ -1219,6 +1237,7 @@ try {
     'Readiness is informational and cannot be used as a sign-off command.');
   check('Supervisor completion preparation reads current task records and keeps sign-off unavailable without effective policy');
   const closeoutPath = supervisorPage.getByRole('region', { name: 'Job path' });
+  await supervisorPage.getByText('Job stages and release requirements', { exact: true }).click();
   await closeoutPath.getByText('Assigned task work', { exact: true }).waitFor();
   await closeoutPath.getByText('Plan and Supervisor handover', { exact: true }).waitFor();
   await closeoutPath.getByText('Supervisor completion check', { exact: true }).waitFor();
@@ -1274,7 +1293,7 @@ try {
   await technicianPage.getByText(allocatedTask.reference, { exact: true }).waitFor();
   await technicianPage.getByText(allocatedTask.title, { exact: false }).waitFor();
   await technicianPage.getByText(`Synthetic ${runtime.actors.supervisor.username}`, { exact: true }).waitFor();
-  await technicianPage.getByText('An assignment is for coordination only.', { exact: false }).waitFor();
+  await technicianPage.getByText('An assignment does not authorize work.', { exact: false }).waitFor();
   assert.equal(await technicianPage.getByRole('button', { name: /complete|sign off|start repair/i }).count(), 0,
     'The read-only Technician queue must not imply execution or sign-off controls.');
   check('Assigned Technician records a task progress update through the page and reads it back from the scoped API');
@@ -1804,6 +1823,8 @@ try {
   }
   await populatedServiceReportPage.emulateMedia({ media: 'print' });
   const populatedServiceReportPdf = await populatedServiceReportPage.pdf({ printBackground: true });
+  await saveReportVisuals(populatedServiceReportPdf, resolve(output, 'pdf-visuals'), 'workshop-service-report');
+  if (inspectPdf) {
   const serviceReportTemp = await mkdtemp(resolve(tmpdir(), 'vmms-populated-service-report-'));
   try {
     const serviceReportPdf = resolve(serviceReportTemp, 'service-report.pdf');
@@ -1818,7 +1839,8 @@ try {
   } finally {
     await rm(serviceReportTemp, { recursive: true, force: true });
   }
-  check('Complete 101-entry workshop service report waits for all pages and prints attributed entries and accepted evidence labels as selectable text without application chrome');
+  }
+  check(inspectPdf ? 'Complete 101-entry workshop service report waits for all pages and prints attributed entries and accepted evidence labels as selectable text without application chrome' : 'Complete 101-entry workshop service report renders for print; PDF extraction skipped');
   await populatedServiceReportPage.close();
   await teamLeadUpdatesPage.emulateMedia({ media: 'screen' });
   for (let index = 1; index <= 51; index += 1) {
@@ -1865,6 +1887,8 @@ try {
   assert.equal(progressPrintLayout.toolbar, 'none', JSON.stringify(progressPrintLayout));
   assert.match(progressPrintLayout.disclaimer, /do not confirm that repairs are complete/);
   const progressPdf = await teamLeadUpdatesPage.pdf({ printBackground: true });
+  await saveReportVisuals(progressPdf, resolve(output, 'pdf-visuals'), 'task-progress-report');
+  if (inspectPdf) {
   const progressTemp = await mkdtemp(resolve(tmpdir(), 'vmms-task-progress-print-'));
   try {
     const progressPdfPath = resolve(progressTemp, 'task-progress-report.pdf');
@@ -1884,8 +1908,9 @@ try {
   } finally {
     await rm(progressTemp, { recursive: true, force: true });
   }
+  }
   await teamLeadUpdatesPage.emulateMedia({ media: 'screen' });
-  check('Authorized Team Lead generates a distinct, selectable-text task-progress PDF with scoped updates, no client details, print isolation, accessibility and responsive layout', {
+  check(inspectPdf ? 'Authorized Team Lead generates a distinct, selectable-text task-progress PDF with scoped updates, no client details, print isolation, accessibility and responsive layout' : 'Authorized Team Lead task-progress report has scoped updates, no client details, print isolation, accessibility and responsive layout; PDF extraction skipped', {
     orderId: fixture.orderId,
     audience: 'assigned-team-lead',
     reportWidths,
@@ -1988,7 +2013,11 @@ try {
   await login(peer, runtime.actors.peer);
   const peerPage = await peer.newPage();
   await peerPage.goto(`${webOrigin}${orderPath(fixture.orderId)}`);
+  await peerPage.getByText('Management review and assignments', { exact: true }).click();
   await peerPage.getByText('Only the assigned team lead can prepare this plan.', { exact: true }).waitFor();
+  assert.equal(await peerPage.getByRole('button', { name: 'Add concern', exact: true }).count(), 0);
+  assert.equal(await peerPage.getByRole('button', { name: 'Plan task', exact: true }).count(), 0);
+  assert.equal(await peerPage.getByRole('button', { name: 'Record finding', exact: true }).count(), 0);
   assert.equal(await peerPage.getByRole('heading', { name: 'Task updates from the team', exact: true }).count(), 0,
     'An unassigned Team Lead must not see the task update oversight feed.');
   assert.equal(await peerPage.getByLabel(`Assigned team member for ${allocatedTask.reference}`, { exact: true }).count(), 0,
@@ -2093,7 +2122,10 @@ try {
   assert.equal(resolvedHold?.resolution?.reason, 'The synthetic observation was checked and the documented condition was cleared.');
   assert.deepEqual(resolvedHold?.resolution?.evidenceIds, [reportEvidenceId]);
   assert.equal(resolvedHold?.resolution?.resolvedBy, `Synthetic ${runtime.actors.teamLead.username}`);
-  assert.deepEqual(resolvedOrder.gates, gatesBeforeResolution, 'Resolving an operational hold must not satisfy independent release gates.');
+  assert.deepEqual(resolvedOrder.gates.map(({code,state})=>({code,state})), gatesBeforeResolution.map(({code,state})=>({code,state})),
+    'Resolving an operational hold must not satisfy independent release gates.');
+  assert(!resolvedOrder.gates.some(gate=>gate.missing.some(reason=>reason.includes('open safety hold'))),
+    'The resolved hold must no longer be listed as an open safety hold.');
   check('Assigned qualified Team Lead resolves an open hold in the browser with attached accepted evidence while independent release gates remain pending');
 
   await assertResponsive();

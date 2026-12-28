@@ -10,7 +10,7 @@ import { createApp } from '../src/routes.js';
 import { lockWorkOrderRoot, runStaffCommand } from '../src/commands.js';
 import { makePool,scoped } from '../src/db.js';
 import { acceptPlatformBooking } from '../src/platform-booking-intake.js';
-import { readVehicleFinanceReport } from '../src/vehicle-finance-report.js';
+import { readVehicleFinanceReport,readVehicleReceivablesDetail } from '../src/vehicle-finance-report.js';
 import { readPlatformFailedTransfers } from '../src/platform-failed-transfers.js';
 import { submitPartnerClaim,reviewPartnerClaim,settlePartnerClaim,listPartnerClaims } from '../src/partner-claims.js';
 import { readPlatformBookingTracking } from '../src/platform-booking-tracking.js';
@@ -1049,7 +1049,7 @@ test('checklist outcome rules accept only source-bound synthetic requirements an
   assert.equal(checklistOutcomeInputSchema.safeParse({...valid,result:'not-applicable',reason:'Needs an applicability reason.',applicabilityReason:null}).success,false);
 });
 
-test('checklist review queue reveals no items when the Head lacks the action-specific review grant',async()=>{
+test('an empty checklist queue remains readable without the action-specific review grant',async()=>{
   const queue=await readChecklistReviewQueue(runtime,{actorId:actorA,organisationId:orgA,siteId:siteA},randomUUID(),1,10);
   assert.equal(queue.canReview,false);
   assert.equal(queue.blockReason,'authority-required');
@@ -1669,6 +1669,7 @@ test('site-local VIN lookup supports an explicit repeat visit without changing v
   assert.equal(repeat.statusCode,200,repeat.body);
   const next=detailSchema.parse(repeat.json());assert.equal(next.vehicle.id,original.vehicle.id);assert.equal(next.visitContact?.name,'Different Visit Contact');assert.equal(next.client?.name,'Synthetic Showroom');assert.equal(next.client?.id,original.client?.id);assert.equal(next.clientBookingSequence,2);assert.equal(next.powertrainClass,'ICE');assert.equal(next.warrantyStatusAtBooking,'confirmed');assert.equal(next.reference,`ICE-${original.clientCode}-00002W`);
   assert.equal(next.vehicleHistory.length,2);assert.ok(next.vehicleHistory.some(visit=>visit.id===original.id));assert.ok(next.vehicleHistory.some(visit=>visit.id===next.id));
+  assert.ok(next.vehicleHistory.every(visit=>visit.handoverRecorded===false),'New visits have no recorded handover');
   assert.ok(next.gates.every(g=>g.state==='pending'));
   const afterAssociation=await admin.query('SELECT customer_id FROM vehicles WHERE id=$1',[original.vehicle.id]);
   assert.deepEqual(afterAssociation.rows[0],originalAssociation.rows[0]);
@@ -2163,6 +2164,9 @@ test('hold resolution requires current Team Lead authority and accepted evidence
   const resolved=await app.inject({method:'POST',url:path,headers:headers(leadJar,commandId),payload:body});
   assert.equal(resolved.statusCode,200,resolved.body);order=detailSchema.parse(resolved.json());
   assert.equal(order.openHoldCount,0);assert.equal(order.holds[0]?.resolution?.resolvedBy,leadName);assert.deepEqual(order.holds[0]?.resolution?.evidenceIds,[evidenceId]);
+  const resolvedQueue=await app.inject({url:`/api/v1/sites/${siteA}/work-orders?queue=held&q=${encodeURIComponent(order.reference)}`,headers:headers(jarA)});
+  assert.equal(resolvedQueue.statusCode,200,resolvedQueue.body);
+  assert.equal(resolvedQueue.json().items.length,0,'Resolved holds must not remain in the open-hold queue.');
   assert.ok(order.gates.every(gate=>gate.state==='pending'),'Hold resolution must not complete any release gate.');
   const replay=await app.inject({method:'POST',url:path,headers:headers(leadJar,commandId),payload:body});assert.equal(replay.statusCode,200,replay.body);assert.deepEqual(replay.json(),resolved.json());
   const audit=await admin.query(`SELECT event_type FROM domain_events WHERE aggregate_id=$1 AND event_type='safety.hold-resolved'`,[order.id]);assert.equal(audit.rowCount,1);
@@ -2828,10 +2832,16 @@ test('Head site activity is site-scoped, privacy-limited, audited and keyset-pag
   await admin.query(`INSERT INTO domain_events(id,organisation_id,site_id,aggregate_id,aggregate_type,aggregate_version,actor_id,event_type,reason,previous_state,new_state)
     VALUES($1,$2,$3,$4,'work-order',$5,$6,'work-order.activity-test','PRIVATE_REASON_SENTINEL','{"private":"PRIVATE_PREVIOUS_SENTINEL"}'::jsonb,'{"private":"PRIVATE_NEW_SENTINEL"}'::jsonb)`,
   [randomUUID(),orgA,siteA,activityWorkOrder.id,activityVersion,actorA]);
+  const newestId=randomUUID(),olderId=randomUUID();
+  await admin.query(`INSERT INTO domain_events(id,organisation_id,site_id,aggregate_id,aggregate_type,aggregate_version,actor_id,event_type,reason,previous_state,new_state,created_at)
+    VALUES($1,$3,$4,$5,'work-order',$6,$8,'work-order.activity-test','Synthetic timing test','{}','{}',date_trunc('second',now())+interval '1 day 900 microseconds'),
+          ($2,$3,$4,$5,'work-order',$7,$8,'work-order.activity-test','Synthetic timing test','{}','{}',date_trunc('second',now())+interval '1 day 100 microseconds')`,
+    [newestId,olderId,orgA,siteA,activityWorkOrder.id,activityVersion+1,activityVersion+2,actorA]);
   const response=await app.inject({url:`${url}?pageSize=1`,headers:headers(jarA)});
   assert.equal(response.statusCode,200,response.body);
   const first=response.json();
   assert.equal(first.items.length,1);
+  assert.equal(first.items[0].id,newestId);
   assert.ok(first.nextCursor);
   assert.deepEqual(Object.keys(first.items[0]).sort(),['actorName','aggregateType','aggregateVersion','createdAt','eventType','id','workOrderReference'].sort());
   assert.equal('reason' in first.items[0],false);
@@ -2840,6 +2850,7 @@ test('Head site activity is site-scoped, privacy-limited, audited and keyset-pag
   assert.doesNotMatch(response.body,/PRIVATE_(?:REASON|PREVIOUS|NEW)_SENTINEL/);
   const next=await app.inject({url:`${url}?pageSize=1&cursor=${encodeURIComponent(first.nextCursor)}`,headers:headers(jarA)});
   assert.equal(next.statusCode,200,next.body);
+  assert.equal(next.json().items[0].id,olderId,'Pagination must retain events in the same millisecond.');
   assert.notEqual(next.json().items[0].id,first.items[0].id,'Keyset pagination must advance without repeating an event.');
   const denied=await app.inject({url:`/api/v1/sites/${siteB}/workforce/activity`,headers:headers(jarB)});
   assert.equal(denied.statusCode,403,denied.body);
@@ -3341,7 +3352,8 @@ test('Supervisor task allocations stay scoped to the current handed-off plan and
   const beforeReviewQueue=await app.inject({url:checklistQueuePath,headers:headers(currentSupervisorJar)});
   assert.equal(beforeReviewQueue.statusCode,200,beforeReviewQueue.body);
   assert.equal(beforeReviewQueue.json().canReview,false,'A Supervisor without the item-review grant sees no review authority.');
-  assert.deepEqual(beforeReviewQueue.json().items,[]);
+  assert(beforeReviewQueue.json().items.some((item:{outcomeRevisionId:string})=>item.outcomeRevisionId===savedOutcome.outcome.id),
+    'The assigned Supervisor can read the pending record without a signing grant.');
   const reviewPath=`/api/v1/sites/${siteA}/work-orders/${order.id}/tasks/${assignedTaskId}/checklists/${reviewChecklistId}/items/${reviewItemId}/reviews`;
   const reviewBody={expectedChecklistVersion:2,expectedWorkPlanRevisionId:currentTask.workPlanRevisionId,expectedAssignmentRevision:currentTask.assignmentRevision,
     outcomeRevisionId:savedOutcome.outcome.id,disposition:'record-confirmed',reason:'The saved checklist entry is supported by the recorded observation.'};
@@ -5346,7 +5358,9 @@ test('platform failed transfer review is scoped, signed and audited',async()=>{
 
 test('vehicle finance report requires both current grants and reads verified funds by currency',async()=>{
   const scope={organisationId:orgA,siteId:siteA,actorId:actorA};
-  await assert.rejects(readVehicleFinanceReport(runtime,scope));
+  // Head access is restricted to site totals. Detailed records still require Finance grants.
+  assert.equal((await readVehicleFinanceReport(runtime,scope)).ageBasis,'invoice-issued-date');
+  await assert.rejects(readVehicleReceivablesDetail(runtime,scope));
   for(const capability of ['finance.report.read','finance.invoice.read'])
     await admin.query(`INSERT INTO staff_authority_grants(id,organisation_id,site_id,staff_user_id,capability,grant_revision,granted_by,basis_reference,valid_from)
       VALUES($1,$2,$3,$4,$5,1,$4,'Synthetic report grant',now()-interval '1 minute')`,
