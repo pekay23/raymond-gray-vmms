@@ -20,3 +20,9 @@ The after-sales comparison remains in [the workshop and finance review](after-sa
 Production evidence storage and scanning remain disabled. New controlled policy drafts and dispatch requiring accepted evidence cannot be completed until the separately authorized evidence service and controlled source records are available. High-voltage dispatch remains blocked pending an approved permit workflow. Model-specific procedures, current named qualifications and grants, independent inspection, financial authority and verified payment remain subject to the existing policy. No production records, grants, finance settings or migration ledger were changed for this release.
 
 Automated proof does not close staff UAT, physical-device or camera/GPS acceptance, live identity-provider acceptance, or operational sign-off. Preserve these as separate outstanding gates.
+
+## Approval navigation follow-up
+
+The G2 queue links directly to the technical review or authorization section. Opening a Supervisor's link expands the containing panel. The work order shows recorded, next and waiting decisions for the current payer-approved scope. High-voltage dispatch remains disabled pending an approved permit workflow.
+
+The synthetic PostgreSQL/Chromium G2 proof passed technical review, independent price review, dispatch, the expanded Supervisor panel and denial paths. Web tests, lint, typechecks and the Cloudflare build and dry-run passed. No authority or policy changed.

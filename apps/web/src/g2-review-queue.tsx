@@ -35,7 +35,7 @@ export function G2ReviewQueue({site}:{site:Site}) {
   {query.data.items.length===0?<p className="text-sm text-zinc-600">No pending G2 decisions for this account.</p>:
    <ul className="divide-y divide-zinc-200">{query.data.items.map(item=><li key={item.id} className="py-2">
     <Link className="inline-flex min-h-11 items-center font-semibold text-blue-800 underline underline-offset-4"
-     to={'/sites/'+site.id+'/work-orders/'+item.id+'#scope-proposals-title'}>{item.reference} · {labels[item.stage]}</Link>
+     to={'/sites/'+site.id+'/work-orders/'+item.id+(item.stage==='technical'?'#technical-scope-review':'#g2-authorization')}>{item.reference} · {labels[item.stage]}</Link>
    </li>)}</ul>}
   {(page>1||query.data.hasMore)&&<div className="flex gap-4">
    <button disabled={page===1} className="underline disabled:opacity-50" onClick={()=>setPage(p=>p-1)}>Previous</button>

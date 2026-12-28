@@ -58,7 +58,10 @@ try {
   const link=session.page.getByRole('link',{name:'SYN-G2-BROWSER · '+label});
   await link.waitFor();
   await link.click();
-  assert.ok(session.page.url().endsWith('#scope-proposals-title'));
+  const anchor=label==='Technical scope review'?'technical-scope-review':'g2-authorization';
+  assert.ok(session.page.url().endsWith('#'+anchor));
+  await session.page.locator('#'+anchor).waitFor();
+  await session.page.getByRole('list',{name:'Approval progression'}).getByText('Next decision').waitFor();
  }
  const reviewer=await pageFor(runtime.actors.teamLead);
  await openApproval(reviewer,'Technical scope review');
@@ -76,7 +79,7 @@ try {
  console.log('PASS independent price review');
  const dispatch=await pageFor(runtime.actors.supervisor);
  await openApproval(dispatch,'Dispatch authorization');
- await dispatch.page.getByText('Checklist, scope and source reports',{exact:true}).click();
+ assert.equal(await dispatch.page.getByText('Checklist, scope and source reports',{exact:true}).evaluate(el=>el.parentElement.open),true,'approval link must expand the Supervisor panel');
  await dispatch.page.getByLabel('Accepted equipment and safety evidence').selectOption(fixture.equipment);
  await dispatch.page.getByLabel(/I confirm the applicable equipment/).check();
  await dispatch.page.getByLabel('Dispatch notes').fill('Synthetic dispatch');
