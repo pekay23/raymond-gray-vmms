@@ -262,3 +262,14 @@ test("dedicated API-only Worker uses the shared safe proxy and rejects non-API p
   assert.equal(notFound.headers.get("cache-control"), "no-store");
   assert.equal(capturedRequest()?.url, "/api/v1/session", "Non-API paths must not reach the upstream service.");
 });
+
+test("workspace HTML is never cached while immutable assets retain their cache policy", async () => {
+  const assets = { fetch: async (request: Request) => new Response("asset", {
+    headers: { "content-type": new URL(request.url).pathname.endsWith(".js") ? "text/javascript" : "text/html",
+      "cache-control": "public, max-age=31536000" },
+  }) };
+  const html = await worker.fetch(new Request("https://vmms.example/sites/example/intake"), { ASSETS: assets });
+  assert.equal(html.headers.get("cache-control"), "no-store");
+  const js = await worker.fetch(new Request("https://vmms.example/assets/app.js"), { ASSETS: assets });
+  assert.equal(js.headers.get("cache-control"), "public, max-age=31536000");
+});

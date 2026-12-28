@@ -150,6 +150,14 @@ export async function proxyPrivateApi(
   }
 }
 
+async function serveAssets(request: Request, assets: Env["ASSETS"]): Promise<Response> {
+  const response = await assets.fetch(request);
+  if (!response.headers.get("content-type")?.toLowerCase().includes("text/html")) return response;
+  const headers = new Headers(response.headers);
+  headers.set("Cache-Control", "no-store");
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+
 const worker = {
   fetch(request: Request, env: Env): Promise<Response> | Response {
     const url = new URL(request.url);
@@ -162,7 +170,7 @@ const worker = {
         env.VMMS_DEPLOYMENT_STAGE ?? env.NODE_ENV);
     }
 
-    return env.ASSETS.fetch(request);
+    return serveAssets(request, env.ASSETS);
   },
 };
 
