@@ -1,3 +1,4 @@
+import { siteDisplayName } from "../site-route";
 import { ReportBrand, ReportWebsite } from "../report-brand";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
@@ -21,7 +22,7 @@ export function PrintHeadOverview() {
   useEffect(() => {
     if (!query.data) return;
     const previousTitle = document.title;
-    document.title = `${site.name} service-centre report`;
+    document.title = `${siteDisplayName(site)} service-centre report`;
     return () => { document.title = previousTitle; };
   }, [query.data, site.name]);
 
@@ -44,7 +45,7 @@ export function PrintHeadOverview() {
       <article className="overview-report mx-auto max-w-4xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-10" aria-labelledby="overview-report-title">
         <header className="border-b-2 border-zinc-900 pb-6">
           <ReportBrand />
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-zinc-600">{site.name}</p>
+          <p className="text-xs font-bold uppercase tracking-[0.16em] text-zinc-600">{siteDisplayName(site)}</p>
           <h1 id="overview-report-title" className="mt-3 text-3xl font-semibold text-zinc-950">Service-centre operations</h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-600">A point-in-time summary of current workload, review queues and staffing.</p>
           <dl className="mt-6 grid gap-4 border-t border-zinc-200 pt-4 sm:grid-cols-2">

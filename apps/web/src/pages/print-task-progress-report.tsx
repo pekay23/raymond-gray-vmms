@@ -1,3 +1,4 @@
+import { siteDisplayName } from "../site-route";
 import { ReportBrand, ReportWebsite } from "../report-brand";
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -156,7 +157,7 @@ export function PrintTaskProgressReport() {
           <ReportBrand />
           <div className="flex flex-wrap items-start justify-between gap-6">
             <div>
-              <p className="text-xs font-bold uppercase tracking-[0.16em] text-zinc-600">{site.name}</p>
+              <p className="text-xs font-bold uppercase tracking-[0.16em] text-zinc-600">{siteDisplayName(site)}</p>
               <h1 id="task-progress-report-title" className="mt-3 text-2xl font-semibold text-zinc-950 sm:text-3xl">Work order progress report</h1>
               <p className="mt-2 max-w-2xl text-sm leading-6 text-zinc-600">A record of task assignments and updates shared by the workshop team.</p>
             </div>

@@ -13,52 +13,52 @@
 @vmms/web cloudflare:build: dist/raymond_gray_vmms_web_local/wrangler.json  1.45 kB │ gzip: 0.72 kB
 @vmms/web cloudflare:build: dist/raymond_gray_vmms_web_local/index.js       5.47 kB │ gzip: 1.76 kB
 @vmms/web cloudflare:build:
-@vmms/web cloudflare:build: ✓ built in 11ms
+@vmms/web cloudflare:build: ✓ built in 12ms
 @vmms/web cloudflare:build: vite v8.3.7 building client environment for production...
 @vmms/web cloudflare:build: transforming...
 @vmms/web cloudflare:build: ✓ 2295 modules transformed.
 @vmms/web cloudflare:build: rendering chunks...
 @vmms/web cloudflare:build: computing gzip size...
 @vmms/web cloudflare:build: dist/client/.assetsignore                                            0.02 kB
-@vmms/web cloudflare:build: dist/client/index.html                                               0.91 kB │ gzip:   0.43 kB
+@vmms/web cloudflare:build: dist/client/index.html                                               0.91 kB │ gzip:   0.44 kB
 @vmms/web cloudflare:build: dist/client/assets/index-DY11qa04.css                               67.17 kB │ gzip:  12.67 kB
-@vmms/web cloudflare:build: dist/client/assets/arrow-down-BuunTvET.js                            0.19 kB │ gzip:   0.17 kB
-@vmms/web cloudflare:build: dist/client/assets/search-DRTWSRQE.js                                0.20 kB │ gzip:   0.18 kB
-@vmms/web cloudflare:build: dist/client/assets/download-C_ZTQBMz.js                              0.26 kB │ gzip:   0.21 kB
-@vmms/web cloudflare:build: dist/client/assets/send-e_WpMKYf.js                                  0.32 kB │ gzip:   0.24 kB
-@vmms/web cloudflare:build: dist/client/assets/save-DUFa-iQL.js                                  0.35 kB │ gzip:   0.24 kB
-@vmms/web cloudflare:build: dist/client/assets/file-plus-corner-DpaEq649.js                      0.40 kB │ gzip:   0.27 kB
-@vmms/web cloudflare:build: dist/client/assets/shield-exclamation-point-CxQP_N3x.js              0.42 kB │ gzip:   0.30 kB
-@vmms/web cloudflare:build: dist/client/assets/head-activity-DV0pHe1N.js                         7.01 kB │ gzip:   2.13 kB
-@vmms/web cloudflare:build: dist/client/assets/quality-inspection-report-C5OeY4xD.js             7.90 kB │ gzip:   2.35 kB
-@vmms/web cloudflare:build: dist/client/assets/hv-responsibilities-wAfroG9E.js                   9.53 kB │ gzip:   2.68 kB
-@vmms/web cloudflare:build: dist/client/assets/print-head-overview-8FS4do7R.js                  11.88 kB │ gzip:   2.78 kB
-@vmms/web cloudflare:build: dist/client/assets/print-task-progress-report-ODGux8bi.js           12.78 kB │ gzip:   3.42 kB
-@vmms/web cloudflare:build: dist/client/assets/print-maintenance-checklist-report-Byy9hEUV.js   14.33 kB │ gzip:   3.69 kB
-@vmms/web cloudflare:build: dist/client/assets/documents-hkhvQW9D.js                            16.03 kB │ gzip:   4.05 kB
-@vmms/web cloudflare:build: dist/client/assets/head-overview-CmXy7x-s.js                        16.12 kB │ gzip:   3.55 kB
-@vmms/web cloudflare:build: dist/client/assets/service-history-DzOEqbal.js                      16.18 kB │ gzip:   3.62 kB
-@vmms/web cloudflare:build: dist/client/assets/reception-aqKCk0pz.js                            16.84 kB │ gzip:   4.40 kB
-@vmms/web cloudflare:build: dist/client/assets/messages-BcN5JARG.js                             18.38 kB │ gzip:   4.74 kB
-@vmms/web cloudflare:build: dist/client/assets/workforce-_GNiUcG0.js                            19.26 kB │ gzip:   4.78 kB
-@vmms/web cloudflare:build: dist/client/assets/staff-accounts-CaJmePr9.js                       24.88 kB │ gzip:   5.69 kB
-@vmms/web cloudflare:build: dist/client/assets/finance-setup-vKO2CqLX.js                        25.17 kB │ gzip:   5.58 kB
-@vmms/web cloudflare:build: dist/client/assets/sales-deliveries-BEesFMuZ.js                     27.59 kB │ gzip:   6.27 kB
-@vmms/web cloudflare:build: dist/client/assets/print-work-order-BpcAT5oB.js                     29.10 kB │ gzip:   6.46 kB
-@vmms/web cloudflare:build: dist/client/assets/today-OsErJPXo.js                                42.40 kB │ gzip:   7.97 kB
-@vmms/web cloudflare:build: dist/client/assets/parts-requests-inAACwR_.js                       59.43 kB │ gzip:  12.72 kB
-@vmms/web cloudflare:build: dist/client/assets/service-requests-l2J_6cZG.js                     64.14 kB │ gzip:  12.74 kB
-@vmms/web cloudflare:build: dist/client/assets/intake-DWZQhMfr.js                               68.12 kB │ gzip:  14.60 kB
-@vmms/web cloudflare:build: dist/client/assets/my-assigned-tasks-BqBlflQ6.js                    68.82 kB │ gzip:  13.84 kB
-@vmms/web cloudflare:build: dist/client/assets/vehicle-learning-BdW2LywX.js                     68.88 kB │ gzip:  14.76 kB
-@vmms/web cloudflare:build: dist/client/assets/work-order--1t88HXM.js                          264.59 kB │ gzip:  49.45 kB
-@vmms/web cloudflare:build: dist/client/assets/index-DDF26dKp.js                               977.93 kB │ gzip: 270.77 kB
+@vmms/web cloudflare:build: dist/client/assets/arrow-down-Ds8g3xnr.js                            0.19 kB │ gzip:   0.18 kB
+@vmms/web cloudflare:build: dist/client/assets/search-D0VwM_Vc.js                                0.20 kB │ gzip:   0.18 kB
+@vmms/web cloudflare:build: dist/client/assets/download-B6YRGPv-.js                              0.26 kB │ gzip:   0.21 kB
+@vmms/web cloudflare:build: dist/client/assets/send-BlvHZuUj.js                                  0.32 kB │ gzip:   0.24 kB
+@vmms/web cloudflare:build: dist/client/assets/save-BZ1ksCbG.js                                  0.35 kB │ gzip:   0.24 kB
+@vmms/web cloudflare:build: dist/client/assets/file-plus-corner-CZL_4Nt9.js                      0.40 kB │ gzip:   0.27 kB
+@vmms/web cloudflare:build: dist/client/assets/shield-exclamation-point-JwuIPQi3.js              0.42 kB │ gzip:   0.30 kB
+@vmms/web cloudflare:build: dist/client/assets/head-activity-3hRfbRDA.js                         7.01 kB │ gzip:   2.13 kB
+@vmms/web cloudflare:build: dist/client/assets/quality-inspection-report-Cz-2go-Q.js             7.90 kB │ gzip:   2.35 kB
+@vmms/web cloudflare:build: dist/client/assets/hv-responsibilities-C6Tqbab1.js                   9.53 kB │ gzip:   2.69 kB
+@vmms/web cloudflare:build: dist/client/assets/print-head-overview-DhqdR6RQ.js                  11.88 kB │ gzip:   2.79 kB
+@vmms/web cloudflare:build: dist/client/assets/print-task-progress-report-DC_Yv7F6.js           12.78 kB │ gzip:   3.43 kB
+@vmms/web cloudflare:build: dist/client/assets/print-maintenance-checklist-report-CMmDEwUt.js   14.33 kB │ gzip:   3.69 kB
+@vmms/web cloudflare:build: dist/client/assets/documents-B2dqCi6F.js                            16.03 kB │ gzip:   4.05 kB
+@vmms/web cloudflare:build: dist/client/assets/head-overview-CK1LlvA5.js                        16.13 kB │ gzip:   3.55 kB
+@vmms/web cloudflare:build: dist/client/assets/service-history-B7f4P257.js                      16.18 kB │ gzip:   3.62 kB
+@vmms/web cloudflare:build: dist/client/assets/reception-B7dh2-xs.js                            16.84 kB │ gzip:   4.40 kB
+@vmms/web cloudflare:build: dist/client/assets/messages-CuA0-GxA.js                             18.38 kB │ gzip:   4.76 kB
+@vmms/web cloudflare:build: dist/client/assets/workforce-C9GpNk4X.js                            19.26 kB │ gzip:   4.80 kB
+@vmms/web cloudflare:build: dist/client/assets/staff-accounts-Dl7rBG1I.js                       24.88 kB │ gzip:   5.69 kB
+@vmms/web cloudflare:build: dist/client/assets/finance-setup-CReB77lR.js                        25.17 kB │ gzip:   5.61 kB
+@vmms/web cloudflare:build: dist/client/assets/sales-deliveries-DeJO8xZC.js                     27.59 kB │ gzip:   6.28 kB
+@vmms/web cloudflare:build: dist/client/assets/print-work-order-CggO-KdI.js                     29.10 kB │ gzip:   6.46 kB
+@vmms/web cloudflare:build: dist/client/assets/today-BAbgW7eR.js                                42.40 kB │ gzip:   7.95 kB
+@vmms/web cloudflare:build: dist/client/assets/parts-requests-DQ2Ozstz.js                       59.43 kB │ gzip:  12.73 kB
+@vmms/web cloudflare:build: dist/client/assets/service-requests-BVITJkr3.js                     64.14 kB │ gzip:  12.76 kB
+@vmms/web cloudflare:build: dist/client/assets/intake-Cjyo4B9b.js                               68.11 kB │ gzip:  14.61 kB
+@vmms/web cloudflare:build: dist/client/assets/my-assigned-tasks-CSqrn3S1.js                    68.82 kB │ gzip:  13.80 kB
+@vmms/web cloudflare:build: dist/client/assets/vehicle-learning-BaOt0htz.js                     68.88 kB │ gzip:  14.81 kB
+@vmms/web cloudflare:build: dist/client/assets/work-order-C9DMCcTJ.js                          264.59 kB │ gzip:  49.37 kB
+@vmms/web cloudflare:build: dist/client/assets/index-B7pZHVKN.js                               977.99 kB │ gzip: 270.83 kB
 @vmms/web cloudflare:build:
 @vmms/web cloudflare:build: [plugin builtin:vite-reporter]
 @vmms/web cloudflare:build: (!) Some chunks are larger than 500 kB after minification. Consider:
 @vmms/web cloudflare:build: - Using dynamic import() to code-split the application
 @vmms/web cloudflare:build: - Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
 @vmms/web cloudflare:build: - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
-@vmms/web cloudflare:build: ✓ built in 187ms
+@vmms/web cloudflare:build: ✓ built in 221ms
 @vmms/web cloudflare:build: Exited with code 0
 Cloudflare frontend Worker -> real local API/PostgreSQL proxy check passed. Synthetic upload bytes: 5299704.

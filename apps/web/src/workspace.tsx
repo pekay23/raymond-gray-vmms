@@ -1,3 +1,4 @@
+import { siteDisplayName } from "./site-route";
 import { VehiclePayrollWorkspace } from './vehicle-payroll-workspace';
 import { resolveSiteRoute, siteRouteSlug } from "./site-route";
 import { SiteLinksProvider } from "./site-links";
@@ -262,7 +263,7 @@ function StaffWorkspace({ staff }: { staff: StaffSession }) {
         <h1 className="mt-10 text-2xl font-semibold">
           {firstSite ? "No work role is assigned" : "You do not have service-centre access yet"}
         </h1>
-        {firstSite && <p className="mt-2 text-sm text-zinc-500">{firstSite.name} · {firstSite.code}</p>}
+        {firstSite && <p className="mt-2 text-sm text-zinc-500">{siteDisplayName(firstSite)}</p>}
         <p className="mt-3 text-zinc-500">
           {firstSite
             ? "You are signed in, but a service-centre administrator must assign your work role before you can use the workspace."
@@ -818,7 +819,7 @@ function Workspace({ session }: { session: StaffSession }) {
           </button>
           <div className="workspace-site-context col-span-3 row-start-2 min-w-0 border-t border-slate-700 pt-2 min-[900px]:mt-7 min-[900px]:w-full min-[900px]:pt-5">
             <p className="workspace-site-kicker flex items-center gap-1.5 text-xs font-medium text-slate-400"><Building2 className="size-3.5" aria-hidden="true"/>Workspace</p>
-            <p className="workspace-site-name mt-1 break-words text-sm font-semibold leading-5 text-white">{site.name}</p>
+            <p className="workspace-site-name mt-1 break-words text-sm font-semibold leading-5 text-white">{siteDisplayName(site)}</p>
             <p className="workspace-site-role mt-1 flex items-start gap-1.5 text-xs leading-5 text-slate-200" aria-label="Current roles"><UserRound className="mt-0.5 size-3.5 shrink-0 text-slate-400" aria-hidden="true"/><span className="min-w-0 break-words">{workspaceRoleLabels(site.roleCodes).join(" · ")}</span></p>
           </div>
           <nav
@@ -892,7 +893,7 @@ function Workspace({ session }: { session: StaffSession }) {
             <label className="flex items-center gap-2 text-sm text-zinc-600" htmlFor="site-select">
               Service centre
               <select id="site-select" value={site.id} onChange={(event) => changeSite(event.target.value)} className="max-w-52">
-                {session.sites.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                {session.sites.map((item) => <option key={item.id} value={item.id}>{siteDisplayName(item)}</option>)}
               </select>
             </label>
           </header>}

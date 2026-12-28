@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readableSiteLink, resolveSiteRoute, siteRouteSlug } from "./site-route";
+import { readableSiteLink, resolveSiteRoute, siteRouteSlug, siteDisplayName } from "./site-route";
 
 const site = { id: "3b46c7a1-d5d1-43c4-8ccf-4a2e8c4257e9", name: "Raymond Gray Accra", code: "ACC" };
 
@@ -33,4 +33,11 @@ test("ambiguous names and codes cannot select the wrong site", () => {
 test("missing display names never expose a UUID in a generated link", () => {
   const unnamed = { ...site, name: site.id, code: site.id };
   assert.equal(siteRouteSlug(unnamed), "service-centre");
+});
+
+test("site display labels never present database UUIDs", () => {
+  assert.equal(siteDisplayName(site), "Raymond Gray Accra");
+  assert.equal(siteDisplayName({ name: site.id, code: "ACC" }), "Service centre · ACC");
+  assert.equal(siteDisplayName({ name: site.id, code: site.id }), "Service centre");
+  assert.equal(siteDisplayName({ name: "  ", code: "" }), "Service centre");
 });

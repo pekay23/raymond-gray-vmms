@@ -1,3 +1,4 @@
+import { siteDisplayName } from "../site-route";
 import { ReportBrand, ReportWebsite } from "../report-brand";
 import { useQuery } from "@tanstack/react-query";
 import { useParams } from "react-router-dom";
@@ -89,7 +90,7 @@ export function PrintWorkOrder() {
     return <Failure error={query.error ?? new Error("This work order could not be found.")} retry={() => void query.refetch()} />;
   }
 
-  return <WorkOrderSummary report={query.data} siteName={site.name} siteId={site.id} timeZone={site.timeZone} />;
+  return <WorkOrderSummary report={query.data} siteName={siteDisplayName(site)} siteId={site.id} timeZone={site.timeZone} />;
 }
 
 function WorkOrderSummary({ report, siteName, siteId, timeZone }: { report: ServiceReport & { sourceReports: SourceReportRevision[] }; siteName: string; siteId: string; timeZone: string }) {

@@ -1,12 +1,20 @@
 type SiteName = { id: string; name: string; code: string };
 
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function siteDisplayName(site: Pick<SiteName, "name" | "code">): string {
+  const name = site.name.trim();
+  const code = site.code.trim();
+  if (name && !uuid.test(name)) return name;
+  return code && !uuid.test(code) ? `Service centre · ${code}` : "Service centre";
+}
+
 function slugPart(value: string) {
   return value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "")
     .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 70).replace(/-+$/g, "");
 }
 
 function readableSlug(site: SiteName): string {
-  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const name = uuid.test(site.name) ? "" : slugPart(site.name);
   const code = uuid.test(site.code) ? "" : slugPart(site.code);
   if (!name) return code || "service-centre";

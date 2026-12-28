@@ -1,3 +1,4 @@
+import { siteDisplayName } from "../site-route";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "../site-links";
 import { ArrowRight, ClipboardCheck, ClipboardList, FileText, MessageSquareText, UsersRound, Wallet } from "lucide-react";
@@ -75,7 +76,7 @@ export function HeadOverview() {
           <span>Print report</span>
         </Link>
       }>
-        A current view of open work, review queues and staff at {site.name}.
+        A current view of open work, review queues and staff at {siteDisplayName(site)}.
       </PageHeading>
 
       {site.roleCodes.includes("head-service-centre") && (
