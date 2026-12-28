@@ -5827,7 +5827,7 @@ test('Parts-only work-order context cannot be used for workshop edits',async()=>
     query:async()=>({rows:[{parts,other_workshop}]})
   }) as unknown as Parameters<typeof rejectPartsOnlyWorkshopEdit>[0];
   await assert.rejects(()=>rejectPartsOnlyWorkshopEdit(client(true,false),scope),
-    (error:unknown)=>error instanceof Error && error.message.includes('Parts access'));
+    (error:unknown)=>error instanceof ApiError && error.status===403 && error.code==='ROLE_REQUIRED');
   await rejectPartsOnlyWorkshopEdit(client(true,true),scope);
   await rejectPartsOnlyWorkshopEdit(client(false,true),scope);
 });
