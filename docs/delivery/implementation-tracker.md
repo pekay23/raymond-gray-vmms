@@ -17,10 +17,10 @@ The product goal remains open until the specification, approved rollout scope, o
 | Tasks including epics | configuration-required | 19 |
 | Tasks including epics | deferred | 12 |
 | Tasks including epics | implemented | 14 |
-| Tasks including epics | in-progress | 148 |
+| Tasks including epics | in-progress | 147 |
 | Tasks including epics | not-applicable | 1 |
 | Tasks including epics | planned | 456 |
-| Tasks including epics | verified | 128 |
+| Tasks including epics | verified | 129 |
 
 ## Next delivery: Single-site workshop operations pilot
 
@@ -400,7 +400,7 @@ Deferred after the workshop operations pilot:
 | P04-DEC-INTAKE | Verify December booking fields and distinct visit identities | verified |  | docs/verification/p04-portal-reception-2026-12-27.md |
 | P04-VIN-LOOKUP | Verify site-scoped VIN lookup and collision handling | verified |  | docs/verification/p04-portal-reception-2026-12-27.md |
 | P04-SHELL-ROUTES | Verify shared workspace routes and persona navigation | verified |  | docs/verification/p04-portal-reception-2026-12-27.md |
-| P07-DIRECT-PRICING | Verify direct Vehicle Services public tariff access | in-progress |  | docs/verification/p06-p07-policy-intake-2026-12-27.md |
+| P07-DIRECT-PRICING | Verify direct Vehicle Services public tariff access | verified |  | docs/verification/production-workflow-release-2026-12-28.md |
 
 ## 3-safety-qa
 

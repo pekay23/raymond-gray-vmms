@@ -59,3 +59,7 @@ These are local candidate checks. The hashes establish consistency, not independ
 The scoped PostgreSQL integration journey now checks both assessment and post-repair PDF and signature endpoints for cross-site denial and private, non-cacheable responses. It also checks the post-repair PDF digest, public-key fingerprint and signature rejection after byte modification. The separate stored-artifact test checks rejection of altered bytes, signatures and key fingerprints.
 
 The complete `npm run verify` passed against disposable local services, followed by `npm run verify:release-evidence`. This adds test evidence only. It does not establish an external insurer's trust in a signing key, authorize live sharing or change production behavior.
+
+## Direct pricing PostgreSQL proof
+
+`npm run verify:direct-pricing-postgres` starts an empty disposable loopback PostgreSQL cluster using `initdb` and `pg_ctl` from PATH or `VMMS_PG_BIN`. It applies all 192 migrations, exercises the registered HTTP routes under a restricted runtime role, then removes the cluster. The proof passed 1/1 on PostgreSQL 17. It covers route signatures, distinct pricing grants, site isolation, unpublished rates and approved public rates. No live tariff or grant was created. This verifies P07-DIRECT-PRICING only.

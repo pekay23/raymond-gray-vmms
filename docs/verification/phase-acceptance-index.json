@@ -22761,26 +22761,6 @@
       "unassignedCheck": []
     },
     {
-      "id": "P07-DIRECT-PRICING",
-      "phase": "P07",
-      "status": "in-progress",
-      "owner": {
-        "role": "implementation-agent",
-        "person": null
-      },
-      "requirements": [],
-      "sourceRefs": [],
-      "verificationTasks": [
-        "P07-DIRECT-PRICING"
-      ],
-      "requirementChecks": [],
-      "testReferences": [
-        "apps/api/test/vehicle-services-pricing-route.test.ts",
-        "apps/api/test/vehicle-services-booking-persistence.integration.ts"
-      ],
-      "unassignedCheck": []
-    },
-    {
       "id": "P06-DEC-POLICY",
       "phase": "P06",
       "status": "in-progress",
