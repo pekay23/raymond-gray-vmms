@@ -220,6 +220,6 @@ export const detailSchema = summarySchema.extend({
   intakeFacts:z.array(intakeFactSchema),
   diagnosticFindings:z.array(diagnosticFindingSchema),
   history:z.array(z.object({id:uuid,action:z.string(),at,actor:z.string(),reason:z.string()})),
-  gates:z.array(z.object({code:z.string(),label:z.string(),state:z.literal('pending'),missing:z.array(z.string())})),
+  gates:z.array(z.object({code:z.string(),label:z.string(),state:z.enum(['pending','complete']),missing:z.array(z.string())})),
 });
 export type WorkOrderDetail = z.infer<typeof detailSchema>;

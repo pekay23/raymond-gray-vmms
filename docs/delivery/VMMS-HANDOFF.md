@@ -739,3 +739,7 @@ Billing forms now select currency for policies, charges and verified payments, d
 ### After-sales reference adoption
 
 Added linked work-order billing summaries, payer statements with print and CSV, restricted receivables drill-downs, estimate currency selection and related-visit warnings. See [implementation and verification](../verification/after-sales-adoption-2026-12-27.md). Separate Accounts estimate approval and banking evidence rules remain subject to Finance authority and policy. Production and operational acceptance remain pending. Changes are uncommitted.
+
+### Approval progression review candidate
+
+The isolated candidate adds signed G2 dispatch, G3 completion, G4 release and a separate post-release inspection before G5. Synthetic PostgreSQL/Chromium and ClamAV checks passed. See [the review](../verification/approval-progression-review-2026-12-28.md) for exact commands, limitations and outstanding owner decisions. Production remains unapproved.

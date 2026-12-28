@@ -187,4 +187,7 @@ export const migrationChecksums: Readonly<Record<string,string>> = {
   '390_parts_catalogue_proposals.sql': '4823cc6372ab394e780dd2706283515b767de82307b815df0828cc99ce04946c',
   '389_parts_requests.sql': '8175826a53efc37fe0d2dc77504efce11521fa92f407086afc5fc8a6b9d761cb',
   '392_reviewed_worker_parts_privileges.sql': '10e3a741dbd7a5bfde6b69095b8b263513130999412d7cd0cfd044771d300e2c',
+  '393_g2_technical_scope_reviews.sql': 'a48fd94a160e49badfb211256ebc504296213f74a1185d2d0ba43cc7e90936f8',
+  '394_g2_dispatch_authorizations.sql': 'aed8c67af52fe1c122b63b43d229f6482d29bb1e05ff4fdfbc57e38b6bf9c9cf',
+  '395_post_release_inspection.sql': '809e0576348e0330caf748b977684f71cf0fea8c44c0b187261ddfe516a260f4',
 };

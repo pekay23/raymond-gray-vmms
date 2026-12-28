@@ -1,3 +1,4 @@
+import { assertG2Dispatch } from './g2-dispatch.js';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import type { PoolClient } from 'pg';
@@ -376,6 +377,7 @@ export async function recordMyTaskChecklistOutcome(
     authorize:async(client,membership)=>{
       if (!membership.canWrite) throw new ApiError(403,'READ_ONLY','Your site access does not permit checklist updates.');
       await lockChecklistOutcomeContext(client,scope,workOrderId,taskId,checklistId,itemId,input,false);
+      if(input.result==='completed')await assertG2Dispatch(client,scope,workOrderId,taskId,scope.actorId);
     },
     apply:async client=>{
       const context=await lockChecklistOutcomeContext(client,scope,workOrderId,taskId,checklistId,itemId,input,true);

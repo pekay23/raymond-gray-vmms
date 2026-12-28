@@ -1,3 +1,5 @@
+import {postReleaseInput,recordPostReleaseInspection} from './vehicle-post-release-inspection.js';
+import {readVehicleCloseoutWorkspace} from './vehicle-closeout-workspace.js';
 import { associateSupplier,receiveParts,moveParts,readInventory,readStockHistory,readInventoryOptions,readSupplier,updateSupplier } from './parts-inventory.js';
 import { readCatalogue,saveCatalogue } from './parts-catalogue.js';
 import { createPartsRequest,readPartsRequests,updatePartsRequest,partsRequestInput,partsUpdateInput } from './parts-requests.js';
@@ -36,7 +38,7 @@ import { Readable } from 'node:stream';
 import { addVehicleLearningComment, listVehicleLearning, listVehicleLearningLibrary, listVehicleLearningReviewQueue, readVehicleLearningActivity, revokeVehicleLearningShare, reviewVehicleLearning, saveVehicleLearning } from './vehicle-learning.js';
 import { consumeAttempt } from './attempt-limiter.js';
 import { deliveryHeadersSchema, platformBookingSchema, verifyBookingDelivery } from './platform-booking-envelope.js';
-import { createVehicleTechnicalPolicyDraft, approveVehicleTechnicalPolicy, draftPolicySchema } from './vehicle-technical-policy.js';
+import { createVehicleTechnicalPolicyDraft, approveVehicleTechnicalPolicy, withdrawVehicleTechnicalPolicy, readVehicleTechnicalPolicies, draftPolicySchema } from './vehicle-technical-policy.js';
 import { approveVehicleBillingPolicy, proposeVehicleBillingSource, approveVehicleBillingSource, checkVehicleInvoice, issueVehicleInvoice, allocateVehicleInvoicePayment, issueVehicleReceipt } from './vehicle-billing-commands.js';
 import { proposeRefundPolicy,approveRefundPolicy,closeVehicleFinancePeriod,proposeVehicleRefund,approveVehicleRefund,verifyVehicleRefund,readVehicleRefunds } from './vehicle-refunds.js';
 import { requestVehicleHr,recordVehicleAttendance,reviewAttendanceLocation,decideVehicleHr,recordVehicleHrDocument,readVehicleHr,readVehicleHrDocuments,readWorkspaceAccess } from './vehicle-hr.js';
@@ -71,6 +73,8 @@ import { requireWorkOrderReadAccess } from './work-order-access.js';
 import { readWorkOrderChecklists } from './work-order-checklists.js';
 import { prepareWorkOrderChecklistDraft } from './work-order-checklist-preparation.js';
 import { createWorkOrderScopeProposal, readWorkOrderScopeProposals, scopeProposalInputSchema } from './work-order-scope-proposals.js';
+import { g2DecisionInput, readG2Decisions, recordG2Decision } from './g2-dispatch.js';
+import { readTechnicalScopeReview, recordTechnicalScopeReview, technicalScopeReviewInput } from './g2-technical-scope-review.js';
 import { payerScopeResponseInputSchema, recordPayerScopeResponse } from './work-order-scope-responses.js';
 import { assignExistingRole, endRolePlacement, readHeadOverview, readHeadSiteActivity, readSiteOrganogram } from './workforce.js';
 import { changeStaffSiteAccess, listStaffSiteAccess, readStaffAccountAudit } from './staff-site-access.js';
@@ -322,17 +326,24 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
       return report;
     });
   }
-  for(const [path,command] of [
-    ['technical-completion',signVehicleTechnicalCompletion],['technical-release',releaseVehicleTechnically],
-  ] as const) {
+  for(const path of ['technical-completion','technical-release'] as const) {
     app.post('/api/v1/sites/:siteId/work-orders/:orderId/'+path,async(request,reply)=>{
+      requireCsrf(request,config);
       const {siteId,orderId}=z.object({siteId:uuid,orderId:uuid}).parse(request.params);
       const body=z.object({expectedVersion:z.number().int().positive(),policyId:uuid,
-        reason:z.string().trim().min(1).max(2000)}).strict().parse(request.body);
-      return reply.code(201).send(await command(pool,await authorisedScope(pool,request,siteId,true),
-        uuid.parse(request.headers['idempotency-key']),orderId,body));
+        reason:z.string().trim().min(1).max(2000),...(path==='technical-release'?{collectionZoneReference:z.string().trim().min(1).max(200)}:{})}).strict().parse(request.body);
+      const scope=await authorisedScope(pool,request,siteId,true),key=uuid.parse(request.headers['idempotency-key']);
+      if(path==='technical-release')return reply.code(201).send(await releaseVehicleTechnically(pool,scope,key,orderId,
+        {...body,collectionZoneReference:z.string().parse(body.collectionZoneReference)}));
+      return reply.code(201).send(await signVehicleTechnicalCompletion(pool,scope,key,orderId,body));
     });
   }
+  app.post('/api/v1/sites/:siteId/work-orders/:orderId/post-release-inspections',async(request,reply)=>{
+    requireCsrf(request,config);
+    const {siteId,orderId}=z.object({siteId:uuid,orderId:uuid}).parse(request.params);
+    return reply.code(201).send(await recordPostReleaseInspection(pool,await authorisedScope(pool,request,siteId,true),
+      uuid.parse(request.headers['idempotency-key']),orderId,postReleaseInput.parse(request.body)));
+  });
   app.post('/api/v1/sites/:siteId/work-orders/:orderId/commercial-handover',async(request,reply)=>{
     const {siteId,orderId}=z.object({siteId:uuid,orderId:uuid}).parse(request.params);
     const body=z.object({workOrderId:uuid,expectedWorkOrderVersion:z.number().int().positive(),technicalReleaseId:uuid,invoiceRevisionId:uuid,recipientName:z.string().trim().min(1).max(200),custodyReference:z.string().trim().min(1).max(200),handoverNotes:z.string().trim().min(1).max(2000)}).strict().parse({...request.body as Record<string,unknown>,workOrderId:orderId});
@@ -368,6 +379,7 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
     return readQualityInspectionReport(pool,await authorisedScope(pool,request,siteId,false),request.id,request.query);
   });
   app.post('/api/v1/sites/:siteId/work-orders/:orderId/independent-inspections',async(request,reply)=>{
+    requireCsrf(request,config);
     const {siteId,orderId}=z.object({siteId:uuid,orderId:uuid}).parse(request.params);
     return reply.code(201).send(await recordVehicleInspection(pool,await authorisedScope(pool,request,siteId,true),
       uuid.parse(request.headers['idempotency-key']),orderId,vehicleInspectionSchema.parse(request.body)));
@@ -488,12 +500,26 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
     const scope=await authorisedScope(pool,request,siteId,false);
     return {profile:await readOwnVehicleEmployeeProfile(pool,scope),statements:await readOwnVehiclePayrollStatements(pool,scope)};
   });
+  app.get('/api/v1/sites/:siteId/vehicle-technical-policies',async(request,reply)=>{
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    reply.header('Cache-Control','no-store');
+    return readVehicleTechnicalPolicies(pool,await authorisedScope(pool,request,siteId,false),request.id);
+  });
+  app.post('/api/v1/sites/:siteId/vehicle-technical-policies/:policyId/withdrawal',async request=>{
+    requireCsrf(request,config);
+    const {siteId,policyId}=z.object({siteId:uuid,policyId:uuid}).parse(request.params);
+    const body=z.object({expectedVersion:z.number().int().positive(),reason:z.string().trim().min(1).max(1000)}).strict().parse(request.body);
+    return withdrawVehicleTechnicalPolicy(pool,await authorisedScope(pool,request,siteId,true),
+      uuid.parse(request.headers['idempotency-key']),policyId,body);
+  });
   app.post('/api/v1/sites/:siteId/vehicle-technical-policies',async(request,reply)=>{
+    requireCsrf(request,config);
     const {siteId}=z.object({siteId:uuid}).parse(request.params);
     return reply.code(201).send(await createVehicleTechnicalPolicyDraft(pool,await authorisedScope(pool,request,siteId,true),
       uuid.parse(request.headers['idempotency-key']),draftPolicySchema.parse(request.body)));
   });
   app.post('/api/v1/sites/:siteId/vehicle-technical-policies/:policyId/approval',async request=>{
+    requireCsrf(request,config);
     const {siteId,policyId}=z.object({siteId:uuid,policyId:uuid}).parse(request.params);
     const body=z.object({expectedVersion:z.number().int().positive(),reason:z.string().trim().min(1).max(1000)}).strict().parse(request.body);
     return approveVehicleTechnicalPolicy(pool,await authorisedScope(pool,request,siteId,true),uuid.parse(request.headers['idempotency-key']),policyId,body);
@@ -1020,6 +1046,11 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
     await requireWorkOrderReadAccess(pool,scope);
     return readWorkOrderDetail(pool,scope,id,request.id);
   });
+  app.get('/api/v1/sites/:siteId/work-orders/:id/technical-closeout',async(request,reply)=>{
+    const {siteId,id}=z.object({siteId:uuid,id:uuid}).parse(request.params);
+    reply.header('Cache-Control','no-store');
+    return readVehicleCloseoutWorkspace(pool,await authorisedScope(pool,request,siteId),id,request.id);
+  });
   app.get('/api/v1/sites/:siteId/work-orders/:id/checklists',async(request,reply)=>{
     const {siteId,id}=z.object({siteId:uuid,id:uuid}).parse(request.params);
     const query=z.object({page:z.coerce.number().int().min(1).max(10_000).default(1),pageSize:z.coerce.number().int().min(1).max(100).default(25)}).strict().parse(request.query);
@@ -1041,6 +1072,28 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
     const {siteId,id}=z.object({siteId:uuid,id:uuid}).parse(request.params);
     const body=z.object({expectedWorkOrderVersion:z.number().int().positive(),templateRevisionId:uuid,scheduleBasis:z.enum(['customer-request','unknown'])}).strict().parse(request.body);
     return prepareWorkOrderChecklistDraft(pool,await authorisedScope(pool,request,siteId,true),uuid.parse(request.headers['idempotency-key']),id,body);
+  });
+  app.get('/api/v1/sites/:siteId/work-orders/:id/g2-decisions',async(request,reply)=>{
+    const {siteId,id}=z.object({siteId:uuid,id:uuid}).parse(request.params);
+    reply.header('Cache-Control','no-store');
+    return readG2Decisions(pool,await authorisedScope(pool,request,siteId,false),id,request.id);
+  });
+  app.post('/api/v1/sites/:siteId/work-orders/:id/g2-decisions/:stage',async request=>{
+    requireCsrf(request,config);
+    const {siteId,id,stage}=z.object({siteId:uuid,id:uuid,stage:z.enum(['price','dispatch'])}).parse(request.params);
+    return recordG2Decision(pool,await authorisedScope(pool,request,siteId,true),
+      uuid.parse(request.headers['idempotency-key']),id,stage,g2DecisionInput.parse(request.body));
+  });
+  app.get('/api/v1/sites/:siteId/work-orders/:id/technical-scope-review',async(request,reply)=>{
+    const {siteId,id}=z.object({siteId:uuid,id:uuid}).parse(request.params);
+    reply.header('Cache-Control','no-store');
+    return readTechnicalScopeReview(pool,await authorisedScope(pool,request,siteId,false),id,request.id);
+  });
+  app.post('/api/v1/sites/:siteId/work-orders/:id/technical-scope-review',async request=>{
+    requireCsrf(request,config);
+    const {siteId,id}=z.object({siteId:uuid,id:uuid}).parse(request.params);
+    return recordTechnicalScopeReview(pool,await authorisedScope(pool,request,siteId,true),
+      uuid.parse(request.headers['idempotency-key']),id,technicalScopeReviewInput.parse(request.body));
   });
   app.get('/api/v1/sites/:siteId/work-orders/:id/scope-proposals',async(request,reply)=>{
     const {siteId,id}=z.object({siteId:uuid,id:uuid}).parse(request.params);

@@ -1,0 +1,25 @@
+# Approval progression review
+
+This is a local synthetic verification of the candidate based on c27e581, stacked on the evidence review and the released 68848ca baseline. It does not establish production acceptance.
+
+## Changes
+
+- Separate scope review, price review and signed dispatch bind the exact payer response, applicable controlled policy, current assignments, grants and qualifications. Changes invalidate dispatch.
+- Assigned workers record evidence and a current declaration. The assigned Supervisor signs completion. The assigned Team Lead records release and the collection-zone reference. Required independent inspection precedes release.
+- A separate controlled post-release inspection list and independent, authorised Head or checker decision are required before commercial handover. G5 still requires its own authority, issued invoice, reconciled balance and no open holds.
+- High-voltage dispatch remains blocked pending an approved, implemented permit workflow. No live procedures, grants, qualifications, financial rules or credentials were created.
+- The after-sales comparison remains in [the existing review](after-sales-finance-workshop-comparison-2026-12-27.md). Linked records and financial presentation were adopted previously; showroom ownership, rates and guarantees were not inferred.
+
+## Local evidence
+
+- `bun run typecheck` and `bun run build` passed. The build reports a large web chunk warning.
+- `bun run docs:check` and `bun run docs:test` passed.
+- `node --import tsx scripts/vmms-local-journey-runner.mjs --tests` passed with disposable PostgreSQL, API 283 passed / 1 skipped and web 63 passed.
+- `node --import tsx scripts/vmms-local-journey-runner.mjs --g2 --inspection --scan` passed with disposable PostgreSQL, Chromium and real local ClamAV. It exercised separate technical/price review, dispatch, worker declaration, completion, independent inspection, collection-zone release, separate Head inspection, G5 denial without inspection or invoice, CSRF and authority denial, and scanned image download.
+- The PostgreSQL billing test exercises the G5/hold race with synthetic historical records. No real financial posting or payment was performed.
+- The Cloudflare web build and API/web Wrangler production dry-runs passed without deployment.
+- No separate lint script is configured in the root package. Typechecking, builds, tests and diff checks are available.
+
+## Remaining acceptance
+
+Production deployment is not ready. The operator must review migrations and deployment compatibility, and the responsible owners must provide effective vehicle-specific instructions, separate post-release lists, inspection rules, qualified staff and signed action grants. High-voltage permits and exact task-specific HSE coverage remain open. Finance must approve its actual configuration and authority. The ordering of invoice issuance relative to Head inspection needs additional server-side enforcement and verification. Full role-by-role live UAT, device checks, hosted Auth/evidence and production smoke checks remain unverified. No phase is marked complete by this review.

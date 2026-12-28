@@ -1,3 +1,4 @@
+import {VehicleCloseoutWorkspace} from '../vehicle-closeout-workspace';
 import { PartsRequestList } from "../parts-requests";
 import { workspaceCapabilities, isQualityInspectorOnly, isServiceAdvisorOnly, isSupervisorOnly, isTeamLeadOnly } from "../workspace-navigation";
 import { safetyGateGuidance } from "../safety-gate-guidance";
@@ -577,6 +578,8 @@ function Order({ order, refresh }: { order: WorkOrder; refresh: () => void }) {
         <summary className="cursor-pointer px-5 py-4 font-semibold text-zinc-800">Job stages and release requirements</summary>
         <WorkOrderCloseoutPath stages={order.closeoutPath} />
       </details>
+      <VehicleCloseoutWorkspace siteId={site.id} order={order} refresh={refresh}
+        showGuidance={site.roleCodes.some(role=>['supervisor','ev-team-lead','ice-team-lead','quality-inspector','head-service-centre'].includes(role))} />
       {supervisorOnly && assignedSupervisor && <TaskAllocations siteId={site.id} workOrderId={order.id} workOrderVersion={order.version} />}
       {technicianOnly || leadOnly || (supervisorOnly && !assignedSupervisor) ? <details className="panel mb-6">
         <summary className="cursor-pointer px-5 py-3 font-semibold text-zinc-800">Supervisor completion preparation · sign-off blocked</summary>

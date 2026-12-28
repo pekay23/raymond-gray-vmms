@@ -35,7 +35,13 @@ try {
     CHROME_EXECUTABLE:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
     MIGRATION_DATABASE_URL:`postgresql://fixture_owner:${password}@127.0.0.1:${port}/postgres`,
     DATABASE_URL:`postgresql://vmms_runtime:${runtimePassword}@127.0.0.1:${port}/postgres` };
-  if (process.argv.includes('--tests')) {
+  if (process.argv.includes('--g2')) {
+    const result=await new Promise((resolve,reject)=>{
+      const child=spawn(process.execPath,['--import','tsx','scripts/g2-browser-proof.mjs',...['--run',...(process.argv.includes('--scan')?['--scan']:[]),...(process.argv.includes('--inspection')?['--inspection']:[])]],{env,stdio:'inherit'});
+      child.on('error',reject);child.on('close',resolve);
+    });
+    if(result!==0)process.exitCode=1;
+  } else if (process.argv.includes('--tests')) {
     const result=await new Promise((resolve,reject)=>{
       const child=spawn('bun',['run','test'],{env,stdio:'inherit'});
       child.on('error',reject);child.on('close',resolve);

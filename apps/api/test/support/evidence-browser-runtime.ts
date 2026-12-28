@@ -368,6 +368,10 @@ export async function startEvidenceBrowserRuntime(options: {
     const apiOrigin = await app.listen({ host: '127.0.0.1', port: 0 });
     return {
       apiOrigin, databaseName, actors, accountLabels, accountRoleCodes, organisationId, siteId, secondSiteId, otherSiteId,
+      async seedG2ForTest() {
+        const {seedG2Browser}=await import('./seed-g2-browser.js');
+        return seedG2Browser(dbOwner,organisationId,siteId,actors,Boolean(options.includeQualityInspector));
+      },
       async seedBillingExamplesForTest() {
         await seedBillingExamples(dbOwner,runtime,organisationId,siteId,Object.values(actors));
       },

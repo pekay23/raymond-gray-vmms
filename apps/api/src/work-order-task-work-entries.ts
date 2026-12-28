@@ -5,6 +5,7 @@ import { lockWorkOrderRoot, runStaffCommand } from './commands.js';
 import { ApiError, notFound } from './errors.js';
 import { scoped, uuid, type Database, type Scope } from './db.js';
 import { recordSensitiveRead, requireActiveReadMembership } from './sensitive-read-audit.js';
+import { assertG2Dispatch } from './g2-dispatch.js';
 import { currentAssignment } from './work-order-task-activity.js';
 
 export const taskWorkEntryInputSchema = z.object({
@@ -95,13 +96,9 @@ export const taskWorkEvidenceOptionsSchema = z.object({
 
 type TaskWorkEntryInput = z.infer<typeof taskWorkEntryInputSchema>;
 
-function requireEffectiveTaskWorkAuthority(input: TaskWorkEntryInput): void {
-  const requiresTechnicalAuthority = input.kind === 'test'
-    || input.kind === 'action'
-    || (input.kind === 'follow-up' && input.result === 'done');
-  if (!requiresTechnicalAuthority) return;
-  throw new ApiError(409, 'TECHNICAL_AUTHORIZATION_UNAVAILABLE',
-    'This test or repair work cannot be recorded until the job has an approved scope, effective vehicle instructions, a matching qualification, and signed task authority.');
+async function requireEffectiveTaskWorkAuthority(client:PoolClient,scope:Scope,workOrderId:string,taskId:string,input:TaskWorkEntryInput) {
+  if(input.kind==='test'||input.kind==='action'||(input.kind==='follow-up'&&input.result==='done'))
+    await assertG2Dispatch(client,scope,workOrderId,taskId,scope.actorId);
 }
 
 async function assertCurrentAssignment(
@@ -356,7 +353,7 @@ export async function recordMyTaskWorkEntry(
     authorize: async (client, membership) => {
       if (!membership.canWrite) throw new ApiError(403, 'READ_ONLY', 'Your site access does not permit task updates.');
       const current = await assertCurrentAssignment(client, scope, workOrderId, taskId, body);
-      requireEffectiveTaskWorkAuthority(body);
+      await requireEffectiveTaskWorkAuthority(client,scope,workOrderId,taskId,body);
       if (body.supersedesEntryId) {
         const prior = await client.query(`SELECT entry.id FROM public.work_order_task_work_entries entry
           WHERE entry.organisation_id=$1 AND entry.site_id=$2 AND entry.work_order_id=$3 AND entry.task_id=$4 AND entry.id=$5`,

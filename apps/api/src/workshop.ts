@@ -254,11 +254,24 @@ export async function detail(client: PoolClient, id: string): Promise<WorkOrderD
   }
   const canPrepareWorkPlan=workPlanBlockReason===null;
   const workflowContext=projectWorkOrderWorkflowContext({version:summary.version,canReviewOperations,operationsReview,teamLeadAssignment,workPlan,canPrepareWorkPlan,workPlanBlockReason,supervisorHandoff});
-  const closeoutPath=projectWorkOrderCloseoutPath({workflowContext,operationsReviewIsCurrent:operationsReview?.isCurrent===true,supervisorHandoffIsCurrent:supervisorHandoff?.isCurrent===true});
   const sessionScope=z.object({organisationId:uuid,siteId:uuid,actorId:uuid}).parse((await client.query(`SELECT
     nullif(current_setting('app.organisation_id',true),'')::uuid AS "organisationId",
     nullif(current_setting('app.site_id',true),'')::uuid AS "siteId",
     nullif(current_setting('app.actor_id',true),'')::uuid AS "actorId"`)).rows[0]);
+  const closeoutDecisions=await client.query(`SELECT
+    EXISTS(SELECT 1 FROM public.vehicle_technical_completion_decisions c
+      WHERE c.organisation_id=$1 AND c.site_id=$2 AND c.work_order_id=$3 AND c.work_order_version+1=$4) AS completed,
+    EXISTS(SELECT 1 FROM public.vehicle_technical_release_decisions r
+      WHERE r.organisation_id=$1 AND r.site_id=$2 AND r.work_order_id=$3 AND r.collection_zone_reference IS NOT NULL
+       AND (r.work_order_version+1=$4 OR EXISTS(SELECT 1 FROM public.vehicle_post_release_inspections h
+        WHERE h.organisation_id=r.organisation_id AND h.site_id=r.site_id AND h.work_order_id=r.work_order_id
+         AND h.release_id=r.id AND h.work_order_version+1=$4))) AS released,
+    EXISTS(SELECT 1 FROM public.vehicle_post_release_inspections h WHERE h.organisation_id=$1 AND h.site_id=$2
+      AND h.work_order_id=$3 AND h.outcome='passed' AND h.work_order_version+1=$4) AS inspected`,
+    [sessionScope.organisationId,sessionScope.siteId,id,summary.version]);
+  const closeoutPath=projectWorkOrderCloseoutPath({workflowContext,operationsReviewIsCurrent:operationsReview?.isCurrent===true,
+    supervisorHandoffIsCurrent:supervisorHandoff?.isCurrent===true,technicalComplete:closeoutDecisions.rows[0]?.completed||closeoutDecisions.rows[0]?.released,
+    technicalReleased:closeoutDecisions.rows[0]?.released,headInspected:closeoutDecisions.rows[0]?.inspected});
   const completionReadiness=await readWorkOrderCompletionReadiness(client,sessionScope,id,extra.serviceKind,
     workPlan?.isCurrent===true?workPlan.id:null,supervisorHandoff?.isCurrent===true,summary.openHoldCount,
     {powertrain:extra.powertrainClass,model:extra.vehicle.model},supervisorHandoff?.supervisorUserId??null);

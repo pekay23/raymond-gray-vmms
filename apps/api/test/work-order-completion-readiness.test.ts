@@ -87,6 +87,7 @@ test('scoped readiness binds the service class and omits private qualification f
   for(const [kind,expected] of [['repair-maintenance','repair'],['psai','inspection'],['service-centre-pdi','inspection'],
     ['routine-maintenance','routine-service'],['ev-assessment','ev-assessment'],['unknown',null]] as const){
     const client={query:async(sql:string,args:unknown[])=>{
+      if(sql.includes('FROM public.work_order_g2_decisions d'))return {rows:[],rowCount:0};
       if(sql.includes('work_order_supervisor_handoffs')){
         assert.deepEqual(args,['org','site','order','plan','EV','supervisor']);
         return {rows:[{authorised:true}]};

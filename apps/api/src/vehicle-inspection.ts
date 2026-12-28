@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { type Database, type Scope, uuid } from './db.js';
 import { runStaffCommand, lockWorkOrderRoot } from './commands.js';
 import { ApiError } from './errors.js';
+import {assertG2Dispatch} from './g2-dispatch.js';
 
 export const vehicleInspectionSchema=z.object({
   expectedVersion:z.number().int().positive(),policyId:uuid,evidenceId:uuid,
@@ -41,8 +42,25 @@ export async function recordVehicleInspection(pool:Database,scope:Scope,commandI
         const revision=await client.query('SELECT public.lock_effective_vehicle_policy_document($1) AS current',[revisionId]);
         if(revision.rows[0]?.current!==true)throw new ApiError(409,'INSTRUCTION_NOT_EFFECTIVE','Inspection instructions must be effective now.');
       }
+      if(body.outcome==='passed'){
+        const dispatch=await assertG2Dispatch(client,scope,workOrderId);
+        if(dispatch.kind!=='repair'||dispatch.policyId!==body.policyId)
+          throw new ApiError(409,'G2_POLICY_MISMATCH','Passing inspection requires the dispatched repair policy.');
+        const completion=await client.query(`SELECT 1 FROM public.vehicle_technical_completion_decisions
+          WHERE organisation_id=$1 AND site_id=$2 AND work_order_id=$3 AND policy_id=$4
+            AND work_order_version=$5 LIMIT 1`,
+          [scope.organisationId,scope.siteId,workOrderId,body.policyId,current.version-1]);
+        if(!completion.rowCount)throw new ApiError(409,'G3_COMPLETION_REQUIRED','Current technical completion is required before passing inspection.');
+      }
       const evidence=await client.query(`SELECT 1 FROM public.evidence_records WHERE organisation_id=$1 AND site_id=$2 AND id=$3
-        AND scan_state='accepted' LIMIT 1`,[scope.organisationId,scope.siteId,body.evidenceId]);
+        AND scan_state='accepted' AND EXISTS (SELECT 1 FROM LATERAL (
+          SELECT verdict,scanned_sha256 FROM public.evidence_scan_attempts a
+          WHERE a.organisation_id=evidence_records.organisation_id AND a.site_id=evidence_records.site_id
+            AND a.evidence_id=evidence_records.id ORDER BY attempt_no DESC LIMIT 1
+        ) scan WHERE scan.verdict='clean' AND scan.scanned_sha256=evidence_records.sha256)
+        AND EXISTS (SELECT 1 FROM public.work_order_evidence_links link
+          WHERE link.organisation_id=evidence_records.organisation_id AND link.site_id=evidence_records.site_id
+            AND link.work_order_id=$4 AND link.evidence_id=evidence_records.id) LIMIT 1`,[scope.organisationId,scope.siteId,body.evidenceId,workOrderId]);
       if(!evidence.rowCount)throw new ApiError(409,'EVIDENCE_REQUIRED','Accepted inspection evidence is required.');
       const performer=await client.query(`SELECT 1 FROM public.work_order_task_work_entries WHERE organisation_id=$1 AND site_id=$2
         AND work_order_id=$3 AND actor_user_id=$4 LIMIT 1`,

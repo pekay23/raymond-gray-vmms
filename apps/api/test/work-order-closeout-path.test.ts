@@ -22,14 +22,14 @@ function context(stage: WorkOrderWorkflowContext['stage']): WorkOrderWorkflowCon
   } as WorkOrderWorkflowContext;
 }
 
-test('closeout path follows current server stage and never enables unconfigured sign-offs', () => {
+test('closeout path follows current server stage and shows the next sign-off without claiming completion', () => {
   const early = projectWorkOrderCloseoutPath({
     workflowContext: context('operations-review'),
     operationsReviewIsCurrent: false,
     supervisorHandoffIsCurrent: false,
   });
   assert.deepEqual(early.map(stage => stage.state), [
-    'current', 'waiting', 'waiting', 'not-available', 'not-available', 'not-available', 'waiting',
+    'current', 'waiting', 'waiting', 'waiting', 'waiting', 'waiting', 'waiting',
   ]);
 
   const workInProgress = projectWorkOrderCloseoutPath({
@@ -47,13 +47,13 @@ test('closeout path follows current server stage and never enables unconfigured 
     'Service Advisor updates the client',
   ]);
   assert.deepEqual(workInProgress.map(stage => stage.state), [
-    'complete', 'complete', 'current', 'not-available', 'not-available', 'not-available', 'waiting',
+    'complete', 'complete', 'current', 'current', 'waiting', 'waiting', 'waiting',
   ]);
   assert.equal(workInProgress[3]?.responsibleRole, 'Assigned Supervisor');
   assert.equal(workInProgress[4]?.responsibleRole, 'Eligible Team Lead');
   assert.equal(workInProgress[5]?.responsibleRole, 'Head of Service Centre or eligible independent checker');
-  assert.match(workInProgress[3]?.detail ?? '', /are configured/);
-  assert.match(workInProgress[4]?.detail ?? '', /can be verified/);
+  assert.match(workInProgress[3]?.detail ?? '', /qualifications/);
+  assert.match(workInProgress[4]?.detail ?? '', /independent checks/);
   assert.match(workInProgress[6]?.detail ?? '', /linked service request contact history/);
 });
 

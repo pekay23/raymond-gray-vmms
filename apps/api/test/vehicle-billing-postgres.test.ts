@@ -250,9 +250,9 @@ test('approved source through checked invoice, allocation and receipt',async()=>
  // Model a historical technical release only inside this disposable fixture.
  // Its policy stays draft. This does not exercise or authorize technical sign-off.
  const document=randomUUID(),revision=randomUUID(),technicalPolicy=randomUUID(),completion=randomUUID(),release=randomUUID();
- const technicalGrant=randomUUID(),releaseGrant=randomUUID(),g5Grant=randomUUID();
+ const technicalGrant=randomUUID(),releaseGrant=randomUUID(),g5Grant=randomUUID(),headGrant=randomUUID();
  for(const [id,actor,cap] of [[technicalGrant,checker,'work-order.complete-technical'],
-  [releaseGrant,issuer,'work-order.release-technical'],[g5Grant,allocator,'work-order.commercial-handover']] as const) {
+  [releaseGrant,issuer,'work-order.release-technical'],[g5Grant,allocator,'work-order.commercial-handover'],[headGrant,proposer,'work-order.inspect-post-release']] as const) {
   await admin.query(`INSERT INTO staff_authority_grants(id,organisation_id,site_id,staff_user_id,capability,grant_revision,granted_by,basis_reference,valid_from)
    VALUES($1,$2,$3,$4,$5,1,$4,'Synthetic isolated race fixture',now()-interval '1 day')`,[id,org,site,actor,cap]);
  }
@@ -266,15 +266,21 @@ test('approved source through checked invoice, allocation and receipt',async()=>
  const version=Number((await admin.query('SELECT version FROM work_orders WHERE id=$1',[order])).rows[0].version);
  await admin.query(`INSERT INTO vehicle_technical_completion_decisions(id,organisation_id,site_id,work_order_id,policy_id,work_order_version,signed_by,sign_grant_id,sign_grant_revision,reason,qualification_snapshot)
   VALUES($1,$2,$3,$4,$5,$6,$7,$8,1,'Synthetic historical fixture','[]')`,[completion,org,site,order,technicalPolicy,version,checker,technicalGrant]);
- await admin.query(`INSERT INTO vehicle_technical_release_decisions(id,organisation_id,site_id,work_order_id,completion_id,policy_id,work_order_version,released_by,release_grant_id,release_grant_revision,reason)
-  VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,1,'Synthetic historical fixture')`,[release,org,site,order,completion,technicalPolicy,version,issuer,releaseGrant]);
- await admin.query('UPDATE work_orders SET version=version+1 WHERE id=$1',[order]);
- const g5={workOrderId:order,expectedWorkOrderVersion:version+1,technicalReleaseId:release,
+ await admin.query(`INSERT INTO vehicle_technical_release_decisions(id,organisation_id,site_id,work_order_id,completion_id,policy_id,work_order_version,released_by,release_grant_id,release_grant_revision,reason,collection_zone_reference)
+  VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,1,'Synthetic historical fixture','Synthetic collection zone')`,[release,org,site,order,completion,technicalPolicy,version,issuer,releaseGrant]);
+ // A separate historical post-release record is needed for the G5 race.
+ await admin.query(`INSERT INTO vehicle_post_release_inspections
+  (id,organisation_id,site_id,work_order_id,release_id,policy_id,instruction_revision_id,work_order_version,outcome,
+   evidence_id,actor_id,grant_id,grant_revision,reason)
+  VALUES($1,$2,$3,$4,$5,$6,$7,$8,'passed',$9,$10,$11,1,'Synthetic historical inspection')`,
+  [randomUUID(),org,site,order,release,technicalPolicy,revision,version+1,evidence,proposer,headGrant]);
+ await admin.query('UPDATE work_orders SET version=version+2 WHERE id=$1',[order]);
+ const g5={workOrderId:order,expectedWorkOrderVersion:version+2,technicalReleaseId:release,
   invoiceRevisionId:issuedRevisionId,recipientName:'Synthetic recipient',custodyReference:'TEST-CUSTODY',handoverNotes:'Synthetic race'};
  const contenders=await Promise.allSettled([
   recordG5CommercialHandover(runtime,scope(allocator),randomUUID(),g5),
   recordG5CommercialHandover(runtime,scope(allocator),randomUUID(),g5),
-  openHold(runtime,scope(proposer),randomUUID(),order,{expectedVersion:version+1,scope:{kind:'workOrder'},
+  openHold(runtime,scope(proposer),randomUUID(),order,{expectedVersion:version+2,scope:{kind:'workOrder'},
    category:'safety',severity:'stop',reason:'Synthetic race hold',source:'Test fixture'}),
  ]);
  assert.equal(contenders.filter(result=>result.status==='fulfilled').length,1);
@@ -283,7 +289,7 @@ test('approved source through checked invoice, allocation and receipt',async()=>
   (SELECT count(*)::int FROM holds WHERE work_order_id=$1) AS holds,
   (SELECT version FROM work_orders WHERE id=$1) AS version`,[order]);
  assert.equal(race.rows[0].handovers+race.rows[0].holds,1);
- assert.equal(race.rows[0].version,version+2);
+ assert.equal(race.rows[0].version,version+3);
  for(const [actor,cap] of [[proposer,'finance.management.prepare'],[approver,'finance.management.approve'],
   [verifier,'finance.management.read']] as const) {
   await admin.query(`INSERT INTO staff_authority_grants(id,organisation_id,site_id,staff_user_id,capability,grant_revision,granted_by,basis_reference,valid_from)

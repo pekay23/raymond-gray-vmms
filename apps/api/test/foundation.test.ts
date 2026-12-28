@@ -3319,7 +3319,7 @@ test('Supervisor task allocations stay scoped to the current handed-off plan and
   [outcomeGrantId,orgA,siteA,technicianTwo.id,actorA]);
   const itemOutcomePath=`/api/v1/sites/${siteA}/my-tasks/${order.id}/${assignedTaskId}/checklists/${reviewChecklistId}/items/${reviewItemId}/outcomes`;
   const outcomeBody={expectedChecklistVersion:1,expectedWorkPlanRevisionId:currentTask.workPlanRevisionId,expectedAssignmentRevision:currentTask.assignmentRevision,
-    result:'completed',reason:null,applicabilityReason:null,comments:'Synthetic observation recorded by the assigned Technician.',measurement:null,evidenceIds:[],supersedesRevisionId:null,correctionReason:null};
+    result:'not-completed',reason:'Synthetic work is not yet authorised.',applicabilityReason:null,comments:'Synthetic observation recorded by the assigned Technician.',measurement:null,evidenceIds:[],supersedesRevisionId:null,correctionReason:null};
   const technicianSession=await signIn(`test-worker-${technicianTwo.id}`);
   const normalizedVehicleScope=[order.vehicle.make,order.vehicle.model,order.vehicle.variant].map(value=>String(value??'').trim().replace(/\s+/g,' ').toLocaleLowerCase('en-US')).join('::');
   const qualificationsByScope=[
@@ -3352,6 +3352,9 @@ test('Supervisor task allocations stay scoped to the current handed-off plan and
      assessed_by,assessed_at,valid_from,valid_until,powertrain_classes,vehicle_models,systems,task_classes,restrictions)
     VALUES($1,$2,$3,$4,'SYNTHETIC-QA',$5,'accepted','synthetic-review-qualification',$6,now(),now()-interval '1 minute',now()+interval '1 hour',ARRAY['EV'],$7,ARRAY['SYNTHETIC.BRAKES'],ARRAY['SYNTHETIC.ROUTINE-CHECK'],'[]'::jsonb)`,
   [randomUUID(),orgA,siteA,technicianTwo.id,qualificationRevision,actorA,[normalizedVehicleScope]]);
+  const unauthorisedCompletion=await app.inject({method:'POST',url:itemOutcomePath,headers:headers(technicianSession,randomUUID()),payload:{...outcomeBody,result:'completed',reason:null}});
+  assert.equal(unauthorisedCompletion.statusCode,409,unauthorisedCompletion.body);
+  assert.equal(unauthorisedCompletion.json().error.code,'G2_DISPATCH_REQUIRED');
   const outcomeResponse=await app.inject({method:'POST',url:itemOutcomePath,headers:headers(technicianSession,randomUUID()),payload:outcomeBody});
   assert.equal(outcomeResponse.statusCode,200,outcomeResponse.body);
   const savedOutcome=z.object({checklistVersion:z.number(),outcome:z.object({id:z.string().uuid(),actorName:z.string()})}).passthrough().parse(outcomeResponse.json());
@@ -3365,7 +3368,7 @@ test('Supervisor task allocations stay scoped to the current handed-off plan and
     task_classes:['SYNTHETIC.ROUTINE-CHECK'],vehicle_models:[normalizedVehicleScope]});
   const evidenceRequiredOutcome=await app.inject({method:'POST',
     url:`/api/v1/sites/${siteA}/my-tasks/${order.id}/${assignedTaskId}/checklists/${reviewChecklistId}/items/${evidenceRequiredItemId}/outcomes`,
-    headers:headers(technicianSession,randomUUID()),payload:{...outcomeBody,expectedChecklistVersion:2,
+    headers:headers(technicianSession,randomUUID()),payload:{...outcomeBody,expectedChecklistVersion:2,result:'completed',reason:null,
       comments:'Synthetic outcome whose source requires current accepted evidence.'}});
   assert.equal(evidenceRequiredOutcome.statusCode,409,evidenceRequiredOutcome.body);
   assert.equal(evidenceRequiredOutcome.json().error.code,'CHECKLIST_EVIDENCE_REQUIRED',
@@ -3655,11 +3658,11 @@ test('Supervisor task allocations stay scoped to the current handed-off plan and
   const workEntryCountBeforeDeniedTechnical=await admin.query(`SELECT count(*)::int AS count FROM work_order_task_work_entries
     WHERE organisation_id=$1 AND site_id=$2 AND work_order_id=$3 AND task_id=$4`,[orgA,siteA,order.id,assignedTaskId]);
   const deniedDiagnosticTest=await app.inject({method:'POST',url:workEntriesPath,headers:headers(currentAssigneeSession),payload:{...workEntryBody,kind:'test',result:'not-reproduced',summary:'Unapproved synthetic test'}});
-  assert.equal(deniedDiagnosticTest.statusCode,409);assert.equal(deniedDiagnosticTest.json().error.code,'TECHNICAL_AUTHORIZATION_UNAVAILABLE');
+  assert.equal(deniedDiagnosticTest.statusCode,409);assert.equal(deniedDiagnosticTest.json().error.code,'G2_DISPATCH_REQUIRED');
   const deniedRepairAction=await app.inject({method:'POST',url:workEntriesPath,headers:headers(currentAssigneeSession),payload:{...workEntryBody,kind:'action',result:'done',summary:'Unapproved synthetic repair'}});
-  assert.equal(deniedRepairAction.statusCode,409);assert.equal(deniedRepairAction.json().error.code,'TECHNICAL_AUTHORIZATION_UNAVAILABLE');
+  assert.equal(deniedRepairAction.statusCode,409);assert.equal(deniedRepairAction.json().error.code,'G2_DISPATCH_REQUIRED');
   const deniedCompletedFollowUp=await app.inject({method:'POST',url:workEntriesPath,headers:headers(currentAssigneeSession),payload:{...workEntryBody,kind:'follow-up',result:'done',summary:'Unapproved synthetic follow-up'}});
-  assert.equal(deniedCompletedFollowUp.statusCode,409);assert.equal(deniedCompletedFollowUp.json().error.code,'TECHNICAL_AUTHORIZATION_UNAVAILABLE');
+  assert.equal(deniedCompletedFollowUp.statusCode,409);assert.equal(deniedCompletedFollowUp.json().error.code,'G2_DISPATCH_REQUIRED');
   const noUnauthorizedWorkRows=await admin.query(`SELECT count(*)::int AS count FROM work_order_task_work_entries
     WHERE organisation_id=$1 AND site_id=$2 AND work_order_id=$3 AND task_id=$4`,[orgA,siteA,order.id,assignedTaskId]);
   assert.equal(noUnauthorizedWorkRows.rows[0].count,workEntryCountBeforeDeniedTechnical.rows[0].count,

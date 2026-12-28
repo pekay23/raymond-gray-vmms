@@ -92,7 +92,7 @@ export async function readMyAssignedTasks(
               SELECT 1 FROM public.domain_events event
               WHERE event.organisation_id=w.organisation_id AND event.site_id=w.site_id
                 AND event.aggregate_id=w.id AND event.aggregate_version>handoff.work_order_version
-                AND event.event_type<>'work-order.tasks-assigned'
+                AND event.event_type NOT IN ('work-order.tasks-assigned','work-order.scope-proposal-created','work-order.payer-scope-response.recorded','work-order.g2-technical-review','work-order.g2-price','work-order.g2-dispatch')
             )
           ORDER BY handoff.created_at DESC,handoff.id DESC LIMIT 1
         ) h ON true

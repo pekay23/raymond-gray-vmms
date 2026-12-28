@@ -485,7 +485,7 @@ export const detailSchema = summarySchema.extend({
     z.object({
       code: z.string(),
       label: z.string(),
-      state: z.literal("pending"),
+      state: z.enum(["pending","complete"]),
       missing: z.array(z.string()),
     }),
   ),

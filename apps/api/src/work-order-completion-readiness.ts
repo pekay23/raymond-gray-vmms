@@ -1,3 +1,4 @@
+import {ApiError} from './errors.js';
 import { vehicleTaskClass } from './vehicle-task-class.js';
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
@@ -165,7 +166,12 @@ export async function readWorkOrderCompletionReadiness(
     WHERE h.organisation_id=$1 AND h.site_id=$2 AND h.work_order_id=$3 AND h.work_plan_revision_id=$4
     ORDER BY h.created_at DESC,h.id DESC LIMIT 1`,
     [scope.organisationId,scope.siteId,workOrderId,currentPlanId,vehicle.powertrain,supervisorId]):null;
-  return projectWorkOrderCompletionReadiness({
+  let effectiveG2=false;
+  try {
+    const {assertG2Dispatch}=await import('./g2-dispatch.js');
+    effectiveG2=(await assertG2Dispatch(client,scope,workOrderId)).kind==='repair';
+  } catch(error) { if(!(error instanceof ApiError))throw error; }
+  return projectWorkOrderCompletionReadiness({effectiveG2,
     supervisorGrantCurrent:supervisor?.rows[0]?.authorised===true,
     currentWorkPlan:Boolean(currentPlanId),currentSupervisorHandoff,openHoldCount,policy,
     tasks:rows.rows.map(({qualified,declarationStatus,...task})=>task),
@@ -182,6 +188,7 @@ export function projectWorkOrderCompletionReadiness(input:{
   missingQualifications?:string[];
   powertrain?:string|null;
   declarationStatuses?:Record<string,string>;
+  effectiveG2?:boolean;
 }) {
   const tasks=taskRowsSchema.parse(input.tasks);
   const blockers:z.infer<typeof workOrderCompletionReadinessSchema>['blockers']=[];
@@ -203,7 +210,7 @@ export function projectWorkOrderCompletionReadiness(input:{
   }
   if(input.openHoldCount>0) blockers.push({code:'open-hold',message:`${input.openHoldCount} work-order hold${input.openHoldCount===1?' is':'s are'} still open.`,taskId:null});
   // A class policy cannot establish G2 consent, equipment readiness or HV authority.
-  blockers.push({code:'effective-g2-scope-unavailable',message:'The current scope response does not authorize technical work; effective G2 approval is not available.',taskId:null});
+  if(!input.effectiveG2) blockers.push({code:'effective-g2-scope-unavailable',message:'The current scope response does not authorize technical work; effective G2 approval is not available.',taskId:null});
   const policy=input.policy;
   if(!policy?.effective || !policy.evidence) blockers.push({code:'effective-task-instructions-unavailable',
     message:!policy?'Select an approved policy for this service class.':
