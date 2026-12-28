@@ -5507,7 +5507,12 @@ test('EV assessment issues an independently reviewed signed report through scope
     const sig=signature.json() as {signature:string;sha256:string};
     assert.equal(crypto.createHash('sha256').update(pdf.rawPayload).digest('hex'),sig.sha256);
     assert.ok(crypto.verify(null,pdf.rawPayload,keys.publicKey,Buffer.from(sig.signature,'base64')));
-    assert.equal((await app.inject({url:base+'/reports/3.pdf',headers:headers(jarB)})).statusCode,403);
+    for (const suffix of ['/reports/3.pdf','/reports/3/signature']) {
+      const denied=await app.inject({url:base+suffix,headers:headers(jarB)});
+      assert.equal(denied.statusCode,403,denied.body);
+    }
+    assert.match(pdf.headers['cache-control'] as string,/no-store/);
+    assert.match(signature.headers['cache-control'] as string,/no-store/);
     const addEvidence=async(orderId:string)=>{
       const id=randomUUID();
       await admin.query(`INSERT INTO evidence_records(id,organisation_id,site_id,scan_state,sha256,media_type,size_bytes,created_by,
@@ -5551,7 +5556,19 @@ test('EV assessment issues an independently reviewed signed report through scope
     const postSig=await app.inject({url:base+'/post-repair-reports/1/signature',headers:headers(jarA)});
     assert.equal(postPdf.statusCode,200,postPdf.body.slice(0,100));
     assert.equal(postSig.statusCode,200,postSig.body);
-    assert.ok(crypto.verify(null,postPdf.rawPayload,keys.publicKey,Buffer.from((postSig.json() as {signature:string}).signature,'base64')));
+    const postSignature=postSig.json() as {signature:string;sha256:string;keyId:string;publicKeyPem:string};
+    assert.equal(crypto.createHash('sha256').update(postPdf.rawPayload).digest('hex'),postSignature.sha256);
+    assert.equal(crypto.createHash('sha256').update(crypto.createPublicKey(postSignature.publicKeyPem)
+      .export({type:'spki',format:'der'})).digest('hex'),postSignature.keyId);
+    assert.ok(crypto.verify(null,postPdf.rawPayload,keys.publicKey,Buffer.from(postSignature.signature,'base64')));
+    assert.equal(crypto.verify(null,Buffer.concat([postPdf.rawPayload,Buffer.from('tampered')]),
+      keys.publicKey,Buffer.from(postSignature.signature,'base64')),false);
+    for (const suffix of ['/post-repair-reports/1.pdf','/post-repair-reports/1/signature']) {
+      const denied=await app.inject({url:base+suffix,headers:headers(jarB)});
+      assert.equal(denied.statusCode,403,denied.body);
+    }
+    assert.match(postPdf.headers['cache-control'] as string,/no-store/);
+    assert.match(postSig.headers['cache-control'] as string,/no-store/);
     const share=await post(base+'/shares',jarA,{expectedVersion:6,revision:3,recipientReference:'Synthetic recipient',evidenceId:decisionEvidence,reason:'Verified secure handoff'});
     assert.equal(share.statusCode,201,share.body);
     const nextDraft=await post(base+'/drafts',jarA,{expectedVersion:7,content,reason:'Corrected report'});

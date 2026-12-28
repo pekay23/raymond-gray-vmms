@@ -53,3 +53,9 @@ The local release runner now fingerprints the requirements, decisions, delivery 
 On the isolated candidate, `npm run verify` passed all 17 checks using disposable PostgreSQL, local Chromium and synthetic S3Mock/ClamAV. `npm run verify:release-evidence` validated the recorded fingerprint and log digests. The responsive check now measures the clickable audience labels and verifies both radio selections. Native zoom checks passed at 200% and 400%.
 
 These are local candidate checks. The hashes establish consistency, not independent attestation or staff acceptance. Production identity, infrastructure and operational approvals remain separate.
+
+## EV report download verification
+
+The scoped PostgreSQL integration journey now checks both assessment and post-repair PDF and signature endpoints for cross-site denial and private, non-cacheable responses. It also checks the post-repair PDF digest, public-key fingerprint and signature rejection after byte modification. The separate stored-artifact test checks rejection of altered bytes, signatures and key fingerprints.
+
+The complete `npm run verify` passed against disposable local services, followed by `npm run verify:release-evidence`. This adds test evidence only. It does not establish an external insurer's trust in a signing key, authorize live sharing or change production behavior.
