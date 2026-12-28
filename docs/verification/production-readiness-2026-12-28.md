@@ -134,3 +134,12 @@ An HTTP test invoked the packaged function with a synthetic upstream and
 verified stable-origin forwarding, bypass suppression and preview denial.
 The function has a separate TypeScript configuration and is included in
 `bun run typecheck`; the clean Vercel build produced no TypeScript diagnostics.
+
+### Migration execution boundary
+
+The production runner now rejects the application runtime principals and
+requires the exact reviewed ledger prefix through migration 392 or later.
+It cannot bootstrap an older production database. The read-only preflight
+uses the same baseline check. This permits resuming only at a verified prefix
+of the reviewed manifest. SQL checksums and the separate migration connection
+checks still apply. No production migration was executed.

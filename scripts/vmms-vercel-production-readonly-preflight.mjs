@@ -1,6 +1,7 @@
 // Metadata only. Run with the existing API project's production environment.
 import pg from 'pg';
 import {reviewedProductionLedger} from '../apps/api/src/reviewed-production-ledger.ts';
+import {vercelProductionMigrationPlan} from '../apps/api/src/migration-plan.ts';
 
 async function main(){
  if(process.env.VMMS_DEPLOYMENT_STAGE!=='production'||!process.env.DATABASE_URL)
@@ -34,10 +35,16 @@ async function main(){
 
    const ledger=(await client.query('SELECT name FROM public.schema_migrations ORDER BY name COLLATE "C"')).rows.map(r=>r.name);
    const prefix=ledger.length<=reviewedProductionLedger.length&&ledger.every((name,i)=>name===reviewedProductionLedger[i]);
+   let reviewedBaseline=false;
+   if(prefix) {
+    try {vercelProductionMigrationPlan(reviewedProductionLedger,ledger);reviewedBaseline=true;}
+    catch { /* Report an unreviewed baseline without disclosing connection data. */ }
+   }
    console.log(JSON.stringify({...checks,ledgerCount:ledger.length,latest:ledger.slice(-4),
-    matchesCandidatePrefix:prefix,candidateCount:reviewedProductionLedger.length,
+    matchesCandidatePrefix:prefix,atOrAfterReviewedBaseline:reviewedBaseline,candidateCount:reviewedProductionLedger.length,
     pendingCount:prefix?reviewedProductionLedger.length-ledger.length:null}));
    if(!prefix)throw new Error('PREFLIGHT_LEDGER_DIVERGENCE');
+   if(!reviewedBaseline)throw new Error('PREFLIGHT_BASELINE');
    if(!checks.expected_database||!checks.expected_runtime||!checks.restricted||!checks.nonowner||!checks.no_schema_create||!checks.ledger_readonly||!checks.ledger_readable||checks.has_memberships||!checks.worker_role_ready)throw new Error('PREFLIGHT_PRIVILEGES');
    await client.query('ROLLBACK');
   }catch(error){await client.query('ROLLBACK').catch(()=>{});throw error;}

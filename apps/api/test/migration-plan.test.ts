@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {readdir,readFile} from 'node:fs/promises';
-import {migrationPlan,assertReviewedManifest,assertMigrationChecksum} from '../src/migration-plan.js';
+import {migrationPlan,assertReviewedManifest,assertMigrationChecksum,vercelProductionMigrationPlan,assertProductionMigrationPrincipal} from '../src/migration-plan.js';
 import {migrationChecksums} from '../src/migration-checksums.js';
 import {productionLedger} from '../src/cloudflare-production-ledger.js';
 import {localMigrationLedger} from '../src/local-migration-ledger.js';
@@ -23,4 +23,18 @@ test('unknown, duplicate, missing and reordered migration inputs fail closed',()
   for(const manifest of [[],['../001_a.sql'],['003_b.sql','001_a.sql'],['001_a.sql','001_a.sql']])
     assert.throws(()=>migrationPlan(manifest,[]));
   assert.throws(()=>assertReviewedManifest(files,['001_a.sql']));
+});
+
+test('Vercel production migrations require the released baseline and a separate principal',()=>{
+  const files=localMigrationLedger;
+  const baseline=files.indexOf('392_reviewed_worker_parts_privileges.sql');
+  assert.ok(baseline>0);
+  assert.throws(()=>vercelProductionMigrationPlan(files,files.slice(0,baseline)));
+  assert.throws(()=>vercelProductionMigrationPlan(['001_a.sql'],['001_a.sql']));
+  for(let n=baseline+1;n<=files.length;n++)
+    assert.deepEqual(vercelProductionMigrationPlan(files,files.slice(0,n)),files.slice(n));
+  assert.throws(()=>vercelProductionMigrationPlan(files,[files[1]!]));
+  for(const principal of ['', 'vmms_runtime','vmms_cf_runtime'])
+    assert.throws(()=>assertProductionMigrationPrincipal(principal));
+  assert.doesNotThrow(()=>assertProductionMigrationPrincipal('fixture_owner'));
 });
