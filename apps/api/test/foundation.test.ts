@@ -3762,6 +3762,11 @@ test('Supervisor task allocations stay scoped to the current handed-off plan and
   await assert.rejects(admin.query('UPDATE work_order_task_work_entries SET detail=$1 WHERE organisation_id=$2 AND site_id=$3 AND id=$4',['forbidden rewrite',orgA,siteA,workEntryWrite.json().entry.id]),/immutable/);
   const supervisorActivity=await app.inject({url:activityPath,headers:headers(currentSupervisorJar)});
   assert.equal(supervisorActivity.statusCode,403,supervisorActivity.body);
+  const readinessPath=`/api/v1/sites/${siteA}/work-orders/${order.id}`;
+  const beforeDeclaration=await app.inject({url:readinessPath,headers:headers(jarA)});
+  assert.equal(beforeDeclaration.statusCode,200,beforeDeclaration.body);
+  assert.ok(beforeDeclaration.json().completionReadiness.blockers.some((b:{code:string;taskId:string})=>
+    b.code==='task-declaration-required' && b.taskId===assignedTaskId));
   const completionDeclaration={actionsSummary:'Recorded the assigned road-test check and correction note.',
     checksSummary:'No unusual sound was heard or reproduced during the recorded road test.',
     outcome:'reported-complete',remainingWork:'Supervisor must verify the task and any required procedure evidence.'};
@@ -3783,6 +3788,12 @@ test('Supervisor task allocations stay scoped to the current handed-off plan and
   assert.deepEqual(reviewRequest.json().activity.completionDeclaration,completionDeclaration);
   assert.deepEqual(reviewRequest.json().activity.declarationWorkEntryIds,declarationWorkEntryIds,
     'The report must snapshot all work entries from the current assignment in stable order.');
+  const afterDeclaration=await app.inject({url:readinessPath,headers:headers(jarA)});
+  assert.equal(afterDeclaration.statusCode,200,afterDeclaration.body);
+  assert.ok(!afterDeclaration.json().completionReadiness.blockers.some((b:{code:string;taskId:string})=>
+    b.code==='task-declaration-required' && b.taskId===assignedTaskId));
+  assert.equal(afterDeclaration.json().completionReadiness.state,'blocked',
+    'A technician declaration must not grant Supervisor sign-off or technical release.');
   const declarationReplay=await app.inject({method:'POST',url:activityPath,headers:headers(currentAssigneeSession,reviewRequestKey),payload:reviewRequestBody});
   assert.equal(declarationReplay.statusCode,200,declarationReplay.body);assert.deepEqual(declarationReplay.json(),reviewRequest.json());
   const changedDeclarationReplay=await app.inject({method:'POST',url:activityPath,headers:headers(currentAssigneeSession,reviewRequestKey),payload:{
