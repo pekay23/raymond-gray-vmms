@@ -32,10 +32,6 @@ export default{
   // Evidence explicitly disabled in this candidate; no storage, scanner or
   // background scan worker is configured and no acceptance can occur.
   if(evidencePathBlocked(u.pathname))return fail('EVIDENCE_FEATURE_DISABLED',503);
-  // Recovery restores the existing workspace. New G2 configuration and decision
-  // endpoints remain unavailable until a separately reviewed Cloudflare release.
-  if(/\/(?:g2-review-queue|g2-decisions|technical-scope-review|technical-closeout|post-release-inspections|post-release-holds|hv-responsibilities|vehicle-technical-policies|related-work)(?:\/|$)/.test(u.pathname))
-    return fail('RECOVERY_FEATURE_DISABLED',503);
   let config;try{config=productionConfig(env,env.HYPERDRIVE.connectionString);}catch{return fail('PRODUCTION_CONFIG_NOT_READY');}
   const pool=makePool(env.HYPERDRIVE.connectionString);let app:FastifyInstance|undefined;
   try{

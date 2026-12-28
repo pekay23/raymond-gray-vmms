@@ -356,6 +356,7 @@ export const detailSchema = summarySchema.extend({
   warrantyStatusAtBooking: z.enum(["confirmed","not-confirmed","unknown"]).nullable(),
   canReviewOperations: z.boolean(),
   canResolveHolds: z.boolean(),
+  hasTechnicalRelease: z.boolean().default(false),
   operationsReview: z.object({id:z.string().uuid(),reviewedByName:z.string(),reviewedAt:z.iso.datetime(),notes:z.string(),reviewedWorkOrderVersion:z.number().int().positive(),isCurrent:z.boolean()}).nullable(),
   teamLeadAssignment: z.object({id:z.string().uuid(),leadUserId:z.string().uuid(),leadName:z.string(),operationsReviewId:z.string().uuid(),powertrainClass:z.enum(["EV","HYB","ICE"]),assignedByName:z.string(),assignedAt:z.iso.datetime(),reason:z.string()}).nullable(),
   supervisorHandoff: z.object({supervisorUserId:z.string().uuid(),supervisorName:z.string(),assignedByName:z.string(),powertrainClass:z.enum(["EV","HYB","ICE"]),assignedAt:z.iso.datetime(),reason:z.string(),workPlanRevisionId:z.string().uuid(),workPlanRevisionNumber:z.number().int().positive(),workOrderVersion:z.number().int().positive(),isCurrent:z.boolean()}).nullable(),
@@ -383,7 +384,7 @@ export const detailSchema = summarySchema.extend({
     tasks:z.array(z.object({taskId:z.string().uuid(),reference:z.string(),title:z.string(),assigneeName:z.string().nullable(),
       workEntryCount:z.number().int().nonnegative(),completedActionCount:z.number().int().nonnegative(),openActionCount:z.number().int().nonnegative(),followUpCount:z.number().int().nonnegative(),
       checklistOutcomeCount:z.number().int().nonnegative(),checklistNeedsReviewCount:z.number().int().nonnegative()}).strict()),
-    blockers:z.array(z.object({code:z.enum(['current-work-plan-required','supervisor-handoff-required','task-assignment-required','task-work-record-required','task-action-not-complete','task-follow-up-open','task-checklist-review-required','open-hold','effective-g2-scope-unavailable','effective-task-instructions-unavailable','authority-validation-unavailable','signoff-command-unavailable']),message:z.string().min(1),taskId:z.string().uuid().nullable()}).strict()),
+    blockers:z.array(z.object({code:z.enum(['current-work-plan-required','supervisor-handoff-required','task-assignment-required','task-work-record-required','task-action-not-complete','task-follow-up-open','task-checklist-review-required','task-declaration-required','open-hold','effective-g2-scope-unavailable','effective-task-instructions-unavailable','authority-validation-unavailable','signoff-command-unavailable']),message:z.string().min(1),taskId:z.string().uuid().nullable()}).strict()),
     state:z.literal('blocked'),
   }).strict(),
   vehicle: z.object({
@@ -443,6 +444,7 @@ export const detailSchema = summarySchema.extend({
       taskId: z.string().uuid().nullable(),
       openedAt: z.string(),
       openedBy: z.string(),
+      postRelease: z.boolean().default(false),
       resolution: z.object({reason:z.string(),resolvedAt:z.string(),resolvedBy:z.string(),evidenceIds:z.array(z.string().uuid())}).nullable(),
     }),
   ),
@@ -485,7 +487,7 @@ export const detailSchema = summarySchema.extend({
     z.object({
       code: z.string(),
       label: z.string(),
-      state: z.literal("pending"),
+      state: z.enum(["pending","complete"]),
       missing: z.array(z.string()),
     }),
   ),

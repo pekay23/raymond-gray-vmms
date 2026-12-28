@@ -1,3 +1,4 @@
+import {useScopedWorkspaceAccess} from '../scoped-workspace-access';
 import { useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
@@ -40,6 +41,7 @@ function useCommand(path:string,onDone:(result:z.infer<typeof receipt>)=>void,on
 
 export function ServiceRequests() {
   const {site}=useStaff(), cache=useQueryClient(), notify=useToast(), online=useOnline();
+  const access=useScopedWorkspaceAccess(site.id);
   const [searchParams,setSearchParams]=useSearchParams(),initialRequest=id.safeParse(searchParams.get('request'));
   const requestedFilter=filters.find(value=>value===searchParams.get('filter'));
   const [filter,setFilter]=useState<Filter>(requestedFilter??(initialRequest.success?'linked':'all')),[page,setPage]=useState(1),[selected,setSelected]=useState<string|null>(initialRequest.success?initialRequest.data:null),[creating,setCreating]=useState(false);
@@ -48,7 +50,7 @@ export function ServiceRequests() {
   const refresh=()=>void cache.invalidateQueries({queryKey:['service-requests',site.id]});
   return <><PageHeading eyebrow="Customer care" title="Requests and callbacks" action={site.canWrite?<Button onClick={()=>{setCreating(true);setSelected(null);}}>New request</Button>:undefined}>Record concerns and keep track of the next call.</PageHeading>
     <PlatformBookingTransfers />
-    <PlatformFailedTransfers />
+    {access.data?.navigation.transfers && <PlatformFailedTransfers />}
     {creating && <NewRequest base={base} onClose={()=>setCreating(false)} onSaved={id=>{setCreating(false);setSelected(id);refresh();notify('Request saved.');}} online={online}/>}
     {selected && <RequestDetail key={selected} base={base} id={selected} canWrite={site.canWrite} online={online} onClose={()=>setSelected(null)} onSaved={()=>{refresh();notify('Request updated.');}}/>}
     <div className="panel mt-5 p-5"><label htmlFor="request-filter">Show requests</label><select id="request-filter" value={filter} onChange={event=>{const value=filters.find(x=>x===event.target.value);if(value){setFilter(value);setPage(1);setSearchParams(current=>{const next=new URLSearchParams(current);if(value==='all')next.delete('filter');else next.set('filter',value);return next;},{replace:true});}}}>{filters.map(x=><option key={x} value={x}>{labels[x]}</option>)}</select>
@@ -73,7 +75,7 @@ function NewRequest({base,onClose,onSaved,online}:{base:string;onClose:()=>void;
     <label><input type="checkbox" checked={keep} disabled={draft.attempted} onChange={e=>enableDraft(e.target.checked)}/> Keep this draft in this browser tab for up to eight hours</label>
     {initial.draft&&<p role="status">Saved draft restored for this account and service centre.</p>}
     {draft.attempted&&<p role="status">The save needs confirmation. Retry with the same details to avoid creating a duplicate.</p>}
-    <label>What does the vehicle need?<select disabled={draft.attempted} value={kind} onChange={e=>{const parsed=requestKind.safeParse(e.target.value);if(parsed.success)update('kind',parsed.data as any);}}>{Object.entries(requestKindLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
+    <label>What does the vehicle need?<select disabled={draft.attempted} value={kind} onChange={e=>{const parsed=requestKind.safeParse(e.target.value);if(parsed.success)update('kind',parsed.data);}}>{Object.entries(requestKindLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
     {kind==='service-centre-pdi'&&<label>Reported vehicle source<select disabled={draft.attempted} value={vehicleSource} onChange={e=>{const parsed=vehicleSourceSchema.safeParse(e.target.value);if(parsed.success)update('vehicleSource',parsed.data);}}>{Object.entries(vehicleSourceLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select><span className="block text-sm text-zinc-600">This is the requester's information and has not been verified.</span></label>}
     {kind==='psai'&&<label>Shipping or shipment reference, if known<input maxLength={160} readOnly={draft.attempted} value={shippingReference} onChange={e=>update('shippingReference',e.target.value)}/></label>}
     <label>How did the request arrive?<input required maxLength={80} readOnly={draft.attempted} value={source} onChange={e=>update('source',e.target.value)}/></label>

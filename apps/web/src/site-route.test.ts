@@ -14,6 +14,13 @@ test("site links use a readable name and legacy IDs resolve to the same authoriz
 test("ambiguous names and codes cannot select the wrong site", () => {
   const other = { ...site, id: "other-id" };
   assert.equal(resolveSiteRoute(siteRouteSlug(site), [site, other]), undefined);
-  assert.equal(siteRouteSlug(site, [site, other]), site.id);
+  assert.match(siteRouteSlug(site, [site, other]), /^raymond-gray-accra-acc-[a-z0-9]{7}$/);
+  assert.notEqual(siteRouteSlug(site, [site, other]), siteRouteSlug(other, [site, other]));
+  assert.equal(resolveSiteRoute(siteRouteSlug(site, [site, other]), [site, other]), site);
   assert.equal(resolveSiteRoute(other.id, [site, other]), other);
+});
+
+test("missing display names never expose a UUID in a generated link", () => {
+  const unnamed = { ...site, name: site.id, code: site.id };
+  assert.equal(siteRouteSlug(unnamed), "service-centre");
 });

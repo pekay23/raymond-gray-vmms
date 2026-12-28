@@ -19,7 +19,6 @@ const roles=[
 const activeHead={id:headPlacementId,staffUserId:headId,displayName:'Synthetic Head',username:'synthetic-head',role:roles[0],reportsToPlacementId:null,reportsToName:null,revision:1,state:'active'};
 const staffMember={id:staffId,displayName:'Synthetic Advisor',username:'synthetic-advisor',roleCodes:['service-advisor'],rolePlacements:[{id:staffPlacementId,roleCode:'service-advisor',revision:7,state:'active',reportsToPlacementId:headPlacementId,reportsToName:'Synthetic Head'}]};
 const assigned={id:staffPlacementId,staffUserId:staffId,displayName:staffMember.displayName,username:staffMember.username,role:roles[1],reportsToPlacementId:headPlacementId,reportsToName:'Synthetic Head',revision:8,state:'active'};
-const ended={...activeHead,revision:2,state:'ended'};
 const checks=[];
 const viewports=[
   {width:280,height:653},{width:320,height:568},{width:344,height:882},{width:375,height:812},

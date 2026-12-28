@@ -1,3 +1,4 @@
+import { workspaceCapabilities } from '../workspace-navigation';
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent, InputHTMLAttributes } from "react";
 import { z } from "zod";
@@ -127,6 +128,14 @@ function IntakeForm({source}:{source?:{id:string;version:number;currentVersion:n
   const commandId = useRef(initial.draft?.commandId ?? crypto.randomUUID());
   const submittedBody=useRef(source?loadRequestIntakeDraft(session.user.id,site.id,source.id).draft?.submittedBody:undefined);
   const [vinSearch,setVinSearch]=useState("");
+  const relatedWork=useQuery({
+    queryKey:['intake-related-work',site.id,selectedVehicle?.id],
+    queryFn:()=>request(`${sitePath(site.id)}/vehicles/${selectedVehicle!.id}/related-work`,
+      z.object({items:z.array(z.object({id:z.string().uuid(),reference:z.string(),openedAt:z.string().datetime({offset:true}),
+        openHoldCount:z.number().int().nonnegative()})),hasMore:z.boolean()})),
+    enabled:online&&Boolean(selectedVehicle)&&workspaceCapabilities(site).canOpenWorkOrders,
+    retry:false,
+  });
   const [vehicleEdit,setVehicleEdit]=useState<{registration:string;make:string;model:string;variant:string;powertrain:string;reason:string}|null>(null);
   const suffixLookup=useMutation({
     mutationFn:()=>request(`${sitePath(site.id)}/vehicles/search?${new URLSearchParams({vin:vinSearch.trim().toUpperCase()})}`,z.array(vehicleMatchSchema.unwrap())),
@@ -652,6 +661,18 @@ function IntakeForm({source}:{source?:{id:string;version:number;currentVersion:n
                   <p className="mt-2 text-sm font-semibold">{selectedVehicle.make} {selectedVehicle.model}{selectedVehicle.variant ? ` · ${selectedVehicle.variant}` : ""}</p>
                   <p className="mt-1 font-mono text-xs text-zinc-600">{selectedVehicle.vin} · {selectedVehicle.registration || "Registration not recorded"}</p>
                   {selectedVehicle.powertrain && <p className="mt-1 text-xs text-zinc-600">{selectedVehicle.powertrain}</p>}
+                  {workspaceCapabilities(site).canOpenWorkOrders&&<div className="mt-4 border-t border-emerald-200 pt-3">
+                    <h3 className="text-sm font-semibold">Other jobs for this vehicle</h3>
+                    {!online?<p className="text-sm">Reconnect to check related jobs.</p>:
+                     relatedWork.isPending?<p role="status" className="text-sm">Checking related jobs…</p>:
+                     relatedWork.isError?<p role="alert" className="text-sm">Related jobs could not be checked. <button type="button" className="underline" onClick={()=>void relatedWork.refetch()}>Retry</button></p>:
+                     relatedWork.data?.items.length?<><p className="text-xs text-zinc-600">These jobs have no recorded commercial handover. Check whether this visit belongs to one of them.</p>
+                       <ul className="mt-2 space-y-1">{relatedWork.data.items.map(job=><li key={job.id}>
+                         <Link className="text-sm text-blue-700 underline" target="_blank" rel="noopener noreferrer" to={`/sites/${site.id}/work-orders/${job.id}`}>{job.reference}<span className="sr-only"> (opens in a new tab)</span></Link>
+                         <span className="text-xs text-zinc-600"> · {new Date(job.openedAt).toLocaleDateString(undefined,{timeZone:site.timeZone})}{job.openHoldCount? ` · ${job.openHoldCount} open hold(s)`:''}</span>
+                       </li>)}</ul>{relatedWork.data.hasMore&&<p className="text-xs">More jobs exist. Use Work orders to search the VIN.</p>}</>:
+                     <p className="text-sm text-zinc-600">No jobs without a recorded handover found at this site.</p>}
+                  </div>}
                   {!vehicleEdit?<Button type="button" variant="secondary" className="mt-3" onClick={()=>setVehicleEdit({registration:selectedVehicle.registration??"",make:selectedVehicle.make,model:selectedVehicle.model,variant:selectedVehicle.variant??"",powertrain:selectedVehicle.powertrain??"",reason:""})}>Correct vehicle details</Button>:
                     <div className="mt-4 grid gap-3 sm:grid-cols-2">
                       {(["registration","make","model","variant","powertrain","reason"] as const).map(key=><Field key={key} id={`correction-${key}`} label={{registration:"Registration",make:"Manufacturer",model:"Model",variant:"Variant (optional)",powertrain:"Engine or motor (optional)",reason:"Reason for correction"}[key]}

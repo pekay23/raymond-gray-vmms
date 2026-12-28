@@ -1,3 +1,4 @@
+import { evidenceEnabled } from "./evidence-capability";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -40,7 +41,14 @@ function declaredType(file: File) {
   return mediaTypeByExtension[extension] ?? "application/octet-stream";
 }
 
-export function TaskWorkEvidence({
+type TaskEvidenceProps = { task: Task; siteId: string; disabled: boolean; linkedEvidenceIds: readonly string[] };
+
+export function TaskWorkEvidence(props: TaskEvidenceProps) {
+  if (!evidenceEnabled) return <p>Evidence storage and scanning are not enabled for this workspace.</p>;
+  return <EnabledTaskWorkEvidence {...props} />;
+}
+
+function EnabledTaskWorkEvidence({
   task,
   siteId,
   disabled,

@@ -214,3 +214,10 @@ test("Finance setup stays disabled independently of personal employment", () => 
     assert.equal(capabilities.canOpenFinanceSetup,false,role);
   }
 });
+
+test("HV responsibility configuration is limited to site management", () => {
+  for (const role of ["head-service-centre","system-administrator"])
+    assert.equal(workspaceCapabilities(site([role])).canManageHvResponsibilities,true);
+  for (const role of ["technician-engineer-trainee","quality-inspector","ev-hv-specialist","finance-billing"])
+    assert.equal(workspaceCapabilities(site([role])).canManageHvResponsibilities,false);
+});

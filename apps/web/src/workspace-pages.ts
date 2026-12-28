@@ -17,6 +17,7 @@ export const workspacePages = [
   ["service-history", "Service history", "Find service visits by VIN.", "Workshop history roles"],
   ["my-tasks", "My assigned tasks", "Review and update your assigned work.", "Technicians"],
   ["intake", "Record vehicle visit", "Register a visit for Operations review.", "Workshop writers"],
+  ["hv-responsibilities", "HV responsibilities", "Manage site nominations for HV reviews and permits.", "Head, administration"],
   ["staff", "People and roles", "Review site roles and team assignments.", "Management, administration"],
   ["staff/accounts", "Staff accounts", "Review controlled staff account access.", "Operator, administration"],
   ["messages", "Staff messages", "Review and send permitted staff messages.", "Management, administration"],

@@ -6,22 +6,29 @@ function slugPart(value: string) {
 }
 
 function readableSlug(site: SiteName): string {
-  const name = slugPart(site.name);
-  const code = slugPart(site.code);
-  if (!name) return code || site.id;
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const name = uuid.test(site.name) ? "" : slugPart(site.name);
+  const code = uuid.test(site.code) ? "" : slugPart(site.code);
+  if (!name) return code || "service-centre";
   return !code || code === name ? name : `${name}-${code}`;
+}
+
+function siteSuffix(id: string): string {
+  let hash = 2166136261;
+  for (const character of id) hash = Math.imul(hash ^ character.charCodeAt(0), 16777619);
+  return (hash >>> 0).toString(36).padStart(7, "0");
 }
 
 export function siteRouteSlug(site: SiteName, sites: readonly SiteName[] = []): string {
   const slug = readableSlug(site);
-  // Keep legacy IDs for the exceptional case of indistinguishable site names and codes.
-  return sites.filter(item => readableSlug(item) === slug).length > 1 ? site.id : slug;
+  // Distinguish sites with the same name and code without exposing a database ID.
+  return sites.filter(item => readableSlug(item) === slug).length > 1 ? `${slug}-${siteSuffix(site.id)}` : slug;
 }
 
 export function resolveSiteRoute<T extends SiteName>(key: string | undefined, sites: readonly T[]): T | undefined {
   if (!key) return undefined;
   const exact = sites.find(site => site.id === key);
   if (exact) return exact;
-  const matches = sites.filter(site => readableSlug(site) === key);
+  const matches = sites.filter(site => siteRouteSlug(site, sites) === key);
   return matches.length === 1 ? matches[0] : undefined;
 }

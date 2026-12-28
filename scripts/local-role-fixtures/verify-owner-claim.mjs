@@ -403,7 +403,7 @@ try {
         WHERE id=$1 AND revoked_at IS NULL AND valid_from<=now() AND (valid_until IS NULL OR now()<valid_until)`, [keys.grantId]);
       assert.equal(remaining.rows[0]?.active, 0, 'The temporary synthetic owner-approval capability is still active.');
     } catch (error) {
-      failure ??= new Error('The temporary fixture-only owner approval grant could not be confirmed revoked.');
+      failure ??= new Error('The temporary fixture-only owner approval grant could not be confirmed revoked.',{cause:error});
     }
   }
   await pool.end().catch(() => {});

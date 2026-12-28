@@ -8,6 +8,7 @@ import { Failure, Loading, PageHeading, dateTime, useOnline } from "../ui";
 import { useStaff } from "../workspace";
 import { todayWorkQueues, workspaceCapabilities, type TodayWorkQueue } from "../workspace-navigation";
 import { ChecklistReviewQueue } from "../checklist-review-queue";
+import {G2ReviewQueue} from '../g2-review-queue';
 import { useScopedWorkspaceAccess } from '../scoped-workspace-access';
 
 const callbackListSchema = z.object({
@@ -145,6 +146,7 @@ export function Today() {
         <Link to={`${base}/attendance-clock`} className="inline-flex min-h-11 items-center gap-2 rounded-md bg-emerald-700 px-4 font-semibold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">Clock in <ArrowRight className="size-4" aria-hidden="true"/></Link>
       </section>
       {capabilities.canOpenRequests && <CallbacksDue />}
+      {capabilities.canOpenWorkOrders&&<G2ReviewQueue key={site.id} site={site}/>}
       <TodayWorkQueuePreview queues={queues} />
       <section aria-labelledby="today-work-areas" className="space-y-4">
         <h2 id="today-work-areas" className="text-base font-semibold text-zinc-950">Your work areas</h2>

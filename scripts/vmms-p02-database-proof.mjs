@@ -97,7 +97,7 @@ try{
   for(const name of files.slice(0,-6)){
     const c=await owner.connect();
     try{await c.query('BEGIN');await c.query(await readFile(new URL(name,dir),'utf8'));await c.query('INSERT INTO public.schema_migrations(name) VALUES($1)',[name]);await c.query('COMMIT');}
-    catch(e){await c.query('ROLLBACK');throw Error('Baseline migration '+name+' failed: '+e.message);}
+    catch(e){await c.query('ROLLBACK');throw Error('Baseline migration '+name+' failed: '+e.message,{cause:e});}
     finally{c.release();}
   }
   const grants=(await owner.query(grantQuery)).rows;

@@ -134,7 +134,7 @@ try{
  await check('valid',requestPath,503,x=>x.error.code==='VMMS_PRODUCTION_PREFLIGHT_FAILED');
  await owner.query('REVOKE UPDATE ON public.work_order_g2_decisions FROM vmms_cf_runtime');
  await check('valid',requestPath,200,x=>x.status==='ready');
- await check('valid','/api/v1/sites/00000000-0000-4000-8000-000000000001/g2-review-queue',503,x=>x.error.code==='RECOVERY_FEATURE_DISABLED');
+ await check('valid','/api/v1/sites/00000000-0000-4000-8000-000000000001/g2-review-queue',401,x=>!!x.error);
  // Correct count and marker but one replaced name must fail closed.
  await owner.query("UPDATE schema_migrations SET name='synthetic_replaced.sql' WHERE name=$1",[names[0]]);
  await check('valid',requestPath,503,x=>x.error.code==='VMMS_PRODUCTION_PREFLIGHT_FAILED');

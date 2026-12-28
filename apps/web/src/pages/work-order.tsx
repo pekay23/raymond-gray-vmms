@@ -1,3 +1,4 @@
+import {VehicleCloseoutWorkspace} from '../vehicle-closeout-workspace';
 import { PartsRequestList } from "../parts-requests";
 import { workspaceCapabilities, isQualityInspectorOnly, isServiceAdvisorOnly, isSupervisorOnly, isTeamLeadOnly } from "../workspace-navigation";
 import { safetyGateGuidance } from "../safety-gate-guidance";
@@ -380,7 +381,7 @@ function WorkOrderWorkflowContext({ context, waitingForSupervisor = false }: { c
         </Link>}
         {context.stage === "supervisor-task-work" && (
           <p role="note" className="border-l-4 border-amber-500 bg-amber-50/60 px-3 py-2 text-sm leading-6 text-amber-950">
-            Record task progress, requests and evidence here. This step cannot sign off technical completion or release the vehicle; those sign-off steps are not configured yet.
+            Record task progress, requests and evidence here. The assigned Supervisor signs technical completion, followed by Team Lead release and any required independent inspection. Commercial handover remains separate.
           </p>
         )}
       </div>
@@ -577,9 +578,11 @@ function Order({ order, refresh }: { order: WorkOrder; refresh: () => void }) {
         <summary className="cursor-pointer px-5 py-4 font-semibold text-zinc-800">Job stages and release requirements</summary>
         <WorkOrderCloseoutPath stages={order.closeoutPath} />
       </details>
+      <VehicleCloseoutWorkspace siteId={site.id} order={order} refresh={refresh}
+        showGuidance={site.roleCodes.some(role=>['supervisor','ev-team-lead','ice-team-lead','quality-inspector','head-service-centre'].includes(role))} />
       {supervisorOnly && assignedSupervisor && <TaskAllocations siteId={site.id} workOrderId={order.id} workOrderVersion={order.version} />}
       {technicianOnly || leadOnly || (supervisorOnly && !assignedSupervisor) ? <details className="panel mb-6">
-        <summary className="cursor-pointer px-5 py-3 font-semibold text-zinc-800">Supervisor completion preparation · sign-off blocked</summary>
+        <summary className="cursor-pointer px-5 py-3 font-semibold text-zinc-800">Supervisor completion preparation · view only</summary>
         <WorkOrderCompletionReadiness readiness={order.completionReadiness} siteId={site.id} workOrderId={order.id} canOpenTaskAssignments={Boolean(leadOnly && assignedLead && order.completionReadiness.currentSupervisorHandoff)} />
       </details> : <WorkOrderCompletionReadiness
         readiness={order.completionReadiness}
@@ -976,6 +979,8 @@ function Order({ order, refresh }: { order: WorkOrder; refresh: () => void }) {
                         <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-6 text-emerald-900">{hold.resolution.reason}</p>
                         <p className="mt-2 text-xs text-emerald-800">{hold.resolution.resolvedBy} · {dateTime(hold.resolution.resolvedAt, site.timeZone)} · {hold.resolution.evidenceIds.length} evidence item(s)</p>
                       </div>
+                    ) : hold.postRelease ? (
+                      <p className="mt-3 text-xs leading-5 text-amber-800">This post-release hazard requires a separately approved safety review before it can be cleared.</p>
                     ) : order.canResolveHolds ? (
                       <HoldResolutionForm order={order} holdId={hold.id} onSaved={refresh} />
                     ) : (
@@ -1751,11 +1756,11 @@ function HoldForm({ order, onSaved, onClose }: FormProps) {
     useState<z.infer<typeof severitySchema>>("stop");
   const [reason, setReason] = useState("");
   const [source, setSource] = useState("");
-  const mutation = useOrderCommand(order, "holds", onSaved);
+  const mutation = useOrderCommand(order, order.hasTechnicalRelease?"post-release-holds":"holds", onSaved);
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     mutation.mutate({
-      scope: taskId ? { kind: "task", taskId } : { kind: "workOrder" },
+      scope: !order.hasTechnicalRelease&&taskId ? { kind: "task", taskId } : { kind: "workOrder" },
       category,
       severity,
       reason: reason.trim(),
@@ -1769,11 +1774,11 @@ function HoldForm({ order, onSaved, onClose }: FormProps) {
       onSubmit={submit}
     >
       <div className="flex items-center justify-between gap-3">
-        <h3 className="text-sm font-semibold">Report a hold</h3>
+        <h3 className="text-sm font-semibold">{order.hasTechnicalRelease?"Report a post-release hazard":"Report a hold"}</h3>
         <CloseForm onClose={onClose} />
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <div>
+        {!order.hasTechnicalRelease&&<div>
           <label htmlFor="hold-scope">What does this hold apply to?</label>
           <p id="hold-scope-hint" className="field-hint">Choose the whole work order or one planned task.</p>
           <select
@@ -1792,7 +1797,7 @@ function HoldForm({ order, onSaved, onClose }: FormProps) {
             ))}
           </select>
           <FieldErrorMessage error={mutation.error} path={["scope", "scope.kind", "scope.taskId"]} id="hold-scope" />
-        </div>
+        </div>}
         <div>
           <label htmlFor="hold-category">Category</label>
           <select

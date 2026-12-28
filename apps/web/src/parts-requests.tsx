@@ -1,3 +1,5 @@
+import { evidenceEnabled } from './evidence-capability';
+import {useScopedWorkspaceAccess} from './scoped-workspace-access';
 import { PartsInventory } from './parts-inventory';
 import { WorkspaceRecordTable,StatusPill } from './workspace-record-table';
 import { PartsCatalogue } from './parts-catalogue';
@@ -115,14 +117,15 @@ export function PartsRequestList({siteId,orderId,task}:{siteId:string;orderId?:s
 
 export function PartsWorkspace() {
  const {site}=useStaff();
+ const access=useScopedWorkspaceAccess(site.id);
  return <><PageHeading title="Parts and inventory">Review technician requests, catalogue proposals and site stock.</PageHeading>
   <nav aria-label="Parts workspace sections" className="mb-5 flex flex-wrap gap-4 text-sm">
    <a className="text-link" href="#parts-requests">Requests</a>
-   {site.roleCodes.some(r=>['head-service-centre','parts-inventory','parts-logistics'].includes(r))&&<a className="text-link" href="#parts-catalogue">Catalogue</a>}
+   {access.data?.navigation.catalogue&&<a className="text-link" href="#parts-catalogue">Catalogue</a>}
    {site.roleCodes.some(r=>['head-service-centre','parts-inventory','parts-logistics','quality-inspector','ev-team-lead','ice-team-lead','supervisor'].includes(r))&&<a className="text-link" href="#parts-stock">Stock and receiving</a>}
   </nav><section id="parts-requests" aria-label="Technician requests"><h2 className="section-title">Technician requests</h2><p className="mb-3 text-sm text-zinc-600">Review specifications and sourcing updates for each job.</p></section>
   <PartsRequestList siteId={site.id}/>
-  {site.roleCodes.some(r=>['head-service-centre','parts-inventory','parts-logistics'].includes(r))&&
+  {access.data?.navigation.catalogue&&
    <PartsCatalogue siteId={site.id} timeZone={site.timeZone}/>}
   {site.roleCodes.some(r=>['head-service-centre','parts-inventory','parts-logistics','quality-inspector','ev-team-lead','ice-team-lead','supervisor'].includes(r))&&
    <PartsInventory siteId={site.id} timeZone={site.timeZone}/>}</>;
@@ -179,11 +182,11 @@ export function TaskPartsRequests({siteId,task}:{siteId:string;task:Task}) {
      <option value="normal">Normal</option><option value="urgent">Urgent</option></select></label>
    </div>
    <label className="block">Reason for request<textarea className="mt-1 w-full" required minLength={5} maxLength={1500} value={reason} onChange={e=>setReason(e.target.value)}/></label>
-   <label className="block">Add reference photo (optional)
+   {evidenceEnabled ? <><label className="block">Add reference photo (optional)
     <input className="mt-1 block w-full" type="file" accept="image/jpeg,image/png,image/webp" disabled={!online||upload.isPending||photos.length>=4}
       onChange={e=>{const file=e.target.files?.[0];e.target.value='';if(file)upload.mutate(file);}}/>
    </label>
-   <p className="text-xs text-zinc-600">Up to four photos. Include markings or a clear view of the part where available.</p>
+   <p className="text-xs text-zinc-600">Up to four photos. Include markings or a clear view of the part where available.</p></> : <p>Reference photos are unavailable until secure evidence storage and scanning are enabled.</p>}
    {photos.map((p,i)=><div key={p.id} className="flex items-center justify-between gap-2 text-sm">
     <span>{p.name} · {statuses[i]?.data?.state??(statuses[i]?.isError?'Check failed':'Checking')}</span>
     <Button type="button" variant="secondary" onClick={()=>setPhotos(prev=>prev.filter(x=>x.id!==p.id))}>Remove</Button>
