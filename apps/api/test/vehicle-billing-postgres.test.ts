@@ -135,6 +135,37 @@ test('approved source through checked invoice, allocation and receipt',async()=>
   sourceIds:[approvedSourceId],reason:'Checked source and payer',
  });
  assert.equal(checked.totalMinor,'30000');
+ await assert.rejects(()=>issueVehicleInvoice(runtime,scope(issuer),randomUUID(),{
+  invoiceId,issuedRevisionId,expectedRevision:1,reason:'Premature issue',
+ }),error=>error instanceof Error && 'code' in error && error.code==='POST_RELEASE_INSPECTION_REQUIRED');
+ // Model a historical technical release only inside this disposable fixture.
+ // Its policy stays draft. This does not exercise or authorize technical sign-off.
+ const document=randomUUID(),revision=randomUUID(),technicalPolicy=randomUUID(),completion=randomUUID(),release=randomUUID();
+ const technicalGrant=randomUUID(),releaseGrant=randomUUID(),g5Grant=randomUUID(),headGrant=randomUUID();
+ for(const [id,actor,cap] of [[technicalGrant,checker,'work-order.complete-technical'],
+  [releaseGrant,issuer,'work-order.release-technical'],[g5Grant,allocator,'work-order.commercial-handover'],[headGrant,proposer,'work-order.inspect-post-release']] as const) {
+  await admin.query(`INSERT INTO staff_authority_grants(id,organisation_id,site_id,staff_user_id,capability,grant_revision,granted_by,basis_reference,valid_from)
+   VALUES($1,$2,$3,$4,$5,1,$4,'Synthetic isolated race fixture',now()-interval '1 day')`,[id,org,site,actor,cap]);
+ }
+ await admin.query('INSERT INTO controlled_documents(id,organisation_id,site_id,reference,created_by) VALUES($1,$2,$3,$4,$5)',
+  [document,org,site,'SYNTHETIC-RACE',proposer]);
+ await admin.query(`INSERT INTO controlled_document_revisions(id,organisation_id,site_id,document_id,revision,title,document_owner,status,created_by)
+  VALUES($1,$2,$3,$4,'1','Synthetic draft','Test fixture','draft',$5)`,[revision,org,site,document,proposer]);
+ await admin.query("INSERT INTO aggregate_roots(id,organisation_id,site_id,aggregate_type) VALUES($1,$2,$3,'vehicle-technical-policy')",[technicalPolicy,org,site]);
+ await admin.query(`INSERT INTO vehicle_technical_policy_packages(id,organisation_id,site_id,task_class,instruction_revision_id,inspection_required,required_qualification_code,evidence_id,created_by,reason)
+  VALUES($1,$2,$3,'repair',$4,false,'TEST-ONLY',$5,$6,'Synthetic draft fixture')`,[technicalPolicy,org,site,revision,evidence,proposer]);
+ const version=Number((await admin.query('SELECT version FROM work_orders WHERE id=$1',[order])).rows[0].version);
+ await admin.query(`INSERT INTO vehicle_technical_completion_decisions(id,organisation_id,site_id,work_order_id,policy_id,work_order_version,signed_by,sign_grant_id,sign_grant_revision,reason,qualification_snapshot)
+  VALUES($1,$2,$3,$4,$5,$6,$7,$8,1,'Synthetic historical fixture','[]')`,[completion,org,site,order,technicalPolicy,version,checker,technicalGrant]);
+ await admin.query(`INSERT INTO vehicle_technical_release_decisions(id,organisation_id,site_id,work_order_id,completion_id,policy_id,work_order_version,released_by,release_grant_id,release_grant_revision,reason,collection_zone_reference)
+  VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,1,'Synthetic historical fixture','Synthetic collection zone')`,[release,org,site,order,completion,technicalPolicy,version,issuer,releaseGrant]);
+ // A separate historical post-release record is needed for the G5 race.
+ await admin.query(`INSERT INTO vehicle_post_release_inspections
+  (id,organisation_id,site_id,work_order_id,release_id,policy_id,instruction_revision_id,work_order_version,outcome,
+   evidence_id,actor_id,grant_id,grant_revision,reason)
+  VALUES($1,$2,$3,$4,$5,$6,$7,$8,'passed',$9,$10,$11,1,'Synthetic historical inspection')`,
+  [randomUUID(),org,site,order,release,technicalPolicy,revision,version+1,evidence,proposer,headGrant]);
+ await admin.query('UPDATE work_orders SET version=version+2 WHERE id=$1',[order]);
  const issued=await issueVehicleInvoice(runtime,scope(issuer),randomUUID(),{
   invoiceId,issuedRevisionId,expectedRevision:1,reason:'Separate issue approval',
  });
@@ -247,34 +278,6 @@ test('approved source through checked invoice, allocation and receipt',async()=>
   assert.equal(raw.rowCount,0,'Head totals do not grant raw invoice access');
  });
  await assert.rejects(()=>readVehicleFinanceReport(runtime,{...scope(head),siteId:randomUUID()}));
- // Model a historical technical release only inside this disposable fixture.
- // Its policy stays draft. This does not exercise or authorize technical sign-off.
- const document=randomUUID(),revision=randomUUID(),technicalPolicy=randomUUID(),completion=randomUUID(),release=randomUUID();
- const technicalGrant=randomUUID(),releaseGrant=randomUUID(),g5Grant=randomUUID(),headGrant=randomUUID();
- for(const [id,actor,cap] of [[technicalGrant,checker,'work-order.complete-technical'],
-  [releaseGrant,issuer,'work-order.release-technical'],[g5Grant,allocator,'work-order.commercial-handover'],[headGrant,proposer,'work-order.inspect-post-release']] as const) {
-  await admin.query(`INSERT INTO staff_authority_grants(id,organisation_id,site_id,staff_user_id,capability,grant_revision,granted_by,basis_reference,valid_from)
-   VALUES($1,$2,$3,$4,$5,1,$4,'Synthetic isolated race fixture',now()-interval '1 day')`,[id,org,site,actor,cap]);
- }
- await admin.query('INSERT INTO controlled_documents(id,organisation_id,site_id,reference,created_by) VALUES($1,$2,$3,$4,$5)',
-  [document,org,site,'SYNTHETIC-RACE',proposer]);
- await admin.query(`INSERT INTO controlled_document_revisions(id,organisation_id,site_id,document_id,revision,title,document_owner,status,created_by)
-  VALUES($1,$2,$3,$4,'1','Synthetic draft','Test fixture','draft',$5)`,[revision,org,site,document,proposer]);
- await admin.query("INSERT INTO aggregate_roots(id,organisation_id,site_id,aggregate_type) VALUES($1,$2,$3,'vehicle-technical-policy')",[technicalPolicy,org,site]);
- await admin.query(`INSERT INTO vehicle_technical_policy_packages(id,organisation_id,site_id,task_class,instruction_revision_id,inspection_required,required_qualification_code,evidence_id,created_by,reason)
-  VALUES($1,$2,$3,'repair',$4,false,'TEST-ONLY',$5,$6,'Synthetic draft fixture')`,[technicalPolicy,org,site,revision,evidence,proposer]);
- const version=Number((await admin.query('SELECT version FROM work_orders WHERE id=$1',[order])).rows[0].version);
- await admin.query(`INSERT INTO vehicle_technical_completion_decisions(id,organisation_id,site_id,work_order_id,policy_id,work_order_version,signed_by,sign_grant_id,sign_grant_revision,reason,qualification_snapshot)
-  VALUES($1,$2,$3,$4,$5,$6,$7,$8,1,'Synthetic historical fixture','[]')`,[completion,org,site,order,technicalPolicy,version,checker,technicalGrant]);
- await admin.query(`INSERT INTO vehicle_technical_release_decisions(id,organisation_id,site_id,work_order_id,completion_id,policy_id,work_order_version,released_by,release_grant_id,release_grant_revision,reason,collection_zone_reference)
-  VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,1,'Synthetic historical fixture','Synthetic collection zone')`,[release,org,site,order,completion,technicalPolicy,version,issuer,releaseGrant]);
- // A separate historical post-release record is needed for the G5 race.
- await admin.query(`INSERT INTO vehicle_post_release_inspections
-  (id,organisation_id,site_id,work_order_id,release_id,policy_id,instruction_revision_id,work_order_version,outcome,
-   evidence_id,actor_id,grant_id,grant_revision,reason)
-  VALUES($1,$2,$3,$4,$5,$6,$7,$8,'passed',$9,$10,$11,1,'Synthetic historical inspection')`,
-  [randomUUID(),org,site,order,release,technicalPolicy,revision,version+1,evidence,proposer,headGrant]);
- await admin.query('UPDATE work_orders SET version=version+2 WHERE id=$1',[order]);
  const g5={workOrderId:order,expectedWorkOrderVersion:version+2,technicalReleaseId:release,
   invoiceRevisionId:issuedRevisionId,recipientName:'Synthetic recipient',custodyReference:'TEST-CUSTODY',handoverNotes:'Synthetic race'};
  const contenders=await Promise.allSettled([
