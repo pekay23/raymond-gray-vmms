@@ -99,3 +99,25 @@ technical grants, certify competence or permit HV work.
 Vehicle-specific instructions, named competence and permit authority, expiry,
 supervision and independent-review separation require competent approval and
 separate implementation and acceptance before HV dispatch can be enabled.
+
+## Approval discovery and Vercel rollback rehearsal
+
+The Today view now lists pending technical, price and dispatch decisions for
+staff with the corresponding current site grant and work-order access.
+Technical and price independence rules filter out the preparer and payer
+response recorder. The list is a discovery aid. The command still checks
+current qualifications, policy, evidence and authority. Changes to the scope
+or version remove the item until the appropriate review is prepared again.
+No new grant, notification recipient or approval is created.
+
+The synthetic G2 Chromium journey opens each decision from Today and checks
+the no-grant and other-site denial paths. The work-order view now describes
+the actual Supervisor, Team Lead and independent inspection sequence.
+
+The upgrade proof also loads the released Vercel API from the exact
+`68848ca5ac80f492ad29b7bbf9eb04eb7de5f95a` archive. On disposable PostgreSQL
+it checks synthetic sign-in, retained sessions, scoped queue reads and
+cross-site denial at each ledger boundary 392–397. The candidate schema guard
+rejects every intermediate state and accepts the final state. This is a
+local API compatibility rehearsal. Hosted OIDC, Vercel routing, production
+backup/restore and actual rollback deployment remain unverified.

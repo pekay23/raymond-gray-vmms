@@ -101,3 +101,13 @@ The first integration run exposed direct-SQL test fixtures without a
 migration ledger. Migration 397 now checks for the ledger before changing
 its privileges. The production migration runner independently requires the
 ledger to exist. The subsequent disposable suites passed.
+
+## Follow-up
+
+The released Vercel API compatibility rehearsal now checks synthetic
+sign-in, retained sessions, scoped queue access and cross-site denial at
+each migration boundary. The new candidate rejects intermediate schemas.
+See the approval progression review for the scoped Today approval queue.
+The local navigation audit passed for 30 synthetic accounts and 217 pages.
+Approval discovery refreshes on window focus or on request, avoiding a
+continuous stream of sensitive-read audit records.

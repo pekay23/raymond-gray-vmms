@@ -45,7 +45,15 @@ try {
  assert.equal(await related.getAttribute('href'),'/sites/'+runtime.siteId+'/work-orders/'+fixture.order);
  assert.equal(await related.getAttribute('target'),'_blank');
  console.log('PASS returning vehicle shows scoped related job without discarding intake');
+ async function openApproval(session,label) {
+  await session.page.goto(origin+'/sites/'+runtime.siteId+'/today');
+  const link=session.page.getByRole('link',{name:'SYN-G2-BROWSER · '+label});
+  await link.waitFor();
+  await link.click();
+  assert.ok(session.page.url().endsWith('#scope-proposals-title'));
+ }
  const reviewer=await pageFor(runtime.actors.teamLead);
+ await openApproval(reviewer,'Technical scope review');
  await reviewer.page.getByLabel('Approved technical policy').selectOption(fixture.policy);
  await reviewer.page.getByLabel('Technical review notes').fill('Synthetic browser review');
  await reviewer.page.getByRole('button',{name:'Record technical review'}).click();
@@ -53,11 +61,13 @@ try {
  assert.equal(await reviewer.page.getByRole('button',{name:'Record price review'}).count(),0);
  console.log('PASS technical review and separate price authority');
  const price=await pageFor(runtime.actors.creator);
+ await openApproval(price,'Price review');
  await price.page.getByLabel('Price review notes').fill('Synthetic price review');
  await price.page.getByRole('button',{name:'Record price review'}).click();
  await price.page.getByText(/Price review: Recorded by/).waitFor();
  console.log('PASS independent price review');
  const dispatch=await pageFor(runtime.actors.supervisor);
+ await openApproval(dispatch,'Dispatch authorization');
  await dispatch.page.getByText('Checklist, scope and source reports',{exact:true}).click();
  await dispatch.page.getByLabel('Accepted equipment and safety evidence').selectOption(fixture.equipment);
  await dispatch.page.getByLabel(/I confirm the applicable equipment/).check();
@@ -66,6 +76,15 @@ try {
  await dispatch.page.getByText(/Dispatch: Recorded by/).waitFor();
  console.log('PASS dispatch with scoped evidence and confirmation');
  const worker=await pageFor(runtime.actors.technician);
+ const deniedQueue=await worker.ctx.request.get(origin+'/api/v1/sites/'+runtime.siteId+'/g2-review-queue');
+ assert.equal(deniedQueue.status(),200);
+ assert.deepEqual(await deniedQueue.json(),{enabled:false,items:[],hasMore:false});
+ const foreignQueue=await worker.ctx.request.get(origin+'/api/v1/sites/'+crypto.randomUUID()+'/g2-review-queue');
+ assert.equal(foreignQueue.status(),403);
+ const completedQueue=await dispatch.ctx.request.get(origin+'/api/v1/sites/'+runtime.siteId+'/g2-review-queue');
+ assert.equal(completedQueue.status(),200);
+ assert.equal((await completedQueue.json()).items.some(item=>item.id===fixture.order),false);
+ console.log('PASS scoped G2 approval discovery and no-grant denial');
  await worker.page.getByText(/Technical review recorded by/).waitFor();
  assert.equal(await worker.page.getByRole('button',{name:'Authorize dispatch'}).count(),0);
  console.log('PASS technician read-only authorization view');

@@ -26,6 +26,7 @@ export function TechnicalScopeReview({order,proposal,refresh}:{order:WorkOrder;p
   },onSuccess:()=>{
     attempt.current=null;
     void client.invalidateQueries({queryKey:['technical-scope-review',site.id,order.id]});
+    void client.invalidateQueries({queryKey:['g2-review-queue',site.id]});
     notify('Technical review recorded. Dispatch remains subject to separate checks.');
     refresh();
   }});
@@ -89,6 +90,7 @@ function G2DecisionPanel({order,proposal,refresh}:{order:WorkOrder;proposal:Prop
     },onSuccess:()=>{
       attempt.current=null;
       void client.invalidateQueries({queryKey:['g2-decisions',site.id,order.id]});
+      void client.invalidateQueries({queryKey:['g2-review-queue',site.id]});
       notify('G2 decision recorded.');refresh();
     }});
   if(!online)return null;

@@ -381,7 +381,7 @@ function WorkOrderWorkflowContext({ context, waitingForSupervisor = false }: { c
         </Link>}
         {context.stage === "supervisor-task-work" && (
           <p role="note" className="border-l-4 border-amber-500 bg-amber-50/60 px-3 py-2 text-sm leading-6 text-amber-950">
-            Record task progress, requests and evidence here. This step cannot sign off technical completion or release the vehicle; those sign-off steps are not configured yet.
+            Record task progress, requests and evidence here. The assigned Supervisor signs technical completion, followed by Team Lead release and any required independent inspection. Commercial handover remains separate.
           </p>
         )}
       </div>
@@ -582,7 +582,7 @@ function Order({ order, refresh }: { order: WorkOrder; refresh: () => void }) {
         showGuidance={site.roleCodes.some(role=>['supervisor','ev-team-lead','ice-team-lead','quality-inspector','head-service-centre'].includes(role))} />
       {supervisorOnly && assignedSupervisor && <TaskAllocations siteId={site.id} workOrderId={order.id} workOrderVersion={order.version} />}
       {technicianOnly || leadOnly || (supervisorOnly && !assignedSupervisor) ? <details className="panel mb-6">
-        <summary className="cursor-pointer px-5 py-3 font-semibold text-zinc-800">Supervisor completion preparation · sign-off blocked</summary>
+        <summary className="cursor-pointer px-5 py-3 font-semibold text-zinc-800">Supervisor completion preparation · view only</summary>
         <WorkOrderCompletionReadiness readiness={order.completionReadiness} siteId={site.id} workOrderId={order.id} canOpenTaskAssignments={Boolean(leadOnly && assignedLead && order.completionReadiness.currentSupervisorHandoff)} />
       </details> : <WorkOrderCompletionReadiness
         readiness={order.completionReadiness}

@@ -76,6 +76,7 @@ export function WorkOrderScopeProposals({order,refresh,audience="technical"}:{or
         client.invalidateQueries({queryKey:['work-order-scope-proposals',site.id,order.id]}),
         client.invalidateQueries({queryKey:['work-order',site.id,order.id]}),
         client.invalidateQueries({queryKey:['work-orders',site.id]}),
+        client.invalidateQueries({queryKey:['g2-review-queue',site.id]}),
       ]);
       refresh();
     },
@@ -113,7 +114,7 @@ export function WorkOrderScopeProposals({order,refresh,audience="technical"}:{or
       :<>
         {audience==="technical"&&!query.data.canPrepare&&<p role="status" className="text-sm text-amber-800">{query.data.blockReason==='read-only'?'Your account can view, but not change, this job.':'A current scope-proposal permission is required. Ask the authorized manager to review access.'}</p>}
         {audience==="advisor"&&!query.data.canRecordPayerResponse&&query.data.proposals.length>0&&<p className="text-sm text-zinc-600">You can review the estimate and consent history. Recording a payer response requires current authority.</p>}
-        {audience==='technical'&&<TechnicalScopeReview order={order} proposal={query.data.proposals[0]} refresh={refresh}/>}
+        <TechnicalScopeReview order={order} proposal={query.data.proposals[0]} refresh={refresh}/>
         {query.data.proposals.length>0&&<ol className="space-y-3" aria-label="Scope proposal history">
           {query.data.proposals.map(proposal=><li key={proposal.id} className="min-w-0 rounded-lg border border-zinc-200 border-l-4 border-l-amber-500 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold text-zinc-900">Draft {proposal.revision} · {proposal.requestedKind==='diagnosis'?'Diagnosis':'Repair'}</h3><span className="rounded-full border border-amber-300 px-2.5 py-1 text-xs font-medium text-amber-900">{proposal.payerResponse

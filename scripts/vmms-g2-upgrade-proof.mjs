@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile,readdir} from 'node:fs/promises';
 import pg from 'pg';
 import {verifyVercelProductionSchema} from '../apps/api/src/vercel-production-schema.ts';
+import {startReleasedVercelProof} from './vmms-vercel-rollback-proof.mjs';
 import {spawnSync} from 'node:child_process';
 import {rm} from 'node:fs/promises';
 
@@ -58,6 +59,7 @@ try {
  const build=spawnSync(process.execPath,['--import','tsx','scripts/build-g2-release-bridge.mjs'],{encoding:'utf8'});
  assert.equal(build.status,0,'Bridge generation failed');
  const bridge=build.stdout.trim();
+ let released;
  try {
   const source=await readFile(bridge+'/apps/api/src/cloudflare-production-candidate.ts','utf8');
   const sql=source.match(/const checked=await c\.query\(`(SELECT current_user=[\s\S]*?)`,\[(\[[^\n]*\])\]\);/);
@@ -75,8 +77,23 @@ try {
     await connection.query('ROLLBACK');
    }catch(error){await connection.query('ROLLBACK');throw error;}finally{connection.release();}
   };
+  const rejectPrematureCandidate=async()=>{
+   const connection=await db.connect();
+   try{
+    await connection.query('BEGIN READ ONLY');await connection.query('SET LOCAL ROLE vmms_runtime');
+    await assert.rejects(()=>verifyVercelProductionSchema(connection,'postgres'));
+    await connection.query('ROLLBACK');
+   }catch(error){await connection.query('ROLLBACK');throw error;}finally{connection.release();}
+  };
+  released=await startReleasedVercelProof(bridge,db);
+  await rejectPrematureCandidate();
   await checkBridge();
-  for(const file of files.filter(f=>f>='393_')){await apply(file);await checkBridge();}
+  await released.check('392');
+  for(const file of files.filter(f=>f>='393_')){
+   await apply(file);await checkBridge();await released.check(file.slice(0,3));
+   if(file!==files.at(-1))await rejectPrematureCandidate();
+  }
+  console.log('PASS released Vercel API sign-in, retained sessions, scoped queue, cross-site denial and candidate early rejection through 392–397');
   const c=await db.connect();
   try{
    await c.query('BEGIN');
@@ -87,7 +104,7 @@ try {
    await c.query('ROLLBACK');
   }catch(error){await c.query('ROLLBACK');throw error;}finally{c.release();}
   console.log('PASS released bridge gate at 392 through 397 and corrupted ledger denial');
- }finally{await rm(bridge,{recursive:true,force:true});}
+ }finally{if(released)await released.close();await rm(bridge,{recursive:true,force:true});}
  const c=await db.connect();
  try{
   await c.query('BEGIN');await c.query('SET LOCAL ROLE vmms_cf_runtime');

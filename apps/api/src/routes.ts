@@ -76,6 +76,7 @@ import { readWorkOrderChecklists } from './work-order-checklists.js';
 import { prepareWorkOrderChecklistDraft } from './work-order-checklist-preparation.js';
 import { createWorkOrderScopeProposal, readWorkOrderScopeProposals, scopeProposalInputSchema } from './work-order-scope-proposals.js';
 import { g2DecisionInput, readG2Decisions, recordG2Decision } from './g2-dispatch.js';
+import {readG2ReviewQueue} from './g2-review-queue.js';
 import { readTechnicalScopeReview, recordTechnicalScopeReview, technicalScopeReviewInput } from './g2-technical-scope-review.js';
 import { payerScopeResponseInputSchema, recordPayerScopeResponse } from './work-order-scope-responses.js';
 import { assignExistingRole, endRolePlacement, readHeadOverview, readHeadSiteActivity, readSiteOrganogram } from './workforce.js';
@@ -1080,6 +1081,12 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
     const {siteId,id}=z.object({siteId:uuid,id:uuid}).parse(request.params);
     const body=z.object({expectedWorkOrderVersion:z.number().int().positive(),templateRevisionId:uuid,scheduleBasis:z.enum(['customer-request','unknown'])}).strict().parse(request.body);
     return prepareWorkOrderChecklistDraft(pool,await authorisedScope(pool,request,siteId,true),uuid.parse(request.headers['idempotency-key']),id,body);
+  });
+  app.get('/api/v1/sites/:siteId/g2-review-queue',async(request,reply)=>{
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    const {page}=z.object({page:z.coerce.number().int().min(1).max(10000).default(1)}).parse(request.query);
+    const result=await readG2ReviewQueue(pool,await authorisedScope(pool,request,siteId),request.id,page);
+    reply.header('Cache-Control','no-store');return result;
   });
   app.get('/api/v1/sites/:siteId/work-orders/:id/g2-decisions',async(request,reply)=>{
     const {siteId,id}=z.object({siteId:uuid,id:uuid}).parse(request.params);
