@@ -143,3 +143,23 @@ It cannot bootstrap an older production database. The read-only preflight
 uses the same baseline check. This permits resuming only at a verified prefix
 of the reviewed manifest. SQL checksums and the separate migration connection
 checks still apply. No production migration was executed.
+
+### Public ingress smoke gate
+
+The candidate includes `node scripts/vmms-vercel-public-smoke.mjs` for
+read-only health checks of the canonical web ingress and stable Vercel API.
+Both passed on the current production endpoints on 28 December. Run
+`node --test scripts/vmms-vercel-public-smoke.test.mjs` for the offline
+negative-path checks. CI runs only the offline checks.
+
+The optional `--sign-in` check requests fresh OIDC start transactions, so
+run it only as part of an authorised release verification. It checks the
+redirect, callback, PKCE and MFA parameters without following the redirect
+or logging its contents. It does not prove a completed staff login.
+
+The previously observed direct Vercel API OIDC start returned HTTP 500
+while the canonical web ingress returned 302. The candidate web proxy
+requires the stable Vercel API origin. This is a cutover blocker until the
+exact deployed API and canonical proxy both pass sign-in verification.
+The underlying direct-start failure has not been established. No production
+configuration was changed to resolve it.
