@@ -1,0 +1,9 @@
+
+> raymond-gray-vmms@0.1.0 historical:stage:test
+> python3 scripts/test_historical_import_staging.py
+
+......................s.......
+----------------------------------------------------------------------
+Ran 30 tests in 0.164s
+
+OK (skipped=1)

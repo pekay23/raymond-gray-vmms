@@ -1,0 +1,27 @@
+
+> raymond-gray-vmms@0.1.0 verify:responsive
+> bun run --filter @vmms/web verify:responsive
+
+@vmms/web verify:responsive: VERIFIED phone-280: 280px at DPR 1, workshop 10881 bytes, logo 11340 bytes, layout shift 0
+@vmms/web verify:responsive: VERIFIED phone-320: 320px at DPR 1, workshop 10881 bytes, logo 11340 bytes, layout shift 0
+@vmms/web verify:responsive: VERIFIED phone-390: 390px at DPR 1, workshop 10881 bytes, logo 11340 bytes, layout shift 0
+@vmms/web verify:responsive: VERIFIED fold-540: 540px at DPR 1, workshop 21625 bytes, logo 11340 bytes, layout shift 0
+@vmms/web verify:responsive: VERIFIED tablet-768: 768px at DPR 1, workshop 11156 bytes, logo 11340 bytes, layout shift 0
+@vmms/web verify:responsive: VERIFIED fold-820: 820px at DPR 1, workshop 16862 bytes, logo 11340 bytes, layout shift 0
+@vmms/web verify:responsive: VERIFIED tablet-1024: 1024px at DPR 1, workshop 27822 bytes, logo 11340 bytes, layout shift 0
+@vmms/web verify:responsive: VERIFIED desktop-1440: 1440px at DPR 1, workshop 27822 bytes, logo 11340 bytes, layout shift 0
+@vmms/web verify:responsive: VERIFIED desktop-1920: 1920px at DPR 1, workshop 42037 bytes, logo 11340 bytes, layout shift 0
+@vmms/web verify:responsive: VERIFIED desktop-2560: 2560px at DPR 1, workshop 45874 bytes, logo 11340 bytes, layout shift 0
+@vmms/web verify:responsive: VERIFIED phone-landscape-568: 568px at DPR 1, workshop 21625 bytes, logo 11340 bytes, layout shift 0
+@vmms/web verify:responsive: VERIFIED phone-landscape-844: 844px at DPR 1, workshop 16862 bytes, logo 11340 bytes, layout shift 0
+@vmms/web verify:responsive: VERIFIED fold-landscape-720: 720px at DPR 1, workshop 11156 bytes, logo 11340 bytes, layout shift 0
+@vmms/web verify:responsive: VERIFIED fold-landscape-1180: 1180px at DPR 1, workshop 27822 bytes, logo 11340 bytes, layout shift 0
+@vmms/web verify:responsive: VERIFIED desktop-wide-2560: 2560px at DPR 1, workshop 44140 bytes, logo 11340 bytes, layout shift 0
+@vmms/web verify:responsive: VERIFIED phone-retina-390: 390px at DPR 2, workshop 32691 bytes, logo 19372 bytes, layout shift 0
+@vmms/web verify:responsive: VERIFIED desktop-retina-1440: 1440px at DPR 2, workshop 45874 bytes, logo 19372 bytes, layout shift 0
+@vmms/web verify:responsive: VERIFIED workspace-regular-logo: 176px, 23786 bytes, layout shift 0
+@vmms/web verify:responsive: VERIFIED browser-zoom-200: 720px at DPR 2, workshop 28985 bytes, logo 19372 bytes, layout shift 0
+@vmms/web verify:responsive: VERIFIED browser-zoom-400: 360px at DPR 4, workshop 44140 bytes, logo 40702 bytes, layout shift 0
+@vmms/web verify:responsive: VERIFIED owner-sign-in-browser-zoom-200: 720px at DPR 2, workshop 28985 bytes, logo 19372 bytes, layout shift 0
+@vmms/web verify:responsive: VERIFIED owner-sign-in-browser-zoom-400: 360px at DPR 4, workshop 44140 bytes, logo 40702 bytes, layout shift 0
+@vmms/web verify:responsive: Exited with code 0

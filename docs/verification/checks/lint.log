@@ -1,0 +1,4 @@
+
+> raymond-gray-vmms@0.1.0 lint
+> eslint apps/api/src apps/api/api apps/api/scripts apps/api/test apps/web/src apps/web/scripts scripts eslint.config.mjs
+

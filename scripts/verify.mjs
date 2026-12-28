@@ -2,8 +2,9 @@ import { spawn } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
+import { homedir } from 'node:os';
 import { setTimeout as delay } from 'node:timers/promises';
-import { candidateDigest, fingerprintCandidate } from './release-evidence-fingerprint.mjs';
+import { candidateDigest, evidenceLogDigest, fingerprintCandidate, sanitizeEvidenceLog } from './release-evidence-fingerprint.mjs';
 import { verificationCommands as commands } from './release-checks.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -30,10 +31,10 @@ for (const [name, args] of commands) {
     child.on('error', reject);
     child.on('close', (exitCode) => done({ name, command: npmCommand.split(' '), startedAt, finishedAt: new Date().toISOString(), exitCode, output }));
   });
-  const cleanLog = result.output.replaceAll('\r\n', '\n').replace(/[ \t]+$/gm, '');
+  const cleanLog = sanitizeEvidenceLog(result.output, root, homedir());
   await writeFile(resolve(output, `${name}.log`), cleanLog);
   const { output: _log, ...metadata } = result;
-  results.push({ ...metadata, evidence: `docs/verification/checks/${name}.log` });
+  results.push({ ...metadata, evidence: `docs/verification/checks/${name}.log`, logSha256: evidenceLogDigest(cleanLog) });
 }
 const after = await fingerprintCandidate(root);
 const beforeByPath = new Map(before);

@@ -1,0 +1,6 @@
+
+> raymond-gray-vmms@0.1.0 typecheck
+> bun run --filter @vmms/api typecheck && bun run --filter @vmms/web typecheck
+
+@vmms/api typecheck: Exited with code 0
+@vmms/web typecheck: Exited with code 0

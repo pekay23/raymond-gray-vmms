@@ -1,0 +1,9 @@
+
+> raymond-gray-vmms@0.1.0 historical:templates:test
+> python3 scripts/test_historical_import_templates.py
+
+....
+----------------------------------------------------------------------
+Ran 4 tests in 0.001s
+
+OK

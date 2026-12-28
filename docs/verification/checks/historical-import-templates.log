@@ -1,0 +1,5 @@
+
+> raymond-gray-vmms@0.1.0 historical:templates:check
+> python3 scripts/check-historical-import-templates.py
+
+Historical import templates passed: 12 template/example CSV pairs, one synthetic batch, source SHA-256 and cross-file references verified.

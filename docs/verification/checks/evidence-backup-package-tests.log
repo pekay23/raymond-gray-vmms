@@ -1,0 +1,9 @@
+
+> raymond-gray-vmms@0.1.0 evidence:backup:test
+> python3 scripts/test_evidence_backup.py
+
+............
+----------------------------------------------------------------------
+Ran 12 tests in 0.333s
+
+OK

@@ -8,6 +8,7 @@ export const verificationCommands = [
   ['evidence-backup-package-tests', ['run', 'evidence:backup:test']],
   ['generate-web-assets', ['run', 'assets:generate', '--workspace', '@vmms/web']],
   ['typecheck', ['run', 'typecheck']],
+  ['lint', ['run', 'lint']],
   ['build', ['run', 'build']],
   ['cloudflare-real-api-proxy', ['run', 'verify:cloudflare-real-api-proxy']],
   ['responsive-sign-in-images', ['run', 'verify:responsive']],

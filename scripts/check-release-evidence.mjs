@@ -1,7 +1,7 @@
-import { readFile, stat } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { candidateDigest, fingerprintCandidate } from './release-evidence-fingerprint.mjs';
+import { candidateDigest, evidenceLogDigest, fingerprintCandidate } from './release-evidence-fingerprint.mjs';
 import { verificationCommands } from './release-checks.mjs';
 
 export function releaseEvidenceIssues(report, currentHashes, expectedChecks) {
@@ -25,6 +25,8 @@ export function releaseEvidenceIssues(report, currentHashes, expectedChecks) {
         issues.push(`${name} ran an unexpected command.`);
       if (result.evidence !== `docs/verification/checks/${name}.log`)
         issues.push(`${name} has an unexpected evidence path.`);
+      if (typeof result.logSha256 !== 'string' || !/^[a-f0-9]{64}$/.test(result.logSha256))
+        issues.push(`${name} is missing its log digest.`);
     }
   }
   for (const name of names) if (!expectedNames.includes(name)) issues.push('Report contains an unexpected check.');
@@ -42,7 +44,11 @@ async function main() {
   const issues = releaseEvidenceIssues(report, hashes, verificationCommands);
   for (const name of names) {
     const path = resolve(root, 'docs/verification/checks', name + '.log');
-    try { if (!(await stat(path)).isFile()) issues.push(`Missing log for ${name}.`); }
+    try {
+      const content = await readFile(path);
+      if (evidenceLogDigest(content) !== report.results?.find(result => result.name === name)?.logSha256)
+        issues.push(`Log digest does not match for ${name}.`);
+    }
     catch { issues.push(`Missing log for ${name}.`); }
   }
   if (issues.length) {

@@ -85,7 +85,12 @@ async function inspect(page, label, expectedZoom = 1, audience = "staff", expect
     const logoBounds = logo.getBoundingClientRect();
     const mainBounds = main.getBoundingClientRect();
     const controls = [...main.querySelectorAll("input, button, a[href]")].map((element) => {
-      const rect = element.getBoundingClientRect();
+      // The entire associated label is the touch target for the audience
+      // radios. The native radio glyph itself is intentionally smaller.
+      const label = element instanceof HTMLInputElement && element.type === "radio"
+        ? [...(element.labels ?? [])].find(item => item.contains(element))
+        : undefined;
+      const rect = (label ?? element).getBoundingClientRect();
               const labelText = element instanceof HTMLInputElement
                 ? [...(element.labels ?? [])].map((label) => label.textContent?.trim()).filter(Boolean).join(" ")
                 : "";
@@ -174,6 +179,10 @@ try {
     page.on("pageerror", (error) => errors.push({ label, message: error.message }));
     await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60_000 });
     await inspect(page, label, 1, "staff", dpr, imageResponses);
+    await page.getByText("Vehicle owner", { exact: true }).click();
+    assert(await page.getByRole("radio", { name: "Vehicle owner" }).isChecked(), `${label}: owner label must select its radio`);
+    await page.getByText("Team member", { exact: true }).click();
+    assert(await page.getByRole("radio", { name: "Team member" }).isChecked(), `${label}: staff label must select its radio`);
     await context.close();
   }
   const noSiteContext = await browser.newContext({ viewport: { width: 1024, height: 768 }, deviceScaleFactor: 2 });

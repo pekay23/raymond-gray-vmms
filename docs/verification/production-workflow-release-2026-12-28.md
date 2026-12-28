@@ -45,3 +45,11 @@ A real scanner/browser run found that an unlinked work-order upload could be vis
 The G2 authorization panel now marks dispatch blocked when the approved requirements are unavailable, the scope requires the unimplemented HV permit workflow, or accepted evidence is missing. It directs staff to the permissible next action and hides the dispatch form until these prerequisites exist. Server-side checks remain unchanged.
 
 `bun run lint`, `bun run typecheck`, and the web suite passed. The synthetic G2 browser proof with real ClamAV also checked the blocked presentation using a browser-only HV response projection, then completed the normal authorized dispatch. This does not establish an HV permit or production evidence service.
+
+## Candidate-bound verification
+
+The local release runner now fingerprints the requirements, decisions, delivery plans, source specifications and discovery material alongside application code and build configuration. It includes lint, records SHA-256 for each sanitized check log, and rejects changed or missing logs. The check also rejects a stale candidate fingerprint.
+
+On the isolated candidate, `npm run verify` passed all 17 checks using disposable PostgreSQL, local Chromium and synthetic S3Mock/ClamAV. `npm run verify:release-evidence` validated the recorded fingerprint and log digests. The responsive check now measures the clickable audience labels and verifies both radio selections. Native zoom checks passed at 200% and 400%.
+
+These are local candidate checks. The hashes establish consistency, not independent attestation or staff acceptance. Production identity, infrastructure and operational approvals remain separate.

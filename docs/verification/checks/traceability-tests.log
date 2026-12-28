@@ -1,0 +1,5 @@
+
+> raymond-gray-vmms@0.1.0 docs:test
+> python3 scripts/test-traceability.py
+
+Traceability assertions passed, including decision log integrity, stale counts, reciprocal links, BUILD/CHECK paths and false completion rejection.

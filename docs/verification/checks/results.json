@@ -1,11 +1,52 @@
 {
-  "recordedAt": "2026-11-19T00:00:05.869Z",
-  "platform": "win32",
-  "node": "v24.22.1",
+  "recordedAt": "2026-12-28T22:51:28.573Z",
+  "platform": "darwin",
+  "node": "v26.15.1",
   "scope": "Local development build and real PostgreSQL API integration; no production, provider backup/restore, device or staff UAT claim.",
   "changedDuringChecks": false,
   "changedSourcePaths": [],
+  "candidateFingerprint": "b93c87dca6c83db2cc4d16df58be9c806e5e0702ed500f158b608a89814eca9e",
   "sourceHashes": [
+    [
+      ".github/workflows/ci.yml",
+      "2674d71cb320f9629e0fc30218d45e0b3d66645bd8ab28ad3c5ec44789730f1b"
+    ],
+    [
+      ".github/workflows/vmms-p01-release-verification.yml",
+      "09003c49efd85526305dd3eb19c8658a877d00cc019b4321433added3640fcc3"
+    ],
+    [
+      ".github/workflows/vmms-p02-release-verification.yml",
+      "667b220e9093d09985caa0a2c3211dc90f7615263bfb241895aa527323b316d1"
+    ],
+    [
+      ".github/workflows/vmms-p03-release-verification.yml",
+      "8abf98071c6411225994b254bf6c0b8964ca8d13273a9643a1a73055167dd2c0"
+    ],
+    [
+      ".github/workflows/vmms-parts-release-verification.yml",
+      "557e6009b56d2dcd9fd4c12cd175d90e15229a64b63c9c36a445f0157b484cae"
+    ],
+    [
+      ".github/workflows/vmms-release-377.yml",
+      "34b4579fa00625b94822d0e0848fbbb17ae803b454e248b359198367605a6ed5"
+    ],
+    [
+      ".github/workflows/vmms-release-p03.yml",
+      "7f8a3e0b249a2f973df506a534f0a6a0dfb8a7addcc9f83581c41011f3410832"
+    ],
+    [
+      ".github/workflows/vmms-release-parts.yml",
+      "6d57e3a0adb5f9c368ebb56a785870701a907387ecff21e855778e1de0799dc2"
+    ],
+    [
+      "api/v1/[...path].ts",
+      "97602c68d57aa04783595b8a212358aa7dbb0f3d5f578ad418df3617a21a3946"
+    ],
+    [
+      "apps/api/api/v1/handler.ts",
+      "265dc139c6eb7dedf201a6b960f0d7e6d3ae79c09ba1ba8b81602153e642b9f4"
+    ],
     [
       "apps/api/migrations/001_foundation.sql",
       "d04a264a2fde903ca0312d9d4c1b103acc63f7a5acbde72434318ee9ad6bd55e"
@@ -36,291 +77,291 @@
     ],
     [
       "apps/api/migrations/008_work_order_evidence_links.sql",
-      "d70007ebb0a52fa03eaa7c35026ab36380bdffe366c41c470398ccecebe45aa6"
+      "1afa83ac2bfc679336df526f42cb997fa19ccd595f6db6049f8af6729e9cde4a"
     ],
     [
       "apps/api/migrations/009_vehicle_owner_invitations.sql",
-      "47f81090d064c66fad47d3ec10899563f454a870b7694ad851e2897e4fdeb3f9"
+      "41e225c48ccbc11e5a2e7a7f85df25f3065ab20e5e88a919dd2eecfef2667cad"
     ],
     [
       "apps/api/migrations/010_vehicle_owner_identity_sessions.sql",
-      "f8fd172873868db3519519cc4086fa70f280e797176fd6ae20a2e6a91cd5164e"
+      "d27a2cdd138262e0413413528df06db924a4453f83542f5cade5108162792e5e"
     ],
     [
       "apps/api/migrations/011_opaque_evidence_object_keys.sql",
-      "13805d0116ce5c1300c23cb8c56213abf2f34430f053e0f3ba859811385ffe8b"
+      "773d5ec658bfd8c5cb9765b876b803ca4a0363a137b39cf4e12e80b68ec72320"
     ],
     [
       "apps/api/migrations/012_diagnostic_findings.sql",
-      "e24e2039362ce979cfe0178df906ba6224ee952b4fbef92aab46797e56f01fc0"
+      "f3b56989e008bb0dd285d980693908b55a2caf89d2b15ad990ac4896fbbb6496"
     ],
     [
       "apps/api/migrations/013_intake_facts.sql",
-      "bacc9915730f4cb0beb6a97bf8d74e98fb9440e9b291c66f98492eed889b6b26"
+      "e8d0cf88d9911cc54c57c3d3f1c7d9de6795d4aa8bd78215b8cdaf6028d9341a"
     ],
     [
       "apps/api/migrations/014_intake_fact_correction_chain.sql",
-      "70bf09f6e3c1eb36234f460b2b2b3b192863499a1aa75452e7cc1c84d313abbe"
+      "dbe5b6a84ed5937d975d4fb62be365821b2be746dc47d7d231c40a8dd79c3318"
     ],
     [
       "apps/api/migrations/015_vehicle_customer_optional.sql",
-      "3c4d5914fe08f72a7a9a68124834b679f5aaf8988507ddc20da2949370f79dd9"
+      "0eb4a5571333351000ae284ff27bf0e8624248be9bda5712653f09f51cde06a8"
     ],
     [
       "apps/api/migrations/016_vehicle_variant_powertrain.sql",
-      "9a87e2b70ab5efdb92768cb70d3dbcb4b850b41c25c9c47c38995cc01e154cfd"
+      "baef737a89d749b46ac92d0fc998009baa4e43f272a3f95e00aad848192fd719"
     ],
     [
       "apps/api/migrations/017_party_roles.sql",
-      "3f7f18fd4326205dd7ab4318e1a07d2e540a0d20492110f8441a2e603287c1e6"
+      "1bb4360838c2703ebb6ea676c16e07df7f5dc0cb702a0319c0afad5c491baef0"
     ],
     [
       "apps/api/migrations/018_client_booking_references.sql",
-      "6029bb3981007f45ca1b8b7b5fa2d71e64316fa204db49adc2fa357f5b609ef6"
+      "e3d3f5842e4cddb17221408d4076f3478901759ce5e14de682ec5fcb42a3c50b"
     ],
     [
       "apps/api/migrations/019_staff_authority_qualifications.sql",
-      "789041f7273a7b786c4dd0a581f3e64aa1ab4f34385e03676027a4bf086786d8"
+      "a121313ff16d3e607ec8972e6cca9a5d3f2b7e9f3555bfe0b8f75dd94d29c010"
     ],
     [
       "apps/api/migrations/020_work_order_lead_assignments.sql",
-      "098c7a829447808157a878cc92ab3cd5f4db68d4789eaa401a6e9dc66ff8f92b"
+      "dfd2aff08b7484d5d86785e97702ed8eda645c129d4366a0f64d9a108604b8b8"
     ],
     [
       "apps/api/migrations/021_lock_authority_registry_writes.sql",
-      "d6310bcb4daf8fc3792d158aa9a4c58627381f70462d2379def0d5d162663d9e"
+      "9a547d445a6d8a324be863935f6334296ed0badbc277386f7e0da68afe16ae16"
     ],
     [
       "apps/api/migrations/022_work_order_supervisor_handoffs.sql",
-      "57796ee8cb09165233624809b695f3c52a0daec907b99d2f25bc3d0c21a703eb"
+      "ffd02b4d70ec34f968dde0d3c521203b0052a8e160fee9416afc32f80748f039"
     ],
     [
       "apps/api/migrations/023_qualification_scope_contract.sql",
-      "e22ce94b15d60c767035c72f7111bb41d4d85f4afa5ecf8175809cddcb3cfefc"
+      "1292a85eb50c329e98cb566b5066c1ff78cbf841681c0abfb0efb5eedc10c4fa"
     ],
     [
       "apps/api/migrations/024_work_order_authority_decision_snapshots.sql",
-      "cada291d03c01e1706f66879d3ec8b72f519b0772da00642bcd791158e18a6c4"
+      "197d5ee2d109de76b89084b593b863327a6dda1a583fe95ff86331836fddab7c"
     ],
     [
       "apps/api/migrations/025_operations_review_before_assignment.sql",
-      "f7b0096fa295f9deb7f80c96b1787f0b2b2791a91d32c958c74250cd34a2a554"
+      "712e90baa22bd44827c48eca292b9c996a66bcdd96e9c2dff955bbdab365c019"
     ],
     [
       "apps/api/migrations/026_authority_decision_clock.sql",
-      "8a36147b292993f8c1a390c5d4ca44787987447baaf580fdae1f2735d5ccdb57"
+      "2559a1869d392511a363294e058852424b81377d32034af4289280646c3859b6"
     ],
     [
       "apps/api/migrations/027_work_plan_revisions.sql",
-      "d91f3406002e1b04542de7fc7b1625baca0d930eed37e07e8b397c25e65c4d1c"
+      "fc4d2e1bb97bf53b79c664ebf4af1d1430dd9fed3370e1443509bd71e0aa7ce8"
     ],
     [
       "apps/api/migrations/028_attempt_limiter_retention.sql",
-      "aa76bcac9d761da67989da09aa124cb99e7d439b7c88ed069c8ae02151c86fe4"
+      "58cd9d85c4e3ad01d357dbcf099803120b31f072b5c7c5bade3a2f1910c6be5d"
     ],
     [
       "apps/api/migrations/029_owner_vehicle_list.sql",
-      "57af05c84248bdeae5d4f6e698b7f0382bebed669b11fbfc91df14f3d88ec0b2"
+      "28a8700725d4c3c248aed85928acfaa5d6f72338ac5b55707356e69c3eb93c1c"
     ],
     [
       "apps/api/migrations/030_oidc_session_revocation.sql",
-      "c2638aedf504dbb5fcf9b3d98041aa7cf3b41b3f705032fb3f07bb2fc81576f1"
+      "e35aa2b66db0dff04999480f1cd1791437d017c292cae3901af382a28c68b3cc"
     ],
     [
       "apps/api/migrations/031_sensitive_read_audit.sql",
-      "6a4c34571f29697a5f0ba1d8c9769ec91057994fa76d0d55235baa0b5e71a2ba"
+      "e9ca25829c6235a432955ca7c77f1517b0f3bb2830367e5901e52f784741393d"
     ],
     [
       "apps/api/migrations/032_sensitive_read_events.sql",
-      "c550b728e154c0a4186a0960980409e1cbc97c46372a2b099a549120b00578fd"
+      "1da7ef983138236522c9b6259f7b36657d39cfed1c19b7287684bbe75737abb7"
     ],
     [
       "apps/api/migrations/033_workforce_roles.sql",
-      "3e3530d66052b9f229d97cb62460e56e33d8505e19eaac668d8a37efde995ffe"
+      "fd264debcf63ddbe0a7f17b7b590bd3eaf82604a1ddeafc3cf8be2c142bb5824"
     ],
     [
       "apps/api/migrations/034_workforce_read_audit.sql",
-      "ec1232aa783f9d1f63d7b55d232e14e000bd453146b71b15b0b1f6434c750046"
+      "a11aabe6e78451e8b2981eb07e738a2f0e5464143f7a31a7e7462432f84c0594"
     ],
     [
       "apps/api/migrations/035_workforce_overview_audit.sql",
-      "ed3723b7abad91b3c1e6fb3b3f324acbb44ddd1b6ad7e1a18631622cbf7c5ed3"
+      "d9273ee8bfacde8826eac6abafaf56c3a459aeb1e3d9cf81cd26cc3ef35ba647"
     ],
     [
       "apps/api/migrations/036_staff_messages.sql",
-      "37a2932554752fa0ec75cc716be6fe4f1335d172217f1d3a18b7a73674ed201d"
+      "fd24f7c9a0d78daa5eac24d5d79ffe693a44e13a18d053947f2e54635bff18af"
     ],
     [
       "apps/api/migrations/037_staff_message_read_command.sql",
-      "8ed2584ac36617eba929e607acf564b8894df3ad59fd3f5deadb8ddf72a5fb84"
+      "5fd131f01e678f77c901bd093206d95cb69d160a371e4b5cc4c0096a82998dac"
     ],
     [
       "apps/api/migrations/038_staff_account_provisioning_requests.sql",
-      "3320bb12866220f6fd04beb9432c43687aa479023e97bdc95ed9aeef10a044aa"
+      "478ca378a875b94db08ecd4e979e4f5f7ec5eebe6062c5e46f874f4e3b3b6052"
     ],
     [
       "apps/api/migrations/039_staff_account_provisioning_worker.sql",
-      "b75c9cf79035426da5120b5fb2400cebc0da94fdd420b082626c0441709ce970"
+      "7225940cd4f0b56a625460185fb3dd961c05b8c35f724a3c9a767744b6484d60"
     ],
     [
       "apps/api/migrations/040_owner_vehicle_read_audit.sql",
-      "f73f5d76d4b59496441ea732d38b73611cf9d43c04ea0271bc3e635306d8b7a5"
+      "53424ef6c0ab9fea31e02c2632740ef810b4e4155f3a0c6a6ee735d44feccefd"
     ],
     [
       "apps/api/migrations/041_controlled_document_library.sql",
-      "546b3a153fb95543d812bb9f3ee01c5ae082424039be6c92fb2a058dfde6e29b"
+      "28f91d1a4194dcaf57688e0a917ea963735d0fcc6a767064c05f38662ac099d4"
     ],
     [
       "apps/api/migrations/042_supervisor_task_allocations.sql",
-      "ab455b461ecb16652927d425521d7debc238ee0b687fb35a398ab52e0d9164fe"
+      "6ff3e5bdd7c1de132a281cd2c1305901173f5ff3a174711d21d05f20852c2a13"
     ],
     [
       "apps/api/migrations/043_work_order_policy_ledger.sql",
-      "5b70c3aca04cc6e126d815c3fcfe2eb8acc26c4227c73c0b81ea0104cbe0f5ac"
+      "e0321a9745c8354ff26b2c3c6359b5824984ad36a8b73aaf3b8810e4cefc997c"
     ],
     [
       "apps/api/migrations/044_require_writable_membership_for_assignment.sql",
-      "9920eb0881183228fb19392c83dab7c113ec24a22daa55ab46faefda2f52dabd"
+      "d8ede4bd7c872105ada10800dd2609a1d3aaa2c6ca3459351160384e7f6ae208"
     ],
     [
       "apps/api/migrations/045_vehicle_sales_source_staging.sql",
-      "bbdff5054dd70b3635430d61548710a2e6d9e3f3a0f0de91222929b5b749f95c"
+      "2411cb7ce220abf8cd5891656ed355c1f1d639df47f4035389edd5b29969e578"
     ],
     [
       "apps/api/migrations/046_diagnostic_evidence_variable.sql",
-      "c315ab3757a7351a2006903a952a556846c73db643020b2775451f419e869ac7"
+      "3addc6e9e8f81c959c4baa04ed5649cdc3741e502f7cdf95c019a9be8f76f9c5"
     ],
     [
       "apps/api/migrations/047_identity_runtime_least_privilege.sql",
-      "5edf21f2d844385b89e6f8617b27746b765b513c754b7bbdca40cf793289518c"
+      "eeb11404212b5376b43256b61e67abd1a8719a38c00eb687a5078758fe5c05ec"
     ],
     [
       "apps/api/migrations/048_site_time_zone.sql",
-      "8c2d274f9064ef86563887816f23a26201777a99746ddf70cfa54c39549318d4"
+      "15c365ad69aa5d4481a5c92f17c1c629e2ea30d4b94920ef04f001477bb9269d"
     ],
     [
       "apps/api/migrations/049_service_requests.sql",
-      "3fdad826c0b9fc7ad654b3da718073eb1c69635962978d10ce0fbfb6b52875ea"
+      "57fcc4f1f1daf50e4cf5580be513390e6959a9217281b6074379f788ccde0980"
     ],
     [
       "apps/api/migrations/050_service_request_read_audit.sql",
-      "bbf08c521a6a4f1da0908db774d139e08e75b728bf228717b01b45bd643e4345"
+      "f2a7f2a75da538ef732e007176d838a420ac45f21e42860185f39e0a4c00f7c6"
     ],
     [
       "apps/api/migrations/051_scoped_site_time_zone.sql",
-      "77d33d4f243b32b496c6ec2dc96593541f01486407c219f78f3c221dd94b5db0"
+      "10710c0f0ede59780597445d1e23c88f93713107e97bc2b54484918ed690fc4b"
     ],
     [
       "apps/api/migrations/052_request_assignee_lock.sql",
-      "27a2e3042c7cc49659f80f87f71087020dbe7efeeca19f46cc2d589a363e84c7"
+      "c636329060ad24bee1d8f757dd3afa6751438d788256f8c78d7a838b66fbd220"
     ],
     [
       "apps/api/migrations/053_request_work_order_link.sql",
-      "c952814b5d065e689b5921b653fffc6589c5515a736b7378480549e9d22b88f7"
+      "220d0df10e0a9148a3d82bf01391a89a7d1077bb231f6e084dc2727191fde380"
     ],
     [
       "apps/api/migrations/054_request_contact_corrections.sql",
-      "4fdaa17194faf91f93159b3d5a20fc86235f7fe446348818e010cf7abefc63b6"
+      "b9a42ffc3b5e1dd47daf9cc02f52ad17a1474f1c5a07de016e4a7efe9bdffa51"
     ],
     [
       "apps/api/migrations/055_service_request_caller_details.sql",
-      "388b18b71bdcb2ca44cda9cb572c9dd3407d49f98388ec8a633a5cfbc56c6f68"
+      "d1caff10cbbf46ac420999cd139df36e409c4db2dd2fbc0455b6dc51710e3f15"
     ],
     [
       "apps/api/migrations/056_service_request_status_history.sql",
-      "57230a6630058f9cfcda51bbf3c1bb70ef105c17f5fae82f5a5348185ca17dfc"
+      "609a9c824456a3a97a9352245a381884efb73d72814cbb2f8bc22d48b0c4fc83"
     ],
     [
       "apps/api/migrations/057_sales_delivery_pdi_observations.sql",
-      "9743f41ae95cabf072d19b7546895a4fc1e95d82ad68035e6905e5dd0f24c12c"
+      "bb7961c22b14748b3c7c966d349145023f4814be4254148a22d6453aaf44da2a"
     ],
     [
       "apps/api/migrations/058_one_initial_delivery_per_site_vehicle.sql",
-      "5595afd9bfd999e723419d19d0aafa393b43eea3892c0f2610e9182d5f3d07ab"
+      "8a2debe16c7cc8ff8f0462e718ec5f39c39c725585afc3ab20a54271b4a39ffd"
     ],
     [
       "apps/api/migrations/058_work_order_task_activity.sql",
-      "c717c0277a215babd584437857d735186f52850e0a8bc8b4ca0b73bcf4dd69a4"
+      "b65ba7531f5e5699dceffd02638879e3757eadcdab17adeb7fd73e6374204f95"
     ],
     [
       "apps/api/migrations/059_work_order_task_work_entries.sql",
-      "18fdd3aa291338754aef114f7b0055614756ea1e176a2105c2373225c19bbd67"
+      "ab6b8b299c37a185ab55da4b78346a574465e84ec87e3508dafe13d50cc9f9bf"
     ],
     [
       "apps/api/migrations/060_service_report_read_audit.sql",
-      "8165a9d8be9ce3f87f62aac0f927bb20528c9e8b699fd8640332543a57d0f435"
+      "e7d30f64c24aa41d9571c4d8f0fa7e616c5c2a635e9197db6cbfe0097ee364f0"
     ],
     [
       "apps/api/migrations/061_task_work_evidence_options_audit.sql",
-      "a1cb2fed3e867f69e76bcfbe55be59d0f3673d00f62c12479142b82d25e850ce"
+      "1a04c08aa22b19fda2763fdaa135bf35f2b4e3501dea1d07b7d9e98c32f6072b"
     ],
     [
       "apps/api/migrations/062_work_order_task_evidence.sql",
-      "76a13c4bd975bbbcece030d924059ad44a5a0d76ef28573cbe82c3f5d388bfaa"
+      "c78c75d4c841b850b4cadab698893d71ca7157853e61291cb9a81d06fbd84a2b"
     ],
     [
       "apps/api/migrations/063_work_order_source_reports.sql",
-      "2de69dc2c9f889f0e0603c2f597476940e36de85b19e19daaa2460c8166e976e"
+      "c1957057e66d27ce0fb3e3de37afb398549c3e009c4589283207f720033a1158"
     ],
     [
       "apps/api/migrations/064_vehicle_learning.sql",
-      "12982da7eaef4ad9fce81c0c517f9df66fb32c84753142a577e36994f9f22769"
+      "f0b1cb7415974a5af90f0490ebd4aff8fb66e04afaaa8aaf777c4ae74935573c"
     ],
     [
       "apps/api/migrations/065_vehicle_learning_history.sql",
-      "4494609be816971f31848d3e982d971483c2c21639e9ae91e0da220d18df1b17"
+      "b8104e8d074cb86760ae5e5c17e9c81a6b885d2748db54a993f291c789443bac"
     ],
     [
       "apps/api/migrations/066_vehicle_learning_read_audit.sql",
-      "af76270e19744400dc1c658a34c0c4bd655c48e714df8695c8887b6cc7c58564"
+      "e3fca4bf053af922a1b03f91ffaa6cc924f89ec0e7354d5cf425053d2be30bef"
     ],
     [
       "apps/api/migrations/067_workshop_checklist_templates.sql",
-      "04099c38ae26c1ec458acea6264b53f41dad572e5c9fd4014a403476452f5c18"
+      "0b071d6c22edef8327e2724b2860cd0fc51bf6dc4158eb18d1d063c2b0b6d01c"
     ],
     [
       "apps/api/migrations/068_work_order_checklist_instances.sql",
-      "916a1bdc16ce6e1a7e7d89999ad6aee5b68e1fa65dd529b97b3a85c7b5ad8e62"
+      "15731ea06f6d17c971fb28828a89b841ebf0f9e659aa3e190f23713e6dad000e"
     ],
     [
       "apps/api/migrations/069_work_order_checklist_read_audit.sql",
-      "899c09581eac19f650bfb4bd67f3bb67a1e7b81d007a60877994466236ac5ac0"
+      "0e0a208dedbc1fff36967c26e3dbea9db70cec188356deb3861b5de04004bb9f"
     ],
     [
       "apps/api/migrations/070_vehicle_learning_assessment.sql",
-      "752fb63caa49d9772da8b03b48c81043c330d69d3ed360bdf897ac70cf56c031"
+      "ab3aa6a85674715c229e625d0651a78d206364db90e4947264f07bf7cb253410"
     ],
     [
       "apps/api/migrations/071_vehicle_learning_review.sql",
-      "fa87ed60a5b6920c103ca49d7402f582361363f67ace5a5d206d2814841743de"
+      "0904dc094d9b53ac2431a5df8fa5a2268ccdb7dc6ddaaa67d357f3ae695ee03a"
     ],
     [
       "apps/api/migrations/072_vehicle_learning_library.sql",
-      "ad87b61d6cf4632ddff7b7a4f6e9d94ba7decdd3fd87a8a7df2df0a1787bd969"
+      "653f290b0f0b8ef79a389e5563a69591da742a6f714b2ca73ebebe88f9e90c83"
     ],
     [
       "apps/api/migrations/073_finance_configuration_drafts.sql",
-      "1dc2613f4159face078173100fd63741d55e8463430f01a5ce2603b04a93b6ee"
+      "ff8bf7dc2efd29e2038c0a2a2da0f9be6e9b43d222f3de521f71718b09ab48ff"
     ],
     [
       "apps/api/migrations/074_work_order_task_labor_sessions.sql",
-      "f9fff769d5487a496581ae3b447f82317eadbceac3f1f3e7cace9cad10a31cf2"
+      "08fad2c959e2830e70e1acacd2101ce645c141317781fbede9128d36ed191c3c"
     ],
     [
       "apps/api/migrations/075_restore_finance_configuration_read_audit_action.sql",
-      "76d87bed3ad5aa1854ec5a7d6059303f4204f68ccc9d39841b423e8cf341ba55"
+      "a162191aaa9ba480e6e80e652453223758528ee96010b794dd5dea892363e3be"
     ],
     [
       "apps/api/migrations/076_delivery_preparations.sql",
-      "6ee7770535dcf9945e93e07b6e670c0d6e68cdb74009be4fb73378f1f715c7c9"
+      "3bd321d2bc7ab3967d2db33c5de77b6a552da7c186345b10e5f3c5ccb621b1eb"
     ],
     [
       "apps/api/migrations/077_allow_multiple_preparation_links_per_delivery.sql",
-      "903a31dda5ccfc32c5e28e620066ec575795bc5f535165715be603aa99874e18"
+      "337b15851c135b0c133e36ba722171f2013e28ec3627ca682d602300009b1bb9"
     ],
     [
       "apps/api/migrations/078_oidc_rp_logout_transactions.sql",
-      "31b1fe2faba94365e3c2064159bdd57a817c5b549406539e9b5e3405884e3fe7"
+      "07209cd84e23b6a8d258e44c0351d2887270c7043b0037aa2b20eebe5cb6b779"
     ],
     [
       "apps/api/migrations/079_work_order_checklist_outcomes.sql",
@@ -383,16 +424,408 @@
       "0955762809d72e9512dac8018b11697de543d86d0462ee42124daabf03bcc0aa"
     ],
     [
+      "apps/api/migrations/094_work_order_checklist_item_reviews.sql",
+      "da8224b62ed46d1e7468f8400e9a17661d18b6b46333b34c59fd14a827f132c6"
+    ],
+    [
+      "apps/api/migrations/095_work_order_scope_estimates.sql",
+      "af8b5ce4cfeab655e0600211d99d7b5bac63d7935322585a4888466eaa0f0407"
+    ],
+    [
+      "apps/api/migrations/096_checklist_outcome_authority_lock.sql",
+      "3b21082b3dc3433f9b0217c219d90d3aca648299335f5d21bafadb7f1c021de4"
+    ],
+    [
+      "apps/api/migrations/097_checklist_qualification_lock.sql",
+      "2a2611c618e653c88c3736aff24cb2d5324ee683436314c9e695bbb136bf7bbd"
+    ],
+    [
+      "apps/api/migrations/098_checklist_item_aggregate_roots.sql",
+      "8276b73953ab5c466c2c7afdba475a89c70420ea4d11885cc44322f94f3730df"
+    ],
+    [
+      "apps/api/migrations/099_task_completion_declarations.sql",
+      "511bda777f884139e8e5d6dd659e3536259352c8ad365bc7c1f8f1f31be5c5a9"
+    ],
+    [
+      "apps/api/migrations/100_checklist_qualification_exact_scope.sql",
+      "c5901b99261810b8d7df9107a82cd1af888b70b85573b36838f53e8eefbfe5a2"
+    ],
+    [
+      "apps/api/migrations/101_staff_qualification_candidate_lookup.sql",
+      "637c0fec8027295d719a96168944aecba0604a5ade8cd88ac78e4b2a905b8ae0"
+    ],
+    [
+      "apps/api/migrations/102_vehicle_service_history_audit.sql",
+      "2d4b9bf0324019113d73f443e640caf515a044af1556391c9759832224aacc49"
+    ],
+    [
+      "apps/api/migrations/103_service_request_kind.sql",
+      "b6b0ca3173fb4ceebfd22f9e8e722b6d713569c9cdc7cf48db63e48de0234eac"
+    ],
+    [
+      "apps/api/migrations/104_work_order_service_kind.sql",
+      "fa08b0864b1f8021bb152ff9b4a072975a32ac3262d29da287200845c5012aff"
+    ],
+    [
+      "apps/api/migrations/105_service_request_vehicle_context.sql",
+      "d12e59e2d2c9f5d69e3aded01a48a029e73e50ee241a459c8c6fb71a264f07e4"
+    ],
+    [
+      "apps/api/migrations/106_service_request_visit_preferences.sql",
+      "8b7319ac0e7ba05eb9d94b0c6a532ded4571077212c2ca08eda4332d4d6a2230"
+    ],
+    [
+      "apps/api/migrations/107_service_rate_card_versions.sql",
+      "33c84ba5e6dd27f357b66982868d103fa8dd0c1f8a67d95846c78fbdbdcfd58b"
+    ],
+    [
+      "apps/api/migrations/108_platform_vehicle_booking_links.sql",
+      "77c75c1cf2a81b0107f80dfeae23f98b116e13df21932292b41e17a0bf7687a0"
+    ],
+    [
+      "apps/api/migrations/109_vehicle_incidents_recovery.sql",
+      "b9932926344d11ee698b379d78105e5b8a2fc92cc3c1493d99c3ef65fdea7c97"
+    ],
+    [
+      "apps/api/migrations/110_recovery_command_permissions.sql",
+      "daa6af01f8a199e4e895d59ffcbf453b9bca5f548bb972c9940f49f862367765"
+    ],
+    [
+      "apps/api/migrations/130_partner_technician_reservations.sql",
+      "13b9b631dacaec522465585a1fa5f7494525e7076d0ece63047fd8a9afee296d"
+    ],
+    [
+      "apps/api/migrations/140_ev_assessment_cases.sql",
+      "f71ca873f1a4b669dd12824115093f0e074a32d3f49c3b7766442554e669adab"
+    ],
+    [
+      "apps/api/migrations/170_external_payment_verification.sql",
+      "aa2489fb5ca0ef99f49be51e4eee6da439e86d168c28e8944f21944382fe7224"
+    ],
+    [
+      "apps/api/migrations/180_platform_vehicle_booking_reported_facts.sql",
+      "901f74ab3b081599cec21162ce5690341ac67d42d521c10e2bc661cd2724382a"
+    ],
+    [
+      "apps/api/migrations/190_remuneration_periods_statements.sql",
+      "cf04ec7befc57c393bd6df66ca672973c88133d72bb26ce71adfcc0dd7522ae8"
+    ],
+    [
+      "apps/api/migrations/200_ev_assessment_report_issuance.sql",
+      "b85cab2eceafa320f4de55a33f9a44394c693e50839e316648f90e73d2e72692"
+    ],
+    [
+      "apps/api/migrations/210_vehicle_authority_lock.sql",
+      "abf711b2582c1f4b4b2d953d21d81eafffc07845264c96b90ff81729a5f114b5"
+    ],
+    [
+      "apps/api/migrations/211_platform_tracking_grant.sql",
+      "ef6b33ef43dcc4e5fded2e4a411045d7d35e13dd567c3ade6a4236f02e050ca8"
+    ],
+    [
+      "apps/api/migrations/220_vehicle_billing_records.sql",
+      "6647c8020638c9be17674f076ab9202044d83c1add8b67533a32d990f59b28f0"
+    ],
+    [
+      "apps/api/migrations/221_vehicle_billing_sources.sql",
+      "c80b6d292e0ec99db95307c2e3e19d95ec57dbbfebb80e0433e4af9ece8be3f1"
+    ],
+    [
+      "apps/api/migrations/222_vehicle_billing_proposals.sql",
+      "610d201ad7cd5bc96cc8c08416058162f1765764e0f78e92a19128245ec9ee60"
+    ],
+    [
+      "apps/api/migrations/223_vehicle_invoice_commands.sql",
+      "39402ff25f7d7994661cb9398546efb0d67114561f31c82a9f50162f40b0a217"
+    ],
+    [
+      "apps/api/migrations/224_vehicle_billing_settlement_commands.sql",
+      "e39dfb9351a8a79b53513225b64ac93cd273574662aaf80273f6c73eddd9dbf1"
+    ],
+    [
+      "apps/api/migrations/230_payroll_period_lock.sql",
+      "47fa047bee868d39b58f4fab18118fcc0637a6166bf76acaa73279cf063b401b"
+    ],
+    [
+      "apps/api/migrations/231_vehicle_employee_profiles.sql",
+      "fc5b338d4a473de7243fbdc81ed7596fa17662ba698b92129e61519e3df1c016"
+    ],
+    [
+      "apps/api/migrations/232_vehicle_payroll_policy.sql",
+      "e6664dda2cad046dc3cf9dd31fef6f56d45870b0653389bb41f76a2ad823de04"
+    ],
+    [
+      "apps/api/migrations/233_vehicle_payroll_policy_proposals.sql",
+      "bf4d48a0f17316d1dd0f1d230dfb752acd91b3da46a790569104b78ad25536e5"
+    ],
+    [
+      "apps/api/migrations/234_vehicle_payroll_period_prepare.sql",
+      "3337a7966cd99e98e52f7dee41b60b540d50810aaae4e4274093cf00f92761a2"
+    ],
+    [
+      "apps/api/migrations/235_vehicle_payroll_authority_lock.sql",
+      "97efa98824118631710ebe1d87fc15af4239f7b28a8a0eb2e2a772fe45c93068"
+    ],
+    [
+      "apps/api/migrations/236_vehicle_payroll_roster_proposals.sql",
+      "bdc81a16d3d166bc4d7383a5c3b2637f3673208db13eeddb80861ea826011d3c"
+    ],
+    [
+      "apps/api/migrations/241_vehicle_technical_policy_packages.sql",
+      "8b47ce652a2c63af08cd02477a165422adb0e81fb3fe982655029987ba7b8842"
+    ],
+    [
+      "apps/api/migrations/242_vehicle_inspection_decisions.sql",
+      "817b28c2af6ecaf196883ca75193c993e84cb343ffd62d147f929de3e6643604"
+    ],
+    [
+      "apps/api/migrations/243_vehicle_technical_closeout_decisions.sql",
+      "492ba5e94d73afa618cce47ba5027ede8e77207dfdf783347ce62a29f1740524"
+    ],
+    [
+      "apps/api/migrations/250_partner_claims.sql",
+      "7aee2e16eb968ef239c5c6d8bdb5e497851c6b9377573d8c08d512b42794e38a"
+    ],
+    [
+      "apps/api/migrations/251_partner_claim_grants.sql",
+      "6ef8259a12638f3b5d8b9f8356c9bca7b3fa232e4293f4c03e976220cec41862"
+    ],
+    [
+      "apps/api/migrations/252_partner_agreement_lock.sql",
+      "fc65f730a238d0cb64fbbd071d72bd39b5f7c79180b6b4a92ad8d43199f5b583"
+    ],
+    [
+      "apps/api/migrations/253_vehicle_operations_read_audit.sql",
+      "d88d5767625eca295d9e127b5006b1071bf45b2e3ea21a6c08f029cf0957d70e"
+    ],
+    [
+      "apps/api/migrations/254_vehicle_reporting_grants.sql",
+      "53da14434d9a7f8df26d108275a235ea57241eb9b85f371f9b319aeabf76ea9e"
+    ],
+    [
+      "apps/api/migrations/255_partner_administration.sql",
+      "e36d3efacad89e1029672a9d84febdec1cb5b2a2db8ae7008479787b13c2e7e3"
+    ],
+    [
+      "apps/api/migrations/256_platform_transfer_review_grant.sql",
+      "acf70813920d219e4a04041feebb00f37d30316ab420b98beb4c922db9172bee"
+    ],
+    [
+      "apps/api/migrations/257_platform_transfer_review_audit.sql",
+      "cdb478fa48bff84a87df0afe792f1b466a736222ac0a9890b25ac7d80944412c"
+    ],
+    [
+      "apps/api/migrations/258_platform_reported_preferences.sql",
+      "0786da784b8ab021bb87ba5cd350d661f96f6e94c9586a632b3daec663b4fbce"
+    ],
+    [
+      "apps/api/migrations/280_ev_report_artifacts.sql",
+      "b9fdb64037e557b5975df2bf59a74310e473b7cec036b5db90b648398d8cf951"
+    ],
+    [
+      "apps/api/migrations/281_ev_report_read_audit.sql",
+      "f0c058e4736513102679be40bca1cd52ac633c11c2ee27ca7f26d8aaf841a261"
+    ],
+    [
+      "apps/api/migrations/282_ev_assessment_templates.sql",
+      "399a3525b9ff64c054c21030d8e7c8d9fb4a5c4c05b401f492572f9017584bea"
+    ],
+    [
+      "apps/api/migrations/283_ev_decisions_post_repair.sql",
+      "d43fd841a10a8373a5ce5341de312b7dd1d6ad7fb39ef6422e755ea46194be0f"
+    ],
+    [
+      "apps/api/migrations/284_ev_report_sharing.sql",
+      "8a44555068efc68e89a62e95bf71c065f69a5facbff493999f192901b0ecf090"
+    ],
+    [
+      "apps/api/migrations/290_ev_assessment_service_kind.sql",
+      "155e4d78e36f7a569cb68802eb53fb5d6bd607804bb2c29889a9e47e75cd8f6e"
+    ],
+    [
+      "apps/api/migrations/291_vehicle_g5_commercial_handover.sql",
+      "932f112c36596cd1f230965275b2cf24224148d39f978026fc3a2d104577c7cb"
+    ],
+    [
+      "apps/api/migrations/300_vehicle_refund_controls.sql",
+      "e93d3f32ae8a34dfa956d413aa1b6d3103f86a7452f930b6217b00f29721ec8f"
+    ],
+    [
+      "apps/api/migrations/301_vehicle_refund_read_audit.sql",
+      "6de870c309d5b2eafc9ebb64488ac6dbabf6793545b9de2f25bbb030fcec780b"
+    ],
+    [
+      "apps/api/migrations/310_vehicle_hr_operations.sql",
+      "3194a7491a86fd058052afae279e3000f4eb9ba4c9508798ac4a4e9c4367bb80"
+    ],
+    [
+      "apps/api/migrations/311_vehicle_hr_read_audit.sql",
+      "4d8bda749d373adcaa50ac9f3d790ac4b512b8c6483798f11c7cd9b3b95467b6"
+    ],
+    [
+      "apps/api/migrations/320_vehicle_management_ledger.sql",
+      "ba4cceeb4f7fa4824c3b0b456472ff56be44f1b776b76cadc51f2423f0844fca"
+    ],
+    [
+      "apps/api/migrations/321_vehicle_ledger_read_audit.sql",
+      "15887d6f5fa701191e78ce94d4538b026c4f85ac35386614702151fa6a3df10e"
+    ],
+    [
+      "apps/api/migrations/330_vehicle_financial_documents.sql",
+      "d32a997da12074c2e970d81d6c6f9ab5892bda63641fe9cbf53c63a4420f7543"
+    ],
+    [
+      "apps/api/migrations/331_vehicle_document_read_audit.sql",
+      "ce6b8ca0bcea0d213aaf56cf9cdb02b90d24d47fb424999d45a1a250297a01d4"
+    ],
+    [
+      "apps/api/migrations/340_service_rate_approval.sql",
+      "a3ee5071c689f27a5f18a5c384245183e9d3eb5da1ae8e4783c033c0acbe7d87"
+    ],
+    [
+      "apps/api/migrations/341_vehicle_rate_read_audit.sql",
+      "a15cde0a32d1bb38e3db5a03973a59982d45c1377e401bd731678d67f5e17da9"
+    ],
+    [
+      "apps/api/migrations/350_legacy_vehicle_archive.sql",
+      "2cc4758e1fb4cc81c9c558f2d10f60742e103d1cdeebcab524ae543d3da6f7ec"
+    ],
+    [
+      "apps/api/migrations/351_legacy_vehicle_read_audit.sql",
+      "af267883fb76836c9a1e27f6f80f3c050d8ec06cd5463823f84f78d0d24cd98f"
+    ],
+    [
+      "apps/api/migrations/360_vehicle_payroll_payables.sql",
+      "b1f13a43a1997f23a8673d3f383a597f84659c7ed864d38e6e112ee02227927c"
+    ],
+    [
+      "apps/api/migrations/361_vehicle_payroll_period_approval.sql",
+      "7b62238e0b6834d3361f59abeb148399c5e98891a395ba3eb471b46b38d7b608"
+    ],
+    [
+      "apps/api/migrations/370_greenfield_csv_import.sql",
+      "ff599980106f46515d3be0f6bd22ad13d27e04836f478d50139eb369694fbce3"
+    ],
+    [
+      "apps/api/migrations/371_vehicle_payroll_calculations.sql",
+      "d79a3c1abefad9408ff1f264174cd8618aeda0ed9b7660cb43065f2e3f2e390b"
+    ],
+    [
+      "apps/api/migrations/372_vehicle_payroll_adjustments.sql",
+      "9bf56041f992dcea400522d790fe9da0b613e7dd37bd528e42eaeaa2e34d9731"
+    ],
+    [
+      "apps/api/migrations/373_vehicle_payroll_workspace_read.sql",
+      "cac840daecc36533c0bcf88b1bda025ac5f772f96e489a617e317bcc520056cb"
+    ],
+    [
+      "apps/api/migrations/374_payroll_max_total_config.sql",
+      "787f02e3cb381d91341b463bc8d654379a7aa6368e9c2a0583434e32e11b54f0"
+    ],
+    [
+      "apps/api/migrations/375_vehicle_services_intake.sql",
+      "9d27890975766eaa18ba5610b3af75eb4f350fa295604ae5693abcc73fa32cdf"
+    ],
+    [
+      "apps/api/migrations/376_system_administrator_role.sql",
+      "f85a7165e829d5ea1b11c22b58e00f237906ed80e9a69f88716af88f74584a35"
+    ],
+    [
+      "apps/api/migrations/377_vehicle_intake_battery_and_corrections.sql",
+      "d3f046ae51c912a828d160a63c51b71dd5f3a6564dfc92f5a233720dbeaa789c"
+    ],
+    [
+      "apps/api/migrations/378_staff_site_access_lifecycle.sql",
+      "1a3cf1a27e1e97ff9bda085ab19373410d792386fd3e8cf38285e26acc4426fe"
+    ],
+    [
+      "apps/api/migrations/379_staff_verified_enrollment.sql",
+      "f70c4450d02bfd23cd4aa04af38823bd44a5c1dc68063165c38cce639b661c40"
+    ],
+    [
+      "apps/api/migrations/380_vehicle_services_pricing_grant.sql",
+      "a2c9ef0d53b6704d943a122661faf4db93cff12855298f30634d21d2e5a3251b"
+    ],
+    [
+      "apps/api/migrations/381_vehicle_g5_handover_grant.sql",
+      "334831896010a53db1a3c5f0416c276a4f4d0682946d033ac2c5f6b2c3b97626"
+    ],
+    [
+      "apps/api/migrations/382_quality_inspection_report_audit.sql",
+      "fd51e77e8dae42a02a16b855ada127d05f2c5f93105482d23d2bec67561e488d"
+    ],
+    [
+      "apps/api/migrations/383_staff_authority_registry_audit.sql",
+      "dd4794e354d25dcf3f2898751d123063d33efaf4c689dc1f8e6f4974b4f667e3"
+    ],
+    [
+      "apps/api/migrations/384_attendance_location_consent.sql",
+      "b986a0af3807e59156e7a281373036e90c9c1f80a15005c7a6f9d72478f4506b"
+    ],
+    [
+      "apps/api/migrations/385_attendance_location_review.sql",
+      "4bc6a639820eea2dfffbdfabab3e4824f66273138937f8d31a155352dac56d67"
+    ],
+    [
+      "apps/api/migrations/386_head_finance_totals.sql",
+      "cc8f465f192d7b7c038022ecdb85843a7488f61029a120d7318bb47c6c2f3f68"
+    ],
+    [
+      "apps/api/migrations/387_head_attendance_read.sql",
+      "798bb195a3fcc750c4767270c93dc2ee7e34633c4771f173fa887c7ba019e00a"
+    ],
+    [
+      "apps/api/migrations/388_billing_workspace_read_audit.sql",
+      "72e685d3ad54ec691cb2eb84b28eea15ad120bb5d9cc4da0384e93b5aec1f924"
+    ],
+    [
+      "apps/api/migrations/389_parts_requests.sql",
+      "8175826a53efc37fe0d2dc77504efce11521fa92f407086afc5fc8a6b9d761cb"
+    ],
+    [
+      "apps/api/migrations/390_parts_catalogue_proposals.sql",
+      "4823cc6372ab394e780dd2706283515b767de82307b815df0828cc99ce04946c"
+    ],
+    [
+      "apps/api/migrations/391_parts_inventory.sql",
+      "eef8027e8a0f94593589aa0b308632014fc511c09e47f3fe97d2c83f4f1b76bc"
+    ],
+    [
+      "apps/api/migrations/392_reviewed_worker_parts_privileges.sql",
+      "10e3a741dbd7a5bfde6b69095b8b263513130999412d7cd0cfd044771d300e2c"
+    ],
+    [
+      "apps/api/migrations/393_g2_technical_scope_reviews.sql",
+      "a48fd94a160e49badfb211256ebc504296213f74a1185d2d0ba43cc7e90936f8"
+    ],
+    [
+      "apps/api/migrations/394_g2_dispatch_authorizations.sql",
+      "aed8c67af52fe1c122b63b43d229f6482d29bb1e05ff4fdfbc57e38b6bf9c9cf"
+    ],
+    [
+      "apps/api/migrations/395_post_release_inspection.sql",
+      "809e0576348e0330caf748b977684f71cf0fea8c44c0b187261ddfe516a260f4"
+    ],
+    [
+      "apps/api/migrations/396_hv_responsibility_assignments.sql",
+      "b7491b7e25aebc1c23290734f18fefc4f27c8ced7b723af4d1dce0b8f6ecf6ea"
+    ],
+    [
+      "apps/api/migrations/397_runtime_migration_ledger_readonly.sql",
+      "8a4609305c81bd215179e4c8fe1c4716662a6b3a177478ba00dba12a04f46ba1"
+    ],
+    [
       "apps/api/package-lock.json",
-      "33ca6a3d897b828bcb4623908f08fd95a85e21ac1fe0ce89b0657e076be9793f"
+      "32c37ce2ba9d91dd3a91b3396544f840f44edc6bed0775c8249a760e6c5e1995"
     ],
     [
       "apps/api/package.json",
-      "201bdde5ea80f1214b758d6d7500203868a2c844be1ecd34ec4b283935f98bdd"
+      "4e5ec07cf41a6dc9f6b779751d78dc390d1256038354bd3841356d760f9f609e"
     ],
     [
-      "apps/api/railway.json",
-      "1470eea49305bcfdceb4b90085c859a861e853b10d129019a94a78872f308cdc"
+      "apps/api/public/index.html",
+      "50e9bf1777eda84a58287943bb35a9f48254f199885ea49b28b0dc3f9b0abd1c"
     ],
     [
       "apps/api/scripts/check-oidc-provider.ts",
@@ -412,7 +845,7 @@
     ],
     [
       "apps/api/scripts/migrate.ts",
-      "e1eb7445624a94c90ce743eaf25649c7a51bfb8656e20b6a75098763d158b88c"
+      "f7729761ea6bbd723ca691cb9af4da2eda95849175165c5182e1839b47efcf8c"
     ],
     [
       "apps/api/scripts/prepare-local-role-fixture.ts",
@@ -427,8 +860,8 @@
       "b8c09c325cce91eba56ccde7b911958d15afdf5f763964f81132ef5382e781a6"
     ],
     [
-      "apps/api/src/app.ts",
-      "96b2295abbe840c4982f789545f803ffe13882537a702a121ca204e4286b355a"
+      "apps/api/scripts/staff-identity-owner-action.ts",
+      "44fff7a7bdeda490fa8ba1fd6442416b18203ea5762e8af9e48446a505f390b1"
     ],
     [
       "apps/api/src/attempt-limiter.ts",
@@ -439,12 +872,36 @@
       "58da601137e3534706872ac0223203d45e6419d763d3ecb17729513f4b9d20ca"
     ],
     [
+      "apps/api/src/client-billing-readiness.ts",
+      "43effd8a067a12944b3cb48b4923ed0400340ee09baef812d513eb11794f88fc"
+    ],
+    [
+      "apps/api/src/cloudflare-api.ts",
+      "856a9d94465a6de7c8a1e6a2f9328ae03038357f756bf30993d5656531d3bc86"
+    ],
+    [
+      "apps/api/src/cloudflare-ingress.ts",
+      "9640e7afcdbaf7dab24c5bf05e4ef560964850699b75aadebab5dc2b39166e0c"
+    ],
+    [
       "apps/api/src/cloudflare-node.d.ts",
       "42f0ea1506914f198c3cfc926d382a36407720bfca3d2f4053cc782b15fdc2aa"
     ],
     [
+      "apps/api/src/cloudflare-production-candidate.ts",
+      "58603097b9ce43cdfa128d527bd8d09c722703608b8f35dec13bb6f7bf6881aa"
+    ],
+    [
+      "apps/api/src/cloudflare-production-config.ts",
+      "52f5fbb86dc21ea7d82b4e91768d8cf88851799d401301691ad152aacbfe0258"
+    ],
+    [
+      "apps/api/src/cloudflare-production-ledger.ts",
+      "44935f2a7d96e60de5cceae9e62e1cd7c9ca11e6c2b80764a0f94068519f5423"
+    ],
+    [
       "apps/api/src/cloudflare-spike.ts",
-      "eabfa52fa5fb648f72de4a688a639d9e47079c5c3f5b8a6f235ae3bd86cf1973"
+      "8825fce8b37ae5ee104d08438f83fadbe6b720b40c131cedf352927366df3b15"
     ],
     [
       "apps/api/src/commands.ts",
@@ -456,7 +913,11 @@
     ],
     [
       "apps/api/src/config.ts",
-      "8d3cbcd1df4111a865324bdd5a53723c00c320a0dd298d2a4a24e927b40e9e26"
+      "3421d6c174bfb097c8c85092b14fe4d4314546c9f8ab7e7597a7c9432969e46d"
+    ],
+    [
+      "apps/api/src/container-worker.ts",
+      "4a2a6f397d9a33d8dd0b07fb307029a8d121fe3a8928b44c8720a4f15fa1ece5"
     ],
     [
       "apps/api/src/controlled-documents.ts",
@@ -472,47 +933,119 @@
     ],
     [
       "apps/api/src/diagnostics.ts",
-      "449dc5bfd2baccea1cd345940685ad5fc5710c1ce884b46d38089c3e876ac9d5"
+      "098e01cb7bf72ddf56649ea99a4496dc2fb5c1f522ef6de7e0dc761a6a852e77"
     ],
     [
       "apps/api/src/errors.ts",
       "00cb3c36a5f6c21377c2e2fb825350ca2fb0a72e92025024e52d2371ef7a2fdf"
     ],
     [
+      "apps/api/src/ev-assessment-case.ts",
+      "8fb9e66c261bf0bc6b182753862894d39b3abd16c2facf81b0d59b180b1411bd"
+    ],
+    [
+      "apps/api/src/ev-assessment-decisions.ts",
+      "a84d4d67e8b689a8025bd805aa067560e76960188a22213aa2fcdd4fda8532bc"
+    ],
+    [
+      "apps/api/src/ev-assessment-routes.ts",
+      "fa865890b1ba035f7e29b9d37aed0beb160d4cf21206acc25921c735367964af"
+    ],
+    [
+      "apps/api/src/ev-assessment-templates.ts",
+      "2a6c12b4fe524fe78be81b6193aba04dad8e2f5e84ed4a988101d67409f1a507"
+    ],
+    [
+      "apps/api/src/ev-assessment.ts",
+      "3ae6ac7d33071bf6ca9cdf2e32ab73f73d5ef52b1d81257c70973f9367f309cc"
+    ],
+    [
+      "apps/api/src/ev-report-document.ts",
+      "2439e2c3b3ab9155b4c5cb3aebff43164cb6705953af8ceb6657b9144377f11f"
+    ],
+    [
+      "apps/api/src/ev-report-issue.ts",
+      "bd0467bd4d5267f6407df583eb3526fd8053a27c76a1dd30bff16ddeba064e92"
+    ],
+    [
+      "apps/api/src/ev-report-sharing.ts",
+      "1da9333f4f7924ff0d7b8701a97c5a5c540e9750a6281b56e6e96ac399c58a65"
+    ],
+    [
       "apps/api/src/evidence-worker.ts",
-      "544132f421bd0f212e3f441adb818605bc80f6c19d3eb89b0a2cfab0095136e7"
+      "3e5570695c3aecee91df0b2161cd637b7c614a6a7acb8aacc8b1f71731c993a6"
     ],
     [
       "apps/api/src/evidence.ts",
-      "36aff80259557dd0885d7e81df1df39ccd9861d40f69036f145734a09f99a19a"
+      "c8b4c7bfe6c759748f99b7b5ad167a0d742e22832ab18d3d11285fafa3ec4401"
+    ],
+    [
+      "apps/api/src/external-payment.ts",
+      "679b605248a0d916af760f43294d7d1be89e52383395756f569eea7543c01bc7"
     ],
     [
       "apps/api/src/finance-configuration.ts",
       "4dfe82506929ce2b1fc679a9a98f8b9c635c3473ea14c53ef40970a42a2a7b8f"
     ],
     [
+      "apps/api/src/g2-dispatch.ts",
+      "8f66ba020103617022b0b6b50141c92c780e2f4193c1cd0c02b4f28a80f09b8e"
+    ],
+    [
+      "apps/api/src/g2-review-queue.ts",
+      "0d37f98d31ece3db129690affd9aa6645a1eee2a76a11d36efdd0e44c63e5c34"
+    ],
+    [
+      "apps/api/src/g2-technical-scope-review.ts",
+      "d620fd528fd0ec193fe312a0ced0931291a5edf64e31ae67b1cd73724e4f3366"
+    ],
+    [
+      "apps/api/src/greenfield-csv.ts",
+      "c474c379a8875dd4c02f196668eb0fe21442ce60b5615e03ea83227f967420a3"
+    ],
+    [
+      "apps/api/src/hv-responsibilities.ts",
+      "aa9403a723c06fa2ff27e40831ff87223c05c372d7027d186fe6f83b82134243"
+    ],
+    [
       "apps/api/src/identity.ts",
-      "9de144f425e75cf3fb28800f91c0dd227ef081bdd1e50026a080258417414484"
+      "6c87e8dec8d71219faddefd9cc66d5d0943b70709a1328a06922dd85e5fb1d50"
     ],
     [
       "apps/api/src/intake-facts.ts",
-      "de5579528e944c902a9af74aa5be84d64aa4ec322a9c88baa598b047b0cc2427"
+      "0f2a9710ed2d05a409ea14f1475570e87fc4ec6b8d1de92f0f0b20f4d19d4b6e"
+    ],
+    [
+      "apps/api/src/legacy-vehicle-archive.ts",
+      "3c1b86a4db26144a5134e7a0c9e7806b8e59bc29861677803bb7dfaa6d16b5bb"
+    ],
+    [
+      "apps/api/src/local-migration-ledger.ts",
+      "ccb66f54c439c89a6177df3058d1c7c9122076785aea183f20ed6780d0025534"
+    ],
+    [
+      "apps/api/src/migration-checksums.ts",
+      "c2b0d021fdfbeb587c6a4d3c0096778b9278e9b108909515830f055f29c54d9d"
+    ],
+    [
+      "apps/api/src/migration-plan.ts",
+      "90ecd04c2e9469a9ff20791603b2b25e6984c8ad701b11ad2f26c046629e4a64"
     ],
     [
       "apps/api/src/my-assigned-tasks.ts",
-      "ff2679e9b10eeb15570d6de6fda3f70955b1e1bbcb74812cdab0d5330859b5b3"
+      "9db44ae3ee5f574acb36fc389e7028e33eaacc54ca759de83715843732cba882"
     ],
     [
       "apps/api/src/oidc-client.ts",
-      "b235588b79bb5d975a694907b752e63dba418a4a175d025b772f491e349ac89b"
+      "f517308a7a0dc0c71474e923129ff137458466148993eb532f5eced4dfcf74aa"
     ],
     [
       "apps/api/src/oidc-login.ts",
-      "d59bedd843796e4ce723d61106e8ae9fb5cafbff73e6e0d6da46dcdcaf30c221"
+      "5f9b26d73f26336ea3068624142e92bc23237627464620237b571ead29dbd783"
     ],
     [
       "apps/api/src/oidc-logout.ts",
-      "0d180d5fd6d31660d864f35cd8d3a6a5123c2af76721b5bb710fc057344180dc"
+      "065044acd9123b6c23478c29744edd5c419a2c4c632a893150385c156d2a9108"
     ],
     [
       "apps/api/src/oidc-rp-logout.ts",
@@ -528,11 +1061,87 @@
     ],
     [
       "apps/api/src/owner-identity.ts",
-      "57228f1074eb3950237466a2a0cf96784dab2578e4601ace1d07f29886d2450f"
+      "d367ec0817abd2ca276c144a3085f997eb34d8a3145c9e810f6b28dd07239008"
     ],
     [
       "apps/api/src/owner-invitations.ts",
       "1fd000e5d7edb2544f6f8f8f6611ea1aeb63cb1271a079c83990275c11b63c76"
+    ],
+    [
+      "apps/api/src/partner-claims.ts",
+      "83b66f929c554c4331991a87f8a555ed56b3022b0d1a6725c782ce305e1a416b"
+    ],
+    [
+      "apps/api/src/partner-tasks.ts",
+      "e5d737ba34fcfe7ca4d30450ead5b101296febe833542259bdcbb2c326c34c08"
+    ],
+    [
+      "apps/api/src/parts-catalogue.ts",
+      "7aec351ef50059aa079cb9a86e472cd9d7e747cfefd9d32fd60eab254656513f"
+    ],
+    [
+      "apps/api/src/parts-inventory.ts",
+      "30cdaed33b2cd87046533c2e45b27caff31efacde9336fee8812b565426e35e2"
+    ],
+    [
+      "apps/api/src/parts-requests.ts",
+      "32e9b63a4d474075b19dd2fe97c4be4fc5a8b0f69ccba633ade462aff63c5929"
+    ],
+    [
+      "apps/api/src/payment-reconciliation.ts",
+      "6a62045ad73e7376ea2bf90c68345cc007a1ce6b78f633aee0afc8ac7da455f9"
+    ],
+    [
+      "apps/api/src/pilot-modules.ts",
+      "fdc714d7c4ba81dd6cb235f4b81c167458e5983ebde1967dfcb5e33dcc3de7f9"
+    ],
+    [
+      "apps/api/src/platform-booking-envelope.ts",
+      "f50ee8125c7b635fcc7889d1d3012561a884d86593ad1c651fdbfb036ab25a39"
+    ],
+    [
+      "apps/api/src/platform-booking-intake.ts",
+      "681feb35d1abc4aea74bba34be163680fafcbda70ce722dde88565e67e6a3e94"
+    ],
+    [
+      "apps/api/src/platform-booking-tracking.ts",
+      "b6d5d38a2f4fe01bb25eb5338de67e9dff646ae1d411a4d767de3d6b1ecc93bb"
+    ],
+    [
+      "apps/api/src/platform-booking-transfers.ts",
+      "2b9174483248db165ad2babb2bbcd9c9b5411b9376b97b04a6fc371f0346f9f4"
+    ],
+    [
+      "apps/api/src/platform-failed-transfers.ts",
+      "8f6981db7d586331e9592991b9a18fb80bd8cf4e01f32d57fd750cd1f6837a3d"
+    ],
+    [
+      "apps/api/src/quality-inspection-report.ts",
+      "a1b80051c7b2da67f0bf7584b093684be6428f20f5b3f9a0ca2b9bb2f88edf8c"
+    ],
+    [
+      "apps/api/src/remuneration-eligibility.ts",
+      "645140ab33873ac94d00bc5070f6d69e56f6cbaedc35aefc20520cf976ffb12c"
+    ],
+    [
+      "apps/api/src/remuneration-simulation.ts",
+      "c17bd333b4acff00f8d76d1c939aff3b2ff69fe6c061493ac41d1ea4957638a3"
+    ],
+    [
+      "apps/api/src/report-brand-image.ts",
+      "30c07d8ea652c83761e35d43198ac943e8be31a63dcac408ca159b5fe8c7d6a9"
+    ],
+    [
+      "apps/api/src/report-brand.ts",
+      "f171f8e135ff427bcd4b7ec26a27c078c0078e9eaa4687f77a9b25369939eaf0"
+    ],
+    [
+      "apps/api/src/reviewed-production-ledger.ts",
+      "d43e5a8d81df785443a3da72644ce1a81ddcadc804548a37810ef2b8d9fe68fe"
+    ],
+    [
+      "apps/api/src/routes.ts",
+      "78e65f48aace1d76edd109764526ffa9954807e47ed5b11573dfc2a3e9642752"
     ],
     [
       "apps/api/src/sales-deliveries.ts",
@@ -540,35 +1149,111 @@
     ],
     [
       "apps/api/src/schemas.ts",
-      "c59635cae1958f291bbb382fe1a43599ede0a6efcfc3573d16b5020293727858"
+      "59d1909172aac1f3f03fbdc0ce01c8e83768c7b93a80927cc4a0f3eda8126ef4"
     ],
     [
       "apps/api/src/sensitive-read-audit.ts",
-      "fab1e2f64a7de67915681b10280048c5c8a5159eac34304d2147d3f9a68bc29b"
+      "4f42725605966166816332d0878c72fcf29954a3dd225c43912903d45a04badc"
     ],
     [
       "apps/api/src/server.ts",
-      "06a3b70f828b16e3201efa2100e382d52b2885d8532a16629120e4d675449164"
+      "63db8a9b17d7c31bba94ce4fa4228b64df449880e4417772a4ff5b3b9fd934ef"
+    ],
+    [
+      "apps/api/src/service-history.ts",
+      "594a327b801bf4cc275458b094a977fd611051c5a5c3a58414218a4fa1473867"
+    ],
+    [
+      "apps/api/src/service-pricing.ts",
+      "3b72ac71491e78254aed710b3f21c8de32511561499deb8f7afc0d7ec7deb5a6"
     ],
     [
       "apps/api/src/service-requests.ts",
-      "93786ef08697438ee1fca36d05e06c58a2ecdd57668a242aaf208acacd8cb48b"
+      "2fe7fcacdfd09d16f262475fd8866a1bdb08a0a47efb711d5690b6f6c495a324"
+    ],
+    [
+      "apps/api/src/shared-auth-provisioning-client.ts",
+      "3d14414af6d273ace633896c2a6ace3c7c309432b95d0036d8f7a36c9906e4dc"
     ],
     [
       "apps/api/src/staff-account-admin.ts",
-      "f046872b0a5254a2090f8baee039ca8622be2eed6e9a55d141623d9534103816"
+      "d8575b589ef4c2d328c259b1f7d025037942efe3d97134f5a50fa6dbd8fc635f"
+    ],
+    [
+      "apps/api/src/staff-account-worker-main.ts",
+      "b45f528a017bc012f2f22bf96d9b50dabd66652f2ada904030528bceb6d18362"
     ],
     [
       "apps/api/src/staff-account-worker.ts",
-      "f0f7fa1eb57b54622db21b02162944032cd85a484ac4547c70f16d21e9870507"
+      "418d043fcc9d98a83a7b16294cc06587b8d37e8f5ba805ee18a826c388adbf8b"
+    ],
+    [
+      "apps/api/src/staff-identity-owner-action.ts",
+      "200e086d81b61a4545389a90027acc3f7ce4d54ac6b3cc00df1780e2152d0e30"
     ],
     [
       "apps/api/src/staff-messages.ts",
-      "ad7b7c1f4e7b3050ab2bd5191fe832fe59e15d39691f8b7c6d1018a6f6b3ebc3"
+      "016ea3881f1057f4e446d912b42a35d31703930d7a741e32585c2bc0f25f034c"
     ],
     [
       "apps/api/src/staff-role-policy.ts",
-      "a6d8117049b279bba68b5a15ab9d4fa39a0e3b9c4977d8dcd107ee7c4651b3c3"
+      "7aae6d1878ca9efb07cfe4f61abbf28b02a1f21f8efa9969a69d1cdcfc70f174"
+    ],
+    [
+      "apps/api/src/staff-site-access.ts",
+      "caeede24eed157a2d9917495652503007958c3be4967ea00873ed23a9c4b0786"
+    ],
+    [
+      "apps/api/src/technician-reservations.ts",
+      "5f896a38000ae08a83c1ad3f550ad1f04778277344bee8a0ce089b55c6323336"
+    ],
+    [
+      "apps/api/src/vehicle-billing-commands.ts",
+      "5cbe8fd3ee1dfd8369d533d4dcae6af6c16a28729238cee5a6f3031b9d174334"
+    ],
+    [
+      "apps/api/src/vehicle-billing-costs.ts",
+      "a5b496cbedb1488783ce9a499fd5aa35792d5d42a1fbd1ec889b9c03caf95b37"
+    ],
+    [
+      "apps/api/src/vehicle-billing-workspace.ts",
+      "12e282feed9b4933d54c278f290c06166d715757bb327f8ff84e2643e5929e3a"
+    ],
+    [
+      "apps/api/src/vehicle-billing.ts",
+      "8fbf9549a483386dd2b68165c692abe7276a5685e6175cd259fc7ee0e30b0495"
+    ],
+    [
+      "apps/api/src/vehicle-closeout-commands.ts",
+      "bfccaf8b0621f97fcf0345c4fb38f74c222fb5bfad76b1d0d54cc8c190bb576c"
+    ],
+    [
+      "apps/api/src/vehicle-closeout-readiness.ts",
+      "0076d96996e3a08d565134058e036318020e56b1d50a559fdbd7cf7dd2f744da"
+    ],
+    [
+      "apps/api/src/vehicle-closeout-workspace.ts",
+      "0960727ff3b73bdcc4d52b7a03e5c9f3400c7b1c9abed523b8947f9bc8ea7d96"
+    ],
+    [
+      "apps/api/src/vehicle-finance-report.ts",
+      "51cb30466fdf5dfa9c80cb7cde771e1ceb8dadaf0d0fcb3bcbca13a2815a8cca"
+    ],
+    [
+      "apps/api/src/vehicle-financial-documents.ts",
+      "d386503a4c61bf9c073b10ab647676285e9a8ad1114b3a6e103cba963531b633"
+    ],
+    [
+      "apps/api/src/vehicle-g5-handover.ts",
+      "dcb7a6903e7d8a726c3758a453e350e480f2c8cffcf1d2d05c6181112fddd67c"
+    ],
+    [
+      "apps/api/src/vehicle-hr.ts",
+      "86b56950b7ea9891b735f5f23d758610eb77fd6ec0e7c11b1a47fd39e50b3c42"
+    ],
+    [
+      "apps/api/src/vehicle-inspection.ts",
+      "b63bc949368c89fe1cca5a8e78782788aa1f1751dca27425c9c8aba2ac8b4719"
     ],
     [
       "apps/api/src/vehicle-learning-assessment.ts",
@@ -576,27 +1261,115 @@
     ],
     [
       "apps/api/src/vehicle-learning.ts",
-      "4cf39519b535813739c58468ce280193d299508003a323fcd4e43cfc31ae288c"
+      "634e05a94fd5c275b3cdaa827e28bb0e5606a5f1392ab60c3a9eb34818f7a1d7"
+    ],
+    [
+      "apps/api/src/vehicle-management-ledger.ts",
+      "d020b52c3720e44dbd03ba56828e9b10ba891b04f9391846f5df909984253ff8"
+    ],
+    [
+      "apps/api/src/vehicle-payroll-approval.ts",
+      "7aeb1121c82a487fc67889b330fb640cb0b8f64f08e75cd0e54cfeb21c82ef27"
+    ],
+    [
+      "apps/api/src/vehicle-payroll-calculations.ts",
+      "4d3a22eb856b3b41a600ec5ae6a7296256e7e280fcf9624bd5b611a4c8e7147b"
+    ],
+    [
+      "apps/api/src/vehicle-payroll-payables.ts",
+      "ce0bc84f85b8af07d6f851bf2fe97aeee8da3dc8d55d4797764a5f7fb0a3f765"
+    ],
+    [
+      "apps/api/src/vehicle-payroll-periods.ts",
+      "3d096257a856836b19e7e0bad830243dc0cafd3d1b1e16628111e42670fd4f15"
+    ],
+    [
+      "apps/api/src/vehicle-payroll-policy.ts",
+      "263ef6a3fca8f4c380124754955ac1361d211a1ee0a91a3455b72310ad7fc77e"
+    ],
+    [
+      "apps/api/src/vehicle-payroll-roster.ts",
+      "65e5afe5a5a15b4e62f12fbbfff38541e1a20a901cc7a38125ed4dfabce43bfe"
+    ],
+    [
+      "apps/api/src/vehicle-post-release-inspection.ts",
+      "46dc28c891e6dead1c755e6b73d2452668b6f0139a617092dad0327e3f32f153"
+    ],
+    [
+      "apps/api/src/vehicle-recovery.ts",
+      "f179c4c837c6311278bcd1729b6c53c431216c8f3c454e25a7f51f6cefe9179a"
+    ],
+    [
+      "apps/api/src/vehicle-refunds.ts",
+      "367ca2aed82853e6d6b8bb420cd83bcb7a36205727c3de74b00884c95a8303a1"
+    ],
+    [
+      "apps/api/src/vehicle-related-work.ts",
+      "bdea0ca052d238dc929c1abb7ed7bb2cf97cf4d1e1b80080614025505edb5459"
+    ],
+    [
+      "apps/api/src/vehicle-service-rates.ts",
+      "7ae253bb2f1518cdae0b72248a30ae60dcfa8640737c4b9d7e0cc30bebd42f88"
+    ],
+    [
+      "apps/api/src/vehicle-services-booking-contract.ts",
+      "67bf9ae817530dc327d05d8aaa9d53efb1139f4fdf34b322025b473005ea425a"
+    ],
+    [
+      "apps/api/src/vehicle-services-booking-intake.ts",
+      "7895c2ff38e529d0b3d344648ecdacbaf440b8c2aef2cec67ba516720d6a562e"
+    ],
+    [
+      "apps/api/src/vehicle-services-booking-routes.ts",
+      "ccc7ed00422e7fab7c7f80ee37984a365f62a7c4e3e4fbba43340f8e52ea5c1b"
+    ],
+    [
+      "apps/api/src/vehicle-services-booking-tracking.ts",
+      "b26429cd1be430db5b9f3a1ff1dc62ad556b29e4bb1e163dbb7916113846a5e9"
+    ],
+    [
+      "apps/api/src/vehicle-task-class.ts",
+      "a7cffba117a0e3df8968263bbc7a6f8e7e80aa56d1db9c57c8f20492d9e181d7"
+    ],
+    [
+      "apps/api/src/vehicle-technical-policy.ts",
+      "fea44da699189c561f2b3f46c4a34ff17a0662418ade7e6980916427fee9db3d"
+    ],
+    [
+      "apps/api/src/vercel-handler.ts",
+      "ed28139743c87e542dca4d40d75c70c0223ffc32a062b758c94b651265d84953"
     ],
     [
       "apps/api/src/work-order-access.ts",
-      "7c949ab9409561d4a9b3ac67dc21d9d51ba8d3fb58d0bf8629493d7bf695e80b"
+      "06507ae1bd7517de15aba7490131134c3054d750bbbe200934f6b9988843c6d9"
     ],
     [
       "apps/api/src/work-order-checklist-outcomes.ts",
-      "4fcda4d9d433f7b0013da38a5efab459a6bd440b21cc8cd86110f4f98a2a5689"
+      "e4b9ac56dd390b901e25d83c4e3131c18cd04e37470797ac82a37a546d4a502c"
     ],
     [
       "apps/api/src/work-order-checklist-preparation.ts",
-      "3688e99e76e490f115a9550dd1495a7c010f036e9b971953b6018ac1c5b52f92"
+      "5157d3e8d11256c22bf30657d133ef984ebdb52301a3866a068d582f4d3bc6e9"
     ],
     [
       "apps/api/src/work-order-checklist-report.ts",
       "1058b1e916723ac914356d2b665ab06ed04eee72a6b2dd00344ae285434ee35f"
     ],
     [
+      "apps/api/src/work-order-checklist-reviews.ts",
+      "c9dc9f777ac2a20b5eae0d24db63a77c691456262325b904adba682cfc9bf32d"
+    ],
+    [
       "apps/api/src/work-order-checklists.ts",
       "e10a103e28c5fae2bc52620e452689311bdaa362dcfeee1565fe65cdeb89380b"
+    ],
+    [
+      "apps/api/src/work-order-closeout-path.ts",
+      "5d490d0757f1fcacd0f676b8e8a9b19a960bff118f29f7ac7bdc153b468c54fa"
+    ],
+    [
+      "apps/api/src/work-order-completion-readiness.ts",
+      "43ca5e940bb476613c90bd17c88a03a940cc18ba69bae2f0a3b11262147c15f6"
     ],
     [
       "apps/api/src/work-order-diagnostic-review-queue.ts",
@@ -604,7 +1377,7 @@
     ],
     [
       "apps/api/src/work-order-evidence.ts",
-      "467171fe8d26eb125bac3526fbf10b89df917698944a159dfbf6015753610d12"
+      "ac2077a771aa7b8ced7590929506eb561e7f6583587b687d136a70b412b2ead8"
     ],
     [
       "apps/api/src/work-order-policy.ts",
@@ -616,11 +1389,11 @@
     ],
     [
       "apps/api/src/work-order-scope-proposals.ts",
-      "625fb71ac93ae524008537caef949e35bb2e00e356ec93b02638bffdec477afc"
+      "7b83b2ae44a02542031c426202d88c2eec92fe0c871c952707725cb4b806c76f"
     ],
     [
       "apps/api/src/work-order-scope-responses.ts",
-      "398212926d6eccfb59cb8439be68a2a5a380d57f24031cc6a30c3c9c267c33f7"
+      "1e623d56a24dd74755b9030db5042d79df6bae64b192ebad3d7dae57c6036970"
     ],
     [
       "apps/api/src/work-order-service-report.ts",
@@ -628,15 +1401,15 @@
     ],
     [
       "apps/api/src/work-order-source-reports.ts",
-      "5403ac6e2048fcfa1d75b331ddc9edbb1500d9477d9faafd47429dedc1e59a3f"
+      "965b18644f1f9df4a1ddd82a7a0479f5329836f148d0a02ffe7ea1142388b5e5"
     ],
     [
       "apps/api/src/work-order-task-activity.ts",
-      "839a23c5340afc98c161c05b6b458a36998afd993b1c0fed8cfb8177fc805f5b"
+      "5d2404576e8ba73db263357f028c53fecb7dc166ba508d1cf33b934371ba6b89"
     ],
     [
       "apps/api/src/work-order-task-allocations.ts",
-      "0feeb9324e6e25d57ee408f59763b7f6541fda8edf0d7b3a774034301c0d6f1a"
+      "c15bb274a0edc3634a5923a9448222a2a1b0c0ba22826ae67de99a2ca6f73238"
     ],
     [
       "apps/api/src/work-order-task-evidence.ts",
@@ -648,11 +1421,11 @@
     ],
     [
       "apps/api/src/work-order-task-review-queue.ts",
-      "6883164cd196b9109914b5b716505b9b6d35c9d1be03bbe0408df5b272b052eb"
+      "f0d6d10c2ef05ec68784d09a6bf7f2d27834e9647c2b2f621b7fc0af6d553412"
     ],
     [
       "apps/api/src/work-order-task-work-entries.ts",
-      "bee18d65eefe45def42ba6837829da487f2b1c81abd73f2088723ec5611a45ff"
+      "6234315daa9073ffffa6259ac051d1fb04033b2ebdd917f554e5078b2f0309b2"
     ],
     [
       "apps/api/src/work-order-workflow-context.ts",
@@ -660,11 +1433,19 @@
     ],
     [
       "apps/api/src/workforce.ts",
-      "c810151c640d527fbc175bf12146a813a9b00d98acab2ddd8f17803b6364f305"
+      "c038d766d5661f863abebe13e473ed70ea8c803d0f5732a2e62743cff95f1f22"
     ],
     [
       "apps/api/src/workshop.ts",
-      "f48ef1021343367730e4baf157f01d390de1e5792a7ab111843e2fed2cc8c461"
+      "34cbdd6a2019e11accc15a962cdcc70df7e48b254b9a9fe6e33bce23178ed2dd"
+    ],
+    [
+      "apps/api/test/client-billing-readiness.test.ts",
+      "a61919709dd96ceedb517786d49640986f2ccd2a3c36637ba989cfd7910b9bf6"
+    ],
+    [
+      "apps/api/test/cloudflare-ingress.test.ts",
+      "849a7ff6ab7a66dbffe19d9477a9f0968a2989e5a3d70f5840b364c4297efeb7"
     ],
     [
       "apps/api/test/commercial-money.test.ts",
@@ -672,7 +1453,23 @@
     ],
     [
       "apps/api/test/config.test.ts",
-      "f146d14b02af0f9025109e1a467fe4fe515fca9cba3e5073376b8a0f3c18a5a4"
+      "ce2d391dd135d93bf0154b5c66add17bd1ab63933a28b42f82e2bd8b33f6b907"
+    ],
+    [
+      "apps/api/test/ev-assessment.test.ts",
+      "4a02f7448b02b59bc3f58d9488369f44fd7de9e2f3b5026fae6bf882fe864028"
+    ],
+    [
+      "apps/api/test/ev-report-document.test.ts",
+      "4cd2573116fba60fd24ee5021a00d2a682a8c7fe9e9323576d21b1560a2051de"
+    ],
+    [
+      "apps/api/test/ev-report-integrity.test.ts",
+      "e1696f25ce03e8289d261186d8f5ce701e9f5c49284c08925a15fe7c69263d56"
+    ],
+    [
+      "apps/api/test/evidence-production-disabled.test.ts",
+      "a16c01f6f615206a0438eab8deedfb4c67595c33da906086fa4a21de207565c0"
     ],
     [
       "apps/api/test/evidence-scanner.test.ts",
@@ -684,11 +1481,23 @@
     ],
     [
       "apps/api/test/evidence.test.ts",
-      "d099aff9daf95d82a9c8e88c56420ceb618bad4923a8fb50aea7f8daa4230779"
+      "27a9278110f9e6bec3e26a70dda7e6a378892197bca9b8ba56314e92a1246d04"
     ],
     [
       "apps/api/test/foundation.test.ts",
-      "c4b9b46198b3a27c51d029b8028a66bc6c77a74e167c6ec10140906fd078e3b3"
+      "9625bcdbee98103b618a2a155098fa0168a465351f6371e0d36ad1381762db93"
+    ],
+    [
+      "apps/api/test/greenfield-csv-postgres.test.ts",
+      "1ed2707de6ba1daf10bcf9b843f6635285582dbd18b503fc9a0d3fc02d566b6d"
+    ],
+    [
+      "apps/api/test/greenfield-csv.test.ts",
+      "ceaad09b2e5b682e6d8775222c5b6f98a25aff5ce0e2d90c56711e6130ecd13b"
+    ],
+    [
+      "apps/api/test/legacy-vehicle-archive-postgres.test.ts",
+      "7f8202920bd9d0ab1b56f33f66f315a485f626f53a037fa8eff84413812b4db8"
     ],
     [
       "apps/api/test/local-identity-link.test.ts",
@@ -699,12 +1508,52 @@
       "0413555129ca6d81dbd3ec846e79face50506b3246c3f143150370f0b66696c2"
     ],
     [
+      "apps/api/test/migration-plan.test.ts",
+      "4c49d1d5fcc76332972837789b3bfd29abe2ab4b7fa874eef078e713a1d8da8c"
+    ],
+    [
       "apps/api/test/migration-upgrade.test.ts",
       "1ff8415762b96747f3fa81ef3cfeaf8db7c68001431f2d7a92b8abb9a437b58f"
     ],
     [
       "apps/api/test/oidc-client.test.ts",
-      "b0f95dfd0527e1d1825370da680d7e1d37a7c56f2ad1232512cdf1a19eb4bdb8"
+      "892e1b00ffe45d57e5e5d340e295e51ebf3fa72ca3f349c0ce6830528312eff0"
+    ],
+    [
+      "apps/api/test/oidc-login-diagnostics.test.ts",
+      "691eafe0101e13ee77ed916be08954ffb843d6ebf49f0c6b73154a542d769d75"
+    ],
+    [
+      "apps/api/test/payment-reconciliation.test.ts",
+      "b12cc6359e7149a48c33c78863a9c507e699c9b8bd3907ba36900568a8a1537a"
+    ],
+    [
+      "apps/api/test/pilot-modules.test.ts",
+      "45da6635a0cc055c18bf4028e3afd685df903b4ef0179bec40348482cf871dc7"
+    ],
+    [
+      "apps/api/test/platform-booking-envelope.test.ts",
+      "4d1a4cc7fb5df82253461adcb1c25c4923a28d82aad4eade039dc08442f99bc4"
+    ],
+    [
+      "apps/api/test/platform-booking-intake.test.ts",
+      "878c7d2cbb2622821641c686ff56305a0422e54dfdfdad236800e5348d63965d"
+    ],
+    [
+      "apps/api/test/platform-booking-transfers.test.ts",
+      "a7bcdd5526701ae694adf8368f9eb4f2338e7dd41e2c2b001d1bc57a09b265f4"
+    ],
+    [
+      "apps/api/test/remuneration-eligibility.test.ts",
+      "b0598cedefff0e80b5cca785c158c3d947dd96dd0bf97686f13eb79b0af89375"
+    ],
+    [
+      "apps/api/test/remuneration-simulation.test.ts",
+      "4b68f37a5821e6300ed829669dde5be0f27a7075eb1c2065f32636d6393fe326"
+    ],
+    [
+      "apps/api/test/service-pricing.test.ts",
+      "adf3b314bd8151e84af75fd0d10eacb0a0d61b2b0048528420f01be08006dfaa"
     ],
     [
       "apps/api/test/support/clamav-fixture.ts",
@@ -712,19 +1561,107 @@
     ],
     [
       "apps/api/test/support/evidence-browser-runtime.ts",
-      "0d814a8c398377c1c1eeffa94f5705055052b4d93803fd69f616f37fdcc674ed"
+      "b8547fe8a6d0d88cf7743979619b7c876e65baed2f56142d46c8a0ffc4e22b8c"
+    ],
+    [
+      "apps/api/test/support/seed-billing-examples.ts",
+      "101aeaab83718e94df461552cae14498d2047ab8dc90d69ea76bc10688ab7411"
+    ],
+    [
+      "apps/api/test/support/seed-browser-examples.ts",
+      "23e38817cf485f649bb39259ba1b629dcf8cb62f9b77fdbcca2f6e3cc555a6ce"
+    ],
+    [
+      "apps/api/test/support/seed-g2-browser.ts",
+      "31fb72ef9a680bab095bf118c6522e6cd789b133a70246f0bf956ac2090e7e97"
+    ],
+    [
+      "apps/api/test/technician-reservations.test.ts",
+      "35387b0bd411f83aaec0e5c0a0d8374e701365c6448d668bff46048ce484a7ed"
+    ],
+    [
+      "apps/api/test/vehicle-billing-costs.test.ts",
+      "b59757379d406e9145631c8da041b529f395a4d783418ace4c3f5e04a2591b0d"
+    ],
+    [
+      "apps/api/test/vehicle-billing-postgres.test.ts",
+      "e9cbe4d7b4d64420db168d284497cfa4a7d4fca480c257a5f04a64bddc98d0a5"
+    ],
+    [
+      "apps/api/test/vehicle-billing.test.ts",
+      "9e7ff356054cf83372f734429aa462c40a34deacc880655ae630a4526ea31366"
+    ],
+    [
+      "apps/api/test/vehicle-closeout-postgres.test.ts",
+      "af041113f1558181c91a2b2648bcfafefb21a78aadc3d4126a9af76c3ca7e23a"
+    ],
+    [
+      "apps/api/test/vehicle-closeout-readiness.test.ts",
+      "0a3fad6e9a79057bbe959d124f7f19d7d819cf84a2f86e963ad99ef445722fac"
+    ],
+    [
+      "apps/api/test/vehicle-financial-document-render.test.ts",
+      "408086a03958c4ffca2d7a981b9945a80c3841686d4e829ad50d1979bde2a7bc"
+    ],
+    [
+      "apps/api/test/vehicle-g5-handover.test.ts",
+      "e1644cc84438521f91dccf9fdd6cef8e3db55784bbe171ac26700061469ae9f2"
+    ],
+    [
+      "apps/api/test/vehicle-hr.test.ts",
+      "232362883c1aa4a179c9f0d506b10109483c08185f88cc09b9db97178bf2247e"
     ],
     [
       "apps/api/test/vehicle-learning-assessment.test.ts",
       "a74dc73e5248e7a2ac592245bee24d05b8fdded1212c2c0b75d23490ee32b07f"
     ],
     [
+      "apps/api/test/vehicle-payroll-payables.test.ts",
+      "5ef843b8fa8ee909a6eb61b807c834953b5f119ed63dfd96344d037dde1e11d6"
+    ],
+    [
+      "apps/api/test/vehicle-payroll-policy.test.ts",
+      "5298e3bbf2c06f34e3e4ea2e688ee8db3b7265031262db0a00f2cd1474f9852e"
+    ],
+    [
+      "apps/api/test/vehicle-payroll-postgres.test.ts",
+      "94eb813f853a6cac7d5b5215ccf7c408285a19a1aa66ab7f49c2446ab91eeb18"
+    ],
+    [
+      "apps/api/test/vehicle-services-booking-contract.test.ts",
+      "db133869bd37f573004f6f2563b5a530fd37425e89e12b925a40e16fdfae4008"
+    ],
+    [
+      "apps/api/test/vehicle-services-booking-persistence.integration.ts",
+      "43fc180998241a463e191946408fb90e4591d6ce2cfc257cff301aeb1247c4b9"
+    ],
+    [
+      "apps/api/test/vehicle-services-pricing-route.test.ts",
+      "599f2af08c5ec3d633e4eff984c22e8024eddc9593c4c53c9fe47c25926028fe"
+    ],
+    [
+      "apps/api/test/vercel-handler.test.ts",
+      "abbc34e9f35f7346f59c841e5b230e5b016879dd8d6203fc58ea729096ca2399"
+    ],
+    [
       "apps/api/test/work-order-checklist-outcomes.test.ts",
-      "12c876ea4b34e45de608022de6e6f30f0e8b9dcbcd2a35fca95ae60e54fe6f55"
+      "fc4ffa8eeb33aa51deb0da94e0edb2c4bbe7bb04ba24fe75e837621ac8acef16"
+    ],
+    [
+      "apps/api/test/work-order-checklist-reviews.test.ts",
+      "6a388b80c96ad2940a13a8910704418d4a4136e4c0e5748e904edd8d4d740ce4"
     ],
     [
       "apps/api/test/work-order-checklists.test.ts",
       "cd67d8fc01c1a87b52c69c54eeffaf67f414d2ece192b77afd9c685268ca2edc"
+    ],
+    [
+      "apps/api/test/work-order-closeout-path.test.ts",
+      "3d1e2edcee5e203044c208e247f08183c2a9264d40869e7b2585a62d14a8cb12"
+    ],
+    [
+      "apps/api/test/work-order-completion-readiness.test.ts",
+      "8a2c4060081f31fa8192e82251cd5f7750550aa6ba3d326a676a14c442a5224e"
     ],
     [
       "apps/api/test/work-order-policy.test.ts",
@@ -735,44 +1672,264 @@
       "84ec8d05d9dbd74c8c2298357d670fda1e1fcaf205d8594d2cf68fb985eeeacf"
     ],
     [
+      "apps/api/test/workshop-gate-guidance.test.ts",
+      "6a1d9fbe65da44806e82b1b20f7602ebfc149d1a101602cca5dd4ff30a74fda1"
+    ],
+    [
+      "apps/api/tsconfig.build.json",
+      "1deca6f4e4b4ba2d20fccab832774c9623d045f5aae6f2197dd285683332256b"
+    ],
+    [
       "apps/api/tsconfig.json",
       "560f93594e31e75cc96d6668f7ac37f43ddeff45a52db18ed84b5be4a940564c"
     ],
     [
+      "apps/api/vercel.json",
+      "d7eda0bb73348d6be989ab2a0fc688f88060a5d190f9d4e00f70cb170dc5243d"
+    ],
+    [
+      "apps/api/wrangler.production.jsonc",
+      "fb95e216dd602a68a8a5ad8a463386e8221709daf8b3fbb15e1fc75cc0c73c3b"
+    ],
+    [
+      "apps/api/wrangler.spike.jsonc",
+      "6c41943c966da1c7af6db8d4432b945cb4159ce96162918dda8e82f954e2300f"
+    ],
+    [
+      "apps/web/api/proxy.ts",
+      "85b516525cc431dc200df7dc9e52df50a879293b3110cd880abaaf461d79e70b"
+    ],
+    [
+      "apps/web/assets/sign-in/workshop-panorama.png",
+      "e3bde426c146a6a5bcb954dfbace303ab7d0cdd0b675aec347c79a44f251040a"
+    ],
+    [
+      "apps/web/assets/sign-in/workshop-portrait.png",
+      "df17564fcc7309e9f31da0472ae533189ca150c82f613d879831e608c698cbf8"
+    ],
+    [
+      "apps/web/assets/sign-in/workshop-sign-in.png",
+      "c22d87e7490b9af9a764fd736eb3081a5d24da55fe6e45ca444bc535d16194da"
+    ],
+    [
+      "apps/web/assets/sign-in/workshop-square.png",
+      "5405ae53485ccd436fe46f897ebf5bf8e6515b33be21bc3be98760521db5a779"
+    ],
+    [
+      "apps/web/index.html",
+      "daf91608de5d9f43ea462ca9bb6b87fc9dc20c39791adface4dabd69e10ae8a6"
+    ],
+    [
       "apps/web/package-lock.json",
-      "5f34d9c6b4c6249a788472140e834c4121270b7b3621af9df55c0f9255c35910"
+      "9e7c9dbdcea893d4c6be23dff1e178475ff81d9210b7737d1c0960e8ac9a51e4"
     ],
     [
       "apps/web/package.json",
-      "dc26b14184344317d56a2e657b6036873a74f983c6a88e2f4627a37eb495f6e4"
+      "74bb7f9d6aabef9674c5905159b728d8ac985c5e20dcb3086bd524e818079e7d"
     ],
     [
-      "apps/web/railway.json",
-      "527e3a658d3769e6c933fc64be18849e4e287e310e78d507f0239612537dc1f7"
+      "apps/web/public/apple-touch-icon.png",
+      "2ae8fb2ec3c23e188f5406e9b5de9f08f1b6f5582f41ca1278ff3c91e03cbd3f"
+    ],
+    [
+      "apps/web/public/brand/optimized/standard-128.webp",
+      "9f8c67ae3b15d884a35ed1081f98f2e266439ac29e28f474f218aa8f27e0f222"
+    ],
+    [
+      "apps/web/public/brand/optimized/standard-256.webp",
+      "fac8161c5579613ed29fd4b7680a2455ff8b36cd000bea1240f5f4b3d0d5dbdd"
+    ],
+    [
+      "apps/web/public/brand/optimized/standard-384.webp",
+      "dcdb96181b7be2de89367a0445aec4696f4a9f22736b542e0966f0c5ea970e4d"
+    ],
+    [
+      "apps/web/public/brand/optimized/standard-512.webp",
+      "64d14830e371383a8d1a21470ca2a60ab77c0a0ab17ee17a705db7d34facd9a5"
+    ],
+    [
+      "apps/web/public/brand/optimized/standard-640.webp",
+      "17824a39204977f9b4a871689b289496e25c4d469abd7c6f1af19079032e5529"
+    ],
+    [
+      "apps/web/public/brand/optimized/white-128.webp",
+      "d33b3cf57c729a089a57ac3e9d202327a2da5553ec354ab03099889521487917"
+    ],
+    [
+      "apps/web/public/brand/optimized/white-256.webp",
+      "b78ffabab64d8130c2f5c483e8832ee8f2f8b3ab023fcb19e48a23cd1ed14b7e"
+    ],
+    [
+      "apps/web/public/brand/optimized/white-384.webp",
+      "441ffb595643041b76e64c7934d5b69e7259156466245abb4d5218c22467c783"
+    ],
+    [
+      "apps/web/public/brand/optimized/white-512.webp",
+      "7d6290a4eaacfb55a923a332608e5af9fa2c9b6136bb21369ea7d66e2c39be65"
+    ],
+    [
+      "apps/web/public/brand/optimized/white-640.webp",
+      "60a9cf509f9b2679418ccd4fe542960272f54b114092f1cb452fa0ae4ddfa4b5"
+    ],
+    [
+      "apps/web/public/brand/raymond-gray-logo-stacked.png",
+      "2cc13983fe81665280f09e05ce7e0c6a3561849bbfa89e68b6a2e60bacfc343b"
+    ],
+    [
+      "apps/web/public/brand/raymond-gray-logo-white.png",
+      "d1333513aaf5b7917baff551db0634263231e5b26b54b224ff23e391dd46e90e"
+    ],
+    [
+      "apps/web/public/brand/raymond-gray-logo.png",
+      "2bb6cfe0819f45dc6c7870e784bbd24d9111ced756ae449a9fd0419342ec8110"
+    ],
+    [
+      "apps/web/public/favicon-16x16.png",
+      "026890890ce36c507f18f3ce51241b64bb868007998cf4f6b6a96e897a065a5f"
+    ],
+    [
+      "apps/web/public/favicon-32x32.png",
+      "a066115a240a1ab72bbf87438c1725899167127cac656968b4a3fa0f61af32d7"
+    ],
+    [
+      "apps/web/public/favicon.ico",
+      "7ff7df75bcc1f1255f32e25cccbda318c82b5c0934a71d85c782ee6a3069e77d"
+    ],
+    [
+      "apps/web/public/images/workshop/workshop-panorama-1024.avif",
+      "8b459b7ee6d299931307e8ff404dde2cab193be44d203c6dd8f9c11cccf82406"
+    ],
+    [
+      "apps/web/public/images/workshop/workshop-panorama-1024.webp",
+      "0fe6070a5b4b746b56d23551362cac1126aa83118d8afc2e32846a8e9bffc79d"
+    ],
+    [
+      "apps/web/public/images/workshop/workshop-panorama-1440.avif",
+      "ab579197d0317487a10180d3ec723780f7a04510a225a8e6066e0556ab3f1644"
+    ],
+    [
+      "apps/web/public/images/workshop/workshop-panorama-1440.webp",
+      "2892e161d67ec8b683ef165e934f7e692fec5774842c26a9bf2a0f4385a00d16"
+    ],
+    [
+      "apps/web/public/images/workshop/workshop-panorama-1915.avif",
+      "4ea6c8d0104f3723ccc7c3fc0a2a37cfb6a07ffd2bff0ddf6f4942ddf89ac315"
+    ],
+    [
+      "apps/web/public/images/workshop/workshop-panorama-1915.webp",
+      "7ab116933bb630b024db87c4784f76973d6f3a3a1e115e60316d03d46f0ad180"
+    ],
+    [
+      "apps/web/public/images/workshop/workshop-panorama-480.avif",
+      "08736e744131fce8e75265665dfd738236c46c8ba71f8e3b0bf9a3715903012a"
+    ],
+    [
+      "apps/web/public/images/workshop/workshop-panorama-480.webp",
+      "991987cc1506c9b71d2ec3fb918675097533c88e7d9d90cd0aca3c9879039c78"
+    ],
+    [
+      "apps/web/public/images/workshop/workshop-panorama-768.avif",
+      "8569d451e9a2db8de52c168e96687e8b87b2d49017ff873d64f1947632aa4e5c"
+    ],
+    [
+      "apps/web/public/images/workshop/workshop-panorama-768.webp",
+      "f49e108f0e4a28f2a2545cd3a420df6e5918d082b60cf23d1b21279243da0b90"
+    ],
+    [
+      "apps/web/public/images/workshop/workshop-portrait-1024.avif",
+      "263d9ddd2833f13ec6a2be4ff1567a44b7eff3191d3e27c2bc898227b8f552e0"
+    ],
+    [
+      "apps/web/public/images/workshop/workshop-portrait-1024.webp",
+      "366bc40b60a9e87bee74fe0a0fb8216259d437f8aa8e0dc07db6624bb09cf096"
+    ],
+    [
+      "apps/web/public/images/workshop/workshop-portrait-1086.avif",
+      "a2f12d0f0a0ce55c2ecff9e4fdc8dfd9b32078b087c6a43787c2d5f663e88374"
+    ],
+    [
+      "apps/web/public/images/workshop/workshop-portrait-1086.webp",
+      "b832b2b6c1e872fd681cb880ef898e99a46737519de36521328abd1102a16801"
+    ],
+    [
+      "apps/web/public/images/workshop/workshop-portrait-480.avif",
+      "1de9d0be45124bb07409c18bbf68c0e23cee86fef60c3bcc5ba947cedf9ee278"
+    ],
+    [
+      "apps/web/public/images/workshop/workshop-portrait-480.webp",
+      "3538ea6b2d25c277a045c3b8733b3d01ab2f191f02eb855f10e1493477d78c21"
+    ],
+    [
+      "apps/web/public/images/workshop/workshop-portrait-768.avif",
+      "1575278946ca7bcee2b69c39cc183116f39cb109d62ae6e678d94481b1a90da2"
+    ],
+    [
+      "apps/web/public/images/workshop/workshop-portrait-768.webp",
+      "d46c61da9a094fa3990cae6d07795935f59f6d006363c5208f8bef355859fe19"
+    ],
+    [
+      "apps/web/public/images/workshop/workshop-square-1024.avif",
+      "15a7468ac3e3b2c224cd2a5e0343f601b14b92a43c954c937917c0a3d63508b6"
+    ],
+    [
+      "apps/web/public/images/workshop/workshop-square-1024.webp",
+      "798828e882f8a2b3c60f320c522a1504940c06835312f2c5eac6d51108318fe9"
+    ],
+    [
+      "apps/web/public/images/workshop/workshop-square-1254.avif",
+      "cfd38ef96261e2f62369bc44ab853b5cfb3dae5108575073eed8667c21b8ec77"
+    ],
+    [
+      "apps/web/public/images/workshop/workshop-square-1254.webp",
+      "f59b20ffbd505614fc9552f9ae3146b9d55eccd2cbce8980c847eed9f0b59490"
+    ],
+    [
+      "apps/web/public/images/workshop/workshop-square-480.avif",
+      "8bacf28c85cb42d0c9cbc6e8c762cc51dfe49309c27a8129f7a2b8bf97e4fc3c"
+    ],
+    [
+      "apps/web/public/images/workshop/workshop-square-480.webp",
+      "d29b6d7ff2bacb517c2f436ab0863b01d5d44972aba7f9550bb7824d9038b518"
+    ],
+    [
+      "apps/web/public/images/workshop/workshop-square-768.avif",
+      "a8af09a77d9bd1bf99f869975fceb62bd3f7d95fe8de3bb9d2ab9c015d295054"
+    ],
+    [
+      "apps/web/public/images/workshop/workshop-square-768.webp",
+      "ec516116b6cba3ebfa6a42173644715da1ed44dcdb7fff69c3cbb09aae87fb83"
     ],
     [
       "apps/web/scripts/build-brand-images.mjs",
-      "bb1da35926533f616f102156e55e8811e425aef758406606811ba1c0d8da716e"
+      "01ede756a4d09f87e7d360521c3195a0b70e932ca42056d953ca7181e10ec4f7"
     ],
     [
       "apps/web/scripts/build-images.mjs",
-      "7706a95a4957df614bfe36c3c9c23ca1a74b5cf4f8efcb89668c044f14cfdb35"
+      "04c5340b6ce365408bbb9abbd0ee9984b0135dbe4a0ebada4c0b9297593ac67d"
     ],
     [
       "apps/web/scripts/verify-responsive.mjs",
-      "9c100eab3d150af7f03e17be80137d4ee46441eb51193f0630282c735f800df3"
+      "bbdb1d28392989103185fffbb30f944c3fae9f13ea8b2f2f9124338cde734cf2"
     ],
     [
       "apps/web/src/api-proxy.ts",
-      "380f3964c3a246e80977deee7d7ca073e5d52b928a52208bbc750d8fb43b799e"
+      "e96b476622249349ab47be1fc810340d85262de9274f71743c2c1002ba7b2547"
     ],
     [
       "apps/web/src/api.test.ts",
-      "8529d052e03f8bab25f7c093155d86b266c7092c536425722f738711efb0abff"
+      "113e5b66ab4bf5c4022e937867832348147695858f4296adaf0cb87b8528dd24"
     ],
     [
       "apps/web/src/api.ts",
-      "d37a1b6df0f19de5b6a5fdd102483c2a163906339c3c46f99abccb66e80174de"
+      "ae8890e4fd356afc40b6cc4dbf9513c52a0f8f15917a858c794d85cc36d854ca"
+    ],
+    [
+      "apps/web/src/assets/vehicle-identification-guidance.md",
+      "fd70ae7b82972ea0eced17b37dc3509c75dfd8ec72718916798290b9f0c64827"
+    ],
+    [
+      "apps/web/src/checklist-review-queue.tsx",
+      "be9e5ede6baa3f8555ccdd8098b5ab50a2e5dac276d563d5deb909f7938dd8db"
     ],
     [
       "apps/web/src/currency-codes.ts",
@@ -780,19 +1937,51 @@
     ],
     [
       "apps/web/src/drafts.test.ts",
-      "71424f4f48ade1bf5e767817aadb0835699001fd39f19f9a37327a23638e3631"
+      "224c0f3143b4fa904a966c76c4a9a377d11bd80c0b35a1ac487215882dbfbf36"
     ],
     [
       "apps/web/src/drafts.ts",
-      "727af971083076293c1236cad32a1ed319942a8ac09e77f7e3b47564b592490e"
+      "187527ea7c4ba3e994fedcc5e305363373f32b1ab25f5667a5876e9b85d607cb"
+    ],
+    [
+      "apps/web/src/ev-assessment-actions.tsx",
+      "733247330f2188025d75013d647f054aee7d55dce6017831a9aee889455c29c5"
+    ],
+    [
+      "apps/web/src/ev-assessment.tsx",
+      "6ad57f3c0800802335f697ec1ef2bc19f161fdb17ad473a4a3e5c06769bf4b27"
+    ],
+    [
+      "apps/web/src/ev-governance-actions.tsx",
+      "37d20399a001c563c3cce66e5176bd1d5ce387c8de737f1dbdb6409c2122fea6"
+    ],
+    [
+      "apps/web/src/evidence-capability.ts",
+      "39da676b6332a6ce79f193d52734f40d2830e6be5f7b862a323831c34b34139d"
     ],
     [
       "apps/web/src/formatting.test.ts",
-      "bcc0d12459d44b78bbd81f922b09e27836919448828356cb0abb7529bc8117aa"
+      "891468ec588d30292e8d6f903258e4e36bec4d3b46505e8745a6b49eda86ce6c"
     ],
     [
       "apps/web/src/formatting.ts",
-      "e63f9debbd2fc6eff9e3ca273e1f2264b6f2e498d4b1b8b8d873baaae852a145"
+      "910ea03daa596ddf3329692332442c61677cca2f1d386a802df7fec59c8265ae"
+    ],
+    [
+      "apps/web/src/g2-dispatch-readiness.test.ts",
+      "f182fd3a5faa94da2c12738c169e36c17689dc4c863c9a85c35875c80d3aa501"
+    ],
+    [
+      "apps/web/src/g2-dispatch-readiness.ts",
+      "7e221b53f806d5d3ccb20d85b11cdc7b2f97ae52f2f46ac92924565299304222"
+    ],
+    [
+      "apps/web/src/g2-review-queue.tsx",
+      "736227391cf330b5bc0dc540666355784fb0337d0b997bd4453e7737835382bc"
+    ],
+    [
+      "apps/web/src/generated.d.ts",
+      "ec3b2015dc0eabc1629af84d9524adec72927ab33f809b9b0b43343be3036b99"
     ],
     [
       "apps/web/src/generated/brand-images.json",
@@ -800,23 +1989,31 @@
     ],
     [
       "apps/web/src/generated/workshop-images.json",
-      "a0222a843870b1508506bc6b15f6d553e6f56f6d973fa2e5f0a4aa7264f1d954"
+      "989e21b931142739ad4e09c2b0d692f50826adf32a3c25cb62b363eb133302a7"
     ],
     [
-      "apps/web/src/generated.d.ts",
-      "ec3b2015dc0eabc1629af84d9524adec72927ab33f809b9b0b43343be3036b99"
+      "apps/web/src/greenfield-csv.tsx",
+      "bb7a6a25e6a8d1a9b3ba87c573004512b8b28f9ef6a597ad1b940dcb1ec124d7"
     ],
     [
       "apps/web/src/intake-facts.tsx",
-      "c34dc050910a861773e4c4d5e7886da7a170adccfbd367753ff3a043cabb4c75"
+      "d4c14c574cc011711d116b351ebd32eaadbe8213c43b8c3aa13fa0a444170b31"
+    ],
+    [
+      "apps/web/src/legacy-vehicle-archive.tsx",
+      "432fb900dc32d6bfbbacbf41978393eb7e0e546ded7a8338ab40822d749c36e3"
     ],
     [
       "apps/web/src/main.tsx",
-      "a3c516b798288af1e3a3482fa711af77fe738180548f07ef096d34312571f58c"
+      "75e22d35e323c7c1c4c553a422014f45a53ff765f5656d2f02a3e9697aeea8ef"
+    ],
+    [
+      "apps/web/src/my-attendance.tsx",
+      "f14d7445a76f046521a43cade2559b980eb55c318cefdd4fde25a2e7b005b32e"
     ],
     [
       "apps/web/src/pages/documents.tsx",
-      "9ff9b45511e21be145d442049efa0c8f7fc4edafdde8bedaf426b6e2188489e9"
+      "57c030e845c81c66d8ea427926af519e37b26941b46907f3166c048c3fd9370f"
     ],
     [
       "apps/web/src/pages/finance-setup.tsx",
@@ -824,79 +2021,171 @@
     ],
     [
       "apps/web/src/pages/head-activity.tsx",
-      "0e1fbbaeddd0fbf563dff9ae2b4dfffd0b5303dff42e4b1510f54c3fe993c2a4"
+      "0e4686a1f145111136ba935cc4d8f6232362f5cc10f661e4680bc66f4e370674"
     ],
     [
       "apps/web/src/pages/head-overview.tsx",
-      "291bd805d803889b4afda8d0d890e4527d4478bc572f96f91c9e07bfa03fc97a"
+      "6903337755ffaf9fda1899319953fa0cd83df0e539d6284945cd758d5e849bb2"
+    ],
+    [
+      "apps/web/src/pages/hv-responsibilities.tsx",
+      "5142e487ee8b91adec2358823dcf141c9f6ccb64d80554259ec89ea78ac984d5"
     ],
     [
       "apps/web/src/pages/intake.tsx",
-      "e7798424641af60a62ffb903354a5939148fa2eebf396cbadbb6e0d6b9dc4aff"
+      "06b15bf3b6301c938a035ecb78afc62403dffa10804287b732bf60c76c15fd57"
     ],
     [
       "apps/web/src/pages/messages.tsx",
-      "70f2f8c15162ae2c255ef507ff93662e99fc54f3a954ee943300a1e947b07729"
+      "5c2f720c67981652f5b665e7d7427fa36b766a1ae1926dd81cc35020d066b0cf"
     ],
     [
       "apps/web/src/pages/my-assigned-tasks.tsx",
-      "75aee30c9c91dbb6907e14bc17bc0a920317a302a3b2734e227727e5af722e52"
+      "514470cb66c016b68628a8fd45ef9aa82a47e51746bf6253c4e61a50f852eab3"
     ],
     [
       "apps/web/src/pages/print-head-overview.tsx",
-      "2d2cb04314bb63b24938e31d25d13edbcd256d7be5b15d41ab1aa91d5a748670"
+      "fecf0506d5d4463f7173acc5d9f1e3cc95e1bdf0980b78c5d7ee754db9c69ab0"
     ],
     [
       "apps/web/src/pages/print-maintenance-checklist-report.tsx",
-      "f041a607f91d98f827cc6facd3ac4fdc1df14e8fe46c2a93bf238a6ac29efc5b"
+      "7b9198276331563c91eb01803fd5bdbbf3a939e3e4f47a6e7a305b29a7424a58"
     ],
     [
       "apps/web/src/pages/print-task-progress-report.tsx",
-      "48128304f9975d49bec10b1207671bff2d684e6caf451305111dd0e3412feef0"
+      "ad2feaed402c8caed9b0c5324e5d436a608e0a9c760a38993fc7f8a82446d4d1"
     ],
     [
       "apps/web/src/pages/print-work-order.tsx",
-      "35f06488d2dc8964c43417309e215cec854d7d8b528e9ecfa100b1baf1e64f9c"
+      "6b50c0bfb8757a8171d932687c3a84b1c152ee8b2802630f0038c195a5ac83d4"
+    ],
+    [
+      "apps/web/src/pages/quality-inspection-report.tsx",
+      "c94166d0f818be01223c7ffbe2e22a987d77c53fd0fea04d2cb264392e2183d3"
     ],
     [
       "apps/web/src/pages/reception.tsx",
-      "64a79eb70a2d39512aa4bffc025683f00fec7dccc29d927d660e5b3f37f1640d"
+      "4f8cf831110a0954f3f5688a981def0e9d01ffb2d01cb95e60af3836188804b3"
     ],
     [
       "apps/web/src/pages/sales-deliveries.tsx",
       "438c2522ada63ebc18d361cc50eab43dd63c775e38f15498ddd4b4cfaa79d805"
     ],
     [
+      "apps/web/src/pages/service-history.tsx",
+      "8ec89f4d2ff467bf31739161ffe9267d0a155904c00c1cdc8912c40ed7ea3009"
+    ],
+    [
       "apps/web/src/pages/service-requests.tsx",
-      "16a12890411034cff5236690d079c86a3548d21ec9fcbedcc9b4a297d14eac9e"
+      "1444cc1abf4a463cbc2205123762bbebec4710813ea8f56a558c032d6fd5718f"
     ],
     [
       "apps/web/src/pages/staff-accounts.tsx",
-      "e882c8e56578f713b7d669375bd291bccbf2f1c9edeeeb00e388ab55bca8fa4f"
+      "fb93e3da62f526f29f22913df85483dcdeb65b5cc82f236e5bd4bc3f4fd8f0d9"
+    ],
+    [
+      "apps/web/src/pages/staff-site-access.tsx",
+      "882d7c13ed64568ea5a2e56b3988ab108f2c2c3c4a13e7b7d5013f9db26615ef"
     ],
     [
       "apps/web/src/pages/today.tsx",
-      "7f69f1d0763def99f07eb2da7f3531755587fc6c55679958616ee052aac031d1"
+      "c48579ee2de8317a3992840127c7b6f8f06921102c378519a4e641c521a792e3"
     ],
     [
       "apps/web/src/pages/vehicle-learning.tsx",
-      "ed302a80cac61d65b1d9b6852befb828fb587c0679f9b78b07ad89ad78d69811"
+      "2d1ca11b0d1ba96381ab44faebcf4291b8447a80c580d109cdfc3b22e1b919e8"
     ],
     [
       "apps/web/src/pages/work-order.tsx",
-      "a23bfebee4925ba48c3fea645fe3a23c46bdddef30fc6d6f0980faedcb9f709d"
+      "11bc0f688c58f30678e4c07a5d11c48c5ff155af742384c5a95a1c740fe7893f"
     ],
     [
       "apps/web/src/pages/workforce.tsx",
-      "e08ddf4c4d6decd3eb0688ea824e9e8a3e647c546844a5bd9ae89f33ca1204fa"
+      "d6647cfa65b466edb13cee69ef31a9f108e6fed5ec15ef87a71d1cb270484f5f"
+    ],
+    [
+      "apps/web/src/partner-claims.tsx",
+      "d24afc9bc6853c377c0c947d956f7b6fcb172de044a4b83ec31fb04116c786af"
+    ],
+    [
+      "apps/web/src/partner-tasks.tsx",
+      "6e5fd443fb45b3c21595c4ff0dcf689d5214ded083a0138c6c0c9ef644ddb03c"
+    ],
+    [
+      "apps/web/src/parts-catalogue.tsx",
+      "40f7eea61d4fa2b11f9a29755b0ccd70421e688a878e7ab94fb41e6c58dbf0b7"
+    ],
+    [
+      "apps/web/src/parts-inventory.tsx",
+      "1d73f75a8f601ba4385215eb3071f26bdaefa759c9415dbef04b422e7563dd9a"
+    ],
+    [
+      "apps/web/src/parts-requests.tsx",
+      "11c2f582f0968ed9069993751a1e64084271ace0701b4fb0f7083bffcc391233"
+    ],
+    [
+      "apps/web/src/platform-booking-transfers.tsx",
+      "f33831d2555c3261c396620b07720e742eeada9f633966fd940b52e00db853a9"
+    ],
+    [
+      "apps/web/src/platform-failed-transfers.tsx",
+      "3a898a7ea54b7eaa97412541f62143074277fcd2484db630bbee48ea6a32c3a6"
+    ],
+    [
+      "apps/web/src/record-presentation.tsx",
+      "aabd7d6784e75954cec01960c27b61945a41026cf4abb53ad5683035118201c2"
+    ],
+    [
+      "apps/web/src/report-brand.tsx",
+      "9748d85b450a791b1984498823893d4ae4461f153daf777679f4e535d8baa446"
+    ],
+    [
+      "apps/web/src/safety-gate-guidance.test.ts",
+      "9266293924b6641c859300ceec2a41cf70797226c3e1edc6563834da07c0091e"
+    ],
+    [
+      "apps/web/src/safety-gate-guidance.ts",
+      "ccb7f6d51c2c0e183c2d5e73edd152d8b811c235115e3ebc7a3d9cd13ae66c73"
+    ],
+    [
+      "apps/web/src/scoped-workspace-access.ts",
+      "39da6a37190119cde90f61a4d4ef6e78f7c3ac4f8a02bdd886ecb7e7624602e9"
+    ],
+    [
+      "apps/web/src/service-binding-worker.test.ts",
+      "9f78c6160bb0d8aa0871e954b9421df04ba1071c30c9a6c1e0dfc926f20cf731"
+    ],
+    [
+      "apps/web/src/service-binding-worker.ts",
+      "104caa4a4d698c70645b6b980e16567c6af09523e0cc006a78f38f8f7f71c35a"
+    ],
+    [
+      "apps/web/src/service-request-call-guide.ts",
+      "3578337db14887269e5fa101677e9a840a6187de3bdb837d7a77b7aaae12deae"
+    ],
+    [
+      "apps/web/src/site-links.tsx",
+      "1230a4e580fe80badd6212ae6d4479ca7a4e4335485ac2b86e8420ecbf7fe9c0"
+    ],
+    [
+      "apps/web/src/site-route.test.ts",
+      "c1a6f145fecf4e7a2497d1c6e3b457e0128984982a1d62c3311faf81dfaadca9"
+    ],
+    [
+      "apps/web/src/site-route.ts",
+      "4f4b53f6ec716337e04098bf5e3295a0604a56197f5f2573a8643198460261a5"
     ],
     [
       "apps/web/src/source-report-capture.tsx",
       "be29c224e168e5cfbf38ea275f2b3cade188a5a66f3643bc77225bcd333a533c"
     ],
     [
+      "apps/web/src/styles.css",
+      "67e1968a207c6aecba3046f36d8a1019a27ddb00a5e28f516a1334f090afe60f"
+    ],
+    [
       "apps/web/src/task-allocations.tsx",
-      "2e34b6efe8b7f96173704aca1c5e517c93cd75d74a550ce0db5592f3618d1927"
+      "5f98d457714e604821f26b28b34b684985315dbb34d17054f9b6cbfdc974e0df"
     ],
     [
       "apps/web/src/task-checklist-outcomes.tsx",
@@ -904,11 +2193,39 @@
     ],
     [
       "apps/web/src/task-work-evidence.tsx",
-      "a6657931c102c138d6d56a26befb0fb86efc9ce6deffcb931ff6ee6d6783fb80"
+      "5928a46fe7499ecec2cd3b199f9935518df98d8a133513bd512012674009004e"
+    ],
+    [
+      "apps/web/src/technical-policy-workspace.tsx",
+      "2e269dfa84b473ba8d6f2f825b32e92af28415c471bd2087861cda04898c97b1"
+    ],
+    [
+      "apps/web/src/technical-scope-review.tsx",
+      "3c868f7a65888b143d7151f26ca41286a70c2a4390c5eee8a1fc7ff9c3c82fa2"
     ],
     [
       "apps/web/src/ui.tsx",
-      "4ba479753968c2c5ff35e37a82de880b4d12108f937787b13739610f270201a4"
+      "445fba382e032832e7e2cd6a262f2110dc7a69a630e04fe622bf9ff826cf0e5f"
+    ],
+    [
+      "apps/web/src/vehicle-admin-workflows.tsx",
+      "2d68356a30892bf9bab22b5e95b4f3edc805bb5970ef607ee84a1de7a48b184f"
+    ],
+    [
+      "apps/web/src/vehicle-billing-workspace.tsx",
+      "c4b376059b6b2898d8c7adb11ccfa66a53d345184cd0cf4370f0926003b968bd"
+    ],
+    [
+      "apps/web/src/vehicle-closeout-workspace.tsx",
+      "8ae016ab9a56a5558d9dca2d438e93b556831c9e119902b7c4abde19c7910497"
+    ],
+    [
+      "apps/web/src/vehicle-commercial-summary.tsx",
+      "9d6530db67f04e1afd14ae55a7c0930e2176c817a50b551c54012db2ced63895"
+    ],
+    [
+      "apps/web/src/vehicle-finance-report.tsx",
+      "b045d2efaef70572445e13b372eaafd50549e6887e419725fbb32b1ad779a057"
     ],
     [
       "apps/web/src/vehicle-learning-activity.tsx",
@@ -927,6 +2244,22 @@
       "4019b16fa82654ed705198b7ed59359a3f4586139caa1c8f00b5393d9c7035e3"
     ],
     [
+      "apps/web/src/vehicle-payroll-me.tsx",
+      "1a1aaeca2897c98fee83b74b97b8532e2069afe9651d561f77e676d5149ae6b3"
+    ],
+    [
+      "apps/web/src/vehicle-payroll-payables.tsx",
+      "87ea40dd4f7372fd28876ad9dd9269c1398b767b3a376b06c20a13248edf726f"
+    ],
+    [
+      "apps/web/src/vehicle-payroll-workspace.tsx",
+      "18f787768b82c6bd9bff694822f4be04046e8d2a53e4778c44da6a6f95163a85"
+    ],
+    [
+      "apps/web/src/vercel-proxy.test.ts",
+      "1f61cb2746552fad32f517743b8382e553f4e9ff0ac01d8e7fe10929665903f4"
+    ],
+    [
       "apps/web/src/vin-scanner.test.ts",
       "636b28d78da22b9ea5781c7f4e1f9b6518cd0e7d0b9a01af227f915290cb5469"
     ],
@@ -936,23 +2269,39 @@
     ],
     [
       "apps/web/src/work-order-checklists.tsx",
-      "1336c7a64e75d1348d1838b5b4ac5210d140c502e18219a39dfb0e881faf665d"
+      "c8a6456740b4ca6defc3b3fc4575ed8709366fe4e0221cdf09ee759578639215"
+    ],
+    [
+      "apps/web/src/work-order-closeout-path.tsx",
+      "53b8e5ea5a83b7986388c4f014502035206bdef55479f754ea763dd5c17196a8"
+    ],
+    [
+      "apps/web/src/work-order-completion-readiness.tsx",
+      "c0022f9178d29e1c93401c7dba661c3f81a7a7fa9aca77a3fac9343593ee7252"
     ],
     [
       "apps/web/src/work-order-evidence.tsx",
-      "d9b603d36fdd3705c47b053db7978767d091cd6963d90f7efad8c2928fa76eca"
+      "a33d13b95c91d4d4f1f3e427f127cdf4a866bb83d9e52826f038db8d2d5e54ec"
     ],
     [
       "apps/web/src/work-order-scope-proposals.tsx",
-      "37374c535a99c87f31e072bd6d82ec48d98d8d55b88a9cc81174018b85ed7f37"
+      "1561aed22fd5195deb2cf493d34d3c079695c3b3dae598791adf7a12a553edbb"
+    ],
+    [
+      "apps/web/src/work-order-workflow-navigation.test.ts",
+      "6a34c31a7a9d946a97f356d4fab3d8b8c00d511d069734e6ed53b08e2bb21039"
+    ],
+    [
+      "apps/web/src/work-order-workflow-navigation.ts",
+      "6246f2fb7a72c78f2f5c4681033c341823538f64d7ec2e0d92d44a1c35ba527e"
     ],
     [
       "apps/web/src/worker.test.ts",
-      "4c121594c38cba7bae7306d5cf325e9c38e296e9b61fd7b1c637851edd224526"
+      "10fe87e92d27d4866619d751d5b8fc43949fb775c892872171f3995463f12105"
     ],
     [
       "apps/web/src/worker.ts",
-      "40da73722d71484b2be2dc9cb0349d32e982e19bdd6527165318766a6cc7844d"
+      "35db25e401f8fe7eff73110f2cc60100651c8e99b92a499128008b19314e4008"
     ],
     [
       "apps/web/src/workshop-picture.tsx",
@@ -960,83 +2309,935 @@
     ],
     [
       "apps/web/src/workspace-navigation.test.ts",
-      "3d49e9b425036e425ebc0cfff119d431061fa5419d40a532b87e10389725e15f"
+      "081ae09a28389398094f54c0582c49ecc64e01c98d93f7e63577024c342fe7c7"
     ],
     [
       "apps/web/src/workspace-navigation.ts",
-      "b490561a97de15a20f4ac1c4440d2d4777ba74b88a1c88c67ce6cee01c3e1955"
+      "f8fab093f1dc4e3bb21b0f68d264c249d5982367ebb3ae934f35d250e3db71c6"
+    ],
+    [
+      "apps/web/src/workspace-pages.test.ts",
+      "a53c303fff26cab57015928eebcf4af72679f2faf9750e4e5fa31c20dcc41809"
+    ],
+    [
+      "apps/web/src/workspace-pages.ts",
+      "f6e0842cb61242439620a202203ae76970396abf2ded183fe78b7997618046de"
+    ],
+    [
+      "apps/web/src/workspace-record-table.tsx",
+      "934a055f777b711b7e4ad7b7a755c024cc54d57eae6b5a78937140dcee733907"
     ],
     [
       "apps/web/src/workspace.tsx",
-      "b4fc6f92ef830c739de54899c51f70cc7ea9959744b07b8cbd06a65bb2b5b82a"
+      "a9988b8722720c5b068c60081d120d8cf17a6e14bf3c0db97784c841bbd12013"
+    ],
+    [
+      "apps/web/test/checklist-preparation.tsx",
+      "6f0ba84bdbaa1e79bfcb509c24c0252221518da4270f5d6ee63b6d084898a899"
     ],
     [
       "apps/web/tsconfig.json",
-      "862aada441935bf4fca9d5512bd15dbc67a737e39b417062f364a4c2ddcaa173"
+      "7ea62ec6b4cc695f6f1ee6d348c6c83246de5d878c3ecd9fde5461906cecfb11"
     ],
     [
       "apps/web/vercel.json",
-      "a75a44920dc2ab71a1aed13f628a4716636bcbfad6b44663d55d876391b6e222"
+      "e6dacc7e96a431ddc3f5e54fd8eeb6492b2d103f28f2d3d3b6fa1a62679e94a9"
     ],
     [
       "apps/web/vite.cloudflare.config.ts",
-      "3278e15e11f1de6cf360a3ce004916d2515773d795f1a6951221606b9f0408d8"
+      "713a0b2194aea9a6a61fc847fb2727ff131e9f65b5a6a6976fa8db6a48c6d71e"
     ],
     [
       "apps/web/vite.config.ts",
-      "6bf6114de039ae911e06d285312630f5ddc2faa44a42c362ec21386ebcee6615"
+      "643348c378777db6f111323b665d2f71e2b13fbc1174de3bb9394b02ca66e4e9"
+    ],
+    [
+      "apps/web/wrangler.api-proxy.jsonc",
+      "4e4c42391e9006fd0712a326f500f5c7a95f102c70f57ea6bbea617134e38179"
+    ],
+    [
+      "apps/web/wrangler.jsonc",
+      "1e3aa00a7b676632329742ff98ed221bd7b692acb0cf2a1f23b73f63a8e6e553"
+    ],
+    [
+      "apps/web/wrangler.production.jsonc",
+      "cfd88edd176ba9111aa9fd0449e4ebe807f88b8afdc6770a6d2f787397fce6f1"
+    ],
+    [
+      "apps/web/wrangler.service-binding.local.jsonc",
+      "689effdfd2f1909a9e79b0ba826a90daaf215de414e93516a2cbc00760bcab38"
+    ],
+    [
+      "bun.lock",
+      "0af4061136f8856c1824aa374359614980f20b23de4fc7208826e122a0f54054"
+    ],
+    [
+      "compose.yaml",
+      "474227bad5999267e92c8a6e341481080014cd3b02a9897304b2597031b1289a"
+    ],
+    [
+      "docs/README.md",
+      "49ded64e35948c5f9e1702c83a845cdab3c30c9139b89d236b3a4af2e20eb913"
+    ],
+    [
+      "docs/architecture/aggregate-command-contract.md",
+      "c82e569cf3a49fcff42ee169c7c43bba1307db0d6bc885d867bacb769f64ed8a"
+    ],
+    [
+      "docs/architecture/authentication.md",
+      "f873bf76810092472aab18e52b073b7b4a32890c26a1e4dad933985751f390ef"
+    ],
+    [
+      "docs/architecture/authority-decision-contract.md",
+      "cdb31376b5e7b85e4e4dec6e8dba07be57f09427188e9e5da312d5e04639e01f"
+    ],
+    [
+      "docs/architecture/candidates/a-django.md",
+      "3e4a460e76997fb04f991480ae0d7134842cd9970440b95aa2ff59838effb78e"
+    ],
+    [
+      "docs/architecture/candidates/b-typescript.md",
+      "4a06ae2c1b397fa2b1d22648bcca5105de0eff1c30c5ddfce322d5d9fd70087c"
+    ],
+    [
+      "docs/architecture/candidates/checklist-lifecycle-candidate-a.md",
+      "33b37eda20c82374c3f353af4d2c97d19ddd3319e32e56c4ca538e7d3af0a998"
+    ],
+    [
+      "docs/architecture/candidates/checklist-lifecycle-candidate-b.md",
+      "74c146835b069873e68d8244a7aa92a62a40051fa9d3f4b0df097df6f957009b"
+    ],
+    [
+      "docs/architecture/candidates/checklist-lifecycle-cross-judge-2026-11-14.md",
+      "3f7e6d06591ad22410616c6fbd2764fa442ab6f1c6ccd831f3e0806725d67628"
+    ],
+    [
+      "docs/architecture/candidates/checklist-lifecycle-grounding-2026-11-14.md",
+      "2d4725e54d81ccb33391e2c8d1b1c00ba8e1c2e0225dcddc07edecd2b9c61e87"
+    ],
+    [
+      "docs/architecture/candidates/checklist-record-review-synthesis-2026-11-19.md",
+      "f2b1f699ad6fee2b270a4461b9d56abf480f944992acae9a99f5a632b98b8c24"
+    ],
+    [
+      "docs/architecture/candidates/combined-role-fixture-model-2026-11-15.md",
+      "35e8ecb72a52c9c018073e13030efb6b3bbfd367d33f730a36f65f6c26721e5c"
+    ],
+    [
+      "docs/architecture/candidates/controlled-document-lifecycle-a.md",
+      "0ecda2016c6e2db18b60d3877fd59f3b280315be864713c71f831df9935de0d2"
+    ],
+    [
+      "docs/architecture/candidates/controlled-document-lifecycle-b.md",
+      "efe694008dca34abee7524248a27d2fd89afc2bd922ffd641ca4fc339377aa13"
+    ],
+    [
+      "docs/architecture/candidates/controlled-document-lifecycle-synthesis.md",
+      "444530d3bbe54d5db2b9f5c21fa3c525dc95fc1d6e8e159dea2f66f8d70136a1"
+    ],
+    [
+      "docs/architecture/candidates/evidence-a.md",
+      "a1bde41185cde8f7e6666e33df3eb3ac0ed17788ab437c3cbb0cc13cffb34365"
+    ],
+    [
+      "docs/architecture/candidates/evidence-b.md",
+      "0453025935299fa2b605987971d500645e64c45386dba599f714bb12b192cc3d"
+    ],
+    [
+      "docs/architecture/candidates/g3-g4-candidate-a-2026-11-19.md",
+      "102b2f8f10476b830f7914f4bc6161c43071a881cc802c8d583f5d0de3a2d313"
+    ],
+    [
+      "docs/architecture/candidates/g3-g4-candidate-b-2026-11-19.md",
+      "1aa76515fb08484307dca2362db6f517847989829b207444183aa532cf023aa7"
+    ],
+    [
+      "docs/architecture/candidates/g3-g4-candidate-c-2026-11-19.md",
+      "ef25194f944995cacf7689ae5f57037ef120f4c81a86d734500302144297fefa"
+    ],
+    [
+      "docs/architecture/candidates/g3-g4-crossjudge-2026-11-19.md",
+      "03b21f9d491e98873b2f0ed06f5850824662547b481ab5e092204931164e7eb4"
+    ],
+    [
+      "docs/architecture/candidates/judge.md",
+      "262a0c25d006fbb5100b5f71331fd1643353fbc493c1c43a2ec5ac8ce8aecbc2"
+    ],
+    [
+      "docs/architecture/candidates/managed-auth-neon-2026-11-16.md",
+      "916745207082b189f342d42d71b22582cbc2df2731e8b560f0753a28b2d0b099"
+    ],
+    [
+      "docs/architecture/candidates/managed-auth-supabase-2026-11-16.md",
+      "e12dc0839f638cac2ab9f1750101e3413259a665db947c8e77082dcb8c06521a"
+    ],
+    [
+      "docs/architecture/candidates/manual-finance-candidate-a.md",
+      "cec3525180dd83c0a9a1c3cd3178a42ef180cf1f1b386b7836ec00b0629e1179"
+    ],
+    [
+      "docs/architecture/candidates/manual-finance-candidate-b.md",
+      "e2e76cdc4ab068b5f7fc53d7d39c33168df66a940ff3e2485080d8f144a13cda"
+    ],
+    [
+      "docs/architecture/candidates/manual-finance-synthesis.md",
+      "58a5893c8a650bcea90b9cd5bfdc42e2d6046cdd568064396e58498c1b3ae435"
+    ],
+    [
+      "docs/architecture/candidates/oidc-rp-logout-candidate-a.md",
+      "a4edd0cf57a076c0c4707d3928b8d4a6beb5dee0b9974e1586eb0b630fdd300f"
+    ],
+    [
+      "docs/architecture/candidates/oidc-rp-logout-candidate-b.md",
+      "3b3718aad7006352e34d8f5aa190d27179cca1b9864a43e350d322c77b48bd92"
+    ],
+    [
+      "docs/architecture/candidates/oidc-rp-logout-cross-judge.md",
+      "bfb0f543ac2cc42d41c5b1773410ad568545c16737dca7a14865a7f969d3c1a6"
+    ],
+    [
+      "docs/architecture/candidates/oidc-rp-logout-synthesis.md",
+      "ebfc6a3780ee0e1097ad483e8a8c2bc7a5f173e2d69e73d87dd6842a5bb4517a"
+    ],
+    [
+      "docs/architecture/candidates/parts-foundation-candidate-a-2026-11-15.md",
+      "d50bebda11f70cf7944469cab091a38c574665fb483aa35234e69e13b4641c8d"
+    ],
+    [
+      "docs/architecture/candidates/parts-foundation-candidate-b-2026-11-15.md",
+      "cef0713dce1bd2acbde2bf5a40c4d005a92dba14ddab4543e137dedc154f3912"
+    ],
+    [
+      "docs/architecture/candidates/parts-foundation-cross-judge-2026-11-15.md",
+      "2942e5c721314c16e87927ea30ba84d17bebffaf4bd9f468d0bd7a21e4e3558a"
+    ],
+    [
+      "docs/architecture/candidates/policy-registry-candidate-a.md",
+      "3f98fa5483b9ad8c16441b2e1a5813b8a512c61fafebceb7342c5883aa5e20fa"
+    ],
+    [
+      "docs/architecture/candidates/policy-registry-candidate-b.md",
+      "56300072971348fb625936308d77ed85a9baef61eab500a6ae6b024cdb0fbb8b"
+    ],
+    [
+      "docs/architecture/candidates/policy-registry-judge.md",
+      "1d84d027ee8ee0c996fde6cf06d57c491c3929ea883e105047d43672615c4bab"
+    ],
+    [
+      "docs/architecture/candidates/sales-delivery-pdi-candidate-a.md",
+      "59a1e0ce3d1b2f8d0f56247d0f4cba730aa9d8a389b823a19623526f8bfaf5be"
+    ],
+    [
+      "docs/architecture/candidates/sales-delivery-pdi-candidate-b.md",
+      "7fa1c08bfd52b4c3aab787a780efdb321a450ec8ee640c809aa9987b84a2bf8d"
+    ],
+    [
+      "docs/architecture/candidates/sales-delivery-pdi-synthesis.md",
+      "999c5558f3b2e37c80500d06594736b92281a219b67fd3b0411a532743e1f6fa"
+    ],
+    [
+      "docs/architecture/candidates/service-report-pagination-candidate-a.md",
+      "fa01a5ba3db0cd883dc33beccecf63d374cff88434880b48d752dbb54ee297b9"
+    ],
+    [
+      "docs/architecture/candidates/service-report-pagination-candidate-b.md",
+      "cb1a828404d6cc4d64270a12341712ec389a8ef8c83992ce6d802bb3eaf91538"
+    ],
+    [
+      "docs/architecture/candidates/service-report-pagination-synthesis.md",
+      "0afb8cd71e4c939de17a0eec9010fbdde52a2cadcfc94010e6ce0177aa77eeda"
+    ],
+    [
+      "docs/architecture/candidates/shared-auth-provisioning-async.md",
+      "6a30a44aa6e8e2d84d2a17d8bf43de7a6ef02014209bca3cf76f7fb604041cc7"
+    ],
+    [
+      "docs/architecture/candidates/shared-auth-provisioning-service-synthesis-2026-11-15.md",
+      "00da4b62ffc73920368418fabc3f13d4039d89d7a7a0bde2c0b74740822ba884"
+    ],
+    [
+      "docs/architecture/candidates/shared-auth-provisioning-sync.md",
+      "fae4566e78d8642d76eb7b583a2af805772b2a0afd1ebd2c8e4483c88b78b537"
+    ],
+    [
+      "docs/architecture/candidates/shared-auth-provisioning-synthesis.md",
+      "43120bb1f37916ebd5031881b9599d57cd8e69179217131322bc19de482443b8"
+    ],
+    [
+      "docs/architecture/candidates/task-scoped-evidence-candidate-a.md",
+      "870bb888c217d73a4da5070d0a6295525cf57eb9e8aaee9eb27082cf1fc50bb2"
+    ],
+    [
+      "docs/architecture/candidates/task-scoped-evidence-candidate-b.md",
+      "5ea685605b7874810ada16718b716822b8325e96b00478fa445bd104880b8b31"
+    ],
+    [
+      "docs/architecture/candidates/task-scoped-evidence-judge.md",
+      "9230d37a9bee071fb61070e2e2ed62d28e912d60d17a541153470916d2d0fbfd"
+    ],
+    [
+      "docs/architecture/candidates/user040-navigation-candidate-a.md",
+      "87b50f08edab845c2e6af1ffdb70360cbc04292b61870781ee38316bb8391999"
+    ],
+    [
+      "docs/architecture/candidates/user040-navigation-candidate-b.md",
+      "6a2803d7bf0fdaf6371a22b04ce87cada3e892469ff953d27e7504b6d0846b6b"
+    ],
+    [
+      "docs/architecture/candidates/user040-navigation-grounding.md",
+      "337219a06378fa56d22ea6f59edcae887fbdf036fcb49a572b8a1c33dc5c5c04"
+    ],
+    [
+      "docs/architecture/candidates/user040-navigation-synthesis.md",
+      "c22a046840a87961a8af6331913ec2e4b33734e5d52fc488e6d4652b77f066f7"
+    ],
+    [
+      "docs/architecture/candidates/vehicle-learning-assessment-candidate-a.md",
+      "e9fc9d2c916333778b3993b21b8cc74f220721627c4ae96851b6257d42add03d"
+    ],
+    [
+      "docs/architecture/candidates/vehicle-learning-assessment-candidate-b.md",
+      "19a63d4e0b53900988a1708865ff8d48e89b653f09df4c5314e86c62278cc4d8"
+    ],
+    [
+      "docs/architecture/candidates/vehicle-learning-assessment-synthesis.md",
+      "cf4d686dc8c5f3d6280c6264270f8d6e74b17ac923504168d3bc2b6b9d67b73f"
+    ],
+    [
+      "docs/architecture/candidates/vehicle-learning-comments-candidate-a.md",
+      "1dc0f002e713b15cba6a850222d22d2dc56ce171d14b2dc6f764bc7a3c0906ce"
+    ],
+    [
+      "docs/architecture/candidates/vehicle-learning-comments-candidate-b.md",
+      "6729cffd6a1e96159d916353b53bfc5942e3264fd2a06437323ad356b0bdb1b5"
+    ],
+    [
+      "docs/architecture/candidates/vehicle-learning-comments-cross-judge.md",
+      "e3eb76485010b50436d77a4e7acacfa1700d5cc8f0a208c10641ce1e0a68eda3"
+    ],
+    [
+      "docs/architecture/candidates/work-history-source-provenance-candidate-a.md",
+      "ac318db801460f60ee62e01522328521ae128a463fb332984fe5c1ac84b383bf"
+    ],
+    [
+      "docs/architecture/candidates/work-history-source-provenance-candidate-b.md",
+      "4270fcfe8e330df10006cfed378a8c92e3bed9e45f007909e89db00b60363861"
+    ],
+    [
+      "docs/architecture/candidates/work-history-source-provenance-judge.md",
+      "3baac2f394423e44b48b038568caf6ba2d260c301fe3c9ee7eb90ed83e0317fa"
+    ],
+    [
+      "docs/architecture/candidates/work-order-policy-normalized-b.md",
+      "a0989395e080adbcd2ecf58b73acacfee61b91d22193e6424cbb8c4923f092a5"
+    ],
+    [
+      "docs/architecture/candidates/work-order-policy-package-a.md",
+      "b31b976d5a0699d495f655741ee6e4fcddc6693f4b62d5c53b9ca3cbe497a5dd"
+    ],
+    [
+      "docs/architecture/candidates/workforce-org-a.md",
+      "7851ecf322016c3fb1693616abda0ef1f85feb3fa198e85be5c9139e18673326"
+    ],
+    [
+      "docs/architecture/candidates/workforce-org-b.md",
+      "622b0345c8c1bb614870104cdff875c71ce4ed07530a8dbdd9ea32286fda4169"
+    ],
+    [
+      "docs/architecture/candidates/workshop-checklists-candidate-a.md",
+      "a15eb856673060d0356f840a8cbeb1c98e3187130ad7ee9dddcfc913b39ab408"
+    ],
+    [
+      "docs/architecture/candidates/workshop-checklists-candidate-b.md",
+      "96418dea3587abd3934af4059606b49148b5a690b6a4a827c903f02998c5a8c3"
+    ],
+    [
+      "docs/architecture/candidates/workshop-checklists-cross-judge.md",
+      "aeb6fc4e60d5a5400a613494b2be172a46299d84426a6544127cc1c224590f5a"
+    ],
+    [
+      "docs/architecture/checklist-lifecycle.md",
+      "72106e003afe52f8c93efa8bef2621312efec3edbde505dac32f7fcdef4adc8b"
+    ],
+    [
+      "docs/architecture/comparison-rubric.md",
+      "1eb148ec01db976901c15dd13fe3bd7a73d602ce26a4ea20206bfcdcca7a84f8"
+    ],
+    [
+      "docs/architecture/controlled-document-governance-lifecycle.md",
+      "e69eef369f008d18c08bbc2748ac332238a2716001626a31b61e8c82b8271626"
+    ],
+    [
+      "docs/architecture/controlled-document-library.md",
+      "e5d1b6afdb21702f57bcf50a7509784d6077967bb7cf8455905c45e2206be17d"
+    ],
+    [
+      "docs/architecture/controlled-document-lifecycle-design-plan.md",
+      "e5fef83cc3016a114a9fb2e598cf8f0519dc3da6e5addf6dde2457b0d93ed280"
+    ],
+    [
+      "docs/architecture/customer-and-repeat-visits.md",
+      "d2d8b4ba7154939bd9e5f092570e3173a168b8354bd3a7d19aae9fa940ac16ef"
+    ],
+    [
+      "docs/architecture/data-export-and-reporting.md",
+      "5b6a879d9da786b0482f2955396abdf7c027caaffbced78c162b7c9aa2b5467a"
+    ],
+    [
+      "docs/architecture/diagnostic-capture.md",
+      "d1685d880d86115c3a0e27fa3fcb35eaadb10fc690766f86ae90d5bc68980bbc"
+    ],
+    [
+      "docs/architecture/diagnostic-review-queue.md",
+      "11844435007a03275b4d77b3b22411d72f993982a63fd50076d465f3b98fee58"
+    ],
+    [
+      "docs/architecture/evidence-storage.md",
+      "86d2daedb07e41cddc7d89808c5c427dddfadf5e228da780b82d8d32a549217e"
+    ],
+    [
+      "docs/architecture/finance-configuration-draft-ui.md",
+      "186a9baf59ec11708f4b06e6a24702b19eac2ded1f9767d1751a5a976e885de9"
+    ],
+    [
+      "docs/architecture/finance-configuration-drafts.md",
+      "63d0c1db3d8aa16858c922645872f7c6a70b3b23d37ae7d2282a4e69bfece297"
+    ],
+    [
+      "docs/architecture/g2-scope-authorization.md",
+      "1e9bfb27b26477fe5ba8bb0c8fc52f736ea608e1e55cf66496e46ad1ea2e6436"
+    ],
+    [
+      "docs/architecture/historical-import.md",
+      "c255a328c5e7e37b7aac335fb76a60bea4d7ce8fc4e79cddbd65a16500e90258"
+    ],
+    [
+      "docs/architecture/hosting-strategy.md",
+      "3efed544309156b5c0fc66b47f0e9aeb692015a4c883d162c610fc67742b1abf"
+    ],
+    [
+      "docs/architecture/identity-runtime-data-boundary.md",
+      "469b34f9b0099ffe8721054518644dc63f048540b42bbe705808df020615258f"
+    ],
+    [
+      "docs/architecture/initial-api-contract.md",
+      "89953aface840829a7021ab60fc9bd5e52381a6535a387ebecc28aae300e3daf"
+    ],
+    [
+      "docs/architecture/intake-g1.md",
+      "03984968d4b3327f34cd1e9010e3b16f2298c0e918adc5ea43c8c2af25f3a580"
+    ],
+    [
+      "docs/architecture/interface-design.md",
+      "dc6997e5f7a8fda952c6d11bfd4007d27e35a43250806ff1255d75faf5d1fb0e"
+    ],
+    [
+      "docs/architecture/internal-messages.md",
+      "33325a93c142504f347596bb4f08f070789a18fbc6c9759da102202e9f660d97"
+    ],
+    [
+      "docs/architecture/legacy-vehicle-archive.md",
+      "fcef6768eb7ed455c79266e7d86ae4e456ef18ab54a5e2c8d75bf8aa27010a4a"
+    ],
+    [
+      "docs/architecture/local-role-fixtures.md",
+      "2749e3dd4734fec2fb408ab2838f2f603a39f3ce59a81d675cc5b4e7122e41c3"
+    ],
+    [
+      "docs/architecture/localization.md",
+      "cb940c1d0ec41b349821247f0f07bb93a83184e652d8e338095c41e59eae7a94"
+    ],
+    [
+      "docs/architecture/manual-finance-design-plan.md",
+      "d1dca376b3355a772b7220b21ac5d8efef475f3e67229730463cd0e125c675b2"
+    ],
+    [
+      "docs/architecture/manual-finance.md",
+      "0638c5388d8ba88501a6ab76578ddb610fa1db1368778aff5e55cb40c532f137"
+    ],
+    [
+      "docs/architecture/oidc-session-revocation.md",
+      "b50eded8d022fa7dab49db7164e32e60e0043c91da5b7ecc51bde9d6835bac77"
+    ],
+    [
+      "docs/architecture/oidc-vmms-integration.md",
+      "45a6eea214d51be6dc320f7aa54598ecc3dad0ff583756feeb5034f613c63ed4"
+    ],
+    [
+      "docs/architecture/operations-review-and-assignment.md",
+      "e5754fd7fe20e095ecca575f369aa3710a2db5bd42002928e248b4510379f121"
+    ],
+    [
+      "docs/architecture/operator-account-administration.md",
+      "a95510e6c89cef7aa3ad619f90b8395ebca948ecc1a903225f9e6f7de365b7b3"
+    ],
+    [
+      "docs/architecture/owner-vehicle-read-audit.md",
+      "9432559bf8d36a7b95f86df1d587c4222c0e7a892adbe224f8d7ef6be925127d"
+    ],
+    [
+      "docs/architecture/parts-receipt-foundation.md",
+      "a74b2f04a7738f2586e4bc94575e68e7ad6490b43560e41154b1475d1b97b212"
+    ],
+    [
+      "docs/architecture/platform-strategy.md",
+      "7f378ea3f97f6b4e54e4760c6db71f60a290d9270a2b3bc1b73422c327caf408"
+    ],
+    [
+      "docs/architecture/platform-vmms-booking-contract.md",
+      "9f256ce89e88570d5c3a5b9bbe957d51c49286462b7fc48f8f40fac976b44888"
+    ],
+    [
+      "docs/architecture/portal-entry-and-audiences.md",
+      "f2e39b50c592b86c4dc46782b9e1767e5069c3673a86982650cd91ed75856911"
+    ],
+    [
+      "docs/architecture/sales-delivery-and-pdi-design-plan.md",
+      "0f09f154285ef04f1d5ec30fe96308940a94d2c1acdcaa7842aed99bdbe46df6"
+    ],
+    [
+      "docs/architecture/sensitive-read-audit.md",
+      "4f4573afdfd895340ffa2c33eeb97e881b8fd921c5db3266403cdd02f1526427"
+    ],
+    [
+      "docs/architecture/service-journey.md",
+      "0ee93d866ebedb32698d88be463a8734f7358d6f95e94d76375f4114113c730e"
+    ],
+    [
+      "docs/architecture/service-request-types-and-inspections.md",
+      "99e5811f347b1a4fe0bdf0c64a87e537624f67ad813cee5f7d4c28cd43f3f38d"
+    ],
+    [
+      "docs/architecture/service-requests-and-callbacks.md",
+      "49fe9a4432e813802a3f22e0a8c9f82a994880403e3d5d336ac31c8d4ffc86be"
+    ],
+    [
+      "docs/architecture/service-work-history-and-reports.md",
+      "913bcd6a3a44eef52c8f5be8847c61b1625fffe9346f6614a9b455400d536bec"
+    ],
+    [
+      "docs/architecture/shared-auth-provisioning-contract.md",
+      "c1f14f03665b8d2433915cf482e9dbd6fa7f740be098c9b0d48aaf625f9f92e4"
+    ],
+    [
+      "docs/architecture/shared-auth-provisioning-design-plan.md",
+      "fcc5f1c776ed00dddecb24155ace0e2ba69d84dd2e544748d2d1d2902296d807"
+    ],
+    [
+      "docs/architecture/shared-auth-provisioning.md",
+      "46ba699dd57ae6d2334b2630a4fd90e1359e54df65418db824b0201d1940492a"
+    ],
+    [
+      "docs/architecture/shared-identity.md",
+      "7b0eb2171e7fa7aef5908a09e709fe954db0669741e8e455dc7ef2d6c270a35a"
+    ],
+    [
+      "docs/architecture/showroom-sales-staging.md",
+      "3c9482310f91da7c54ba4293a6f3b546caddb0e3f6904839f0a6120faef3f406"
+    ],
+    [
+      "docs/architecture/sop-validation-mapping.md",
+      "62c03244876f011ff9eff03a4b4344f4063b35567417fcc3515c283d6f7c87b3"
+    ],
+    [
+      "docs/architecture/source-reported-service-history.md",
+      "5c079233d02caf6bcfe2f7ff27f03031e18ca0125e9db75ddc5a1996d479c720"
+    ],
+    [
+      "docs/architecture/spikes/candidates/container-and-service-binding.md",
+      "3c020e376155e04d8274a9fdff0374cfe4c077be5c8cffc9b1aad6e1e10dd1e9"
+    ],
+    [
+      "docs/architecture/spikes/candidates/worker-fastify-adapter.md",
+      "23ab961c83864c7b8a041ca97a43abfb3adddff36c57b4de79cdbbaf6381e937"
+    ],
+    [
+      "docs/architecture/spikes/fastify-workers-design.md",
+      "73a1f4adb38f5e566afeb470cabd9b602eee3ca1636fc4908dc6b4270cf33ea6"
+    ],
+    [
+      "docs/architecture/staff-access-matrix.md",
+      "cf6c8cd29b117ac33faa4453bb89b171abbf568ea350b929d8c3381d0f697614"
+    ],
+    [
+      "docs/architecture/staff-authority-and-qualification.md",
+      "88570cb510100ccaa2bc76e9e1c3e8236446b579b6e6059e519247b21e77a631"
+    ],
+    [
+      "docs/architecture/staff-identity-owner-runbook.md",
+      "5cf63c0ed849346c0a11b844fa9703a2d4d94ecfea8fc570d2f6d272edf3cf2f"
+    ],
+    [
+      "docs/architecture/supervisor-work-allocation.md",
+      "ada5f286be2cc5126e1b400226650f89339a4c2b465be93f0529087b775a9ba7"
+    ],
+    [
+      "docs/architecture/system-design.md",
+      "43200ea50e56873df941ef9fa44d836f1fad704910f5a0a7b98e1a343064b7c2"
+    ],
+    [
+      "docs/architecture/task-instruction-and-inspection-contract.md",
+      "1e841fa4925b2a9decd7f11b8424030aa4f9a39a264a2289746051f06a23c3d4"
+    ],
+    [
+      "docs/architecture/task-labour-tracking-v1.md",
+      "794d92c5b6116d4a6603f200012616d3e971e0f594a2344b06dcb72c5166b5d4"
+    ],
+    [
+      "docs/architecture/task-progress-and-acknowledgement.md",
+      "94857a749b12008e6707ccd5a41d6e05cba10fe754aac976c430f9261563eeb4"
+    ],
+    [
+      "docs/architecture/task-scoped-evidence-upload.md",
+      "aab280f07584c33c4768142fff9e7fdf81419c35188b969499ac39d1943c2a15"
+    ],
+    [
+      "docs/architecture/technical-completion-and-release.md",
+      "8f8c438065b856733af6c1f9270985b3babae94d677308c56451bbb50a5ef224"
+    ],
+    [
+      "docs/architecture/technician-reservation-boundary.md",
+      "a62d880d6aa29adcbda2458129f7d9970a5abc4ffa327dad85098829a2cbf627"
+    ],
+    [
+      "docs/architecture/vehicle-hr-and-billing.md",
+      "9547849e329d742e0eaf5f8599a599854e02330b656575fe2e53a3170283f692"
+    ],
+    [
+      "docs/architecture/vehicle-identity-and-history.md",
+      "f44298a17ec583db14f2d669e46cec3baecfa14d0c4e725d28e8e2a552945b07"
+    ],
+    [
+      "docs/architecture/vehicle-learning-assessment-v1.md",
+      "2dd3340943867d8ef67eff79acde0017e6d361d12fb1324568537f18c89297c2"
+    ],
+    [
+      "docs/architecture/vehicle-learning-library.md",
+      "130ab7ce308f8cdf4152920d54f2d99013819ebdad0e7061d2b4de6a2422e727"
+    ],
+    [
+      "docs/architecture/vehicle-learning-review-workflow.md",
+      "04a6b64ef18b8dd116f2a82fd3f3935bed3eff742ad2ec281d7670343d3dc445"
+    ],
+    [
+      "docs/architecture/vehicle-owner-access.md",
+      "1fec031e004accef39ea6513195572444629f00dad3f19b491abfe6e388069b7"
+    ],
+    [
+      "docs/architecture/vehicle-services-direct-contract.md",
+      "d01da41a04b1693f783f0ffef3619397e92fc1cb99f830c482f1fe356a167e2e"
+    ],
+    [
+      "docs/architecture/vehicle-services-direct-intake-review.md",
+      "90a7fa4e365503a49c44f662d84f2e93a65fd3b2cb32db8bee2a9b7018109fa3"
+    ],
+    [
+      "docs/architecture/vehicle-systems-learning.md",
+      "9712cf38e2b5b3ca9fe17f24d08b1bac1571827ef2c455085d1cf440d8b2a299"
+    ],
+    [
+      "docs/architecture/vin-barcode-scan.md",
+      "6978f2cd4b3046ae8eabd4a5d3c5a0e8d800c483e66304aa84c7a0cea7fed7f9"
+    ],
+    [
+      "docs/architecture/visual-assets.md",
+      "664371a279a04c1b3f1dbcdea434c5d70eaa9f7af740b8863fd0cfb74c1c0e1b"
+    ],
+    [
+      "docs/architecture/work-order-checklists.md",
+      "3322e1fb8a3b88b9f66d9a1e1c43f0433b591d0394ec9a02e34a925a1ab580f5"
+    ],
+    [
+      "docs/architecture/work-order-lifecycle-and-booking.md",
+      "25e692729a2a100058eee6ca0c3cae037693766594ca756769ce500a7e8c22eb"
+    ],
+    [
+      "docs/architecture/work-order-policy-package.md",
+      "010e7362eac35d9f704bc33c8691a4a2cfcf29d203203fad3529e3433f17c288"
+    ],
+    [
+      "docs/architecture/work-order-workflow-context.md",
+      "2b168d3c6dcb636b5cb35699ac33649305649a815661d1db5f8000f03bd3e6e1"
+    ],
+    [
+      "docs/architecture/workforce-organogram.md",
+      "0749935178b55d7725b301b1852327e940df3e8888ef79cfdbab25354fd5293b"
+    ],
+    [
+      "docs/decisions/cloudflare-only-deployment.md",
+      "c821139c30adb58d5bab321db72fe61223acb6f03c117995a61be786148191eb"
+    ],
+    [
+      "docs/decisions/ghana-policy-proposal-2026-12-24.md",
+      "5413ef6d308d4ed8b2d8b7a54302b5d1531a8b7838ab3bb00e238974a907a965"
+    ],
+    [
+      "docs/decisions/ghana-production-readiness.md",
+      "d148310f9a0d80b4cd13cfa7a913a2e682024a6b310c3326f660e003bac49db2"
+    ],
+    [
+      "docs/decisions/review-register.md",
+      "dd3ecd3730ff9a40b49179295989d7bc83590be94db3f07e1793784777fda192"
+    ],
+    [
+      "docs/delivery/VMMS-HANDOFF.md",
+      "a3ccb622dc875d66986c640be5eb509c8f98bcc1bd47e6e5212e4853c49e226d"
+    ],
+    [
+      "docs/delivery/decisions.tsv",
+      "ca90ce719ea0e1073cebbb96c34741f7a3425ee506af092e3e8d1594551cfabe"
+    ],
+    [
+      "docs/delivery/implementation-gaps.md",
+      "b861b4e04c7355f2109ebbf5e9cfa8b6d4e06d3a5be76370158c9820a5a77c76"
+    ],
+    [
+      "docs/delivery/implementation-plan.md",
+      "d5cf09731ff2dcbd520b2feefb15d402232388848a0fe7ad9d848bac6567df11"
+    ],
+    [
+      "docs/delivery/implementation-tracker.md",
+      "8e0835088c6a9d759e1f786f2a08143040ccc6d1816b4ca8c848609fdfdfc63b"
+    ],
+    [
+      "docs/delivery/managed-services-redesign-plan-2026-11-16.md",
+      "5476df1509762e0a1ca9a206e11e4db672b0627379ce5ea5df54a09dcba75750"
+    ],
+    [
+      "docs/delivery/operational-workshop-pilot-agent-plan.md",
+      "f46c6cd9602def0c79448490573b6c809e8ee325f7f03a221a5dfa661ed11d8e"
+    ],
+    [
+      "docs/delivery/parallel-vmms-implementation-agent-prompt.md",
+      "10dac90d66b9382a884c6df3ebfa462b81f45c3c5ba91edf01cfbac071360b71"
+    ],
+    [
+      "docs/delivery/parts-workflow-plan.md",
+      "33c8c678d9558a5a384facb64fad7bb779634fd782d01d7f25a88eb267c89db7"
+    ],
+    [
+      "docs/delivery/r2-clamav-deployment.md",
+      "0453dcf1bacafbb98b6d424cbaf322efef84332b375949bbf7b0f60a477df007"
+    ],
+    [
+      "docs/delivery/run-plan.md",
+      "7a382f8bcf6f0f9374067ad8028612dd1867c124504df58a3b6993443dec4434"
+    ],
+    [
+      "docs/delivery/tasks.json",
+      "d8e51fa6026beb18e5ea4fe551335512a0a97794612d8b23baf4867f83ca3e91"
+    ],
+    [
+      "docs/delivery/vmms-restructure-proposal.md",
+      "9180613bc9009947514e2bc56ff8cce680d0a973f185b6795f93fb64e4689cfa"
+    ],
+    [
+      "docs/discovery/after-sales-reference-audit.md",
+      "975eee5009a0d0ccea43cf1ffb99c108e01852eb0f95a48f25ccfef5325a9b4b"
+    ],
+    [
+      "docs/discovery/legacy-portal-audit.md",
+      "ab99d5f5a5306b6fb6ff4fcec0898996a55a041eaa94ed9e56fa2b9dd89cfc0f"
+    ],
+    [
+      "docs/discovery/managed-auth-and-storage-2026-11-16.md",
+      "a4ed177ad6d7ce25f7e0d0303e44467fa7142d7b06000352198f0685fe9de0db"
+    ],
+    [
+      "docs/discovery/monthly-sales-report-inventory.md",
+      "7155be261d375bab8e2b2c7fa53677d421229466dcec07315563897827fd8a7d"
+    ],
+    [
+      "docs/discovery/reference-patterns-and-tooling.md",
+      "ac1a37152309936f7adcd5b1dddac16a4e16b6162fa94360d2cd0f9aa70c5e6b"
+    ],
+    [
+      "docs/discovery/service-advisor-backlog-inventory.md",
+      "148b67c748fc62eff76de3bd5fa5f498023aaedee640f8d3b275cc1429a2d13b"
+    ],
+    [
+      "docs/discovery/service-request-journey-review-2026-11-13.md",
+      "86f8e6cd462760e3093a9edc7b0b433dcd309b7e3fa9cac5b7b89f79a9cd466d"
+    ],
+    [
+      "docs/requirements/README.md",
+      "797415ce21582f2c9baa7f5f3a51f35ce75dd7b220ab65acf23fe5cafc04232c"
+    ],
+    [
+      "docs/requirements/requirements.json",
+      "f3d664f61d87ad47ffbb5332ddd03c3e4cf46dc1d4ab27167d9e38088b06a8d7"
+    ],
+    [
+      "docs/sources/Raymond_Gray_VMMS_Master_Functional_Specification.docx",
+      "51a99f1a5b2e04a70b4bb246730b31721cf643f2a4c4fe13d6b8d6fb25feee2d"
+    ],
+    [
+      "docs/sources/Raymond_Gray_VMMS_Upgrade_Implementation_Prompt.docx",
+      "d413ced5790dfc76968e588cc2defcd5561b6d824479e4a3a36a6048c12496ca"
+    ],
+    [
+      "docs/sources/ev-afro-service-centre-transcription.md",
+      "03c8f83daa1feb4c4f49b374569d829fb5ed9b6e7fbf88b9fe42b4980b175483"
+    ],
+    [
+      "docs/sources/manifest.json",
+      "1a570c8f66b341286685f124d4253b989e0bfc426745c74046ae5a8173cb4a12"
+    ],
+    [
+      "docs/sources/master.json",
+      "539108fea0deab48705f6f9d1f382b08f91ce6035219fc8ca65762cc7a18712e"
+    ],
+    [
+      "docs/sources/master.md",
+      "e7c5473a8d401ce3825e42a502afdfbfe8657bcd394f7d5db80adff833b3642d"
+    ],
+    [
+      "docs/sources/upgrade.json",
+      "4dfdd248f0ccdd5729d5120f2fe9f431ec203b4a9e37a5d6eb8cc8ffa0772c7f"
+    ],
+    [
+      "docs/sources/upgrade.md",
+      "fe3fe14ab8290f8173409f56395e64ec9eec0a8d0da8efca37ef4fd37234d5a0"
+    ],
+    [
+      "package.json",
+      "792068ae41942b14371bd95d497df5359b44900d50da1f19b99e5ee612192878"
+    ],
+    [
+      "scripts/after-sales-workshop-browser.mjs",
+      "4c0e46d891bde8434520457364004eb107faff67d1543eed96b9098ab660a7ea"
+    ],
+    [
+      "scripts/all-role-fixture-verify.mjs",
+      "b45d5395061b8851c32789652b96b72bbe947fb86eac588d68215aa7ee2e523a"
     ],
     [
       "scripts/browser-smoke.mjs",
-      "3ac3f6c643d72aa755cc3fcab5b8b0e858b5e1cffe771aabc257064839891d7e"
+      "a95a2cf8b1f00736a1bf78bf75ef525cd204febe013eb96d5db4979901a8e078"
     ],
     [
       "scripts/build-docs-html.mjs",
-      "deed58f2bb80848519eb484dd2dc7cd74da7c1e562238f43e27c0bb5499ccd75"
+      "fe452df8fb9210296a393d8417fe3a5deed46c1a1fea00431ee66d1259df61b6"
+    ],
+    [
+      "scripts/build-p03-release-bridge.mjs",
+      "2c5e3c50dbea81b4f71d774266ddb2e80f0208337c125a8e2346d49874c910da"
+    ],
+    [
+      "scripts/build-parts-release-bridge.mjs",
+      "f0a3babe00a3e18fb5c8ad01d062cbdb8b83b1f270035185c03ffed3ba2ebab8"
+    ],
+    [
+      "scripts/build-phase-acceptance-index.py",
+      "564ed82e6ed077b64f11d1dc603e23c431da3a1cb5acac267bda905273108780"
     ],
     [
       "scripts/check-historical-import-templates.py",
-      "dd1224edfe33e64ff8f7cebac43be057b5bfe3d23644da4618877d73082194d9"
+      "b037bacf5dca3918ff180cce973374347d594eff93964e2557d753b97e9c7f93"
+    ],
+    [
+      "scripts/check-production-worker-config.mjs",
+      "1e1a57c47c5f903b739fc625dbe142326e1e05532813de86a2336bdbc9445779"
+    ],
+    [
+      "scripts/check-production-worker-config.test.mjs",
+      "c3b959ac9cebc79a7b1d311e3b94833fa3a3749f75286ad2e8b7d9149e7850f5"
+    ],
+    [
+      "scripts/check-release-evidence.mjs",
+      "eb8421dece224d91f469777372f4568a2f0106d2ddabe71ee1fcfbd639157574"
+    ],
+    [
+      "scripts/checklist-preparation-browser.mjs",
+      "5cc3c8da7f3f7d72957ad24007a183f6b19c766096a79a220f6e1e73406180fa"
+    ],
+    [
+      "scripts/checklist-review-browser.mjs",
+      "6e4f2130cca4b655bb7e28365d7968e21044488566472c6401a76f9861d469a3"
     ],
     [
       "scripts/cloudflare-api-spike.mjs",
-      "c3d9c2c14ff6e88a6a8861ea1366e92eba44262b08a7abc59437bfbccd86a262"
+      "956ebf82d9ff722d521da7563afc386c5d9256723ed7332f1dcb9d63ce4489fa"
+    ],
+    [
+      "scripts/cloudflare-private-binding-local.mjs",
+      "fd85f08a73dd1195af4474563c26c8be2d9dbccb6f43599444b57e0a3f798c35"
     ],
     [
       "scripts/cloudflare-real-api-proxy.mjs",
-      "405641d30c3aa7c33b68f5e72cd074ee933855228f886226e95e660ec06fb7b3"
+      "4c865b893b8152b6a8d94c12f9a7d7f6623b4827580d0759e223aa97b4ca3349"
     ],
     [
       "scripts/cloudflare-web-proxy-preview.mjs",
-      "e1f30e19a165369c3d96979e54442621157278d361da1762232007f5514359cf"
+      "9bead2006cc3d9f1faca558cf1f9eb40d8173181e7ab3f076a72d453cffa909e"
     ],
     [
       "scripts/draft-migration-check.mjs",
-      "4839369f4213d51de138a5bd96d550f07adf9a5cfab19abe468b351efea7d45d"
+      "af356b7d45ba5d2b5101111c4739e77767dd8bf39a34dfbe9576a43218946e8a"
     ],
     [
       "scripts/evidence-backup-drill.mjs",
-      "b00db9f76c45e487d9cbf5e3c77d22f8321b3601de8fdea845ad43c30a1af8bd"
+      "e167dae1d95ac1a91a6d83ee6a94ec3d1810fce95ad6706743b62e19d7d1b262"
     ],
     [
       "scripts/evidence-browser-real-services.mjs",
-      "2a4cc4e8487c4276b9f6972710b0d3b5ba1c5eacd251819655c6dce893fef730"
+      "252bd242343feb1134117a4e7d37ceb11fa0fb7871cf5b46915f8d5352b26726"
     ],
     [
       "scripts/evidence-browser-recovery.mjs",
-      "259a49e9a75035973c124ba5613790062d5f0118d238fc8388faa7bf24d8f06a"
+      "eb6a59c92a7039b8f976bebbeec9e176f67f0a8286e428bddf0ff2f3c8d082d8"
     ],
     [
       "scripts/extract-specifications.py",
       "3cf2b0524552f6f379748cf0eb440ead82751aad856df4a11a3870ac632ead62"
     ],
     [
+      "scripts/finance-billing-legacy-browser.mjs",
+      "e462034e51f39e31bcb859d80c7862576be87408dbba8f38da21e824106f6193"
+    ],
+    [
+      "scripts/finance-billing-records-browser.mjs",
+      "cb4e6a0e5a1d8232421ec0ad9d9c6b4100ea9bc90595b10e349a2057a44e9bb3"
+    ],
+    [
+      "scripts/finance-billing-workspace-browser.mjs",
+      "9e8af7159d4456ec5b0ea6a2dc5280fab7afe65e04b65eff6114ca82466cf008"
+    ],
+    [
+      "scripts/finance-commercial-summary-browser.mjs",
+      "c4dd96bb5c21226ff3fadfe18b3eb9c291ce3c288914e73ca8c3de9590d4d03e"
+    ],
+    [
       "scripts/finance-configuration-browser.mjs",
-      "cf7a2990b5c086862f33220e992da47ba28c7c9803549697393152daf5a27fc1"
+      "84466bd99db51f1e189701778ab0ca06d47b7fab1dbcde857fe94d0bb046353e"
+    ],
+    [
+      "scripts/finance-documents-presentation-browser.mjs",
+      "c67e608b26f7d448741162f1827ca84df7ec76e173ede852c2bf11e8e0f88694"
+    ],
+    [
+      "scripts/g2-browser-proof.mjs",
+      "b91e6cd872670e41f6e75bcb4b40ba7317a8a440922c1a6dc825ad114aff2be9"
+    ],
+    [
+      "scripts/greenfield-payroll-browser.mjs",
+      "cb1eeab3a1b91e56005b558e7b445914b945b778739516929b9993d7107b89bd"
     ],
     [
       "scripts/head-overview-browser.mjs",
-      "8fe0cc71b932915ebe5fdd6dd672776f4005ccf0b4f48b8dea42b680073bfeda"
+      "0af3e2d439808cf02cdb6f1f0e374c655bce4f612544038d8f4d06f26411e829"
+    ],
+    [
+      "scripts/head-workspace-review-browser.mjs",
+      "057c57e716ee74ef06369f96f1db74cd4e4dd83117e899ca8816a77325bda353"
+    ],
+    [
+      "scripts/hv-responsibilities-browser.mjs",
+      "7fa4b353ffe47adaee4298d27c6e64300ffc353a28a684cbc0079deab208b824"
+    ],
+    [
+      "scripts/local-role-fixtures/compose.yaml",
+      "c1eee255be7a19ce160d27035c5e4b8ff5f8b1b4d3a53608d8f658e771ad7b9a"
     ],
     [
       "scripts/local-role-fixtures/create-instance.py",
@@ -1048,7 +3249,7 @@
     ],
     [
       "scripts/local-role-fixtures/personas.json",
-      "7b76921d7de6997a036a3a40309ee2072e49501adb8532d858d1583c5fcf6d14"
+      "a8e8613cbff6a4640176aeb8ea9e4f39b94ac3800c45f97601c596a92360d465"
     ],
     [
       "scripts/local-role-fixtures/runtime.py",
@@ -1068,11 +3269,11 @@
     ],
     [
       "scripts/local-role-fixtures/verify-logins.mjs",
-      "f2dcc8be6bf02d1246e2eb6eeb75d757c0f6cfa0f4a7959a661db536901ce0ce"
+      "5c8e78bb41b5690f0c2a960106695c5071d3b713857eeffdf90d005f6eed5ce9"
     ],
     [
       "scripts/local-role-fixtures/verify-owner-claim.mjs",
-      "0ce629869454a3b68bc048d707bf8cfe07e752408dd02332d89d6d58bf1eefd9"
+      "2f8b376f3d648fbb3ed812a552195153f779dc23c95b3733bdee396bb96b2975"
     ],
     [
       "scripts/log-decision.py",
@@ -1080,35 +3281,87 @@
     ],
     [
       "scripts/messages-browser.mjs",
-      "850ed3b4d7650658de7620b327c77f8917212d1911ad27a2efb5f7bffd491cc0"
+      "de7b2d445b51772b513ddaae63d440bb4788b6a8a0452e5ec1646fd8430e2968"
     ],
     [
       "scripts/my-assigned-tasks-browser.mjs",
-      "ddae68e0e9dde94421fe76b46a12534402ef1093a9e689fee28e27608898fc83"
+      "858c804de648be20eaf9acb8cfc539e66e1c1bcead33241ee707fc5535767ba0"
     ],
     [
       "scripts/owner-session-expiry-browser.mjs",
-      "eb117f4e41d19919587b11b2c04ad6fda66f0b82b0ce8622821eeb6235503863"
+      "1f2c887671d54fdaf41567d900a6310352359e52d619a513dbf926f6c244cb3f"
     ],
     [
       "scripts/project-status.py",
       "c9117e6968deec4fa5fc9b4b5290b113162817a9df13a49276ddc5c4b56e1a50"
     ],
     [
+      "scripts/quality-inspection-report.mjs",
+      "b33c0affe939f4fda9a5c7cc9284815c03c3132b0d67acc88b0501a1a9fb896f"
+    ],
+    [
+      "scripts/quality-inspector-browser.mjs",
+      "806cb7acc1737b5f9925b22fed26b6cf4284ae48245c50cb6515071212b49f7a"
+    ],
+    [
       "scripts/queue-pagination-browser.mjs",
-      "da5594f214a2948529980812fbab6bae86483df4a8aaabea8c23547bbea72ae8"
+      "01042e3b789609304d94a78cd8e756ff953c2c529018992a31f38cac36efec28"
+    ],
+    [
+      "scripts/release-checks.mjs",
+      "8d9ddb0f89227c34a0d043e630cc6de5dcdb4579468174f6da259f469e7735e2"
+    ],
+    [
+      "scripts/release-evidence-fingerprint.mjs",
+      "69de95df6df44377d878fb2a2410ee9d5387fea38f228bb9772bd1563e2b56f4"
+    ],
+    [
+      "scripts/release-evidence.test.mjs",
+      "8770ae304d08ed8a2f1d58dbde7791eb7fe39df6f39d18eee4a4bf856c923786"
+    ],
+    [
+      "scripts/report-pdf-visual.mjs",
+      "c9c5c5485e2a88bcead64f1a2b109f3d182be9c9fa27bc4a29d244ae11b40cd5"
+    ],
+    [
+      "scripts/role-workspace-browser-proof.mjs",
+      "20cf0edaf46c06a78e07b78999c8916b8e101051be21348ef9b4af237b01093b"
     ],
     [
       "scripts/sales-deliveries-real-browser.mjs",
-      "234eaaa0baf19779d4961228bdfa3eea0cda452efd7bf0dd2e855d3e95532b5e"
+      "1d09bd944ed06ac86b62ab18ef50839a7902d1804fa3d83c7f36c73faebd50fc"
+    ],
+    [
+      "scripts/seed-local-finance-examples.ts",
+      "1cb0c74d0b8b5533162edc3dfcb466e93f2263403649a2aff6fcde37a2499c08"
+    ],
+    [
+      "scripts/seed-local-hr-examples.ts",
+      "0bc2a216fa5f93e696259bfe7cb40beaa53465174f4533f491d54d7ed17d353e"
+    ],
+    [
+      "scripts/seed-local-missing-employment.ts",
+      "6a439157db2e24d907d9d8484ebc9a16a987380658a217614f5e99a26d1ae935"
+    ],
+    [
+      "scripts/service-advisor-workspace-browser.mjs",
+      "7bbe7729167906683dfd282ea9aa742503cdab41d1933cabf0f13cbd3f042f62"
     ],
     [
       "scripts/service-requests-browser.mjs",
-      "aa8aa9901aaa1103b600befb96fa5ca65cef26ab5bd6e5b95f56e987f5166bb1"
+      "bb8bd814e5280619646cc8ba0f0e66d81eddc0f953fb6758121cb53e0bb9dc90"
     ],
     [
       "scripts/service-requests-real-browser.mjs",
-      "bc17f3dd26a7bc1e793c8ca8713a2cd835673416e0e3c2bc939e7b5f8d2b2d90"
+      "ec946db415e97e988d11acb78bca3fc79cbe1e9e1b7df6b05decdc8f6b7ba977"
+    ],
+    [
+      "scripts/sidebar-responsive-browser.mjs",
+      "ddbaa571a9d68ab946010a28eb9852ad6f30d3702290133c6693e0a1c8334b36"
+    ],
+    [
+      "scripts/site-route-browser.mjs",
+      "4a0fd3aa5f6c0d70ad756f86adc3b452b5fec059bd9e703ca03a0e37358e809d"
     ],
     [
       "scripts/smoke-local-oidc.py",
@@ -1116,15 +3369,15 @@
     ],
     [
       "scripts/staff-account-browser.mjs",
-      "43b2d64b3b783760fc7ce1944c70e408c770116200d0b96f30795bca12b342ab"
+      "4a4972442b605f45c1be86115f11dc49166237e7929b4431c0d122a2dd0325be"
     ],
     [
       "scripts/stage-historical-import.py",
-      "30e28bb8f6e879667c0cb9c9635957d849883bd27a831e064dfaa4fa9ba4a13c"
+      "cdee98c8dffe13ecb1e6030af03f8ef0b3f9c010929fab9756fe86e99525c459"
     ],
     [
       "scripts/stage-monthly-sales-db.mjs",
-      "abc21c16818449f494ad2c6da5cc84dc2c00718d5c1a0157e01dee2afea58929"
+      "47e7d0468a0b3cb498bd1080d8c98e1e63845b5c569a0872eacb9043a2575475"
     ],
     [
       "scripts/stage-monthly-sales-report.py",
@@ -1133,6 +3386,14 @@
     [
       "scripts/stage-service-advisor-workbook.py",
       "3eab957935f57a112bb07e731affc38114c430f0f5d4004fab1a2391cbf73b57"
+    ],
+    [
+      "scripts/test-monthly-sales-staging.py",
+      "a05b5973134bee0e67f9fafe12a70f268fbbd29694ebf85fb27772d4c023abe5"
+    ],
+    [
+      "scripts/test-traceability.py",
+      "f3d6f57e0753113a9029c7a13baee36d49f4e2a209e798051d2743ab0cca17d1"
     ],
     [
       "scripts/test_evidence_backup.py",
@@ -1151,20 +3412,16 @@
       "04f8c65eb9776a3ab1c3a7c52c46ae71ae1d2c92c1a3d27b767d033f8a7463a6"
     ],
     [
-      "scripts/test-monthly-sales-staging.py",
-      "a05b5973134bee0e67f9fafe12a70f268fbbd29694ebf85fb27772d4c023abe5"
-    ],
-    [
-      "scripts/test-traceability.py",
-      "f3d6f57e0753113a9029c7a13baee36d49f4e2a209e798051d2743ab0cca17d1"
-    ],
-    [
       "scripts/update-tracker.py",
       "060a2b539a90dc9dcbf2bcb24304a63b09266ef4a87e3e6e23eaf6a1f2b43fbd"
     ],
     [
+      "scripts/vehicle-finance-report-access-browser.mjs",
+      "fec1426f2b87f3e31965e04be3186268bb9785a9005f0f7ce864a13e6c00ebab"
+    ],
+    [
       "scripts/vehicle-learning-browser.mjs",
-      "a5e2443a9dfd4d0f31adf28c68a9effdc4b5b2cd5a32cd7514042e265dc9230c"
+      "24990f37b835aa0cd629cef12411350732dc62fb1c86b57da398eab3d4480b06"
     ],
     [
       "scripts/verify-evidence-backup.py",
@@ -1172,26 +3429,131 @@
     ],
     [
       "scripts/verify.mjs",
-      "a40f0cd78e462f3d64ee9f01550b21b298dfad8eae894c6d0424050332fa116a"
+      "0cbbf4def094399bc90731ce830d0877ae1efd01741912fa1baaa7ebc537c5b0"
+    ],
+    [
+      "scripts/vmms-cf-ledger-recovery-proof.mjs",
+      "bd8dc1419e4af5cad77c100b05fbbd17d9aa47f4061841bbc0c89b126a1db50c"
+    ],
+    [
+      "scripts/vmms-local-clamav.mjs",
+      "6e306810cf64ee3253e20025ae981712ff4952272b50e97efa25bfee8b3697d7"
+    ],
+    [
+      "scripts/vmms-local-journey-runner.mjs",
+      "1c9544f7f17be009c79358ad33190467c3f298f21b87f0a540b650f257b887b6"
+    ],
+    [
+      "scripts/vmms-p01-workerd-proof.mjs",
+      "e95885c035f04509dc9ec6617eaf782d41541d874d1c30027f07fde8ff918478"
+    ],
+    [
+      "scripts/vmms-p02-database-proof.mjs",
+      "36199edd62524a1c2cb258e0220b61417bb5ef3c6d1e6a0bf783f138c2cfb5b6"
+    ],
+    [
+      "scripts/vmms-p03-browser-proof.mjs",
+      "03f607f7935e15abe912103e5dcb231204184738d2937eca2ed91ec7a3fb839b"
+    ],
+    [
+      "scripts/vmms-p03-production-preflight.mjs",
+      "98f6a21bbdd497eb1343c3d2ed09e99108c053c9694c2e083068df31051998db"
+    ],
+    [
+      "scripts/vmms-p03-restricted-migration-proof.mjs",
+      "94c268aed25a19b5b3f3517e9f019cf603813431580b2c941ef9936748f5a426"
+    ],
+    [
+      "scripts/vmms-p04-browser-proof.mjs",
+      "1c9e27366dc5301b4e8b98fe0890901a69658252d3d20e3246f3ff9a78db706a"
+    ],
+    [
+      "scripts/vmms-p04-route-proof.mjs",
+      "ddab1f41ce31de3f10cbe0982d1ca38086b1ef6b0102f62a8af7c39e0a5decb8"
+    ],
+    [
+      "scripts/vmms-p04-zoom-proof.mjs",
+      "25b6bc6c79d262f7529862644b30061e527c97bafaca69bbfc3faa5a502dbf77"
+    ],
+    [
+      "scripts/vmms-parts-production-preflight.mjs",
+      "1b199be204e826a1766082aa46dfa1dd8611bb77cd26d2c9500bba02eea6fb30"
+    ],
+    [
+      "scripts/vmms-parts-release-database-proof.mjs",
+      "98ffda6a843d12906f5ba9354d7903d3a49d7e3e9d337cb2bb7c3c85c2f40089"
+    ],
+    [
+      "scripts/vmms-release-377-db-check.mjs",
+      "4e0c02a1c4f443872889c7c1f8d6c711a561d8d569083e3c7cf0205632248546"
+    ],
+    [
+      "scripts/vmms-release-377-privileges.mjs",
+      "f3d634fde12a0a1ed2392c80534c32bc6ea19262ba9b29ba81db8de61c4f5d89"
+    ],
+    [
+      "scripts/vmms-release-377.mjs",
+      "3b318643a168aa3cc349ff086096311e46a996633ffec29a3fc2351fdb67ddd8"
+    ],
+    [
+      "scripts/vmms-release-p03.mjs",
+      "81baa226907d4f6760c858cd07690602f14a71d3888d5b9bab91102b77e99a13"
+    ],
+    [
+      "scripts/vmms-release-p04.mjs",
+      "f5508d63c297100ea56d6839981d7d8477d9403a720bef42ea8d6f66e5a1e3fb"
+    ],
+    [
+      "scripts/vmms-release-parts.mjs",
+      "c9d85f22ef6302b88882e0429cc66e78350e8c4a6f0d83a6da3e806541005a4e"
     ],
     [
       "scripts/work-order-checklist-report-browser.mjs",
-      "bdf3b4de1ef8ccfc9d2c1c97d8bf80ac7d5bbc5661ca502ad05048963a3a953d"
+      "f9d1e46436338b80de8f7296d745286d053592bf102a5fe9b15bbfdfffc7b875"
     ],
     [
       "scripts/work-plan-browser.mjs",
-      "08870c24d117a59a33dd7d18897f2d27d9f457b69db8b8c8cedc1b244aa6894e"
+      "26cd7977088834fc68460bd996ff9b52f864925e5643e865d817812d595e7b2f"
     ],
     [
       "scripts/workforce-browser.mjs",
-      "8ac1855128c62bbe9b5939ed34a93101eba5c4df0d5480ab81d85bccba092cb9"
+      "e0f2a06ee74d184b3ce394d582f5d7a2aa30c40de975a12ba87929ec039ab538"
+    ],
+    [
+      "scripts/workshop-role-navigation-browser.mjs",
+      "7266be381e3981ff953d71399634aaf1e48fcabb3d15435a39668b0a79b9b7c0"
     ],
     [
       "scripts/workspace-navigation-browser.mjs",
-      "2f6006d9a2fa5217ac32602fac0e395f22b91aa6ffdb04f8c84d4744e9e0ed75"
+      "dd4df5c367b8906a20b2ce21afc9c1240f9fe7627e48a0ee84269cbc3a3b688b"
+    ],
+    [
+      "scripts/workspace-role-navigation-review.mjs",
+      "fbbfe5c5c7115ea141e41ca0ba2017d1cbfd93ff66126f9ba8c6ec2eef4b0fbf"
+    ],
+    [
+      "tsconfig.base.json",
+      "c8056f50e37fd6b6eeb8eff52e50a3cc0c9396d4f24cd0ac2574103fad7a6178"
+    ],
+    [
+      "vercel.json",
+      "0cff8c9efece350d034be2ee0742f494cc7152ac3ca8f28b73d1a9cb64f7e54e"
     ]
   ],
   "results": [
+    {
+      "name": "release-evidence-tests",
+      "command": [
+        "npm",
+        "run",
+        "verify:release-evidence:test"
+      ],
+      "startedAt": "2026-12-28T22:49:35.293Z",
+      "finishedAt": "2026-12-28T22:49:35.436Z",
+      "exitCode": 0,
+      "evidence": "docs/verification/checks/release-evidence-tests.log",
+      "logSha256": "15e13bc5065504abf740329c0f0d5a162a01724ff4c6b42ab986c0485d4d8816"
+    },
     {
       "name": "traceability",
       "command": [
@@ -1199,10 +3561,11 @@
         "run",
         "docs:check"
       ],
-      "startedAt": "2026-11-18T23:42:46.738Z",
-      "finishedAt": "2026-11-18T23:42:50.178Z",
+      "startedAt": "2026-12-28T22:49:35.437Z",
+      "finishedAt": "2026-12-28T22:49:35.564Z",
       "exitCode": 0,
-      "evidence": "docs/verification/checks/traceability.log"
+      "evidence": "docs/verification/checks/traceability.log",
+      "logSha256": "8416b4edd126e338a0b24df4b4dc21a70b1d66636038ac50e9375829e88815f7"
     },
     {
       "name": "traceability-tests",
@@ -1211,10 +3574,11 @@
         "run",
         "docs:test"
       ],
-      "startedAt": "2026-11-18T23:42:50.181Z",
-      "finishedAt": "2026-11-18T23:42:53.792Z",
+      "startedAt": "2026-12-28T22:49:35.565Z",
+      "finishedAt": "2026-12-28T22:49:35.854Z",
       "exitCode": 0,
-      "evidence": "docs/verification/checks/traceability-tests.log"
+      "evidence": "docs/verification/checks/traceability-tests.log",
+      "logSha256": "b27f629a50988d859484ded1beb9efc12f02065de73fec1077298a067557c350"
     },
     {
       "name": "historical-import-templates",
@@ -1223,10 +3587,11 @@
         "run",
         "historical:templates:check"
       ],
-      "startedAt": "2026-11-18T23:42:53.793Z",
-      "finishedAt": "2026-11-18T23:42:56.230Z",
+      "startedAt": "2026-12-28T22:49:35.855Z",
+      "finishedAt": "2026-12-28T22:49:35.959Z",
       "exitCode": 0,
-      "evidence": "docs/verification/checks/historical-import-templates.log"
+      "evidence": "docs/verification/checks/historical-import-templates.log",
+      "logSha256": "ae5680eb34fcba13723270391e4afc99ec97beac85d2e1596e4df8d1a934e603"
     },
     {
       "name": "historical-import-template-tests",
@@ -1235,10 +3600,11 @@
         "run",
         "historical:templates:test"
       ],
-      "startedAt": "2026-11-18T23:42:56.232Z",
-      "finishedAt": "2026-11-18T23:42:59.299Z",
+      "startedAt": "2026-12-28T22:49:35.959Z",
+      "finishedAt": "2026-12-28T22:49:36.074Z",
       "exitCode": 0,
-      "evidence": "docs/verification/checks/historical-import-template-tests.log"
+      "evidence": "docs/verification/checks/historical-import-template-tests.log",
+      "logSha256": "a607a1b0cc0ed67f0ecc848a460b7eb6c72e26bb37ee5cf838ab28ae91b129f8"
     },
     {
       "name": "historical-import-staging-tests",
@@ -1247,10 +3613,11 @@
         "run",
         "historical:stage:test"
       ],
-      "startedAt": "2026-11-18T23:42:59.304Z",
-      "finishedAt": "2026-11-18T23:43:17.816Z",
+      "startedAt": "2026-12-28T22:49:36.074Z",
+      "finishedAt": "2026-12-28T22:49:36.379Z",
       "exitCode": 0,
-      "evidence": "docs/verification/checks/historical-import-staging-tests.log"
+      "evidence": "docs/verification/checks/historical-import-staging-tests.log",
+      "logSha256": "3385b43d1e15a65ca982b34ce55fa1e10ded06df3706f80be6c67a8f7ea407c7"
     },
     {
       "name": "evidence-backup-package-tests",
@@ -1259,10 +3626,11 @@
         "run",
         "evidence:backup:test"
       ],
-      "startedAt": "2026-11-18T23:43:17.820Z",
-      "finishedAt": "2026-11-18T23:43:28.632Z",
+      "startedAt": "2026-12-28T22:49:36.379Z",
+      "finishedAt": "2026-12-28T22:49:36.844Z",
       "exitCode": 0,
-      "evidence": "docs/verification/checks/evidence-backup-package-tests.log"
+      "evidence": "docs/verification/checks/evidence-backup-package-tests.log",
+      "logSha256": "fb2962033d98d5a8e37b5df8493e6cbde14f41b3dd30e90bfc6a16415b9dccca"
     },
     {
       "name": "generate-web-assets",
@@ -1273,10 +3641,11 @@
         "--workspace",
         "@vmms/web"
       ],
-      "startedAt": "2026-11-18T23:43:28.636Z",
-      "finishedAt": "2026-11-18T23:43:37.010Z",
+      "startedAt": "2026-12-28T22:49:36.844Z",
+      "finishedAt": "2026-12-28T22:49:37.061Z",
       "exitCode": 0,
-      "evidence": "docs/verification/checks/generate-web-assets.log"
+      "evidence": "docs/verification/checks/generate-web-assets.log",
+      "logSha256": "df58808c380dbbef96e7c059a90b9e805602293ce1a8b1fb2ac280de589c5a6f"
     },
     {
       "name": "typecheck",
@@ -1285,10 +3654,24 @@
         "run",
         "typecheck"
       ],
-      "startedAt": "2026-11-18T23:43:37.014Z",
-      "finishedAt": "2026-11-18T23:44:53.482Z",
+      "startedAt": "2026-12-28T22:49:37.061Z",
+      "finishedAt": "2026-12-28T22:49:40.592Z",
       "exitCode": 0,
-      "evidence": "docs/verification/checks/typecheck.log"
+      "evidence": "docs/verification/checks/typecheck.log",
+      "logSha256": "574ab341d8cc4b099f1c1b850a5c613912d4aa9eb2cb360f94778c0476672c99"
+    },
+    {
+      "name": "lint",
+      "command": [
+        "npm",
+        "run",
+        "lint"
+      ],
+      "startedAt": "2026-12-28T22:49:40.593Z",
+      "finishedAt": "2026-12-28T22:49:43.387Z",
+      "exitCode": 0,
+      "evidence": "docs/verification/checks/lint.log",
+      "logSha256": "09545322b9ca14749adec5261797248be7c643a9fdeaa4cc4bd60509ae221dbd"
     },
     {
       "name": "build",
@@ -1297,10 +3680,11 @@
         "run",
         "build"
       ],
-      "startedAt": "2026-11-18T23:44:53.488Z",
-      "finishedAt": "2026-11-18T23:46:24.426Z",
+      "startedAt": "2026-12-28T22:49:43.387Z",
+      "finishedAt": "2026-12-28T22:49:46.459Z",
       "exitCode": 0,
-      "evidence": "docs/verification/checks/build.log"
+      "evidence": "docs/verification/checks/build.log",
+      "logSha256": "be81e0c924a125a02cbc3d268b69f85c0ff2d332ac6919453b56543c366c3e05"
     },
     {
       "name": "cloudflare-real-api-proxy",
@@ -1309,10 +3693,11 @@
         "run",
         "verify:cloudflare-real-api-proxy"
       ],
-      "startedAt": "2026-11-18T23:46:24.428Z",
-      "finishedAt": "2026-11-18T23:47:51.238Z",
+      "startedAt": "2026-12-28T22:49:46.459Z",
+      "finishedAt": "2026-12-28T22:49:54.009Z",
       "exitCode": 0,
-      "evidence": "docs/verification/checks/cloudflare-real-api-proxy.log"
+      "evidence": "docs/verification/checks/cloudflare-real-api-proxy.log",
+      "logSha256": "6087914d486491b7dfb2c13db76384dddd77a14e5fd64c49b503271d89556e5d"
     },
     {
       "name": "responsive-sign-in-images",
@@ -1321,10 +3706,11 @@
         "run",
         "verify:responsive"
       ],
-      "startedAt": "2026-11-18T23:47:51.239Z",
-      "finishedAt": "2026-11-18T23:49:22.043Z",
+      "startedAt": "2026-12-28T22:49:54.010Z",
+      "finishedAt": "2026-12-28T22:50:04.040Z",
       "exitCode": 0,
-      "evidence": "docs/verification/checks/responsive-sign-in-images.log"
+      "evidence": "docs/verification/checks/responsive-sign-in-images.log",
+      "logSha256": "0b35bf9db7dd5a3b7c15657f0652601bb3783229dcb05ef9f9979b9e97c26b4b"
     },
     {
       "name": "api-integration",
@@ -1332,10 +3718,11 @@
         "npm",
         "test"
       ],
-      "startedAt": "2026-11-18T23:49:22.047Z",
-      "finishedAt": "2026-11-18T23:52:09.754Z",
+      "startedAt": "2026-12-28T22:50:04.040Z",
+      "finishedAt": "2026-12-28T22:50:41.618Z",
       "exitCode": 0,
-      "evidence": "docs/verification/checks/api-integration.log"
+      "evidence": "docs/verification/checks/api-integration.log",
+      "logSha256": "9e59ad163518a92de63f296d4cbec8b9cffcc6c93793f9259f64a287d88bf495"
     },
     {
       "name": "evidence-browser-real-services",
@@ -1344,10 +3731,11 @@
         "run",
         "verify:evidence-browser-real"
       ],
-      "startedAt": "2026-11-18T23:52:09.756Z",
-      "finishedAt": "2026-11-18T23:55:16.344Z",
+      "startedAt": "2026-12-28T22:50:41.618Z",
+      "finishedAt": "2026-12-28T22:51:05.366Z",
       "exitCode": 0,
-      "evidence": "docs/verification/checks/evidence-browser-real-services.log"
+      "evidence": "docs/verification/checks/evidence-browser-real-services.log",
+      "logSha256": "dd038acf097db44930d78b2b964122df8691e450929637ad1d59cb0ca4bb0875"
     },
     {
       "name": "technician-assigned-tasks-browser",
@@ -1356,10 +3744,11 @@
         "run",
         "verify:my-assigned-tasks-browser"
       ],
-      "startedAt": "2026-11-18T23:55:16.346Z",
-      "finishedAt": "2026-11-18T23:56:08.372Z",
+      "startedAt": "2026-12-28T22:51:05.367Z",
+      "finishedAt": "2026-12-28T22:51:15.323Z",
       "exitCode": 0,
-      "evidence": "docs/verification/checks/technician-assigned-tasks-browser.log"
+      "evidence": "docs/verification/checks/technician-assigned-tasks-browser.log",
+      "logSha256": "645ab6706dde94aa683d5cd0f755edf4bba7ea1ab84e54a000fd7fc53b5a8500"
     },
     {
       "name": "queue-pagination-browser",
@@ -1368,10 +3757,11 @@
         "run",
         "verify:queue-pagination-browser"
       ],
-      "startedAt": "2026-11-18T23:56:08.373Z",
-      "finishedAt": "2026-11-19T00:00:03.331Z",
+      "startedAt": "2026-12-28T22:51:15.323Z",
+      "finishedAt": "2026-12-28T22:51:28.490Z",
       "exitCode": 0,
-      "evidence": "docs/verification/checks/queue-pagination-browser.log"
+      "evidence": "docs/verification/checks/queue-pagination-browser.log",
+      "logSha256": "2cee74dc924606b537b28d6eb1b15d258974aadd83261e2054ccf18ab72d8d20"
     }
   ]
 }

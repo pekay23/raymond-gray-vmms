@@ -1,0 +1,18 @@
+
+> raymond-gray-vmms@0.1.0 verify:queue-pagination-browser
+> node --import tsx scripts/queue-pagination-browser.mjs --run
+
+LOCAL: disposable database vmms_evidence_browser_11653_577d9dba08.
+VERIFIED: Operations queue shows 25 of 26 records on page one with correct Previous/Next state
+VERIFIED: Operations queue next-page click shows the remaining record without duplicate rows
+VERIFIED: Previous returns to the first Operations queue page
+VERIFIED: Search keeps the Operations filter and narrows the queue to the selected second-page record
+VERIFIED: Filtered Operations queue pager and visible interactive controls fit five phone, tablet and desktop widths
+VERIFIED: Operations queue stays usable at native 200% browser zoom
+VERIFIED: Operations queue stays usable at native 400% browser zoom
+VERIFIED: Team-lead queue navigates both pages, retains its role filter through search, and fits five device widths
+VERIFIED: Team-lead queue stays usable at native 200% browser zoom
+VERIFIED: Team-lead queue stays usable at native 400% browser zoom
+VERIFIED: Supervisor queue navigates both pages, retains its role filter through search, and fits five device widths
+VERIFIED: Supervisor queue stays usable at native 200% browser zoom
+VERIFIED: Supervisor queue stays usable at native 400% browser zoom

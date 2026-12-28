@@ -1,0 +1,6 @@
+
+> @vmms/web@0.1.0 assets:generate
+> node scripts/build-images.mjs && node scripts/build-brand-images.mjs
+
+Workshop delivery images unchanged: 26 verified outputs.
+Raymond Gray logo derivatives unchanged: 10 verified outputs.

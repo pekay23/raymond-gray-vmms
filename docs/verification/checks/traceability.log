@@ -1,0 +1,5 @@
+
+> raymond-gray-vmms@0.1.0 docs:check
+> python3 scripts/project-status.py
+
+{"requirements": 260, "tasks": 778, "sourceBlocks": 350, "validation": "passed"}
