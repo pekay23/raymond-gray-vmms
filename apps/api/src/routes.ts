@@ -18,7 +18,7 @@ import { type Database, makePool, uuid } from './db.js';
 import { ApiError } from './errors.js';
 import { requirePilotModule, type PilotModule } from './pilot-modules.js';
 import { authorisedScope, currentUser, ensureCsrf, issueCsrf, login, logout, requireCsrf, requireRecentStaffMfa, sessionView } from './identity.js';
-import { completeOidcLogin, oidcBindingCookieName, OidcLoginFailure, startOidcLogin, startOwnerOidcLogin } from './oidc-login.js';
+import { completeOidcLogin, oidcBindingCookieName, OidcLoginFailure, SignInUnavailable, signInStep, startOidcLogin, startOwnerOidcLogin } from './oidc-login.js';
 import { currentOwnerAccount, logoutOwner, ownerOidcStartSchema, ownerSessionView } from './owner-identity.js';
 import { listCurrentOwnerVehicles } from './owner-data.js';
 import { addPdiObservation, addPdiObservationSchema, readVehicleSalesHistory, recordSalesDelivery, recordSalesDeliverySchema } from './sales-deliveries.js';
@@ -669,6 +669,9 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
     reply.header('Referrer-Policy','same-origin');
   });
   app.setErrorHandler((error,request,reply)=>{
+    if (error instanceof SignInUnavailable) {
+      request.log.error({requestId:request.id,signInStage:error.stage,sqlState:error.sqlState},'Shared sign-in unavailable.');
+    }
     if (error instanceof ApiError) {
       return reply.code(error.status).send({error:{code:error.code,message:error.message,...(error.currentVersion===undefined?{}:{currentVersion:error.currentVersion})}});
     }
@@ -764,10 +767,20 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
       return reply.code(303).redirect(target.href);
     });
     app.get('/api/v1/auth/oidc/start',async(request,reply)=>{
-      await consumeAttempt(pool,config,`staff-oidc-network:${clientNetworkKey(request,config)}`,60,15*60);
-      const flow=await startOidcLogin({pool,config,provider:oidcProvider});
-      reply.setCookie(flow.cookie.name,flow.cookie.value,{path:flow.cookie.path,signed:true,httpOnly:true,secure:config.NODE_ENV==='production',sameSite:'lax',maxAge:5*60});
-      return reply.redirect(flow.authorizationUrl.href);
+      try {
+        await signInStep('attempt-limit',()=>consumeAttempt(pool,config,`staff-oidc-network:${clientNetworkKey(request,config)}`,60,15*60));
+        const flow=await startOidcLogin({pool,config,provider:oidcProvider});
+        reply.setCookie(flow.cookie.name,flow.cookie.value,{path:flow.cookie.path,signed:true,httpOnly:true,secure:config.NODE_ENV==='production',sameSite:'lax',maxAge:5*60});
+        return reply.redirect(flow.authorizationUrl.href);
+      } catch(error) {
+        if(error instanceof SignInUnavailable && request.headers.accept?.includes('text/html')) {
+          request.log.error({requestId:request.id,signInStage:error.stage,sqlState:error.sqlState},'Shared sign-in unavailable.');
+          const destination=new URL(config.WEB_ORIGIN);
+          destination.searchParams.set('signin','unavailable');
+          return reply.code(303).redirect(destination.href);
+        }
+        throw error;
+      }
     });
     app.get('/api/v1/auth/oidc/callback',{logLevel:'silent'},async(request,reply)=>{
       const state=z.object({state:z.string().optional()}).safeParse(request.query).data?.state;

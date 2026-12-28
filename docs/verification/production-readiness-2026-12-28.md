@@ -163,3 +163,27 @@ requires the stable Vercel API origin. This is a cutover blocker until the
 exact deployed API and canonical proxy both pass sign-in verification.
 The underlying direct-start failure has not been established. No production
 configuration was changed to resolve it.
+
+### Staff sign-in database preflight
+
+The read-only production preflight now checks the runtime's EXECUTE
+privileges for staff OIDC transaction and session functions, plus the attempt
+counter's required table privileges and absence of row security. The current
+production catalog passed these checks with no unavailable functions.
+This does not execute a login or prove the identity-provider exchange.
+The preflight still exited 1 because the runtime can write the migration
+ledger. The direct Vercel sign-in failure remains unexplained by these
+catalog checks. No login or production data was changed by this inspection.
+
+`vercel env run --environment production --project raymond-gray-vmms-api -- node --import tsx scripts/vmms-vercel-production-readonly-preflight.mjs`
+ran in a read-only transaction. The ledger matched the reviewed baseline
+through 392, with migrations 393–397 pending.
+
+The candidate now classifies staff sign-in infrastructure failures by
+attempt limit, transaction expiry, transaction creation or provider discovery.
+Only the stage, request ID and a bounded SQLSTATE are logged. Browser
+navigation returns to a safe sign-in message, and API clients receive a
+503. Deliberate rate-limit and access denials remain unchanged. Synthetic
+provider-failure tests cover both responses. This improves diagnosis and
+recovery after an approved deployment. It does not establish the cause of the
+current production failure.

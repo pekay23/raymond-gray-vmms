@@ -2419,6 +2419,24 @@ test('read-only account cannot mutate and revoked membership loses access',async
   assert.equal((await app.inject({url:`/api/v1/sites/${siteA}/work-orders`,headers:headers(jar)})).statusCode,403);
 });
 
+test('staff sign-in provider failure returns a safe browser destination and API error',async()=>{
+  const provider:OidcProvider={...testOidcProvider,async createAuthorizationUrl(){
+    throw new Error('private provider failure details');
+  }};
+  const unavailable=await createApp(config,makePool(testRuntimeUrl.toString()),provider);
+  try {
+    const browser=await unavailable.inject({url:'/api/v1/auth/oidc/start',headers:{accept:'text/html'},remoteAddress:'198.51.100.201'});
+    assert.equal(browser.statusCode,303);
+    const target=new URL(browser.headers.location!);
+    assert.equal(target.origin,config.WEB_ORIGIN);
+    assert.equal(target.searchParams.get('signin'),'unavailable');
+    const api=await unavailable.inject({url:'/api/v1/auth/oidc/start',remoteAddress:'198.51.100.202'});
+    assert.equal(api.statusCode,503);
+    assert.equal(api.json().error.code,'SIGN_IN_UNAVAILABLE');
+    assert.doesNotMatch(api.body,/private provider/);
+  } finally { await unavailable.close(); }
+});
+
 test('logout invalidates the server session and requires CSRF',async()=>{
   const jar=await signIn('test-reader');
   const rejected=await app.inject({method:'DELETE',url:'/api/v1/session',headers:{cookie:headers(jar).cookie}});assert.equal(rejected.statusCode,403);

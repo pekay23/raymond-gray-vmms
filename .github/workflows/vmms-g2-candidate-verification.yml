@@ -25,7 +25,7 @@ jobs:
       - run: bun run --filter @vmms/web assets:generate
       - run: bun run lint && bun run typecheck && bun run build
       - run: bun run docs:check && bun run docs:test
-      - run: node --test scripts/vmms-vercel-public-smoke.test.mjs
+      - run: node --test scripts/vmms-vercel-public-smoke.test.mjs scripts/vmms-vercel-identity-preflight.test.mjs
       - run: bunx playwright install --with-deps chromium
       - name: Pull isolated test scanner
         run: docker pull clamav/clamav:1.4

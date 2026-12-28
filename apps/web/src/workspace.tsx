@@ -580,6 +580,11 @@ function SignIn({ initialAudience }: { initialAudience: SignInAudience }) {
                 : "Your identity is not approved for VMMS yet. Contact your service-centre administrator."}
             </p>
           )}
+          {signInResult === "unavailable" && (
+            <p role="status" className="mb-5 rounded-md border-l-2 border-amber-500 bg-amber-50 px-3 py-2 text-sm text-amber-950">
+              Secure sign-in is temporarily unavailable. Please try again shortly.
+            </p>
+          )}
           {signInResult === "failed" && (
             <p role="status" className="mb-5 rounded-md border-l-2 border-rose-500 bg-rose-50 px-3 py-2 text-sm text-rose-950">
               Sign-in could not be completed. Please try again.
