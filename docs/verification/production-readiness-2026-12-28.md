@@ -233,3 +233,17 @@ evidence storage/scanning/restore, hosted identity, staff/device UAT and
 pilot sign-off remain outstanding. The candidate keeps HV dispatch blocked.
 No production migration, configuration change or deployment was performed
 in this review.
+
+### Read-only operator prerequisite check
+
+The production Neon branch was reported ready. Project settings report a
+six-hour history retention window, and the snapshot listing returned no
+snapshots for the production branch. Retention is not a measured restore
+proof. No snapshot or restore branch was created.
+
+A presence-only check of the API project's production environment found
+neither `MIGRATION_DATABASE_URL` nor `VMMS_MIGRATION_BRANCH_ID`. This is
+consistent with keeping the migration identity separate from the runtime.
+It does not establish whether an operator-controlled migration connection
+exists elsewhere. The operator must verify that connection, ownership,
+backup and restore before the approved cutover. No credentials were printed.
