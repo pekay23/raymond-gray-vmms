@@ -26,6 +26,8 @@ jobs:
       - run: bunx playwright install --with-deps chromium
       - name: Pull isolated test scanner
         run: docker pull clamav/clamav:1.4
+      - name: Worker role upgrade rehearsal
+        run: node --import tsx scripts/vmms-local-journey-runner.mjs --upgrade-proof
       - name: Restricted PostgreSQL and web suites
         run: node --import tsx scripts/vmms-local-journey-runner.mjs --tests
       - name: Approval progression and scanner

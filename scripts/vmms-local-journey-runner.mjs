@@ -34,7 +34,13 @@ try {
     ...(process.platform==='darwin'?{CHROME_EXECUTABLE:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'}:{}),
     MIGRATION_DATABASE_URL:`postgresql://fixture_owner:${password}@127.0.0.1:${port}/postgres`,
     DATABASE_URL:`postgresql://vmms_runtime:${runtimePassword}@127.0.0.1:${port}/postgres` };
-  if (process.argv.includes('--role-audit')) {
+  if (process.argv.includes('--upgrade-proof')) {
+    const code=await new Promise((resolve,reject)=>{
+      const child=spawn(process.execPath,['scripts/vmms-g2-upgrade-proof.mjs'],{env,stdio:'inherit'});
+      child.on('error',reject);child.on('close',resolve);
+    });
+    if(code!==0)process.exitCode=1;
+  } else if (process.argv.includes('--role-audit')) {
     const code=await new Promise((resolve,reject)=>{
       const child=spawn(process.execPath,['--import','tsx','scripts/vmms-role-navigation-audit.mjs'],{env,stdio:'inherit'});
       child.on('error',reject);child.on('close',resolve);

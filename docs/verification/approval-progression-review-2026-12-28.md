@@ -45,6 +45,12 @@ The [verification-only run](https://github.com/pekay23/raymond-gray-vmms/actions
 
 This workflow has read-only repository permissions and no deployment steps. The successful run is evidence for the candidate, not permission to release or proof of live staff acceptance. The general CI workflow is manually disabled in GitHub. Production release requires a separately reviewed, exact-SHA workflow and operational approvals.
 
+## Restricted Worker upgrade rehearsal
+
+`node --import tsx scripts/vmms-local-journey-runner.mjs --upgrade-proof` passed on disposable PostgreSQL. It applies the released migrations through 392, reproduces the existing runtime-to-Worker privilege copy with a read-only migration ledger, then applies 393–395. It checks forced row security, append-only decision table privileges and execution rights for the new gates and navigation functions under the restricted Worker role. The baseline grants are synthetic and must be compared with the real installation by the operator. This is not a production migration or a rollback proof.
+
+The [final hosted run](https://github.com/pekay23/raymond-gray-vmms/actions/runs/52333518516) passed for `c8cdf51a0e22da6c3e1c8c19c35d3a51cd1035ca`. The upgrade rehearsal was added after that run and is included in the next verification-only run.
+
 ## Production observation
 
 A read-only public check returned HTTP 200 for the portal and JSON health through the portal, and HTTP 302 to the shared Auth host for OIDC start. Direct API health returned HTTP 403; a subsequent portal health request also returned 403. This does not establish authenticated production journeys or the candidate's deployment. No protection settings were changed.
