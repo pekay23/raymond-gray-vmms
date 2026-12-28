@@ -17,4 +17,5 @@ export const verificationCommands = [
   ['evidence-browser-real-services', ['run', 'verify:evidence-browser-real']],
   ['technician-assigned-tasks-browser', ['run', 'verify:my-assigned-tasks-browser']],
   ['queue-pagination-browser', ['run', 'verify:queue-pagination-browser']],
+  ['role-workspaces-browser', ['run', 'verify:role-workspaces']],
 ];

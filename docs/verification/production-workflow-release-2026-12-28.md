@@ -77,3 +77,7 @@ The first hosted runs exposed a connection-string scheme mismatch and missing ge
 ## Public production browser entry
 
 `npm run verify:production-entry` passed against the live Cloudflare web origin in Chrome at 390px and 1280px. Both views rendered without page errors, failed same-origin responses or horizontal overflow. Clicking the sign-in button returned a 302 to the shared Auth origin with the expected VMMS callback. The browser intercepted the provider page, so no staff credentials or authenticated session were used. The health endpoint returned ready. This opt-in live check does not replace staff-role or physical-device acceptance.
+
+## Required role workspace browser proof
+
+The release verifier now runs `npm run verify:role-workspaces` against an isolated PostgreSQL workspace. The check passed for 30 synthetic accounts and 217 visible pages at 390px, with cross-tenant denial, no page errors, no UUID-based site links and no horizontal overflow. The full local verifier passed 19 checks. This checks page access and rendering, while mutation workflows and real staff acceptance remain separate.

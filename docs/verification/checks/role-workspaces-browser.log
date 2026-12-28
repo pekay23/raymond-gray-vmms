@@ -1,0 +1,40 @@
+
+> raymond-gray-vmms@0.1.0 verify:role-workspaces
+> node --import tsx scripts/role-workspace-browser-proof.mjs --run
+
+11:50:53 PM [vite] (client) Re-optimizing dependencies because vite config has changed
+CHECKED head-service-centre 17
+CHECKED ev-team-lead 9
+CHECKED head-service-centre 17
+CHECKED ev-team-lead 9
+CHECKED supervisor 9
+CHECKED technician-engineer-trainee 9
+CHECKED service-advisor 10
+CHECKED quality-inspector 9
+CHECKED parts-inventory 8
+CHECKED auditor 5
+CHECKED billing 5
+CHECKED compliance-records-hr 5
+CHECKED dispatcher 6
+CHECKED ev-hv-specialist 6
+CHECKED finance-billing 5
+CHECKED finance-approver 5
+CHECKED general-manager 6
+CHECKED hr 5
+CHECKED ice-team-lead 9
+CHECKED managing-director 6
+CHECKED pdi-observer 5
+CHECKED partner-administrator 1
+CHECKED partner-technician 1
+CHECKED parts-logistics 8
+CHECKED payroll-approver 5
+CHECKED payroll-preparer 5
+CHECKED sales-representative 6
+CHECKED system-administrator 15
+CHECKED vmms-operator 2
+CHECKED warranty-customer-support 9
+{
+  "accounts": 30,
+  "pages": 217,
+  "failures": []
+}
