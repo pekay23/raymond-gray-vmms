@@ -1,0 +1,15 @@
+
+> raymond-gray-vmms@0.1.0 verify:direct-pricing-postgres
+> node scripts/vehicle-services-pricing-postgres-proof.mjs
+
+Applied 192 migrations to empty disposable fixture
+Actual registered HTTP routes: config/key/grant/isolation denial, signed concurrent intake, conflict, scoped redacted tracking and separately granted empty pricing passed.
+✔ direct intake migration, grants, isolation and durable retry (677.48ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1035.457792

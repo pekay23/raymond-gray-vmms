@@ -16,7 +16,12 @@ const apiRoot = resolve(root, 'apps/api');
 const webRoot = resolve(root, 'apps/web');
 const reportPath = resolve(root, 'docs/verification/checks/cloudflare-real-api-proxy-2026-11-12.md');
 const sqlDirectory = resolve(apiRoot, 'migrations');
-const localEnv = dotenv.parse(await readFile(resolve(root, '.env')));
+// CI supplies the disposable connection URLs through the process environment.
+const envFile = await readFile(resolve(root, '.env')).catch(error => {
+  if (error.code === 'ENOENT') return '';
+  throw error;
+});
+const localEnv = { ...dotenv.parse(envFile), ...process.env };
 const ownerBase = checkedLocalUrl(localEnv.MIGRATION_DATABASE_URL, 'MIGRATION_DATABASE_URL');
 const runtimeBase = checkedLocalUrl(localEnv.DATABASE_URL, 'DATABASE_URL');
 assert.equal(ownerBase.hostname, runtimeBase.hostname, 'Migration and runtime endpoints must use the same local host.');

@@ -95,6 +95,10 @@ jobs:
           "
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
+      - name: Install isolated PostgreSQL binaries for pricing proof
+        run: |
+          npm install --prefix "$RUNNER_TEMP/vmms-pricing-pg" --no-audit --no-fund --save-exact @embedded-postgres/linux-x64@17.12.0-beta.19
+          echo "VMMS_PG_BIN=$RUNNER_TEMP/vmms-pricing-pg/node_modules/@embedded-postgres/linux-x64/native/bin" >> "$GITHUB_ENV"
       - run: npm run verify
 
   build-web:

@@ -63,3 +63,9 @@ The complete `npm run verify` passed against disposable local services, followed
 ## Direct pricing PostgreSQL proof
 
 `npm run verify:direct-pricing-postgres` starts an empty disposable loopback PostgreSQL cluster using `initdb` and `pg_ctl` from PATH or `VMMS_PG_BIN`. It applies all 192 migrations, exercises the registered HTTP routes under a restricted runtime role, then removes the cluster. The proof passed 1/1 on PostgreSQL 17. It covers route signatures, distinct pricing grants, site isolation, unpublished rates and approved public rates. No live tariff or grant was created. This verifies P07-DIRECT-PRICING only.
+
+## Required pricing check and live entry points
+
+The release runner now requires the isolated direct-pricing PostgreSQL proof. CI installs pinned PostgreSQL 17 binaries for this check. The Cloudflare proxy proof also accepts the CI-provided local database environment when no root environment file exists, retaining its loopback and restricted-role checks.
+
+The complete local verification passed all 18 checks without a root environment file. Read-only live probes returned HTTP 200 for the web root, health and anonymous session, and HTTP 302 from the staff sign-in start route to `auth.raymond-gray.org`. This verifies the entry points, not an authenticated staff journey. No production records or identity settings changed.
