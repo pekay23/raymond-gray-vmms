@@ -801,6 +801,17 @@ test('runtime identity data grants are narrow and RLS context is trusted-app def
   assert.equal((await runtime.query('SELECT id FROM public.sites')).rowCount,0,'Pooled connection must not retain caller scope.');
 });
 
+test('session refresh preserves valid CSRF tokens across tabs and replaces invalid tokens',async()=>{
+  for(const url of ['/api/v1/session','/api/v1/owner/session']){
+    const valid=await app.inject({url,headers:headers(jarA)});
+    assert.equal(valid.statusCode,200);
+    assert.equal(valid.headers['set-cookie'],undefined,'A refresh must preserve the valid token.');
+    const invalid=await app.inject({url,headers:{cookie:'vmms_csrf=invalid'}});
+    assert.equal(invalid.statusCode,200);
+    assert.match(String(invalid.headers['set-cookie']),/vmms_csrf=/);
+  }
+});
+
 test('session identifies only permitted sites and prevents CSRF, forged actor and unauthenticated requests',async()=>{
   const session=await app.inject({url:'/api/v1/session',headers:headers(jarA)});
   const body=z.object({authenticated:z.literal(true),sites:z.array(z.object({id:z.string(),timeZone:z.string()}))}).parse(session.json());

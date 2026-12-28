@@ -17,7 +17,7 @@ import type { Config } from './config.js';
 import { type Database, makePool, uuid } from './db.js';
 import { ApiError } from './errors.js';
 import { requirePilotModule, type PilotModule } from './pilot-modules.js';
-import { authorisedScope, currentUser, issueCsrf, login, logout, requireCsrf, requireRecentStaffMfa, sessionView } from './identity.js';
+import { authorisedScope, currentUser, ensureCsrf, issueCsrf, login, logout, requireCsrf, requireRecentStaffMfa, sessionView } from './identity.js';
 import { completeOidcLogin, oidcBindingCookieName, OidcLoginFailure, startOidcLogin, startOwnerOidcLogin } from './oidc-login.js';
 import { currentOwnerAccount, logoutOwner, ownerOidcStartSchema, ownerSessionView } from './owner-identity.js';
 import { listCurrentOwnerVehicles } from './owner-data.js';
@@ -695,7 +695,7 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
     return reply.code(500).send({error:{code:'INTERNAL',message:'The request could not be completed. Your saved records have not been partially changed.'}});
   });
   app.get('/api/v1/health',async()=>{await pool.query('SELECT 1');return {status:'ready'};});
-  app.get('/api/v1/session',async(request,reply)=>{issueCsrf(reply,config);return sessionView(pool,request);});
+  app.get('/api/v1/session',async(request,reply)=>{ensureCsrf(request,reply,config);return sessionView(pool,request);});
   app.get('/api/v1/owner/session',async(request,reply)=>ownerSessionView(pool,request,reply,config));
   app.get('/api/v1/owner/vehicles',async(request,reply)=>{
     reply.header('Cache-Control','no-store');
