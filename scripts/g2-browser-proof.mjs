@@ -80,6 +80,20 @@ try {
  const dispatch=await pageFor(runtime.actors.supervisor);
  await openApproval(dispatch,'Dispatch authorization');
  assert.equal(await dispatch.page.getByText('Checklist, scope and source reports',{exact:true}).evaluate(el=>el.parentElement.open),true,'approval link must expand the Supervisor panel');
+ // A browser-only projection exercises the blocked presentation without
+ // inventing a permit or changing the synthetic server's authorization policy.
+ const blockedProjection=async route=>{
+  const response=await route.fetch();
+  const data=await response.json();
+  await route.fulfill({response,json:{...data,requirements:{...data.requirements,highVoltage:true}}});
+ };
+ await dispatch.page.route('**/g2-decisions',blockedProjection);
+ await dispatch.page.reload();
+ await dispatch.page.getByText('Dispatch is blocked',{exact:true}).waitFor();
+ assert.equal(await dispatch.page.getByRole('button',{name:'Authorize dispatch'}).count(),0);
+ await dispatch.page.getByRole('list',{name:'Approval progression'}).getByText('Blocked').waitFor();
+ await dispatch.page.unroute('**/g2-decisions',blockedProjection);
+ await dispatch.page.reload();
  await dispatch.page.getByLabel('Accepted equipment and safety evidence').selectOption(fixture.equipment);
  await dispatch.page.getByLabel(/I confirm the applicable equipment/).check();
  await dispatch.page.getByLabel('Dispatch notes').fill('Synthetic dispatch');

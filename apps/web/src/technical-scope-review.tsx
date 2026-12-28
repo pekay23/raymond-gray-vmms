@@ -6,6 +6,7 @@ import {request,type WorkOrder,orderPath} from './api';
 import {Button,Failure,Loading,useOnline,useToast} from './ui';
 import {useStaff} from './workspace';
 import {evidenceEnabled} from './evidence-capability';
+import {dispatchBlockers} from './g2-dispatch-readiness';
 
 const schema=z.object({
   canReview:z.boolean(),
@@ -25,7 +26,7 @@ function useApprovalAnchor(id:string,ready:boolean) {
     target?.scrollIntoView({block:'start'});
   },[id,ready,hash]);
 }
-function ApprovalProgress({technical,price=false,dispatch=false}:{technical:boolean;price?:boolean;dispatch?:boolean}) {
+function ApprovalProgress({technical,price=false,dispatch=false,dispatchBlocked=false}:{technical:boolean;price?:boolean;dispatch?:boolean;dispatchBlocked?:boolean}) {
   const steps=[
     {label:'Payer response',done:true,help:'Recorded agreement for this exact scope'},
     {label:'Technical scope review',done:technical,help:'Qualified, authorised technical reviewer'},
@@ -36,7 +37,7 @@ function ApprovalProgress({technical,price=false,dispatch=false}:{technical:bool
   return <ol aria-label="Approval progression" className="space-y-2 rounded-lg border border-zinc-200 p-3 text-sm">
     {steps.map((step,index)=><li key={step.label} className="flex flex-wrap items-baseline gap-x-2">
       <span className="font-semibold">{index+1}. {step.label}</span>
-      <span className="text-zinc-600">{step.done?'Recorded':index===next?'Next decision':'Waiting'}</span>
+      <span className="text-zinc-600">{step.done?'Recorded':index===next?(index===3&&dispatchBlocked?'Blocked':'Next decision'):'Waiting'}</span>
       <span className="basis-full text-xs text-zinc-600">{step.help}</span>
     </li>)}
   </ol>;
@@ -134,19 +135,23 @@ function G2DecisionPanel({order,proposal,refresh}:{order:WorkOrder;proposal:Prop
   const stage=price?'dispatch':'price';
   const allowed=stage==='price'?query.data.canPrice:query.data.canDispatch;
   const evidence=order.evidence.filter(e=>e.attachedAt&&e.state==='accepted');
+  const blockers=dispatchBlockers({requirements:query.data.requirements,acceptedEvidenceCount:evidence.length,evidenceAvailable:evidenceEnabled});
+  const dispatchBlocked=stage==='dispatch'&&!dispatch&&blockers.length>0;
   return <section id="g2-authorization" className="space-y-3" aria-label="G2 authorization">
     <h3 className="font-semibold">Scope authorization and dispatch</h3>
-    <ApprovalProgress technical price={!!price} dispatch={!!dispatch}/>
+    <ApprovalProgress technical price={!!price} dispatch={!!dispatch} dispatchBlocked={dispatchBlocked}/>
     <p className="text-sm">Price review: {price?'Recorded by '+price.actor:'Pending'} · Dispatch: {dispatch?'Recorded by '+dispatch.actor:'Pending'}</p>
-    {!dispatch&&allowed&&<form className="space-y-3" onSubmit={event=>{
+    {dispatchBlocked&&<div role="status" className="space-y-2 rounded-lg border border-amber-300 p-3 text-sm">
+      <p className="font-semibold">Dispatch is blocked</p>
+      <ul className="list-disc space-y-1 pl-5">{blockers.map(reason=><li key={reason}>{reason}</li>)}</ul>
+    </div>}
+    {!dispatch&&allowed&&!dispatchBlocked&&<form className="space-y-3" onSubmit={event=>{
       event.preventDefault();const f=new FormData(event.currentTarget);
       save.mutate({stage,body:{expectedVersion:order.version,scopeRevisionId:proposal.id,scopeDigest:proposal.scopeDigest,
         reason:String(f.get('reason')),equipmentEvidenceId:stage==='dispatch'?String(f.get('evidence')):null,
         equipmentAndSafetyConfirmed:stage==='dispatch'&&f.get('confirmed')==='on'}});
     }}>
       {stage==='dispatch'&&<>
-        {query.data.requirements?.highVoltage&&<p role="status">High-voltage dispatch remains blocked until an approved permit workflow is available.</p>}
-        {!evidenceEnabled&&evidence.length===0&&<p role="status" className="text-sm">Dispatch requires accepted equipment and safety evidence. Evidence storage and scanning are unavailable in this workspace.</p>}
         <div className="space-y-1 text-sm">
           <p>Controlled instruction: {query.data.instructionTitle??'Unavailable'}</p>
           <p>Systems: {query.data.requirements?.systems.join(', ')||'None specified'}</p>
@@ -166,7 +171,7 @@ function G2DecisionPanel({order,proposal,refresh}:{order:WorkOrder;proposal:Prop
         <textarea name="reason" required maxLength={2000} className="mt-1 block w-full" rows={3}/>
       </label>
       {save.error&&<p role="alert" className="text-sm text-red-800">{save.error.message}</p>}
-      <Button type="submit" disabled={save.isPending||stage==='dispatch'&&(evidence.length===0||query.data.requirements?.highVoltage===true)}>
+      <Button type="submit" disabled={save.isPending}>
         {stage==='price'?'Record price review':'Authorize dispatch'}
       </Button>
     </form>}

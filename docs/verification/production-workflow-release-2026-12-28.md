@@ -39,3 +39,9 @@ A real scanner/browser run found that an unlinked work-order upload could be vis
 - `node --import tsx scripts/g2-browser-proof.mjs --run --inspection --scan` passed with real synthetic ClamAV scanning. The role browser proof passed 30 synthetic accounts and 217 pages.
 - The production API Wrangler dry run and `node scripts/vmms-cf-ledger-recovery-proof.mjs` passed using an isolated Workerd/PostgreSQL fixture with 192 migrations and restricted runtime permissions.
 - Production evidence remains disabled. No migrations, grants, live evidence or policy changes were made. Physical staff acceptance and operational approvals remain outstanding.
+
+## Dispatch readiness guidance
+
+The G2 authorization panel now marks dispatch blocked when the approved requirements are unavailable, the scope requires the unimplemented HV permit workflow, or accepted evidence is missing. It directs staff to the permissible next action and hides the dispatch form until these prerequisites exist. Server-side checks remain unchanged.
+
+`bun run lint`, `bun run typecheck`, and the web suite passed. The synthetic G2 browser proof with real ClamAV also checked the blocked presentation using a browser-only HV response projection, then completed the normal authorized dispatch. This does not establish an HV permit or production evidence service.
