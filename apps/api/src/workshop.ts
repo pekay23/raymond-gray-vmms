@@ -1,4 +1,4 @@
-import { rejectPartsOnlyWorkshopEdit } from './work-order-access.js';
+import { rejectPartsOnlyWorkshopEdit, workOrderReadRoles } from './work-order-access.js';
 import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
@@ -29,6 +29,7 @@ export function projectWorkshopGateGuidance(input:{
   openHoldCount:number;
   currentWorkPlan:boolean;
   currentSupervisorHandoff:boolean;
+  g2Authorized?:boolean;
   latestScopeResponses:{kind:'diagnosis'|'repair';decision:'approved'|'declined'|null}[];
 }) {
   const superseded=new Set(input.intakeFacts.map(fact=>fact.supersedesFactId).filter(Boolean));
@@ -46,7 +47,7 @@ export function projectWorkshopGateGuidance(input:{
       kinds.has('condition-observation')?'Verify condition photographs and intake evidence':'Record condition observations and required photographs',
       kinds.has('safety-observation')?'Verify safety triage and any escalation':'Record and verify safety triage',
     ]},
-    {code:'G2',label:'Authorised scope',state:'pending' as const,missing:[
+    {code:'G2',label:'Authorised scope',state:input.g2Authorized?'complete' as const:'pending' as const,missing:input.g2Authorized?[]:[
       consentGuidance('diagnosis','Diagnostic consent'),
       consentGuidance('repair','Repair approval'),
       'Confirm effective technical authorisation separately for each scope',
@@ -106,6 +107,9 @@ export async function detail(client: PoolClient, id: string): Promise<WorkOrderD
   const complaints = await client.query(`SELECT id,'C'||lpad(ordinal::text,2,'0') AS reference,wording FROM complaints WHERE work_order_id=$1 ORDER BY ordinal`,[id]);
   const tasks = await client.query(`SELECT id,'T'||lpad(ordinal::text,2,'0') AS reference,title,complaint_id AS "complaintId",state FROM tasks WHERE work_order_id=$1 ORDER BY ordinal`,[id]);
   const holds = await client.query(`SELECT h.id,h.category,h.severity,h.reason,h.source,h.task_id AS "taskId",h.opened_at AS "openedAt",u.display_name AS "openedBy",
+      EXISTS(SELECT 1 FROM domain_events e WHERE e.organisation_id=h.organisation_id AND e.site_id=h.site_id
+        AND e.aggregate_id=h.work_order_id AND e.event_type='safety.post-release-hold-opened'
+        AND e.new_state->>'holdId'=h.id::text) AS "postRelease",
       CASE WHEN r.id IS NULL THEN NULL ELSE jsonb_build_object('reason',r.resolution,'resolvedAt',r.resolved_at,'resolvedBy',resolver.display_name,
         'evidenceIds',coalesce((SELECT jsonb_agg(re.evidence_id ORDER BY re.evidence_id) FROM work_order_hold_resolution_evidence re
           WHERE re.organisation_id=r.organisation_id AND re.site_id=r.site_id AND re.resolution_id=r.id),'[]'::jsonb)) END AS resolution
@@ -115,7 +119,8 @@ export async function detail(client: PoolClient, id: string): Promise<WorkOrderD
     WHERE h.work_order_id=$1 ORDER BY h.opened_at,h.id`,[id]);
   const evidence = await client.query(`
     SELECT e.id AS "evidenceId",
-           CASE WHEN l.id IS NULL THEN e.upload_intent_id ELSE NULL END AS "uploadIntentId",
+           CASE WHEN l.id IS NULL AND e.created_by=nullif(current_setting('app.actor_id',true),'')::uuid
+             THEN e.upload_intent_id ELSE NULL END AS "uploadIntentId",
            e.display_name AS "displayName",e.media_type AS "mediaType",e.size_bytes::int AS "sizeBytes",e.sha256,
            e.scan_state AS state,latest.detail_code AS "scanDetailCode",e.created_at AS "uploadedAt",
            l.attached_at AS "attachedAt",u.display_name AS "attachedBy"
@@ -129,8 +134,14 @@ export async function detail(client: PoolClient, id: string): Promise<WorkOrderD
       ORDER BY a.attempt_no DESC LIMIT 1
     ) latest ON true
     WHERE e.purpose_kind='work-order' AND e.target_id=$1
-      AND (l.id IS NOT NULL OR e.created_by=nullif(current_setting('app.actor_id',true),'')::uuid)
-    ORDER BY e.created_at,e.id`,[id]);
+      AND (l.id IS NOT NULL OR EXISTS (
+        SELECT 1 FROM public.staff_role_placements p
+        JOIN public.staff_role_profiles r ON r.code=p.role_code AND r.active
+        WHERE p.organisation_id=e.organisation_id AND p.site_id=e.site_id
+          AND p.staff_user_id=nullif(current_setting('app.actor_id',true),'')::uuid
+          AND p.state='active' AND p.role_code=ANY($2::text[])
+      ))
+    ORDER BY e.created_at,e.id`,[id,workOrderReadRoles]);
   const diagnosticFindings = await client.query(`
     SELECT d.id,d.complaint_id AS "complaintId",d.task_id AS "taskId",
            d.supersedes_finding_id AS "supersedesFindingId",u.display_name AS "recordedBy",
@@ -200,7 +211,7 @@ export async function detail(client: PoolClient, id: string): Promise<WorkOrderD
        coalesce((SELECT NOT EXISTS (
          SELECT 1 FROM domain_events event WHERE event.organisation_id=h.organisation_id AND event.site_id=h.site_id
            AND event.aggregate_id=h.work_order_id AND event.aggregate_version>h.work_order_version
-           AND event.event_type<>'work-order.tasks-assigned'
+           AND event.event_type NOT IN ('work-order.tasks-assigned','work-order.scope-proposal-created','work-order.payer-scope-response.recorded','work-order.g2-technical-review','work-order.g2-price','work-order.g2-dispatch','vehicle.technical-completion','vehicle.technical-release','vehicle.inspection-recorded')
        ) FROM work_order_supervisor_handoffs h
          WHERE h.organisation_id=r.organisation_id AND h.site_id=r.site_id AND h.work_order_id=r.work_order_id AND h.work_plan_revision_id=r.id
          ORDER BY h.created_at DESC,h.id DESC LIMIT 1),false) AS "handoffHasNoInvalidatingEvents"
@@ -246,11 +257,26 @@ export async function detail(client: PoolClient, id: string): Promise<WorkOrderD
   }
   const canPrepareWorkPlan=workPlanBlockReason===null;
   const workflowContext=projectWorkOrderWorkflowContext({version:summary.version,canReviewOperations,operationsReview,teamLeadAssignment,workPlan,canPrepareWorkPlan,workPlanBlockReason,supervisorHandoff});
-  const closeoutPath=projectWorkOrderCloseoutPath({workflowContext,operationsReviewIsCurrent:operationsReview?.isCurrent===true,supervisorHandoffIsCurrent:supervisorHandoff?.isCurrent===true});
   const sessionScope=z.object({organisationId:uuid,siteId:uuid,actorId:uuid}).parse((await client.query(`SELECT
     nullif(current_setting('app.organisation_id',true),'')::uuid AS "organisationId",
     nullif(current_setting('app.site_id',true),'')::uuid AS "siteId",
     nullif(current_setting('app.actor_id',true),'')::uuid AS "actorId"`)).rows[0]);
+  const closeoutDecisions=await client.query(`SELECT
+    EXISTS(SELECT 1 FROM public.vehicle_technical_release_decisions r
+      WHERE r.organisation_id=$1 AND r.site_id=$2 AND r.work_order_id=$3) AS "hasTechnicalRelease",
+    EXISTS(SELECT 1 FROM public.vehicle_technical_completion_decisions c
+      WHERE c.organisation_id=$1 AND c.site_id=$2 AND c.work_order_id=$3 AND c.work_order_version+1=$4) AS completed,
+    EXISTS(SELECT 1 FROM public.vehicle_technical_release_decisions r
+      WHERE r.organisation_id=$1 AND r.site_id=$2 AND r.work_order_id=$3 AND r.collection_zone_reference IS NOT NULL
+       AND (r.work_order_version+1=$4 OR EXISTS(SELECT 1 FROM public.vehicle_post_release_inspections h
+        WHERE h.organisation_id=r.organisation_id AND h.site_id=r.site_id AND h.work_order_id=r.work_order_id
+         AND h.release_id=r.id AND h.work_order_version+1=$4))) AS released,
+    EXISTS(SELECT 1 FROM public.vehicle_post_release_inspections h WHERE h.organisation_id=$1 AND h.site_id=$2
+      AND h.work_order_id=$3 AND h.outcome='passed' AND h.work_order_version+1=$4) AS inspected`,
+    [sessionScope.organisationId,sessionScope.siteId,id,summary.version]);
+  const closeoutPath=projectWorkOrderCloseoutPath({workflowContext,operationsReviewIsCurrent:operationsReview?.isCurrent===true,
+    supervisorHandoffIsCurrent:supervisorHandoff?.isCurrent===true,technicalComplete:closeoutDecisions.rows[0]?.completed||closeoutDecisions.rows[0]?.released,
+    technicalReleased:closeoutDecisions.rows[0]?.released,headInspected:closeoutDecisions.rows[0]?.inspected});
   const completionReadiness=await readWorkOrderCompletionReadiness(client,sessionScope,id,extra.serviceKind,
     workPlan?.isCurrent===true?workPlan.id:null,supervisorHandoff?.isCurrent===true,summary.openHoldCount,
     {powertrain:extra.powertrainClass,model:extra.vehicle.model},supervisorHandoff?.supervisorUserId??null);
@@ -270,8 +296,9 @@ export async function detail(client: PoolClient, id: string): Promise<WorkOrderD
     intakeFacts:detailSchema.shape.intakeFacts.parse(intakeFacts.rows),
     openHoldCount:summary.openHoldCount,currentWorkPlan:completionReadiness.currentWorkPlan,
     currentSupervisorHandoff:completionReadiness.currentSupervisorHandoff,latestScopeResponses,
+    g2Authorized:!completionReadiness.blockers.some(b=>b.code==='effective-g2-scope-unavailable'),
   });
-  return detailSchema.parse({...summary,...extra,canReviewOperations,canResolveHolds,operationsReview,teamLeadAssignment,supervisorHandoff,workPlan,canPrepareWorkPlan,workPlanBlockReason,workflowContext,closeoutPath,completionReadiness,vehicleHistory:historyItems,complaints:complaints.rows,tasks:tasks.rows,holds:holds.rows,evidence:evidence.rows,diagnosticFindings:diagnosticFindings.rows,intakeFacts:intakeFacts.rows,history:history.rows,gates});
+  return detailSchema.parse({...summary,...extra,canReviewOperations,canResolveHolds,hasTechnicalRelease:closeoutDecisions.rows[0]?.hasTechnicalRelease,operationsReview,teamLeadAssignment,supervisorHandoff,workPlan,canPrepareWorkPlan,workPlanBlockReason,workflowContext,closeoutPath,completionReadiness,vehicleHistory:historyItems,complaints:complaints.rows,tasks:tasks.rows,holds:holds.rows,evidence:evidence.rows,diagnosticFindings:diagnosticFindings.rows,intakeFacts:intakeFacts.rows,history:history.rows,gates});
 }
 
 export type WorkOrderQueue = 'all'|'operations'|'awaiting-operations'|'held'|'awaiting-lead'|'assigned'|'team-lead'|'supervisor';
@@ -469,7 +496,7 @@ export async function createIntake(pool: Database, scope: Scope, key: string, bo
       ...(body.client.kind==='new'&&body.client.clientCode?[`client-code:${scope.organisationId}:${body.client.clientCode}`]:[]),
       ...(body.client.kind==='existing'?[`client-booking:${scope.organisationId}:${body.client.partyId}`]:[]),
     ]);},
-    authorize:async(client,membership)=>{requireSiteWrite(membership.canWrite);await rejectPartsOnlyWorkshopEdit(client,scope);if(source&&!shared)throw new ApiError(403,'ROLE_REQUIRED','Only customer care staff or the Head can create a job from a request.');},
+    authorize:async(client,membership)=>{requireSiteWrite(membership.canWrite);await rejectPartsOnlyWorkshopEdit(client,scope,true);if(source&&!shared)throw new ApiError(403,'ROLE_REQUIRED','Only customer care staff or the Head can create a job from a request.');},
     apply:async client => {
     if(source){
       const found=await client.query('SELECT version,status,request_kind AS "requestKind",vehicle_source AS "vehicleSource",shipping_reference AS "shippingReference" FROM service_requests WHERE organisation_id=$1 AND site_id=$2 AND id=$3',[scope.organisationId,scope.siteId,source.requestId]);
@@ -649,13 +676,19 @@ export async function createWorkPlanRevision(pool:Database,scope:Scope,key:strin
   });
 }
 
-export async function openHold(pool: Database, scope: Scope, key: string, id: string, body: z.infer<typeof holdSchema>) {
+export async function openHold(pool: Database, scope: Scope, key: string, id: string, body: z.infer<typeof holdSchema>, postRelease=false) {
   return runStaffCommand(pool,{
-    scope,commandId:key,operation:'safety.hold-opened',targetAggregateId:id,payload:body,responseSchema:detailSchema,
+    scope,commandId:key,operation:postRelease?'safety.post-release-hold-opened':'safety.hold-opened',targetAggregateId:id,payload:body,responseSchema:detailSchema,
     lockSerializationRoots:client=>lockWorkOrderRoot(client,scope,id),
     authorize:async(_client,membership)=>requireSiteWrite(membership.canWrite),
     apply:async client => {
     const version=await lockVersion(client,id,body.expectedVersion);
+    const release=await client.query(`SELECT id FROM public.vehicle_technical_release_decisions
+      WHERE organisation_id=$1 AND site_id=$2 AND work_order_id=$3 ORDER BY released_at DESC,id DESC LIMIT 1`,
+      [scope.organisationId,scope.siteId,id]);
+    if(postRelease&&!release.rowCount)throw new ApiError(409,'TECHNICAL_RELEASE_REQUIRED','A technical release is required for a post-release hazard report.');
+    if(!postRelease&&release.rowCount)throw new ApiError(409,'POST_RELEASE_SAFETY_REQUIRED','Report this through the post-release safety path.');
+    if(postRelease&&body.scope.kind!=='workOrder')throw new ApiError(409,'WORK_ORDER_SCOPE_REQUIRED','A post-release hazard must apply to the whole work order.');
     const taskId=body.scope.kind==='task'?body.scope.taskId:null;
     if (taskId) {
       const task=await client.query('SELECT id FROM tasks WHERE id=$1 AND work_order_id=$2',[taskId,id]);
@@ -663,7 +696,8 @@ export async function openHold(pool: Database, scope: Scope, key: string, id: st
     }
     const holdId=randomUUID();
     await client.query('INSERT INTO holds(id,organisation_id,site_id,work_order_id,task_id,category,severity,reason,source,owner_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',[holdId,scope.organisationId,scope.siteId,id,taskId,body.category,body.severity,body.reason,body.source,scope.actorId]);
-    return {aggregateId:id,aggregateType:'work-order',version:version+1,previous:{version},next:{version:version+1,holdId,taskId},reason:body.reason};
+    return {aggregateId:id,aggregateType:'work-order',version:version+1,previous:{version},next:{version:version+1,holdId,taskId,
+      ...(postRelease?{releaseId:release.rows[0].id}:{})},reason:body.reason};
     },
     project:client=>detail(client,id),
   });
@@ -698,6 +732,11 @@ export async function resolveHold(pool:Database,scope:Scope,key:string,id:string
       const hold=await client.query(`SELECT h.id FROM holds h WHERE h.organisation_id=$1 AND h.site_id=$2 AND h.work_order_id=$3 AND h.id=$4
         AND NOT EXISTS(SELECT 1 FROM work_order_hold_resolutions r WHERE r.organisation_id=h.organisation_id AND r.site_id=h.site_id AND r.work_order_id=h.work_order_id AND r.hold_id=h.id)`,[scope.organisationId,scope.siteId,id,holdId]);
       if(!hold.rowCount) throw new ApiError(409,'HOLD_NOT_OPEN','This hold is no longer open. Refresh the work order.');
+      const postRelease=await client.query(`SELECT 1 FROM domain_events WHERE organisation_id=$1 AND site_id=$2
+        AND aggregate_id=$3 AND event_type='safety.post-release-hold-opened' AND new_state->>'holdId'=$4 LIMIT 1`,
+        [scope.organisationId,scope.siteId,id,holdId]);
+      if(postRelease.rowCount)throw new ApiError(409,'POST_RELEASE_REVIEW_REQUIRED',
+        'This hazard requires a separately approved post-release resolution process.');
       const evidence=await client.query(`SELECT e.id FROM evidence_records e JOIN work_order_evidence_links link
           ON link.organisation_id=e.organisation_id AND link.site_id=e.site_id AND link.work_order_id=$3 AND link.evidence_id=e.id
         JOIN LATERAL(SELECT a.verdict,a.scanned_sha256 FROM evidence_scan_attempts a WHERE a.organisation_id=e.organisation_id AND a.site_id=e.site_id AND a.evidence_id=e.id ORDER BY a.attempt_no DESC LIMIT 1) scan ON true

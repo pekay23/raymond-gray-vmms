@@ -58,6 +58,9 @@ export type Config = z.infer<typeof configSchema> & { cloudflareVerifiedIngress?
 export function readConfig(): Config {
   const parsed = configSchema.parse(process.env);
   const deploymentStage=parsed.VMMS_DEPLOYMENT_STAGE??(parsed.NODE_ENV==='test'?'development':parsed.NODE_ENV);
+  if (process.env.VERCEL_ENV === 'production' && deploymentStage !== 'production') {
+    throw new Error('The Vercel production deployment requires the production VMMS stage.');
+  }
   if (parsed.NODE_ENV !== 'test') {
     if (!parsed.OIDC_CLIENT_SECRET) throw new Error('OIDC_CLIENT_SECRET is required for web sign-in.');
     if (deploymentStage !== 'development' && !parsed.OIDC_REQUIRE_MFA_ASSURANCE) throw new Error('OIDC_REQUIRE_MFA_ASSURANCE=true is required outside local development.');

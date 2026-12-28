@@ -12,7 +12,7 @@ const grant = { id: randomUUID(), grant_revision: 2 };
 const payer = randomUUID();
 
 function fixture(options: { grant?: boolean; version?: number; prior?: boolean; release?: boolean;
-  hold?: boolean; otherInvoice?: boolean; pending?: boolean; allocated?: string; refunded?: string; credited?: string; payer?: string } = {}) {
+  hold?: boolean; inspection?:boolean; otherInvoice?: boolean; pending?: boolean; allocated?: string; refunded?: string; credited?: string; payer?: string } = {}) {
   const calls: { sql: string; args?: unknown[] }[] = [];
   const rows = (r: unknown[]) => ({ rows: r, rowCount: r.length });
   const client = {
@@ -26,9 +26,10 @@ function fixture(options: { grant?: boolean; version?: number; prior?: boolean; 
       if (/SELECT version,client_party_id FROM public.work_orders/.test(sql)) return rows([{ version: options.version ?? 8, client_party_id: payer }]);
       if (/SELECT 1 FROM public.vehicle_g5_handover_decisions/.test(sql)) return rows(options.prior ? [1] : []);
       if (/FROM public.vehicle_technical_release_decisions/.test(sql)) {
-        assert.equal(args?.[4], 7);
+        assert.equal(args?.[3], body.technicalReleaseId);
         return rows(options.release === false ? [] : [{ id: body.technicalReleaseId }]);
       }
+      if (/FROM public.vehicle_post_release_inspections/.test(sql)) return rows(options.inspection===false?[]:[{outcome:'passed',work_order_version:7}]);
       if (/FROM public.holds h/.test(sql)) return rows(options.hold ? [1] : []);
       if (/SELECT 1 FROM public.vehicle_invoice_revisions/.test(sql)) return rows(options.otherInvoice ? [1] : []);
       if (/FROM public.vehicle_invoice_revisions/.test(sql)) return rows([{ id: body.invoiceRevisionId,
@@ -63,6 +64,7 @@ for (const [name, options, code] of [
   ['stale order', { version: 9 }, 'STALE_VERSION'],
   ['duplicate handover', { prior: true }, 'HANDOVER_ALREADY_RECORDED'],
   ['stale release', { release: false }, 'TECHNICAL_RELEASE_REQUIRED'],
+  ['missing post-release inspection', { inspection: false }, 'POST_RELEASE_INSPECTION_REQUIRED'],
   ['open hold', { hold: true }, 'SAFETY_HOLD_OPEN'],
   ['additional issued invoice', { otherInvoice: true }, 'MULTIPLE_INVOICES_REVIEW_REQUIRED'],
   ['different payer', { payer: randomUUID() }, 'PAYER_MISMATCH'],

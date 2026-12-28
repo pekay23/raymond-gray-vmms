@@ -21,6 +21,21 @@ export function assertReviewedManifest(files: readonly string[], reviewed: reado
     throw new Error('Migration files differ from the reviewed release manifest.');
 }
 
+// This release was reviewed against the deployed Vercel baseline. Never use
+// it to bootstrap or silently upgrade an older production database.
+export function vercelProductionMigrationPlan(manifest: readonly string[], applied: readonly string[]): string[] {
+  const pending = migrationPlan(manifest, applied);
+  const baseline = manifest.indexOf('392_reviewed_worker_parts_privileges.sql');
+  if (baseline < 0 || applied.length <= baseline)
+    throw new Error('Production ledger is older than the reviewed Vercel baseline.');
+  return pending;
+}
+
+export function assertProductionMigrationPrincipal(name: string): void {
+  if (!name || name === 'vmms_runtime' || name === 'vmms_cf_runtime')
+    throw new Error('Production migrations require a separate controlled migration principal.');
+}
+
 export function assertMigrationChecksum(name: string, sql: string, checksums: Readonly<Record<string,string>>): void {
   if (createHash('sha256').update(sql,'utf8').digest('hex') !== checksums[name])
     throw new Error('Migration content differs from the reviewed checksum: '+name);

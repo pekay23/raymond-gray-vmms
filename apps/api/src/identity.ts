@@ -41,6 +41,12 @@ export function issueCsrf(reply:FastifyReply,config:Config) {
   reply.setCookie(csrfCookie,randomBytes(32).toString('hex'),{path:'/',signed:true,httpOnly:false,secure:config.NODE_ENV==='production',sameSite:'strict'});
 }
 
+// Read-only session refreshes must not invalidate tokens in other open tabs.
+export function ensureCsrf(request:FastifyRequest,reply:FastifyReply,config:Config) {
+  const cookie=request.cookies[csrfCookie];
+  if(!cookie || !request.unsignCookie(cookie).valid) issueCsrf(reply,config);
+}
+
 export function requireCsrf(request:FastifyRequest,config:Config) {
   const cookie=request.cookies[csrfCookie];
   const header=request.headers['x-csrftoken'];

@@ -32,6 +32,10 @@ export default{
   // Evidence explicitly disabled in this candidate; no storage, scanner or
   // background scan worker is configured and no acceptance can occur.
   if(evidencePathBlocked(u.pathname))return fail('EVIDENCE_FEATURE_DISABLED',503);
+  // Recovery restores the existing workspace. New G2 configuration and decision
+  // endpoints remain unavailable until a separately reviewed Cloudflare release.
+  if(/\/(?:g2-review-queue|g2-decisions|technical-scope-review|technical-closeout|post-release-inspections|post-release-holds|hv-responsibilities|vehicle-technical-policies|related-work)(?:\/|$)/.test(u.pathname))
+    return fail('RECOVERY_FEATURE_DISABLED',503);
   let config;try{config=productionConfig(env,env.HYPERDRIVE.connectionString);}catch{return fail('PRODUCTION_CONFIG_NOT_READY');}
   const pool=makePool(env.HYPERDRIVE.connectionString);let app:FastifyInstance|undefined;
   try{
@@ -50,7 +54,7 @@ export default{
       NOT has_table_privilege(current_user,'public.schema_migrations','INSERT,UPDATE,DELETE,TRUNCATE') AS ledger_read_only,
       (SELECT count(*) FROM public.schema_migrations)=${reviewedProductionLedger.length} AS migrated,
       (SELECT array_agg(name::text ORDER BY name COLLATE "C") FROM public.schema_migrations)=$1::text[] AS exact_ledger,
-      EXISTS(SELECT 1 FROM public.schema_migrations WHERE name='381_vehicle_g5_handover_grant.sql') AS exact_latest,
+      EXISTS(SELECT 1 FROM public.schema_migrations WHERE name='397_runtime_migration_ledger_readonly.sql') AS exact_latest,
       EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='work_orders'
         AND column_name='soh_percent' AND data_type='integer' AND is_nullable='YES') AS battery_column,
       has_column_privilege(current_user,'public.vehicles','registration','UPDATE') AND
@@ -73,10 +77,16 @@ export default{
       NOT has_any_column_privilege(current_user,'public.staff_identity_owner_actions','SELECT,INSERT,UPDATE,REFERENCES') AND
       NOT has_any_column_privilege(current_user,'public.staff_verified_enrollments','SELECT,INSERT,UPDATE,REFERENCES') AND
       NOT has_any_column_privilege(current_user,'public.staff_enrollment_observations','SELECT,INSERT,UPDATE,REFERENCES') AS identity_boundaries,
+      (SELECT count(*)=4 AND bool_and(c.relrowsecurity AND c.relforcerowsecurity
+        AND has_table_privilege(current_user,c.oid,'SELECT') AND has_table_privilege(current_user,c.oid,'INSERT')
+        AND NOT has_table_privilege(current_user,c.oid,'UPDATE,DELETE,TRUNCATE'))
+       FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+       WHERE n.nspname='public' AND c.relname IN ('work_order_technical_scope_reviews','work_order_g2_decisions',
+         'vehicle_post_release_inspections','hv_responsibility_assignments')) AS decision_boundaries,
       (SELECT count(*)=4 AND bool_and(c.relrowsecurity AND c.relforcerowsecurity)
        FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
        WHERE n.nspname='public' AND c.relname IN ('work_orders','service_requests','staff_role_placements','vehicle_services_booking_links')) AS scoped_rls_forced`,[reviewedProductionLedger]);
-    if(Object.values(checked.rows[0]??{}).length!==18||Object.values(checked.rows[0]).some(x=>x!==true))throw Error('Production ACL/schema gate failed.');
+    if(Object.values(checked.rows[0]??{}).length!==19||Object.values(checked.rows[0]).some(x=>x!==true))throw Error('Production ACL/schema gate failed.');
     await c.query('ROLLBACK');
    }catch(e){await c.query('ROLLBACK').catch(()=>undefined);throw e;}finally{c.release();}
    if(typeof env.AUTH_PRODUCTION?.fetch!=='function')throw Error('Auth service binding is missing.');

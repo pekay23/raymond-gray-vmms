@@ -239,7 +239,7 @@ export async function readHeadOverview(pool:Database,scope:Scope,requestId:strin
             SELECT 1 FROM public.domain_events event
             WHERE event.organisation_id=work.organisation_id AND event.site_id=work.site_id
               AND event.aggregate_id=work.id AND event.aggregate_version>handoff.work_order_version
-              AND event.event_type<>'work-order.tasks-assigned'
+              AND event.event_type NOT IN ('work-order.tasks-assigned','work-order.scope-proposal-created','work-order.payer-scope-response.recorded','work-order.g2-technical-review','work-order.g2-price','work-order.g2-dispatch')
           )
       ), latest_assignments AS (
         SELECT DISTINCT ON (assignment.work_order_id,assignment.work_plan_revision_id,assignment.task_id)

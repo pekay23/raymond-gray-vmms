@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { Config } from './config.js';
 import type { Database } from './db.js';
 import { ApiError } from './errors.js';
-import { issueCsrf, requireCsrf } from './identity.js';
+import { ensureCsrf, issueCsrf, requireCsrf } from './identity.js';
 
 const ownerSessionCookie = 'vmms_owner_session';
 const digest = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -29,7 +29,7 @@ export async function currentOwnerAccount(pool: Database, request: FastifyReques
 }
 
 export async function ownerSessionView(pool: Database, request: FastifyRequest, reply: FastifyReply, config: Config) {
-  issueCsrf(reply, config);
+  ensureCsrf(request, reply, config);
   const account = await currentOwnerAccount(pool, request);
   return account ? { authenticated: true as const, audience: 'owner' as const } : { authenticated: false as const };
 }

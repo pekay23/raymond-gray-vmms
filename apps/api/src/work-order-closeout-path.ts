@@ -5,6 +5,7 @@ export type WorkOrderCloseoutPathFacts = {
   workflowContext: WorkOrderWorkflowContext;
   operationsReviewIsCurrent: boolean;
   supervisorHandoffIsCurrent: boolean;
+  technicalComplete?:boolean; technicalReleased?:boolean; headInspected?:boolean;
 };
 
 const workflowStageOrder: Record<WorkOrderWorkflowContext['stage'], number> = {
@@ -46,28 +47,28 @@ export function projectWorkOrderCloseoutPath(facts: WorkOrderCloseoutPathFacts) 
       code: 'supervisor-completion',
       label: 'Supervisor completion check',
       responsibleRole: 'Assigned Supervisor',
-      state: 'not-available',
-      detail: 'Sign-off is unavailable until effective task instructions, evidence rules, individual qualifications and a separate completion permission are configured.',
+      state: facts.technicalComplete?'complete':hasCurrentHandoff?'current':'waiting',
+      detail: 'The assigned Supervisor signs after current instructions, qualifications, declarations and evidence are verified.',
     },
     {
       code: 'team-lead-release',
       label: 'Team Lead release to collection area',
       responsibleRole: 'Eligible Team Lead',
-      state: 'not-available',
-      detail: 'Release is unavailable until Supervisor completion, required inspection checks, current qualifications and a separate release permission can be verified.',
+      state: facts.technicalReleased?'complete':facts.technicalComplete?'current':'waiting',
+      detail: 'The assigned Team Lead records release to the collection zone after completion and any required independent checks.',
     },
     {
       code: 'head-inspection',
       label: 'Head of Service Centre inspection',
       responsibleRole: 'Head of Service Centre or eligible independent checker',
-      state: 'not-available',
-      detail: 'This post-release check needs an approved inspection list and current inspection authority; the inspection action is not enabled.',
+      state: facts.headInspected?'complete':facts.technicalReleased?'current':'waiting',
+      detail: 'Record the separate post-release check using the effective controlled list and current inspection authority.',
     },
     {
       code: 'client-update',
       label: 'Service Advisor updates the client',
       responsibleRole: 'Service Advisor',
-      state: 'waiting',
+      state: facts.headInspected?'current':'waiting',
       detail: 'After the Head inspection, record the client update in the linked service request contact history.',
     },
   ]);

@@ -1,4 +1,3 @@
-// The P03 ledger remains frozen for historical release proofs. This manifest
-// identifies the additive staff workspace and parts release reviewed here.
+// Exact reviewed additive schema generation for the Cloudflare recovery.
 import {localMigrationLedger} from './local-migration-ledger.js';
 export const reviewedProductionLedger = [...localMigrationLedger] as const;

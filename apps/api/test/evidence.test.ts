@@ -231,6 +231,12 @@ before(async () => {
   await dbOwner.query('INSERT INTO sites(id,organisation_id,code,name) VALUES($1,$2,$3,$4),($5,$6,$7,$8)', [siteId, organisationId, 'EVID', 'Synthetic Evidence Site', otherSiteId, otherOrganisationId, 'OTHER', 'Synthetic Other Evidence Site']);
   await dbOwner.query('INSERT INTO staff_users(id,username,display_name,password_hash) VALUES($1,$2,$3,$4),($5,$6,$7,$4),($8,$9,$10,$4)', [staffId, 'evidence-test', 'Evidence Tester', password, otherStaffId, 'evidence-other-site', 'Other Site Evidence Tester', sameSiteStaffId, 'evidence-same-site', 'Same Site Evidence Tester']);
   await dbOwner.query('INSERT INTO memberships(user_id,site_id,can_write) VALUES($1,$2,true),($3,$4,true),($5,$2,true)', [staffId, siteId, otherStaffId, otherSiteId, sameSiteStaffId]);
+  for (const [user, role] of [[staffId, 'head-service-centre'], [sameSiteStaffId, 'service-advisor']] as const) {
+    const placement = randomUUID();
+    await dbOwner.query("INSERT INTO aggregate_roots(id,organisation_id,site_id,aggregate_type) VALUES($1,$2,$3,'staff-role-placement')", [placement, organisationId, siteId]);
+    await dbOwner.query('INSERT INTO staff_role_placements(id,organisation_id,site_id,staff_user_id,role_code,revision,created_by,updated_by) VALUES($1,$2,$3,$4,$5,1,$6,$6)', [placement, organisationId, siteId, user, role, staffId]);
+    await dbOwner.query("INSERT INTO staff_role_placement_history(organisation_id,site_id,placement_id,revision,staff_user_id,role_code,state,changed_by) VALUES($1,$2,$3,1,$4,$5,'active',$6)", [organisationId, siteId, placement, user, role, staffId]);
+  }
   app = await createApp(config, runtime, oidc, services, undefined, dbOwner);
 });
 

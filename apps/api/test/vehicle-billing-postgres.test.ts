@@ -19,6 +19,8 @@ import { proposeVehicleDocument,decideVehicleDocument,requestVehicleDocumentDeli
 import { proposeVehicleRate,decideVehicleRate,readPublishedVehicleRates } from '../src/vehicle-service-rates.js';
 import { recordG5CommercialHandover } from '../src/vehicle-g5-handover.js';
 import { openHold } from '../src/workshop.js';
+import { assignHvResponsibility,readHvResponsibilities } from '../src/hv-responsibilities.js';
+import { readVehicleRelatedWork } from '../src/vehicle-related-work.js';
 
 const ownerUrl=process.env.MIGRATION_DATABASE_URL;
 const runtimeUrl=process.env.DATABASE_URL;
@@ -86,6 +88,43 @@ after(async()=>{
  // Scoped fixture pools are closed; no forced termination is needed.
  try { await owner.query(`DROP DATABASE IF EXISTS ${databaseName}`); } finally { await owner.end(); }
 });
+test('returning vehicle shows only scoped jobs without a recorded handover',async()=>{
+ const result=await readVehicleRelatedWork(runtime,scope(head),vehicle,randomUUID());
+ assert.deepEqual(result.items.map(x=>x.id),[order]);
+ assert.equal(result.items[0]?.openHoldCount,0);
+ assert.equal(result.hasMore,false);
+ assert.deepEqual((await readVehicleRelatedWork(runtime,scope(head),randomUUID(),randomUUID())).items,[]);
+ await assert.rejects(()=>readVehicleRelatedWork(runtime,scope(proposer),vehicle,randomUUID()),
+  error=>error instanceof Error && 'code' in error && error.code==='WORK_ORDER_ROLE_REQUIRED');
+});
+
+test('HV nominations are scoped, versioned and do not grant technical authority',async()=>{
+ const body={staffId:proposer,responsibility:'assessor',expectedVersion:0,state:'nominated',
+  scopeReference:'Synthetic assessment scope',reason:'Synthetic nomination review'};
+ await assert.rejects(()=>assignHvResponsibility(runtime,scope(proposer),randomUUID(),body),
+  error=>error instanceof Error && 'code' in error && error.code==='HV_CONFIGURATION_ROLE_REQUIRED');
+ const key=randomUUID();
+ const first=await assignHvResponsibility(runtime,scope(head),key,body);
+ assert.equal(first.version,1);
+ assert.deepEqual(await assignHvResponsibility(runtime,scope(head),key,body),first);
+ await assert.rejects(()=>assignHvResponsibility(runtime,scope(head),randomUUID(),body),
+  error=>error instanceof Error && 'code' in error && error.code==='STALE_VERSION');
+ await assert.rejects(()=>assignHvResponsibility(runtime,scope(head),randomUUID(),{...body,staffId:randomUUID()}),
+  error=>error instanceof Error && 'code' in error && error.code==='STAFF_UNAVAILABLE');
+ await assert.rejects(()=>readHvResponsibilities(runtime,scope(proposer),randomUUID()));
+ const view=await readHvResponsibilities(runtime,scope(head),randomUUID());
+ assert.equal(view.assignments.find(x=>x.assignmentId===first.assignmentId)?.staffName,'Billing actor 0');
+ const withdrawn=await assignHvResponsibility(runtime,scope(head),randomUUID(),
+  {...body,expectedVersion:1,state:'withdrawn',reason:'Synthetic withdrawal'});
+ assert.equal(withdrawn.version,2);
+ assert.equal(withdrawn.state,'withdrawn');
+ const events=await admin.query('SELECT event_type FROM domain_events WHERE aggregate_id=$1 ORDER BY aggregate_version',[first.assignmentId]);
+ assert.deepEqual(events.rows.map(x=>x.event_type),['hv.responsibility-nomination-recorded','hv.responsibility-nomination-recorded']);
+ const grants=await admin.query("SELECT count(*)::int AS n FROM staff_authority_grants WHERE staff_user_id=$1 AND capability LIKE 'g2.%'",[proposer]);
+ assert.equal(grants.rows[0].n,0);
+ await assert.rejects(()=>admin.query('UPDATE hv_responsibility_assignments SET reason=reason WHERE assignment_id=$1',[first.assignmentId]));
+});
+
 test('approved source through checked invoice, allocation and receipt',async()=>{
  const policyId=randomUUID();
  const policy=await approveVehicleBillingPolicy(runtime,scope(approver),randomUUID(),{
@@ -135,6 +174,37 @@ test('approved source through checked invoice, allocation and receipt',async()=>
   sourceIds:[approvedSourceId],reason:'Checked source and payer',
  });
  assert.equal(checked.totalMinor,'30000');
+ await assert.rejects(()=>issueVehicleInvoice(runtime,scope(issuer),randomUUID(),{
+  invoiceId,issuedRevisionId,expectedRevision:1,reason:'Premature issue',
+ }),error=>error instanceof Error && 'code' in error && error.code==='POST_RELEASE_INSPECTION_REQUIRED');
+ // Model a historical technical release only inside this disposable fixture.
+ // Its policy stays draft. This does not exercise or authorize technical sign-off.
+ const document=randomUUID(),revision=randomUUID(),technicalPolicy=randomUUID(),completion=randomUUID(),release=randomUUID();
+ const technicalGrant=randomUUID(),releaseGrant=randomUUID(),g5Grant=randomUUID(),headGrant=randomUUID();
+ for(const [id,actor,cap] of [[technicalGrant,checker,'work-order.complete-technical'],
+  [releaseGrant,issuer,'work-order.release-technical'],[g5Grant,allocator,'work-order.commercial-handover'],[headGrant,proposer,'work-order.inspect-post-release']] as const) {
+  await admin.query(`INSERT INTO staff_authority_grants(id,organisation_id,site_id,staff_user_id,capability,grant_revision,granted_by,basis_reference,valid_from)
+   VALUES($1,$2,$3,$4,$5,1,$4,'Synthetic isolated race fixture',now()-interval '1 day')`,[id,org,site,actor,cap]);
+ }
+ await admin.query('INSERT INTO controlled_documents(id,organisation_id,site_id,reference,created_by) VALUES($1,$2,$3,$4,$5)',
+  [document,org,site,'SYNTHETIC-RACE',proposer]);
+ await admin.query(`INSERT INTO controlled_document_revisions(id,organisation_id,site_id,document_id,revision,title,document_owner,status,created_by)
+  VALUES($1,$2,$3,$4,'1','Synthetic draft','Test fixture','draft',$5)`,[revision,org,site,document,proposer]);
+ await admin.query("INSERT INTO aggregate_roots(id,organisation_id,site_id,aggregate_type) VALUES($1,$2,$3,'vehicle-technical-policy')",[technicalPolicy,org,site]);
+ await admin.query(`INSERT INTO vehicle_technical_policy_packages(id,organisation_id,site_id,task_class,instruction_revision_id,inspection_required,required_qualification_code,evidence_id,created_by,reason)
+  VALUES($1,$2,$3,'repair',$4,false,'TEST-ONLY',$5,$6,'Synthetic draft fixture')`,[technicalPolicy,org,site,revision,evidence,proposer]);
+ const version=Number((await admin.query('SELECT version FROM work_orders WHERE id=$1',[order])).rows[0].version);
+ await admin.query(`INSERT INTO vehicle_technical_completion_decisions(id,organisation_id,site_id,work_order_id,policy_id,work_order_version,signed_by,sign_grant_id,sign_grant_revision,reason,qualification_snapshot)
+  VALUES($1,$2,$3,$4,$5,$6,$7,$8,1,'Synthetic historical fixture','[]')`,[completion,org,site,order,technicalPolicy,version,checker,technicalGrant]);
+ await admin.query(`INSERT INTO vehicle_technical_release_decisions(id,organisation_id,site_id,work_order_id,completion_id,policy_id,work_order_version,released_by,release_grant_id,release_grant_revision,reason,collection_zone_reference)
+  VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,1,'Synthetic historical fixture','Synthetic collection zone')`,[release,org,site,order,completion,technicalPolicy,version,issuer,releaseGrant]);
+ // A separate historical post-release record is needed for the G5 race.
+ await admin.query(`INSERT INTO vehicle_post_release_inspections
+  (id,organisation_id,site_id,work_order_id,release_id,policy_id,instruction_revision_id,work_order_version,outcome,
+   evidence_id,actor_id,grant_id,grant_revision,reason)
+  VALUES($1,$2,$3,$4,$5,$6,$7,$8,'passed',$9,$10,$11,1,'Synthetic historical inspection')`,
+  [randomUUID(),org,site,order,release,technicalPolicy,revision,version+1,evidence,proposer,headGrant]);
+ await admin.query('UPDATE work_orders SET version=version+2 WHERE id=$1',[order]);
  const issued=await issueVehicleInvoice(runtime,scope(issuer),randomUUID(),{
   invoiceId,issuedRevisionId,expectedRevision:1,reason:'Separate issue approval',
  });
@@ -247,35 +317,16 @@ test('approved source through checked invoice, allocation and receipt',async()=>
   assert.equal(raw.rowCount,0,'Head totals do not grant raw invoice access');
  });
  await assert.rejects(()=>readVehicleFinanceReport(runtime,{...scope(head),siteId:randomUUID()}));
- // Model a historical technical release only inside this disposable fixture.
- // Its policy stays draft. This does not exercise or authorize technical sign-off.
- const document=randomUUID(),revision=randomUUID(),technicalPolicy=randomUUID(),completion=randomUUID(),release=randomUUID();
- const technicalGrant=randomUUID(),releaseGrant=randomUUID(),g5Grant=randomUUID();
- for(const [id,actor,cap] of [[technicalGrant,checker,'work-order.complete-technical'],
-  [releaseGrant,issuer,'work-order.release-technical'],[g5Grant,allocator,'work-order.commercial-handover']] as const) {
-  await admin.query(`INSERT INTO staff_authority_grants(id,organisation_id,site_id,staff_user_id,capability,grant_revision,granted_by,basis_reference,valid_from)
-   VALUES($1,$2,$3,$4,$5,1,$4,'Synthetic isolated race fixture',now()-interval '1 day')`,[id,org,site,actor,cap]);
- }
- await admin.query('INSERT INTO controlled_documents(id,organisation_id,site_id,reference,created_by) VALUES($1,$2,$3,$4,$5)',
-  [document,org,site,'SYNTHETIC-RACE',proposer]);
- await admin.query(`INSERT INTO controlled_document_revisions(id,organisation_id,site_id,document_id,revision,title,document_owner,status,created_by)
-  VALUES($1,$2,$3,$4,'1','Synthetic draft','Test fixture','draft',$5)`,[revision,org,site,document,proposer]);
- await admin.query("INSERT INTO aggregate_roots(id,organisation_id,site_id,aggregate_type) VALUES($1,$2,$3,'vehicle-technical-policy')",[technicalPolicy,org,site]);
- await admin.query(`INSERT INTO vehicle_technical_policy_packages(id,organisation_id,site_id,task_class,instruction_revision_id,inspection_required,required_qualification_code,evidence_id,created_by,reason)
-  VALUES($1,$2,$3,'repair',$4,false,'TEST-ONLY',$5,$6,'Synthetic draft fixture')`,[technicalPolicy,org,site,revision,evidence,proposer]);
- const version=Number((await admin.query('SELECT version FROM work_orders WHERE id=$1',[order])).rows[0].version);
- await admin.query(`INSERT INTO vehicle_technical_completion_decisions(id,organisation_id,site_id,work_order_id,policy_id,work_order_version,signed_by,sign_grant_id,sign_grant_revision,reason,qualification_snapshot)
-  VALUES($1,$2,$3,$4,$5,$6,$7,$8,1,'Synthetic historical fixture','[]')`,[completion,org,site,order,technicalPolicy,version,checker,technicalGrant]);
- await admin.query(`INSERT INTO vehicle_technical_release_decisions(id,organisation_id,site_id,work_order_id,completion_id,policy_id,work_order_version,released_by,release_grant_id,release_grant_revision,reason)
-  VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,1,'Synthetic historical fixture')`,[release,org,site,order,completion,technicalPolicy,version,issuer,releaseGrant]);
- await admin.query('UPDATE work_orders SET version=version+1 WHERE id=$1',[order]);
- const g5={workOrderId:order,expectedWorkOrderVersion:version+1,technicalReleaseId:release,
+ const g5={workOrderId:order,expectedWorkOrderVersion:version+2,technicalReleaseId:release,
   invoiceRevisionId:issuedRevisionId,recipientName:'Synthetic recipient',custodyReference:'TEST-CUSTODY',handoverNotes:'Synthetic race'};
+ const hazard={expectedVersion:version+2,scope:{kind:'workOrder' as const},category:'safety' as const,
+  severity:'stop' as const,reason:'Synthetic post-release hazard',source:'Test fixture'};
+ await assert.rejects(()=>openHold(runtime,scope(proposer),randomUUID(),order,hazard),{code:'POST_RELEASE_SAFETY_REQUIRED'});
  const contenders=await Promise.allSettled([
   recordG5CommercialHandover(runtime,scope(allocator),randomUUID(),g5),
   recordG5CommercialHandover(runtime,scope(allocator),randomUUID(),g5),
-  openHold(runtime,scope(proposer),randomUUID(),order,{expectedVersion:version+1,scope:{kind:'workOrder'},
-   category:'safety',severity:'stop',reason:'Synthetic race hold',source:'Test fixture'}),
+  openHold(runtime,scope(proposer),randomUUID(),order,{expectedVersion:version+2,scope:{kind:'workOrder'},
+   category:'safety',severity:'stop',reason:'Synthetic race hold',source:'Test fixture'},true),
  ]);
  assert.equal(contenders.filter(result=>result.status==='fulfilled').length,1);
  for(const result of contenders) if(result.status==='rejected') assert.equal(result.reason.code,'STALE_VERSION');
@@ -283,7 +334,16 @@ test('approved source through checked invoice, allocation and receipt',async()=>
   (SELECT count(*)::int FROM holds WHERE work_order_id=$1) AS holds,
   (SELECT version FROM work_orders WHERE id=$1) AS version`,[order]);
  assert.equal(race.rows[0].handovers+race.rows[0].holds,1);
- assert.equal(race.rows[0].version,version+2);
+ assert.equal(race.rows[0].version,version+3);
+ const hazardKey=randomUUID(),laterHazard={...hazard,expectedVersion:version+3};
+ const reported=await openHold(runtime,scope(proposer),hazardKey,order,laterHazard,true);
+ assert.ok(reported.holds.some(h=>h.postRelease&&!h.resolution));
+ const hazardReplay=await openHold(runtime,scope(proposer),hazardKey,order,laterHazard,true);
+ assert.deepEqual(hazardReplay,reported);
+ const hazardEvent=await admin.query(`SELECT new_state FROM domain_events WHERE aggregate_id=$1
+  AND event_type='safety.post-release-hold-opened' AND aggregate_version=$2`,[order,version+4]);
+ assert.equal(hazardEvent.rowCount,1);
+ assert.equal(hazardEvent.rows[0].new_state.releaseId,release);
  for(const [actor,cap] of [[proposer,'finance.management.prepare'],[approver,'finance.management.approve'],
   [verifier,'finance.management.read']] as const) {
   await admin.query(`INSERT INTO staff_authority_grants(id,organisation_id,site_id,staff_user_id,capability,grant_revision,granted_by,basis_reference,valid_from)
