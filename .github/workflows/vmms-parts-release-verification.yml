@@ -17,6 +17,7 @@ jobs:
           node-version: '24'
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
+      - run: bun run --filter @vmms/web assets:generate
       - run: bun run typecheck && bun run build && bun run docs:check && bun run docs:test
       - name: Restricted PostgreSQL release proof
         run: |
