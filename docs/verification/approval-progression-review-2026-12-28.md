@@ -21,6 +21,13 @@ This is a local synthetic verification of the candidate based on c27e581, stacke
 - The Cloudflare web build and API/web Wrangler production dry-runs passed without deployment.
 - No separate lint script is configured in the root package. Typechecking, builds, tests and diff checks are available.
 
+## Role navigation audit
+
+- Added a disposable PostgreSQL and Chromium read-only navigation audit for all 30 synthetic accounts. `node --import tsx scripts/vmms-local-journey-runner.mjs --role-audit` passed 214 advertised landing/navigation destinations with zero observed API errors, page errors, redirects or visible access alerts.
+- The audit exposed repeated denied requests from hidden navigation widgets. Navigation now uses current site-scoped permission hints before mounting protected widgets. Every destination and command retains its own server authorization. Unconfigured platform transfer review is not requested.
+- The browser check does not submit every form, prove physical device behavior, or replace owner acceptance. It uses synthetic accounts and Chrome only.
+- The latest disposable `--tests` run passed API 283 / 1 skipped and web 63. Typecheck, build, documentation checks and `git diff --check` passed. The G2 inspection and real scanner proof was rerun successfully after the navigation changes.
+
 ## Remaining acceptance
 
 Production deployment is not ready. The operator must review migrations and deployment compatibility, and the responsible owners must provide effective vehicle-specific instructions, separate post-release lists, inspection rules, qualified staff and signed action grants. High-voltage permits and exact task-specific HSE coverage remain open. Finance must approve its actual configuration and authority. Invoice ordering for service types outside the repair workflow needs separate acceptance. Full role-by-role live UAT, device checks, hosted Auth/evidence and production smoke checks remain unverified. No phase is marked complete by this review.

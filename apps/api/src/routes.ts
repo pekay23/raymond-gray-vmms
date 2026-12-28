@@ -474,7 +474,13 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
   app.get('/api/v1/sites/:siteId/workspace-access',async(request,reply)=>{
     const {siteId}=z.object({siteId:uuid}).parse(request.params);
     reply.header('Cache-Control','no-store');
-    return readWorkspaceAccess(pool,await authorisedScope(pool,request,siteId,false));
+    const scope=await authorisedScope(pool,request,siteId,false);
+    const transferConfigured=Boolean((config.VMMS_TRANSFER_REVIEW_ORIGIN??config.PLATFORM_TRANSFER_REVIEW_ORIGIN)
+      &&(config.VMMS_TRANSFER_REVIEW_KEY_ID??config.PLATFORM_TRANSFER_REVIEW_KEY_ID)
+      &&(config.VMMS_TRANSFER_REVIEW_HMAC_SECRET??config.PLATFORM_TRANSFER_REVIEW_HMAC_SECRET)
+      &&config.PLATFORM_TRANSFER_REVIEW_PLATFORM_SITE_ID
+      &&(config.VMMS_TRANSFER_REVIEW_SITE_ID??config.PLATFORM_TRANSFER_REVIEW_VMMS_SITE_ID)===siteId);
+    return readWorkspaceAccess(pool,scope,transferConfigured);
   });
   app.get('/api/v1/sites/:siteId/vehicle-hr',async request=>{
     const {siteId}=z.object({siteId:uuid}).parse(request.params);

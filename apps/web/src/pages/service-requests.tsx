@@ -1,3 +1,4 @@
+import {useScopedWorkspaceAccess} from '../scoped-workspace-access';
 import { useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
@@ -40,6 +41,7 @@ function useCommand(path:string,onDone:(result:z.infer<typeof receipt>)=>void,on
 
 export function ServiceRequests() {
   const {site}=useStaff(), cache=useQueryClient(), notify=useToast(), online=useOnline();
+  const access=useScopedWorkspaceAccess(site.id);
   const [searchParams,setSearchParams]=useSearchParams(),initialRequest=id.safeParse(searchParams.get('request'));
   const requestedFilter=filters.find(value=>value===searchParams.get('filter'));
   const [filter,setFilter]=useState<Filter>(requestedFilter??(initialRequest.success?'linked':'all')),[page,setPage]=useState(1),[selected,setSelected]=useState<string|null>(initialRequest.success?initialRequest.data:null),[creating,setCreating]=useState(false);
@@ -48,7 +50,7 @@ export function ServiceRequests() {
   const refresh=()=>void cache.invalidateQueries({queryKey:['service-requests',site.id]});
   return <><PageHeading eyebrow="Customer care" title="Requests and callbacks" action={site.canWrite?<Button onClick={()=>{setCreating(true);setSelected(null);}}>New request</Button>:undefined}>Record concerns and keep track of the next call.</PageHeading>
     <PlatformBookingTransfers />
-    <PlatformFailedTransfers />
+    {access.data?.navigation.transfers && <PlatformFailedTransfers />}
     {creating && <NewRequest base={base} onClose={()=>setCreating(false)} onSaved={id=>{setCreating(false);setSelected(id);refresh();notify('Request saved.');}} online={online}/>}
     {selected && <RequestDetail key={selected} base={base} id={selected} canWrite={site.canWrite} online={online} onClose={()=>setSelected(null)} onSaved={()=>{refresh();notify('Request updated.');}}/>}
     <div className="panel mt-5 p-5"><label htmlFor="request-filter">Show requests</label><select id="request-filter" value={filter} onChange={event=>{const value=filters.find(x=>x===event.target.value);if(value){setFilter(value);setPage(1);setSearchParams(current=>{const next=new URLSearchParams(current);if(value==='all')next.delete('filter');else next.set('filter',value);return next;},{replace:true});}}}>{filters.map(x=><option key={x} value={x}>{labels[x]}</option>)}</select>

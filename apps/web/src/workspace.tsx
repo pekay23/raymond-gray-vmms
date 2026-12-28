@@ -1,15 +1,15 @@
-import { VehiclePayrollWorkspace,VehiclePayrollWorkspaceNav } from './vehicle-payroll-workspace';
+import { VehiclePayrollWorkspace } from './vehicle-payroll-workspace';
 import { workspacePage } from "./workspace-pages";
-import { GreenfieldCsv,GreenfieldCsvNav } from './greenfield-csv';
-import { LegacyVehicleArchive,LegacyVehicleNav } from './legacy-vehicle-archive';
+import { GreenfieldCsv } from './greenfield-csv';
+import { LegacyVehicleArchive } from './legacy-vehicle-archive';
 import { createContext, lazy, Suspense, useContext, useEffect, useLayoutEffect, useState } from "react";
 import { VehiclePayrollMe } from './vehicle-payroll-me';
 import { MyAttendance } from './my-attendance';
 import { useScopedWorkspaceAccess } from './scoped-workspace-access';
 import { VehiclePayrollPayablePosting } from './vehicle-payroll-payables';
-import { VehicleHr,VehicleRefunds,VehicleManagementLedger,VehicleFinanceWorkflowsNav,VehicleFinancialDocuments,VehicleDocumentsNav,VehicleRates,VehicleRatesNav } from './vehicle-admin-workflows';
+import { VehicleHr,VehicleRefunds,VehicleManagementLedger,VehicleFinancialDocuments,VehicleRates } from './vehicle-admin-workflows';
 import { EvAssessment } from './ev-assessment';
-import { VehicleBillingWorkspace, VehicleBillingNav, VehicleBillingRecord } from "./vehicle-billing-workspace";
+import { VehicleBillingWorkspace, VehicleBillingRecord } from "./vehicle-billing-workspace";
 import { VehiclePayerStatements } from './vehicle-commercial-summary';
 import { VehicleFinanceReport } from './vehicle-finance-report';
 import { PartnerClaims, PartnerClaimsNav } from './partner-claims';
@@ -352,6 +352,22 @@ function FinanceOverviewAccess() {
   const access = useScopedWorkspaceAccess(site.id);
   if (access.isPending) return <Loading label="Checking finance access" />;
   return access.data?.financeOverview ? <VehicleFinanceReport /> : <Navigate to={workspaceHomePath(site)} replace />;
+}
+
+function ScopedWorkflowLinks({siteId}:{siteId:string}) {
+  const access=useScopedWorkspaceAccess(siteId);
+  const nav=access.data?.navigation;
+  const links: [string,string,string][]=[
+    ['billing','vehicle-billing','Billing workspace'],['refunds','vehicle-refunds','Refunds and corrections'],
+    ['ledger','management-ledger','Management ledger'],['documents','financial-documents','Financial documents'],
+    ['rates','service-rates','Service rates'],['legacy','legacy-vehicles','Historical vehicle bookings'],
+    ['csv','csv-import','CSV and manual entry'],['payroll','vehicle-payroll','Vehicle payroll'],
+  ];
+  return <>{links.filter(([key])=>nav?.[key]).map(([,path,label])=>
+    <NavLink key={path} className="nav-link" to={`/sites/${siteId}/${path}`}>{label}</NavLink>)}
+    {nav?.payer &&
+      <NavLink className="nav-link" to={`/sites/${siteId}/vehicle-payer-statements`}>Payer statements</NavLink>}
+  </>;
 }
 
 function ScopedWorkspaceLinks({ siteId }: { siteId: string }) {
@@ -735,6 +751,7 @@ function Workspace({ session }: { session: StaffSession }) {
   const [moreExpanded, setMoreExpanded] = useState(false);
   if (!site) return <Navigate to="/" replace />;
   const capabilities = workspaceCapabilities(site);
+  const scopedAccess=useScopedWorkspaceAccess(site.id,!capabilities.operatorOnly&&!capabilities.externalOnly);
   const accountOnly = capabilities.operatorOnly;
   const accountPath = `/sites/${site.id}/staff/accounts`;
   const documentsPath = `/sites/${site.id}/documents`;
@@ -830,7 +847,7 @@ function Workspace({ session }: { session: StaffSession }) {
               }} className="nav-link min-h-11 cursor-pointer list-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white [&::-webkit-details-marker]:hidden"><BookOpen className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">More sections</span></summary>
               <div className="mt-2 flex min-w-0 flex-wrap gap-2 min-[900px]:flex-col">
                 {capabilities.canOpenHeadOverview && <NavLink aria-label="Service-centre overview" title="Service-centre overview" to={`/sites/${site.id}/overview`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}><Gauge className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">Service-centre overview</span></NavLink>}
-                {capabilities.canOpenSiteActivity && <NavLink aria-label="Site activity" title="Site activity" to={`/sites/${site.id}/activity`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}><Activity className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">Site activity</span></NavLink>}
+                {capabilities.canOpenSiteActivity && scopedAccess.data?.navigation.activity && <NavLink aria-label="Site activity" title="Site activity" to={`/sites/${site.id}/activity`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}><Activity className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">Site activity</span></NavLink>}
                 {capabilities.canOpenMyTasks && <NavLink aria-label="My assigned tasks" title="My assigned tasks" to={`/sites/${site.id}/my-tasks`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}><ClipboardCheck className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">My assigned tasks</span></NavLink>}
                 {capabilities.canOpenDocuments && <NavLink aria-label="Documents" title="Documents" to={documentsPath} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}><BookOpen className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">Documents</span></NavLink>}
                 {capabilities.canOpenQualityReport && <NavLink className="nav-link" to={`/sites/${site.id}/quality-inspection-report`}>Daily inspection report</NavLink>}
@@ -839,13 +856,7 @@ function Workspace({ session }: { session: StaffSession }) {
                 {!accountOnly&&<>
                 {capabilities.canOpenPersonalEmployment && <ScopedWorkspaceLinks siteId={site.id} />}
                 {moreOpen && <>
-                  <VehicleBillingNav siteId={site.id} />
-                  <VehicleFinanceWorkflowsNav siteId={site.id} />
-                  <VehicleDocumentsNav siteId={site.id} />
-                  <VehicleRatesNav siteId={site.id} />
-                  <LegacyVehicleNav siteId={site.id} />
-                  <GreenfieldCsvNav siteId={site.id} />
-                  <VehiclePayrollWorkspaceNav siteId={site.id} />
+                  <ScopedWorkflowLinks siteId={site.id} />
                   <PartnerClaimsNav siteId={site.id} />
                 </>}
                 </>}

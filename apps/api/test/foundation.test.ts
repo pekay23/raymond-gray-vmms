@@ -265,7 +265,9 @@ test('finance-only staff have personal access without workshop learning or HR re
   const jar=await signIn(username),base=`/api/v1/sites/${siteA}`;
   const access=await app.inject({url:base+'/workspace-access',headers:headers(jar)});
   assert.equal(access.statusCode,200,access.body);
-  assert.deepEqual(access.json(),{manageHr:false,financeOverview:false});
+  assert.equal(access.json().manageHr,false);
+  assert.equal(access.json().financeOverview,false);
+  assert.ok(Object.values(access.json().navigation).every(v=>v===false));
   for(const path of ['/vehicle-learning','/vehicle-learning/library']) {
     const denied=await app.inject({url:base+path,headers:headers(jar)});
     assert.equal(denied.statusCode,403,denied.body);
@@ -273,7 +275,9 @@ test('finance-only staff have personal access without workshop learning or HR re
   const personal=await app.inject({url:base+'/vehicle-payroll/me',headers:headers(jar)});
   assert.equal(personal.statusCode,200,personal.body);
   const head=await app.inject({url:base+'/workspace-access',headers:headers(jarA)});
-  assert.deepEqual(head.json(),{manageHr:true,financeOverview:true});
+  assert.equal(head.json().manageHr,true);
+  assert.equal(head.json().financeOverview,true);
+  assert.equal(head.json().navigation.payer,false);
 });
 
 test('vehicle learning review is separately granted, site-scoped and version-bound',async()=>{
