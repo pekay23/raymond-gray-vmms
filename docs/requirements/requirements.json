@@ -5334,7 +5334,7 @@
         "references": [],
         "note": "Attach source audit evidence before classifying prototype capability. No live-data compliance claim is made."
       },
-      "plannedImplementation": "Model-specific permit references, authorisation, holds, incidents and quarantine. Implement the fields, links and behaviour in master-0072.",
+      "plannedImplementation": "Site-scoped HV responsibility nominations are available for review. Model-specific permits, competence, authorisation, holds, incidents and quarantine remain separately controlled under master-0072.",
       "migration": "No data migration from the prototype portal is required, per USER-002. The separate historical maintenance backlog is handled by HIST-01 through HIST-11 and USER-015 after inventory. Preserve external source identifiers, evidence provenance and UNKNOWN authority semantics.",
       "serverControl": "Check model/task-specific grants, approved instructions, current permits and applicable holds. Never derive HV values from defaults.",
       "uatCaseIds": [

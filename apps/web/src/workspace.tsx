@@ -70,6 +70,7 @@ const WorkOrderDetail = lazy(() => import("./pages/work-order").then(({ WorkOrde
 const PrintWorkOrder = lazy(() => import("./pages/print-work-order").then(({ PrintWorkOrder: page }) => ({ default: page })));
 const PrintTaskProgressReport = lazy(() => import("./pages/print-task-progress-report").then(({ PrintTaskProgressReport: page }) => ({ default: page })));
 const PrintMaintenanceChecklistReport = lazy(() => import("./pages/print-maintenance-checklist-report").then(({ PrintMaintenanceChecklistReport: page }) => ({ default: page })));
+const HvResponsibilities = lazy(() => import("./pages/hv-responsibilities").then(({ HvResponsibilities: page }) => ({ default: page })));
 const Workforce = lazy(() => import("./pages/workforce").then(({ Workforce: page }) => ({ default: page })));
 const HeadOverview = lazy(() => import("./pages/head-overview").then(({ HeadOverview: page }) => ({ default: page })));
 const HeadActivity = lazy(() => import("./pages/head-activity").then(({ HeadActivity: page }) => ({ default: page })));
@@ -295,6 +296,7 @@ function StaffWorkspace({ staff }: { staff: StaffSession }) {
         <Route path="my-tasks" element={<WorkspaceAccess allow="canOpenMyTasks"><MyAssignedTasks /></WorkspaceAccess>} />
         <Route path="intake" element={<WorkspaceAccess allow="canRegisterVisit"><Intake /></WorkspaceAccess>} />
         <Route path="requests/:requestId/reception" element={<WorkspaceAccess allow="canRegisterVisit"><Intake /></WorkspaceAccess>} />
+        <Route path="hv-responsibilities" element={<WorkspaceAccess allow="canManageHvResponsibilities"><HvResponsibilities /></WorkspaceAccess>} />
         <Route path="staff" element={<WorkspaceAccess allow="canManageTeam"><Workforce /></WorkspaceAccess>} />
         <Route path="staff/accounts" element={<WorkspaceAccess allow="canManageStaffAccounts"><StaffAccounts /></WorkspaceAccess>} />
         <Route path="messages" element={<WorkspaceAccess allow="canSendStaffMessages"><Messages /></WorkspaceAccess>} />
@@ -861,6 +863,7 @@ function Workspace({ session }: { session: StaffSession }) {
                 </>}
                 </>}
                 {capabilities.canOpenFinanceSetup && <NavLink aria-label="Finance setup" title="Finance setup" to={`/sites/${site.id}/finance-setup`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}><Settings2 className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">Finance setup</span></NavLink>}
+                {capabilities.canManageHvResponsibilities && <NavLink aria-label="HV responsibilities" title="HV responsibilities" to={`/sites/${site.id}/hv-responsibilities`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}><ShieldCheck className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">HV responsibilities</span></NavLink>}
                 {capabilities.canManageTeam && <NavLink aria-label="People and roles" title="People and roles" to={`/sites/${site.id}/staff`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}><UsersRound className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">People and roles</span></NavLink>}
                 {capabilities.canSendStaffMessages && <NavLink aria-label="Staff messages" title="Staff messages" to={`/sites/${site.id}/messages`} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}><MessageSquareText className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">Staff messages</span></NavLink>}
                 {capabilities.canManageStaffAccounts && <NavLink aria-label="Staff accounts" title="Staff accounts" to={accountPath} className={({ isActive }) => cn("nav-link min-w-0 flex-1 basis-36 min-[900px]:flex-none", isActive && "nav-link-active")}><UserRoundPlus className="size-4 shrink-0" aria-hidden="true" /><span className="workspace-nav-label">Staff accounts</span></NavLink>}

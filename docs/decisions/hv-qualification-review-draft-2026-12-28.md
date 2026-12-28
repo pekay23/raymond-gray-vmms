@@ -1,16 +1,16 @@
 # HV qualification and permit review draft
 
-**Status: proposal only. No site approval or staff qualification is recorded.**
+**Status: owner approved this review framework on 2026-12-28. No individual qualification, vehicle procedure or permit is approved by this decision.**
 
 ## Purpose and scope
 
-This proposal describes the evidence and decisions VMMS should require before
+This framework describes the evidence and decisions VMMS should require before
 an authorised person can release an HV-classified task for dispatch. It does not
 provide an electrical work method. The applicable vehicle manufacturer's
 instructions and a competent local risk assessment must supply the actual
 procedure, equipment requirements and task limits.
 
-## Proposed review inputs
+## Approved review inputs
 
 | Record | Evidence for the responsible reviewer |
 | --- | --- |
@@ -22,7 +22,7 @@ procedure, equipment requirements and task limits.
 | Supervision and emergency arrangements | Named accountable staff, approved supervision and response arrangements, and evidence that required cover is available. |
 | Decision | Reviewer identity, authority basis, decision time, evidence references, reasons and any restrictions. |
 
-## Proposed decision sequence
+## Approved decision sequence
 
 1. A competent technical reviewer establishes the applicable source documents
    and task classification. Missing or conflicting instructions stop dispatch.
@@ -58,3 +58,7 @@ procedure, equipment requirements and task limits.
 
 These UK references inform the review. They do not establish Ghanaian legal
 requirements or approve a specific vehicle procedure.
+
+## Staff responsibility configuration
+
+The Head or System Administrator may nominate site staff as assessor, permit issuer, independent reviewer or supervisor, with a scope reference and reason. Nominations are auditable and may be withdrawn. They do not establish competence or grant permission to perform or release HV work. Named qualifications, actual permit authority and vehicle-specific instructions require separate competent approval.

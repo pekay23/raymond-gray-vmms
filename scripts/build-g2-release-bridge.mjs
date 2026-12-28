@@ -8,7 +8,7 @@ import {spawnSync} from 'node:child_process';
 import {reviewedProductionLedger} from '../apps/api/src/reviewed-production-ledger.ts';
 
 const baseline='68848ca5ac80f492ad29b7bbf9eb04eb7de5f95a';
-assert.equal(reviewedProductionLedger.at(-1),'395_post_release_inspection.sql');
+assert.equal(reviewedProductionLedger.at(-1),'396_hv_responsibility_assignments.sql');
 const baselineCount=reviewedProductionLedger.indexOf('393_g2_technical_scope_reviews.sql');
 assert.ok(baselineCount>0);
 const target=mkdtempSync(join(tmpdir(),'vmms-g2-bridge-'));

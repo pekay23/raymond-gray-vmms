@@ -19,6 +19,7 @@ import { proposeVehicleDocument,decideVehicleDocument,requestVehicleDocumentDeli
 import { proposeVehicleRate,decideVehicleRate,readPublishedVehicleRates } from '../src/vehicle-service-rates.js';
 import { recordG5CommercialHandover } from '../src/vehicle-g5-handover.js';
 import { openHold } from '../src/workshop.js';
+import { assignHvResponsibility,readHvResponsibilities } from '../src/hv-responsibilities.js';
 
 const ownerUrl=process.env.MIGRATION_DATABASE_URL;
 const runtimeUrl=process.env.DATABASE_URL;
@@ -86,6 +87,33 @@ after(async()=>{
  // Scoped fixture pools are closed; no forced termination is needed.
  try { await owner.query(`DROP DATABASE IF EXISTS ${databaseName}`); } finally { await owner.end(); }
 });
+test('HV nominations are scoped, versioned and do not grant technical authority',async()=>{
+ const body={staffId:proposer,responsibility:'assessor',expectedVersion:0,state:'nominated',
+  scopeReference:'Synthetic assessment scope',reason:'Synthetic nomination review'};
+ await assert.rejects(()=>assignHvResponsibility(runtime,scope(proposer),randomUUID(),body),
+  error=>error instanceof Error && 'code' in error && error.code==='HV_CONFIGURATION_ROLE_REQUIRED');
+ const key=randomUUID();
+ const first=await assignHvResponsibility(runtime,scope(head),key,body);
+ assert.equal(first.version,1);
+ assert.deepEqual(await assignHvResponsibility(runtime,scope(head),key,body),first);
+ await assert.rejects(()=>assignHvResponsibility(runtime,scope(head),randomUUID(),body),
+  error=>error instanceof Error && 'code' in error && error.code==='STALE_VERSION');
+ await assert.rejects(()=>assignHvResponsibility(runtime,scope(head),randomUUID(),{...body,staffId:randomUUID()}),
+  error=>error instanceof Error && 'code' in error && error.code==='STAFF_UNAVAILABLE');
+ await assert.rejects(()=>readHvResponsibilities(runtime,scope(proposer),randomUUID()));
+ const view=await readHvResponsibilities(runtime,scope(head),randomUUID());
+ assert.equal(view.assignments.find(x=>x.assignmentId===first.assignmentId)?.staffName,'Billing actor 0');
+ const withdrawn=await assignHvResponsibility(runtime,scope(head),randomUUID(),
+  {...body,expectedVersion:1,state:'withdrawn',reason:'Synthetic withdrawal'});
+ assert.equal(withdrawn.version,2);
+ assert.equal(withdrawn.state,'withdrawn');
+ const events=await admin.query('SELECT event_type FROM domain_events WHERE aggregate_id=$1 ORDER BY aggregate_version',[first.assignmentId]);
+ assert.deepEqual(events.rows.map(x=>x.event_type),['hv.responsibility-nomination-recorded','hv.responsibility-nomination-recorded']);
+ const grants=await admin.query("SELECT count(*)::int AS n FROM staff_authority_grants WHERE staff_user_id=$1 AND capability LIKE 'g2.%'",[proposer]);
+ assert.equal(grants.rows[0].n,0);
+ await assert.rejects(()=>admin.query('UPDATE hv_responsibility_assignments SET reason=reason WHERE assignment_id=$1',[first.assignmentId]));
+});
+
 test('approved source through checked invoice, allocation and receipt',async()=>{
  const policyId=randomUUID();
  const policy=await approveVehicleBillingPolicy(runtime,scope(approver),randomUUID(),{

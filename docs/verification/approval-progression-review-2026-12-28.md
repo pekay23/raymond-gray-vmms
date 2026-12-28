@@ -65,7 +65,7 @@ The generated bridge uses the exact released source at `68848ca5ac80f492ad29b7bb
 The UK HSE's [electric and hybrid vehicle guidance](https://www.hse.gov.uk/MVR/topics/electric-hybrid.htm) identifies potentially fatal hazards and the need for additional skills and training. Its [safe working practices](https://www.hse.gov.uk/pubns/priced/hsg85.pdf) distinguish general safety principles from equipment- and task-specific procedures. These are reference materials for a competent local review, and do not approve a Raymond Gray vehicle-specific procedure or individual staff authority.
 
 The [qualification review draft](../decisions/hv-qualification-review-draft-2026-12-28.md)
-sets out proposed evidence and decisions for later owner review.
+sets out the framework approved by the owner on 2026-12-28 and the remaining site-specific decisions.
 No HV authorisation or qualifications have been created or bypassed.
 
 A separate post-release hazard command now records the hold against the
@@ -80,3 +80,22 @@ staff form and verified that a subsequent passing inspection was denied.
 `bun run lint`, `bun run typecheck` and the full disposable `--tests`
 suite passed (API 283 passed / 1 skipped, web 64 passed). No real authority was
 created.
+
+
+## HV responsibility nominations
+
+The owner approved the review framework and requested configurable staff assignments.
+The site Head or System Administrator can nominate and withdraw an assessor,
+permit issuer, independent reviewer or supervisor. Each revision retains the
+named staff member, scope, reason, actor and time. These nominations do not issue
+technical grants, certify competence or permit HV work.
+
+- `node --import tsx scripts/vmms-local-journey-runner.mjs --check=hv-responsibilities-browser` passed against disposable PostgreSQL and Chromium, including staff denial, nomination and withdrawal.
+- `node --import tsx scripts/vmms-local-journey-runner.mjs --upgrade-proof` passed through migration 396 with restricted Worker privileges and corrupted-ledger denial.
+- `node --import tsx scripts/vmms-local-journey-runner.mjs --tests` passed with 284 API tests, one skipped and 64 web tests. The final standalone web suite passed 65 after the navigation assertion was added. PostgreSQL coverage includes idempotent replay, stale versions, unavailable staff, immutable history and absence of technical grants.
+- The `--role-audit` navigation check passed for 30 synthetic accounts and 217 destinations with no failures.
+- `bun run lint`, `bun run typecheck`, `bun run build`, `bun run docs:check` and `bun run docs:test` passed. No live staff or permit records were created.
+
+Vehicle-specific instructions, named competence and permit authority, expiry,
+supervision and independent-review separation require competent approval and
+separate implementation and acceptance before HV dispatch can be enabled.

@@ -181,7 +181,7 @@ try {
     } else if (!process.argv.includes('--no-open')) await exec('open',['-a','Google Chrome',url]);
     await new Promise(resolve=>{process.once('SIGINT',resolve);process.once('SIGTERM',resolve);});
   } else {
-  const checks = [ ['service-requests-real-browser',true], ['work-plan-browser',true],
+  const checks = [ ['hv-responsibilities-browser',true], ['service-requests-real-browser',true], ['work-plan-browser',true],
     ['queue-pagination-browser',true], ['evidence-browser-recovery',true], ['vehicle-learning-browser',true],
     ['finance-configuration-browser',true], ['greenfield-payroll-browser',true], ['quality-inspection-report',false], ['warranty-browser',true] ];
   if (process.argv.includes('--billing')) checks.splice(0,checks.length,['billing-postgres',false]);

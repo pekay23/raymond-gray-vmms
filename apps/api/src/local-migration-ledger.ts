@@ -17,4 +17,5 @@ export const localMigrationLedger = [
   '393_g2_technical_scope_reviews.sql',
   '394_g2_dispatch_authorizations.sql',
   '395_post_release_inspection.sql',
+  '396_hv_responsibility_assignments.sql',
 ] as const;

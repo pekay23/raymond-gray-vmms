@@ -110,6 +110,7 @@ export function workspaceCapabilities(site: Pick<Site, "roleCodes" | "canWrite">
     canOpenMyTasks: roles.has("technician-engineer-trainee"),
     canOpenHeadOverview: isSystemAdministrator || ["head-service-centre","managing-director","general-manager"].some(role=>roles.has(role)),
     canOpenSiteActivity: isSystemAdministrator || roles.has("head-service-centre") || roles.has("auditor"),
+    canManageHvResponsibilities: isSystemAdministrator || roles.has("head-service-centre"),
     canManageTeam: isSystemAdministrator || roles.has("head-service-centre"),
     canSendStaffMessages: isSystemAdministrator || roles.has("head-service-centre"),
     canManageStaffAccounts: hasOperatorRole || isSystemAdministrator,

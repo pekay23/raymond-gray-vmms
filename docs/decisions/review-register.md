@@ -115,3 +115,7 @@ is a proposal for competent local review. The owner intends to revise it later.
 Task scope, assessment standards, permit authority, renewal and supervision
 remain undecided. Public guidance supplies no site approval. HV dispatch
 remains blocked until the applicable decisions and implementation are verified.
+
+### HV review framework owner approval — 2026-12-28
+
+The owner approved the HV qualification and permit review framework. Site Heads and System Administrators can nominate staff for review responsibilities in VMMS. The approval does not identify competent personnel, approve vehicle-specific instructions, or issue a permit. Confirm task scope, competence evidence, supervision and permit separation with the responsible technical authority before any HV work is enabled.

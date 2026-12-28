@@ -39,6 +39,7 @@ import { addVehicleLearningComment, listVehicleLearning, listVehicleLearningLibr
 import { consumeAttempt } from './attempt-limiter.js';
 import { deliveryHeadersSchema, platformBookingSchema, verifyBookingDelivery } from './platform-booking-envelope.js';
 import { createVehicleTechnicalPolicyDraft, approveVehicleTechnicalPolicy, withdrawVehicleTechnicalPolicy, readVehicleTechnicalPolicies, draftPolicySchema } from './vehicle-technical-policy.js';
+import {readHvResponsibilities,assignHvResponsibility} from './hv-responsibilities.js';
 import { approveVehicleBillingPolicy, proposeVehicleBillingSource, approveVehicleBillingSource, checkVehicleInvoice, issueVehicleInvoice, allocateVehicleInvoicePayment, issueVehicleReceipt } from './vehicle-billing-commands.js';
 import { proposeRefundPolicy,approveRefundPolicy,closeVehicleFinancePeriod,proposeVehicleRefund,approveVehicleRefund,verifyVehicleRefund,readVehicleRefunds } from './vehicle-refunds.js';
 import { requestVehicleHr,recordVehicleAttendance,reviewAttendanceLocation,decideVehicleHr,recordVehicleHrDocument,readVehicleHr,readVehicleHrDocuments,readWorkspaceAccess } from './vehicle-hr.js';
@@ -1441,6 +1442,20 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
     const scope=await authorisedScope(pool,request,siteId,true);
     const body=z.object({expectedVersion:z.number().int().positive(),reason:z.string().trim().min(1).max(500)}).strict().parse(request.body);
     return endRolePlacement(pool,scope,uuid.parse(request.headers['idempotency-key']),placementId,body);
+  });
+  app.get('/api/v1/sites/:siteId/hv-responsibilities',async(request,reply)=>{
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    const query=z.object({page:z.coerce.number().int().min(1).max(10000).default(1),
+      staffPage:z.coerce.number().int().min(1).max(10000).default(1),search:z.string().trim().max(120).default('')}).strict().parse(request.query);
+    const result=await readHvResponsibilities(pool,await authorisedScope(pool,request,siteId),request.id,query.page,query.search,query.staffPage);
+    reply.header('Cache-Control','no-store');return result;
+  });
+  app.post('/api/v1/sites/:siteId/hv-responsibilities',async request=>{
+    requireCsrf(request,config);
+    await requireRecentStaffMfa(pool,request,config);
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    return assignHvResponsibility(pool,await authorisedScope(pool,request,siteId,true),
+      uuid.parse(request.headers['idempotency-key']),request.body);
   });
   app.get('/api/v1/sites/:siteId/staff/account-audit',async(request,reply)=>{
     const {siteId}=z.object({siteId:uuid}).parse(request.params);

@@ -18,7 +18,7 @@ try {
  await db.query('CREATE TABLE public.schema_migrations(name text PRIMARY KEY,applied_at timestamptz NOT NULL DEFAULT now())');
  const files=(await readdir(dir)).filter(f=>f.endsWith('.sql')).sort();
  assert.ok(files.includes('392_reviewed_worker_parts_privileges.sql'));
- assert.equal(files.at(-1),'395_post_release_inspection.sql');
+ assert.equal(files.at(-1),'396_hv_responsibility_assignments.sql');
  const apply=async file=>{
   const c=await db.connect();
   try{
@@ -83,13 +83,13 @@ try {
    assert.equal(result.rows[0].exact_ledger,false);
    await c.query('ROLLBACK');
   }catch(error){await c.query('ROLLBACK');throw error;}finally{c.release();}
-  console.log('PASS released bridge gate at 392, 393, 394, 395 and corrupted ledger denial');
+  console.log('PASS released bridge gate at 392 through 396 and corrupted ledger denial');
  }finally{await rm(bridge,{recursive:true,force:true});}
  const c=await db.connect();
  try{
   await c.query('BEGIN');await c.query('SET LOCAL ROLE vmms_cf_runtime');
   assert.equal((await c.query('SELECT current_user')).rows[0].current_user,'vmms_cf_runtime');
-  for(const table of ['work_order_technical_scope_reviews','work_order_g2_decisions','vehicle_post_release_inspections']){
+  for(const table of ['work_order_technical_scope_reviews','work_order_g2_decisions','vehicle_post_release_inspections','hv_responsibility_assignments']){
    const r=await c.query(`SELECT has_table_privilege(current_user,$1,'SELECT') AND has_table_privilege(current_user,$1,'INSERT')
     AND NOT has_table_privilege(current_user,$1,'UPDATE,DELETE,TRUNCATE') AS allowed,
     (SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid=$1::regclass) AS scoped`,['public.'+table]);
@@ -108,5 +108,5 @@ try {
   assert.equal(ledger.rows[0].readonly,true);
   await c.query('ROLLBACK');
  }catch(error){await c.query('ROLLBACK');throw error;}finally{c.release();}
- console.log('PASS restricted Worker role 392→395 migration upgrade, scoped decision tables and function privileges');
+ console.log('PASS restricted Worker role 392→396 migration upgrade, scoped decision tables and function privileges');
 }finally{await db.end();}
