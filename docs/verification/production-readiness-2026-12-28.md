@@ -187,3 +187,49 @@ navigation returns to a safe sign-in message, and API clients receive a
 provider-failure tests cover both responses. This improves diagnosis and
 recovery after an approved deployment. It does not establish the cause of the
 current production failure.
+
+### Production change review packet
+
+Code candidate `d640cc41e7efc12b41b37d3e74bdb449c8210a7e` is in draft
+PR 4 against `68848ca5ac80f492ad29b7bbf9eb04eb7de5f95a`.
+The full diff is the review unit. The following SQL files are the exact
+pending production migration sequence. Verify the ledger and checksums again
+immediately before an authorised execution.
+
+| Migration | Effect | SHA-256 |
+| --- | --- | --- |
+| 393 | Adds independent technical scope review records, constraints, row security and a scoped grant lock. Adds a unique constraint to existing payer responses. | `a48fd94a160e49badfb211256ebc504296213f74a1185d2d0ba43cc7e90936f8` |
+| 394 | Adds nullable G2 requirements, price/dispatch decisions and serialised grant/qualification checks. Existing policies do not acquire HV approval. | `aed8c67af52fe1c122b63b43d229f6482d29bb1e05ff4fdfbc57e38b6bf9c9cf` |
+| 395 | Adds nullable collection-zone and inspection references, post-release inspection records and restricted Worker grants. | `809e0576348e0330caf748b977684f71cf0fea8c44c0b187261ddfe516a260f4` |
+| 396 | Adds site-scoped, append-only HV responsibility nominations. No staff nominations, qualifications or permits are seeded. | `b7491b7e25aebc1c23290734f18fefc4f27c8ced7b723af4d1dce0b8f6ecf6ea` |
+| 397 | Removes runtime writes to the migration ledger. The migration principal must own the ledger or have the necessary grant authority. | `8a4609305c81bd215179e4c8fe1c4716662a6b3a177478ba00dba12a04f46ba1` |
+
+The migrations are individually transactional. The runner applies a five
+second lock timeout and a sixty second statement timeout in production.
+Existing-table constraint creation and permission changes require operator
+review of locking, ownership and capacity. Successful earlier migrations
+remain committed if a later one fails. Recheck the ledger before resuming.
+
+Before approval, the operator needs to verify the direct migration principal,
+current backup and measured restore, migration ownership and rollback target.
+The synthetic bridge rehearsal checks compatibility at each ledger boundary.
+A production rollback must use the reviewed compatible application/bridge and
+preserve new records. Do not drop decision tables or reverse recorded
+approvals as an application rollback. A database restore needs a separately
+approved recovery point and reconciliation of subsequent writes.
+
+The proposed cutover order is backup and privilege checks, reviewed
+migrations, API deployment and direct health/sign-in verification, frontend
+origin configuration and deployment, then canonical authenticated role and
+negative-path checks. Retain the previous deployment aliases and frontend
+origin setting for rollback. The candidate's API origin requires the stable
+Vercel hostname. Do not promote it while its sign-in path fails. Record the
+actual migration ledger and deployment IDs at each step.
+
+Operational acceptance remains separate. The approved HV framework allows
+staff nominations and establishes review inputs, but does not approve named
+competence, permit lifecycle rules or vehicle instructions. Finance policy,
+evidence storage/scanning/restore, hosted identity, staff/device UAT and
+pilot sign-off remain outstanding. The candidate keeps HV dispatch blocked.
+No production migration, configuration change or deployment was performed
+in this review.
