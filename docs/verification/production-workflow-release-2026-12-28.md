@@ -85,3 +85,7 @@ The release verifier now runs `npm run verify:role-workspaces` against an isolat
 ## Required approval and HV browser proofs
 
 The release verifier now requires the isolated G2–G4 Chromium journey with real synthetic ClamAV scanning and authenticated download, and the scoped HV responsibility nomination/withdrawal browser proof. Both passed in the complete local run of 21 checks. These tests exercise denial and independent inspection paths. They do not create live qualifications, permits or financial approvals, and do not establish staff acceptance.
+
+## Service request and work-plan journeys
+
+The 22-check local release verifier now includes the real API/PostgreSQL service-request browser journey, including response-loss retry, contact history, responsive layout and accessibility. The separate work-plan browser journey passed in UI-only mode, covering scoped assignments, task evidence, declarations, handover and hold handling. Its assertions were updated to the existing waiting-state contract and readable site routes. PDF text extraction and pagination were skipped in that separate run. These synthetic checks do not establish live staff acceptance or authorize technical work.

@@ -2,7 +2,6 @@
 > raymond-gray-vmms@0.1.0 verify:g2-progression
 > node --import tsx scripts/g2-browser-proof.mjs --run --inspection --scan
 
-12:06:56 AM [vite] (client) Re-optimizing dependencies because vite config has changed
 PASS readable site URL, single intake title and compact mobile layout
 PASS returning vehicle shows scoped related job without discarding intake
 PASS technical review and separate price authority

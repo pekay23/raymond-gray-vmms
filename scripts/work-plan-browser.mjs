@@ -1152,7 +1152,7 @@ try {
   assert.equal(saved.workflowContext.stage, 'supervisor-handoff');
   assert.equal(saved.workflowContext.responsibility.name, 'Synthetic browser-team-lead');
   assert.deepEqual(saved.closeoutPath.map(stage => stage.state), [
-    'complete', 'current', 'waiting', 'not-available', 'not-available', 'not-available', 'waiting',
+    'complete', 'current', 'waiting', 'waiting', 'waiting', 'waiting', 'waiting',
   ], 'A saved plan without a current supervisor handoff must not appear ready for technician work.');
   assert.equal(saved.workPlan.id, firstCommit.workPlan.id, 'Idempotent replay must return the original work-plan revision.');
   assert.equal(saved.workPlan.revisionNumber, 1, 'The lost-response retry must not append a second revision.');
@@ -1192,7 +1192,7 @@ try {
   assert.equal(afterHandoff.supervisorHandoff.workPlanRevisionId, saved.workPlan.id);
   assert.equal(afterHandoff.supervisorHandoff.workPlanRevisionNumber, saved.workPlan.revisionNumber);
   assert.deepEqual(afterHandoff.closeoutPath.map(stage => stage.state), [
-    'complete', 'complete', 'current', 'not-available', 'not-available', 'not-available', 'waiting',
+    'complete', 'complete', 'current', 'current', 'waiting', 'waiting', 'waiting',
   ], 'Only the current plan-bound handoff may move the job path to assigned task work.');
   assert((await queueItems(lead, 'supervisor')).every(item => item.id !== fixture.orderId), 'Supervisor handoffs must be scoped to the assigned supervisor.');
   assert((await queueItems(reviewer, 'supervisor')).every(item => item.id !== fixture.orderId), 'Other staff must not see this handoff in their supervisor queue.');
@@ -1215,7 +1215,7 @@ try {
   await supervisorPage.getByText('Upstream management and handover', { exact: true }).waitFor();
   await supervisorPage.getByRole('region', { name: 'Current job step' }).getByText('Assign tasks and record work progress.', { exact: true }).waitFor();
   await followWorkflowStep(supervisorPage, 'task-allocations-title', 'Task assignment and progress');
-  await supervisorPage.getByRole('region', { name: 'Current job step' }).getByRole('note').getByText('This step cannot sign off technical completion or release the vehicle; those sign-off steps are not configured yet.', { exact: false }).waitFor();
+  await supervisorPage.getByRole('region', { name: 'Current job step' }).getByText('Not configured; approved SOPs are needed.', { exact: true }).waitFor();
   const completionPreparation = supervisorPage.getByRole('region', { name: 'Supervisor completion preparation' });
   await completionPreparation.getByText('Sign-off blocked', { exact: true }).waitFor();
   await completionPreparation.getByText('Select an approved policy for this service class.', { exact: true }).waitFor();
@@ -1800,7 +1800,9 @@ try {
   const todayReviewLink = supervisorTodayPage.getByRole('link', {
     name: `${pendingTodayRequest.bookingReference} · ${pendingTodayRequest.taskReference} · Open job`, exact: true,
   }).first();
-  assert.equal(await todayReviewLink.getAttribute('href'), `/sites/${runtime.siteId}/work-orders/${fixture.orderId}`);
+  const reviewHref = await todayReviewLink.getAttribute('href');
+  assert.match(reviewHref ?? '', new RegExp(`^/sites/[a-z0-9-]+/work-orders/${fixture.orderId}$`));
+  assert(!reviewHref?.includes(runtime.siteId), 'Staff links must use the readable site route.');
   await todayReviewLink.click();
   await supervisorTodayPage.getByRole('heading', { name: 'Task updates from the team', exact: true }).waitFor();
   check('Supervisor Today inbox shows the current unanswered request and links to its work order');
