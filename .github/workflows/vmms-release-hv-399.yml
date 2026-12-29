@@ -1,0 +1,99 @@
+name: VMMS approved HV 399 production release
+on:
+  push:
+    tags: ['vmms-release-hv-399-*']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: vmms-production-release
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment: production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      VMMS_EXPECTED_API_VERSION: ${{ vars.VMMS_EXPECTED_API_VERSION }}
+      VMMS_EXPECTED_WEB_VERSION: ${{ vars.VMMS_EXPECTED_WEB_VERSION }}
+      VMMS_HOSTED_PUBLIC_CHALLENGE_OK: 'yes'
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+      - name: Require exact approved and verified source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPROVED_SHA: ${{ vars.VMMS_HV_RELEASE_APPROVED_SHA }}
+        run: |
+          test "$APPROVED_SHA" = "$GITHUB_SHA"
+          test "$GITHUB_REF_NAME" = "vmms-release-hv-399-$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          for workflow in vmms-current-verification.yml vmms-hv-permit-verification.yml; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?head_sha=$GITHUB_SHA&per_page=100" |
+              jq -e --arg sha "$GITHUB_SHA" '[.workflow_runs[]|select(.head_sha==$sha and .status=="completed" and .conclusion=="success")]|length>0'
+          done
+      - run: bun install --frozen-lockfile
+      - name: Prepare exact separately verified rollback bridge
+        run: |
+          git worktree add --detach /tmp/vmms-hv-bridge aa6dac18c80d83ff44f98812773d40b26e72d570
+          ln -s "$GITHUB_WORKSPACE/node_modules" /tmp/vmms-hv-bridge/node_modules
+          ln -s "$GITHUB_WORKSPACE/apps/api/node_modules" /tmp/vmms-hv-bridge/apps/api/node_modules
+      - run: bun run --filter @vmms/web cloudflare:build
+      - name: Check production metadata and active versions
+        id: preflight
+        env:
+          MIGRATION_DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
+          VMMS_MIGRATION_BRANCH_ID: br-ancient-fire-bjnkcr4r
+        run: |
+          node --import tsx scripts/vmms-hv-production-preflight.mjs before
+          node scripts/vmms-release-hv-399.mjs preflight
+      - name: Upload inactive bridge, API and web versions
+        id: upload
+        env:
+          OLD_API: ${{ steps.preflight.outputs.api }}
+          OLD_WEB: ${{ steps.preflight.outputs.web }}
+        run: node scripts/vmms-release-hv-399.mjs upload
+      - name: Activate compatible bridge
+        env:
+          OLD_API: ${{ steps.preflight.outputs.api }}
+          OLD_WEB: ${{ steps.preflight.outputs.web }}
+          BRIDGE: ${{ steps.upload.outputs.bridge }}
+        run: node scripts/vmms-release-hv-399.mjs bridge
+      - name: Apply only reviewed migration 399
+        env:
+          NODE_ENV: production
+          VMMS_MIGRATION_TARGET: production
+          VMMS_MIGRATION_BRANCH_ID: br-ancient-fire-bjnkcr4r
+          MIGRATION_DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
+          OLD_API: ${{ steps.preflight.outputs.api }}
+          OLD_WEB: ${{ steps.preflight.outputs.web }}
+          BRIDGE: ${{ steps.upload.outputs.bridge }}
+        run: |
+          node scripts/vmms-release-hv-399.mjs assert-bridge
+          node --import tsx scripts/vmms-hv-production-preflight.mjs before
+          bun run --filter @vmms/api db:migrate
+          node --import tsx scripts/vmms-hv-production-preflight.mjs after
+          node scripts/vmms-release-hv-399.mjs assert-bridge
+      - name: Activate strict API
+        env:
+          OLD_API: ${{ steps.preflight.outputs.api }}
+          OLD_WEB: ${{ steps.preflight.outputs.web }}
+          BRIDGE: ${{ steps.upload.outputs.bridge }}
+          API: ${{ steps.upload.outputs.api }}
+        run: node scripts/vmms-release-hv-399.mjs api
+      - name: Activate web
+        env:
+          OLD_API: ${{ steps.preflight.outputs.api }}
+          OLD_WEB: ${{ steps.preflight.outputs.web }}
+          BRIDGE: ${{ steps.upload.outputs.bridge }}
+          API: ${{ steps.upload.outputs.api }}
+          WEB: ${{ steps.upload.outputs.web }}
+        run: node scripts/vmms-release-hv-399.mjs web
