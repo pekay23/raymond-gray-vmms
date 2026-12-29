@@ -33,10 +33,11 @@ async function grant(client:PoolClient,_scope:Scope,capability:string) {
  return uuid.parse(result.rows[0].snapshot.id);
 }
 function roots(scope:Scope,id:string) {return [`vehicle-billing:${scope.organisationId}:${scope.siteId}:${id}`];}
-async function requireEvidence(client:PoolClient,scope:Scope,id:string) {
+async function requireEvidence(client:PoolClient,scope:Scope,id:string,workOrderId:string) {
  const result=await client.query(`SELECT id FROM public.evidence_records WHERE organisation_id=$1
-  AND site_id=$2 AND id=$3 AND scan_state='accepted'`,[scope.organisationId,scope.siteId,id]);
- if(!result.rowCount) throw new ApiError(409,'ACCEPTED_EVIDENCE_REQUIRED','Accepted evidence is required.');
+  AND site_id=$2 AND id=$3 AND target_id=$4 AND scan_state='accepted'
+  AND purpose_kind IN ('work-order','vehicle-owner-approval','diagnostic')`,[scope.organisationId,scope.siteId,id,workOrderId]);
+ if(!result.rowCount) throw new ApiError(409,'ACCEPTED_EVIDENCE_REQUIRED','Accepted evidence for this work order is required.');
 }
 export async function approveVehicleBillingPolicy(pool:Database,scope:Scope,commandId:string,raw:unknown) {
  const input=policyInput.parse(raw);
@@ -85,8 +86,8 @@ export async function proposeVehicleBillingSource(pool:Database,scope:Scope,comm
    const work=await client.query(`SELECT id FROM public.work_orders WHERE organisation_id=$1 AND site_id=$2 AND id=$3`,
     [scope.organisationId,scope.siteId,input.workOrderId]);
    if(!work.rowCount) throw new ApiError(404,'WORK_ORDER_NOT_FOUND','The work order is not available.');
-   await requireEvidence(client,scope,input.evidenceId);
-   await requireEvidence(client,scope,input.payerApprovalEvidenceId);
+   await requireEvidence(client,scope,input.evidenceId,input.workOrderId);
+   await requireEvidence(client,scope,input.payerApprovalEvidenceId,input.workOrderId);
    await client.query(`INSERT INTO public.aggregate_roots(id,organisation_id,site_id,aggregate_type)
      VALUES($1,$2,$3,'vehicle-billing-source-proposal')`,[input.proposalId,scope.organisationId,scope.siteId]);
    await client.query(`INSERT INTO public.vehicle_billing_source_proposals
@@ -118,8 +119,8 @@ export async function approveVehicleBillingSource(pool:Database,scope:Scope,comm
    if(row.proposed_by===scope.actorId) throw new ApiError(403,'INDEPENDENT_APPROVAL_REQUIRED','A different authorised person must approve this charge.');
    if(row.evidence_id===row.payer_approval_evidence_id)
     throw new ApiError(409,'DISTINCT_EVIDENCE_REQUIRED','Customer approval needs its own accepted evidence record.');
-   await requireEvidence(client,scope,row.evidence_id);
-   await requireEvidence(client,scope,row.payer_approval_evidence_id);
+   await requireEvidence(client,scope,row.evidence_id,row.work_order_id);
+   await requireEvidence(client,scope,row.payer_approval_evidence_id,row.work_order_id);
    const prior=await client.query(`SELECT id FROM public.vehicle_billing_approved_sources
      WHERE organisation_id=$1 AND site_id=$2 AND source_kind=$3 AND source_record_id=$4`,
      [scope.organisationId,scope.siteId,row.source_kind,row.source_record_id]);

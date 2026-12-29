@@ -77,11 +77,11 @@ before(async()=>{
    reference,odometer_km,client_party_id,client_code_snapshot,client_booking_sequence,powertrain_class,warranty_status_at_booking) VALUES($1,$2,$3,$4,$5,$6,$7,100,$8,'TEST',1,'ICE','unknown')`,
    [order,org,site,visit,customer,vehicle,`TEST-${order.slice(0,8)}`,payer]);
  await admin.query(`INSERT INTO evidence_records(id,organisation_id,site_id,scan_state,sha256,media_type,
-   size_bytes,created_by) VALUES($1,$2,$3,'accepted',$4,'application/pdf',100,$5)`,
-   [evidence,org,site,'a'.repeat(64),proposer]);
+   size_bytes,created_by,purpose_kind,target_id,display_name) VALUES($1,$2,$3,'accepted',$4,'application/pdf',100,$5,'work-order',$6,'Synthetic source evidence')`,
+   [evidence,org,site,'a'.repeat(64),proposer,order]);
  await admin.query(`INSERT INTO evidence_records(id,organisation_id,site_id,scan_state,sha256,media_type,
-   size_bytes,created_by) VALUES($1,$2,$3,'accepted',$4,'application/pdf',100,$5)`,
-   [payerEvidence,org,site,'b'.repeat(64),proposer]);
+   size_bytes,created_by,purpose_kind,target_id,display_name) VALUES($1,$2,$3,'accepted',$4,'application/pdf',100,$5,'vehicle-owner-approval',$6,'Synthetic payer evidence')`,
+   [payerEvidence,org,site,'b'.repeat(64),proposer,order]);
 });
 after(async()=>{
  await runtime.end();await admin.end();
@@ -135,6 +135,16 @@ test('approved source through checked invoice, allocation and receipt',async()=>
   effectiveFrom:'2026-01-01T00:00:00Z',effectiveUntil:null,approvalReference:'Signed management policy',
  });
  assert.equal(policy.state,'approved-policy');
+ const wrongEvidence=randomUUID();
+ await admin.query(`INSERT INTO evidence_records(id,organisation_id,site_id,scan_state,sha256,media_type,
+   size_bytes,created_by,purpose_kind,target_id,display_name) VALUES($1,$2,$3,'accepted',$4,'application/pdf',100,$5,'work-order',$6,'Synthetic source evidence')`,
+   [wrongEvidence,org,site,'c'.repeat(64),proposer,randomUUID()]);
+ const proposed={proposalId:randomUUID(),workOrderId:order,kind:'approved-labour',sourceRecordId:randomUUID(),
+   currency:'GHS',amountMinor:'30000',evidenceId:evidence,payerApprovalEvidenceId:payerEvidence,reason:'Synthetic review'};
+ for(const bad of [{evidenceId:wrongEvidence},{payerApprovalEvidenceId:wrongEvidence}]) {
+  await assert.rejects(()=>proposeVehicleBillingSource(runtime,scope(proposer),randomUUID(),{...proposed,...bad}),
+    error=>error instanceof Error && 'code' in error && error.code==='ACCEPTED_EVIDENCE_REQUIRED');
+ }
  const proposalId=randomUUID();
  await proposeVehicleBillingSource(runtime,scope(proposer),randomUUID(),{
   proposalId,workOrderId:order,kind:'approved-labour',sourceRecordId:randomUUID(),
@@ -147,17 +157,26 @@ test('approved source through checked invoice, allocation and receipt',async()=>
   proposalId:legacyId,workOrderId:order,kind:'approved-labour',sourceRecordId:randomUUID(),
   currency:'GHS',amountMinor:'30000',evidenceId:evidence,payerApprovalEvidenceId:payerEvidence,reason:'Legacy fixture',
  });
+ const wrongLegacyId=randomUUID();
+ await proposeVehicleBillingSource(runtime,scope(proposer),randomUUID(),{
+  proposalId:wrongLegacyId,workOrderId:order,kind:'approved-labour',sourceRecordId:randomUUID(),
+  currency:'GHS',amountMinor:'30000',evidenceId:evidence,payerApprovalEvidenceId:payerEvidence,reason:'Legacy scope fixture',
+ });
  const fixture=await admin.connect();
  try {
   await fixture.query('BEGIN');
   await fixture.query('ALTER TABLE public.vehicle_billing_source_proposals DISABLE TRIGGER vehicle_billing_source_proposals_immutable');
   await fixture.query('UPDATE public.vehicle_billing_source_proposals SET payer_approval_evidence_id=evidence_id WHERE id=$1',[legacyId]);
+  await fixture.query('UPDATE public.vehicle_billing_source_proposals SET payer_approval_evidence_id=$1 WHERE id=$2',[wrongEvidence,wrongLegacyId]);
   await fixture.query('ALTER TABLE public.vehicle_billing_source_proposals ENABLE TRIGGER vehicle_billing_source_proposals_immutable');
   await fixture.query('COMMIT');
  } catch(error) { await fixture.query('ROLLBACK'); throw error; } finally { fixture.release(); }
  await assert.rejects(()=>approveVehicleBillingSource(runtime,scope(approver),randomUUID(),{
   proposalId:legacyId,approvedSourceId:randomUUID(),approvalReference:'Legacy duplicate evidence review',
  }),error=>error instanceof Error && 'code' in error && error.code==='DISTINCT_EVIDENCE_REQUIRED');
+ await assert.rejects(()=>approveVehicleBillingSource(runtime,scope(approver),randomUUID(),{
+  proposalId:wrongLegacyId,approvedSourceId:randomUUID(),approvalReference:'Legacy cross-order evidence review',
+ }),error=>error instanceof Error && 'code' in error && error.code==='ACCEPTED_EVIDENCE_REQUIRED');
  const approvedSourceId=randomUUID();
  await assert.rejects(()=>approveVehicleBillingSource(runtime,scope(proposer),randomUUID(),{
   proposalId,approvedSourceId,approvalReference:'Self approval attempt',
