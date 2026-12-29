@@ -1,7 +1,6 @@
 import { createHash,randomUUID } from 'node:crypto';
-import { createRequire } from 'node:module';
-import { readFileSync } from 'node:fs';
 import PDFDocument from 'pdfkit';
+import { reportFont } from './report-font.js';
 import { drawReportBrand, drawReportWebsite } from './report-brand.js';
 import { z } from 'zod';
 import type { PoolClient } from 'pg';
@@ -61,13 +60,12 @@ async function approved(c:PoolClient,s:Scope,id:string,kind:string) {
  if(!r.rowCount)throw new ApiError(409,'APPROVAL_REQUIRED','An approved document configuration or contact is required.');
  return r.rows[0].payload.content as unknown;
 }
-const require=createRequire(import.meta.url);
-let font:Buffer|undefined;
 export async function renderVehicleFinancialDocument(snapshot:Record<string,unknown>) {
- const doc=new PDFDocument({size:'A4',margin:48,bufferPages:true,info:{Title:'Raymond Gray '+String(snapshot.kind)}});
+ const doc=new PDFDocument({font:'',size:'A4',margin:48,bufferPages:true,info:{Title:'Raymond Gray '+String(snapshot.kind)}});
  const chunks:Buffer[]=[];
  const done=new Promise<Buffer>((resolve,reject)=>{doc.on('data',(b:Buffer)=>chunks.push(b));doc.on('end',()=>resolve(Buffer.concat(chunks)));doc.on('error',reject);});
- font??=readFileSync(require.resolve('@expo-google-fonts/noto-sans/400Regular/NotoSans_400Regular.ttf'));
+ const font=reportFont();
+ doc.font(font);
  const format=(v:unknown)=>{
   const n=BigInt(String(v)),precision=Number(snapshot.precision),scale=10n**BigInt(precision);
   return String(snapshot.currency)+' '+(n/scale).toString()+(precision?'.'+(n%scale).toString().padStart(precision,'0'):'');

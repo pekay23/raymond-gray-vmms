@@ -64,6 +64,7 @@
     "verify:greenfield-browser": "node scripts/greenfield-payroll-browser.mjs",
     "lint": "eslint apps/api/src apps/api/api apps/api/scripts apps/api/test apps/web/src apps/web/scripts scripts eslint.config.mjs",
     "verify:finance-postgres": "node scripts/finance-postgres-proof.mjs",
+    "verify:cloudflare-report-pdf": "node scripts/cloudflare-report-pdf-proof.mjs",
     "verify:cloudflare-evidence-store": "node scripts/cloudflare-evidence-store-proof.mjs",
     "verify:cloudflare-evidence-worker-integration": "node scripts/cloudflare-evidence-worker-integration.mjs",
     "verify:cloudflare-evidence-worker": "node scripts/cloudflare-evidence-worker-build.mjs",

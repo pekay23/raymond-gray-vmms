@@ -10,6 +10,7 @@ export const verificationCommands = [
   ['typecheck', ['run', 'typecheck']],
   ['lint', ['run', 'lint']],
   ['build', ['run', 'build']],
+  ['cloudflare-report-pdf', ['run', 'verify:cloudflare-report-pdf']],
   ['cloudflare-real-api-proxy', ['run', 'verify:cloudflare-real-api-proxy']],
   ['responsive-sign-in-images', ['run', 'verify:responsive']],
   ['api-integration', ['test']],

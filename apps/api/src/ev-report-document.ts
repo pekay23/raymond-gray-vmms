@@ -1,16 +1,9 @@
 import { createHash, createPrivateKey, createPublicKey, sign, verify } from 'node:crypto';
-import { createRequire } from 'node:module';
-import { readFileSync } from 'node:fs';
 import PDFDocument from 'pdfkit';
+import { reportFont } from './report-font.js';
 import { ApiError } from './errors.js';
 import { drawReportBrand, drawReportWebsite } from './report-brand.js';
 import type { EvAssessmentContent } from './ev-assessment.js';
-
-const require=createRequire(import.meta.url);
-let font:Buffer|undefined;
-function reportFont() {
-  return font??=readFileSync(require.resolve('@expo-google-fonts/noto-sans/400Regular/NotoSans_400Regular.ttf'));
-}
 
 export type EvReportSnapshot={
   caseId:string; revision:number; issuedAt:string; workOrderReference:string;
@@ -50,7 +43,7 @@ export async function createSignedEvReport(snapshot:EvReportSnapshot) {
   const {key,keyId,publicKeyPem}=reportSigningKey();
   const details=snapshot.content.reportDetails;
   if(!details) throw new ApiError(409,'REPORT_DETAILS_REQUIRED','Assessment report details are required.');
-  const doc=new PDFDocument({size:'A4',margin:48,bufferPages:true,autoFirstPage:false,
+  const doc=new PDFDocument({font:'',size:'A4',margin:48,bufferPages:true,autoFirstPage:false,
     info:{Title:'Raymond Gray EV and Hybrid Insurance Technical Assessment Report',Author:'Raymond Gray',
       CreationDate:new Date(snapshot.issuedAt)}});
   const output:Buffer[]=[];
@@ -145,7 +138,7 @@ export async function createSignedPostRepairReport(input:{
   inspectionId:string|null;evidenceIds:string[];verificationSummary:string;insurerDecisionId:string;
 }) {
   const {key,keyId,publicKeyPem}=reportSigningKey();
-  const doc=new PDFDocument({size:'A4',margin:48,bufferPages:true,info:{Title:'Raymond Gray EV Post-repair Verification Report',
+  const doc=new PDFDocument({font:'',size:'A4',margin:48,bufferPages:true,info:{Title:'Raymond Gray EV Post-repair Verification Report',
     Author:'Raymond Gray',CreationDate:new Date(input.issuedAt)}});
   const chunks:Buffer[]=[];
   const completed=new Promise<Buffer>((resolve,reject)=>{
