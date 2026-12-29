@@ -65,6 +65,7 @@
     "lint": "eslint apps/api/src apps/api/api apps/api/scripts apps/api/test apps/web/src apps/web/scripts scripts eslint.config.mjs",
     "verify:finance-postgres": "node scripts/finance-postgres-proof.mjs",
     "verify:cloudflare-evidence-store": "node scripts/cloudflare-evidence-store-proof.mjs",
+    "verify:cloudflare-evidence-worker": "node scripts/cloudflare-evidence-worker-build.mjs",
     "verify:cloudflare-evidence-scanner": "node --import tsx scripts/cloudflare-evidence-scanner-proof.mjs"
   },
   "patchedDependencies": {

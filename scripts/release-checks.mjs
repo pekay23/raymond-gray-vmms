@@ -15,6 +15,7 @@ export const verificationCommands = [
   ['api-integration', ['test']],
   ['finance-postgres', ['run', 'verify:finance-postgres']],
   ['direct-pricing-postgres', ['run', 'verify:direct-pricing-postgres']],
+  ['cloudflare-evidence-worker-build', ['run', 'verify:cloudflare-evidence-worker']],
   ['cloudflare-evidence-scanner', ['run', 'verify:cloudflare-evidence-scanner']],
   ['cloudflare-evidence-store', ['run', 'verify:cloudflare-evidence-store']],
   ['evidence-browser-real-services', ['run', 'verify:evidence-browser-real']],

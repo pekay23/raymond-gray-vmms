@@ -1,3 +1,4 @@
+import { restrictedEvidenceQueries } from '../src/cloudflare-evidence-worker.js';
 import assert from 'node:assert/strict';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { before, after, test } from 'node:test';
@@ -772,4 +773,32 @@ test('worker storage configuration requires its separate object-store identity',
     VMMS_EVIDENCE_WORKER_S3_SECRET_ACCESS_KEY: 'worker-test-secret',
   }, 'worker');
   assert.ok(workerServices.store);
+});
+
+test('restricted Cloudflare evidence worker scans without direct table access', async () => {
+  const login = `vmms_cf_evidence_test_${process.pid}_${randomBytes(3).toString('hex')}`;
+  await owner.query(`CREATE ROLE "${login}" LOGIN NOINHERIT PASSWORD '${workerPassword}' NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS`);
+  await owner.query(`GRANT vmms_evidence_worker TO "${login}"`);
+  const url = new URL(testRuntimeUrl); url.username = login; url.password = workerPassword;
+  const pool = makePool(url.toString());
+  try {
+    await assert.rejects(pool.query('SELECT * FROM evidence_records'));
+    const sql = 'SELECT * FROM public.claim_evidence_scan_job($1)';
+    await assert.rejects(restrictedEvidenceQueries(pool, 'wrong-login').query(sql, [120]), /not restricted/);
+    await assert.rejects(restrictedEvidenceQueries(pool, login).query('SELECT * FROM evidence_records', []), /Unsupported/);
+    const headers = await staffHeaders();
+    const { bytes, evidenceId } = await uploadPdf(headers, 'restricted-worker.pdf');
+    const queries = restrictedEvidenceQueries(pool, login);
+    for (let attempt = 0; attempt < 20; attempt++) {
+      await processNextEvidenceScanJob(queries, services);
+      const state = await app.inject({ method: 'GET', url: `/api/v1/sites/${siteId}/evidence/${evidenceId}`, headers });
+      if (state.json().state === 'accepted') break;
+    }
+    const download = await app.inject({ method: 'GET', url: `/api/v1/sites/${siteId}/evidence/${evidenceId}/download`, headers });
+    assert.equal(download.statusCode, 200, download.body);
+    assert.equal(download.body, bytes.toString());
+  } finally {
+    await pool.end();
+    await owner.query(`DROP ROLE "${login}"`);
+  }
 });

@@ -695,7 +695,11 @@ async function measureObject(stream: ReadableStream<Uint8Array>): Promise<{ sha2
   return { sha256: digest.digest('hex'), sizeBytes };
 }
 
-export async function processNextEvidenceScanJob(pool: Database, services: EvidenceServices): Promise<boolean> {
+export type EvidenceScanQueries = {
+  query(sql: string, values: unknown[]): Promise<{ rows: Record<string, unknown>[] }>;
+};
+
+export async function processNextEvidenceScanJob(pool: EvidenceScanQueries, services: EvidenceServices): Promise<boolean> {
   const claim = await pool.query('SELECT * FROM public.claim_evidence_scan_job($1)', [120]);
   const raw = claim.rows[0] as Record<string, unknown> | undefined;
   if (!raw) return false;

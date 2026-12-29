@@ -156,3 +156,13 @@ Remaining verification includes staged evidence visibility; pending, rejected, s
 The candidate private service binding sends the quarantined byte stream to a separately hosted ClamAV handler. The handler bounds the stream and requires complete consumption. The binding accepts only a valid ClamAV verdict and SHA-256, with a total timeout and bounded response. The existing scan processor independently compares the quarantine, scanner and accepted-copy hashes before recording acceptance.
 
 The handler requires private authenticated transport supplied by its host. It has no public route or production binding. Local tests use real disposable ClamAV for clean and EICAR bytes, malformed responses, limits and timeout. A separate Workerd test exercises R2 quarantine, a private scanner service binding and hash-checked promotion with a synthetic scanner. These tests do not establish production scanner hosting, restricted identities, retention, backup/restore or activation approval.
+
+The separate Cloudflare evidence worker candidate uses an explicitly assumed
+`vmms_evidence_worker` capability from a dedicated, non-inheriting login. It
+checks the role and table privileges before each claim or completion and
+commits the claim before accessing objects. The local PostgreSQL test exercises
+this restricted identity and verifies a clean download. The dry-run entry point
+has no bindings, public routes, schedules or activation flag. Production
+activation still requires reviewed private R2 and scanner bindings, restricted
+Hyperdrive identity, retention and recovery evidence, and explicit operational
+approval. A successful build does not establish those conditions.

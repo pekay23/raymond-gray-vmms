@@ -1,0 +1,7 @@
+
+> raymond-gray-vmms@0.1.0 verify:cloudflare-evidence-worker
+> node scripts/cloudflare-evidence-worker-build.mjs
+
+Total Upload: 986.30 KiB / gzip: 164.42 KiB
+No bindings found.
+--dry-run: exiting now.
