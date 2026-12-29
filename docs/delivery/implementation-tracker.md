@@ -552,9 +552,9 @@ Deferred after the workshop operations pilot:
 | BUILD-USER-039-COMPLETION-READINESS-001 | Show task-bound work and blockers before Supervisor completion | verified | BUILD-USER-039-TASK-ACTIVITY | apps/api/src/work-order-completion-readiness.ts, apps/api/src/schemas.ts, apps/web/src/work-order-completion-readiness.tsx, apps/web/src/pages/work-order.tsx, scripts/work-plan-browser.mjs, apps/api/test/foundation.test.ts, apps/api/test/work-order-completion-readiness.test.ts, docs/verification/work-order-completion-readiness-2026-11-19.md |
 | CHECK-USER-039-CLOSEOUT-PATH-001 | Verify work-order closeout path and blocked sign-off states | verified | BUILD-USER-039-CLOSEOUT-PATH-001 | apps/api/test/work-order-closeout-path.test.ts, scripts/work-plan-browser.mjs, docs/verification/work-order-closeout-path-2026-11-19.md |
 | BUILD-USER-047-INSPECTION-TYPES-001 | Handle PSAI and Service Centre PDI as distinct workshop jobs | planned | DESIGN-USER-047-INTAKE-001, BUILD-USER-047-REQUEST-ENTRY-001 | docs/architecture/service-request-types-and-inspections.md, docs/architecture/work-order-checklists.md, docs/operations/forms/pdi-and-maintenance-checklist-draft.md |
-| P08-DEC-OPERATIONS | Verify December workshop and partner journeys | in-progress |  | docs/verification/p08-p09-operations-finance-2026-12-27.md |
-| P12-DEC-EV | Verify standalone EV and insurer assessment journeys | in-progress |  | docs/verification/p10-p13-start-2026-12-27.md |
-| P05-DEC-SAFETY | Verify December technical evidence and safety readiness | in-progress |  | docs/verification/p05-evidence-technical-readiness-2026-12-27.md |
+| P08-DEC-OPERATIONS | Verify December workshop and partner journeys | in-progress |  | docs/verification/p08-p09-operations-finance-2026-12-27.md, docs/verification/production-acceptance-reconciliation-2026-12-29.md |
+| P12-DEC-EV | Verify standalone EV and insurer assessment journeys | in-progress |  | docs/verification/p10-p13-start-2026-12-27.md, docs/verification/production-acceptance-reconciliation-2026-12-29.md |
+| P05-DEC-SAFETY | Verify December technical evidence and safety readiness | in-progress |  | docs/verification/p05-evidence-technical-readiness-2026-12-27.md, docs/verification/production-acceptance-reconciliation-2026-12-29.md |
 | P08-GATE-AND-CLAIM-CONFLICT | Verify workshop gate guidance and duplicate partner claims | verified |  | docs/verification/production-workflow-release-2026-12-28.md |
 | P12-REPORT-INTEGRITY | Verify stored EV report integrity | verified |  | docs/verification/production-workflow-release-2026-12-28.md |
 
@@ -685,7 +685,7 @@ Deferred after the workshop operations pilot:
 | BUILD-GREENFIELD-SETUP-001 | Provide fresh setup CSV and independently reviewed payroll calculation | verified |  | docs/import/greenfield/v1/README.md, docs/architecture/vehicle-hr-and-billing.md, apps/api/src/vehicle-payroll-calculations.ts |
 | CHECK-GREENFIELD-SETUP-001 | Verify fresh imports and payroll against disposable PostgreSQL | verified | BUILD-GREENFIELD-SETUP-001 | docs/verification/greenfield-import-and-payroll-2026-12-24.md, apps/api/test/greenfield-csv-postgres.test.ts, apps/api/test/vehicle-payroll-postgres.test.ts |
 | P06-DEC-POLICY | Reconcile December tariffs and configurable commercial policy | in-progress |  | docs/verification/p06-p07-policy-intake-2026-12-27.md |
-| P09-DEC-FINANCE | Verify December job costing and operational finance | in-progress |  | docs/verification/p08-p09-operations-finance-2026-12-27.md |
+| P09-DEC-FINANCE | Verify December job costing and operational finance | in-progress |  | docs/verification/p08-p09-operations-finance-2026-12-27.md, docs/verification/production-acceptance-reconciliation-2026-12-29.md |
 | P11-DEC-PAYROLL | Complete December remuneration posting and correction proof | in-progress |  | docs/verification/p10-p13-start-2026-12-27.md |
 | P09-G5-LOCKED-HANDOVER | Verify locked G5 handover and net settlement | verified |  | docs/verification/production-workflow-release-2026-12-28.md |
 | P11-PAYABLE-INTEGRITY | Verify exact payroll payable amounts | verified |  | docs/verification/production-workflow-release-2026-12-28.md |
@@ -863,11 +863,11 @@ Deferred after the workshop operations pilot:
 | BUILD-MANAGED-JOBS-001 | Replace resident workers with bounded outbox and queue handlers | planned | CHECK-MANAGED-API-001, CHECK-MANAGED-AUTH-001 |  |
 | CHECK-MANAGED-JOBS-001 | Verify bounded job retries, leases and dead-letter recovery | planned | BUILD-MANAGED-JOBS-001 |  |
 | CHECK-MANAGED-CUTOVER-001 | Rehearse managed identity/data cutover, restore and container-free retirement | planned | CHECK-MANAGED-IDP-001, CHECK-MANAGED-AUTH-001, CHECK-MANAGED-API-001, CHECK-MANAGED-EVIDENCE-001, CHECK-MANAGED-JOBS-001 |  |
-| P13-DEC-ACCEPTANCE | Complete December acceptance and release evidence | in-progress |  | docs/verification/p10-p13-start-2026-12-27.md |
+| P13-DEC-ACCEPTANCE | Complete December acceptance and release evidence | in-progress |  | docs/verification/p10-p13-start-2026-12-27.md, docs/verification/production-acceptance-reconciliation-2026-12-29.md |
 | P01-RELEASE-RECONCILE | Reconcile production release and credential remediation | verified |  | docs/delivery/VMMS-HANDOFF.md, docs/verification/phase-acceptance-index.json |
 | P01-SOURCE-ROUTING | Route outstanding source and tracker acceptance to delivery phases | verified |  | docs/verification/vehicle-operations-acceptance-matrix.md, docs/verification/phase-acceptance-index.json, scripts/build-phase-acceptance-index.py |
 | P01-MIGRATOR-REMEDIATION | Remediate exposed production migration credential | verified |  | docs/delivery/VMMS-HANDOFF.md |
-| P13-CANDIDATE-EVIDENCE | Verify candidate-bound release evidence | verified |  | docs/verification/production-workflow-release-2026-12-28.md |
+| P13-CANDIDATE-EVIDENCE | Verify candidate-bound release evidence | verified |  | docs/verification/production-workflow-release-2026-12-28.md, docs/verification/production-acceptance-reconciliation-2026-12-29.md |
 
 ## 7-platforms
 
