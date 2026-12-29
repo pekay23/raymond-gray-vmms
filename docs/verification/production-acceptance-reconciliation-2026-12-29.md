@@ -70,3 +70,12 @@ controls. HR verifies private attendance and offboarding. EV verifies approved
 recipient access and revocation. Record device, role, site, outcome and reviewer
 for each applicable journey. Keep production evidence and external trust
 disabled until their owners authorize the exact configuration.
+
+## Signed-out page follow-up
+
+The web-only [release](https://github.com/pekay23/raymond-gray-vmms/actions/runs/52591472635)
+activated version `689d2998-cc68-4a8b-98bf-394f677875f6`. The hosted smoke
+received a Cloudflare challenge. Independent local Chrome checks at 390px and
+1280px verified the signed-out card, both sign-in links, no duplicate card
+label, no page errors and no horizontal overflow. The public entry, health and
+shared Auth handoff also passed. The API and database were unchanged.
