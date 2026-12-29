@@ -1,0 +1,51 @@
+name: VMMS EV revocation production metadata preflight
+on:
+  push:
+    branches: [codex/vmms-ev-share-revocation-20261229]
+permissions:
+  contents: read
+jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Read production schema and privileges only
+        env:
+          MIGRATION_DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
+          VMMS_MIGRATION_BRANCH_ID: br-ancient-fire-bjnkcr4r
+        run: node --import tsx scripts/vmms-ev-revocation-production-preflight.mjs
+  migration-rehearsal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: fixture_owner
+          POSTGRES_PASSWORD: synthetic-ev-only
+          POSTGRES_DB: raymond_gray_vmms
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U fixture_owner -d raymond_gray_vmms"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Rehearse migration with non-superuser broker
+        env:
+          VMMS_EV_DISPOSABLE: 'yes'
+          VMMS_EV_DISPOSABLE_URL: postgresql://fixture_owner:synthetic-ev-only@127.0.0.1:5432/raymond_gray_vmms
+        run: node --import tsx scripts/vmms-ev-revocation-migration-proof.mjs
+      - name: Verify tagged release sequencing and rollback without network
+        run: node --test scripts/vmms-release-ev-398.test.mjs

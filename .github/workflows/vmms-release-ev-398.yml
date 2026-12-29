@@ -1,0 +1,80 @@
+name: VMMS approved EV 398 production release
+on:
+  push:
+    tags: ['vmms-release-ev-398-*']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: vmms-production-release
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment: production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      WRANGLER_SEND_METRICS: 'false'
+      VMMS_HOSTED_PUBLIC_CHALLENGE_OK: 'yes'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+      - name: Require exact verified source and metadata gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$GITHUB_REF_NAME" = "vmms-release-ev-398-$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/vmms-current-verification.yml/runs?head_sha=$GITHUB_SHA&per_page=100" |
+            jq -e --arg sha "$GITHUB_SHA" '[.workflow_runs[]|select(.head_sha==$sha and .status=="completed" and .conclusion=="success")]|length>0'
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/vmms-ev-revocation-readonly.yml/runs?head_sha=$GITHUB_SHA&per_page=100" |
+            jq -e --arg sha "$GITHUB_SHA" '[.workflow_runs[]|select(.head_sha==$sha and .event=="push" and .status=="completed" and .conclusion=="success")]|length>0'
+      - run: bun install --frozen-lockfile
+      - run: bun run --filter @vmms/web cloudflare:build
+      - name: Check production metadata and current versions
+        id: preflight
+        env:
+          MIGRATION_DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
+          VMMS_MIGRATION_BRANCH_ID: br-ancient-fire-bjnkcr4r
+        run: |
+          node --import tsx scripts/vmms-ev-revocation-production-preflight.mjs before
+          node scripts/vmms-release-ev-398.mjs preflight
+      - name: Upload inactive API and web versions
+        id: upload
+        env:
+          OLD_API: ${{ steps.preflight.outputs.api }}
+          OLD_WEB: ${{ steps.preflight.outputs.web }}
+        run: node scripts/vmms-release-ev-398.mjs upload
+      - name: Activate compatible API bridge
+        env:
+          OLD_API: ${{ steps.preflight.outputs.api }}
+          OLD_WEB: ${{ steps.preflight.outputs.web }}
+          API: ${{ steps.upload.outputs.api }}
+        run: node scripts/vmms-release-ev-398.mjs api
+      - name: Apply only reviewed migration 398
+        env:
+          NODE_ENV: production
+          VMMS_MIGRATION_TARGET: production
+          VMMS_MIGRATION_BRANCH_ID: br-ancient-fire-bjnkcr4r
+          MIGRATION_DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
+          OLD_API: ${{ steps.preflight.outputs.api }}
+          OLD_WEB: ${{ steps.preflight.outputs.web }}
+          API: ${{ steps.upload.outputs.api }}
+        run: |
+          node scripts/vmms-release-ev-398.mjs assert-api
+          node --import tsx scripts/vmms-ev-revocation-production-preflight.mjs before
+          bun run --filter @vmms/api db:migrate
+          node --import tsx scripts/vmms-ev-revocation-production-preflight.mjs after
+          node scripts/vmms-release-ev-398.mjs assert-api
+      - name: Activate web after schema verification
+        env:
+          OLD_API: ${{ steps.preflight.outputs.api }}
+          OLD_WEB: ${{ steps.preflight.outputs.web }}
+          API: ${{ steps.upload.outputs.api }}
+          WEB: ${{ steps.upload.outputs.web }}
+        run: node scripts/vmms-release-ev-398.mjs web
