@@ -18,6 +18,7 @@
     "verify": "node scripts/verify.mjs",
     "verify:release-evidence": "node scripts/check-release-evidence.mjs",
     "verify:release-evidence:test": "node --test scripts/release-evidence.test.mjs",
+    "verify:integrated-release": "node --test scripts/vmms-release-integrated.test.mjs",
     "verify:browser-smoke": "node scripts/browser-smoke.mjs",
     "verify:owner-session-expiry-browser": "node scripts/owner-session-expiry-browser.mjs",
     "historical:templates:check": "python3 scripts/check-historical-import-templates.py",

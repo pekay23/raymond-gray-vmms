@@ -1,5 +1,6 @@
 export const verificationCommands = [
   ['release-evidence-tests', ['run', 'verify:release-evidence:test']],
+  ['integrated-release-sequence', ['run', 'verify:integrated-release']],
   ['traceability', ['run', 'docs:check']],
   ['traceability-tests', ['run', 'docs:test']],
   ['historical-import-templates', ['run', 'historical:templates:check']],
