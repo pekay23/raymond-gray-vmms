@@ -1,0 +1,22 @@
+name: VMMS EV revocation production metadata preflight
+on:
+  push:
+    branches: [codex/vmms-ev-share-revocation-20261229]
+permissions:
+  contents: read
+jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Read production schema and privileges only
+        env:
+          MIGRATION_DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
+          VMMS_MIGRATION_BRANCH_ID: br-ancient-fire-bjnkcr4r
+        run: node --import tsx scripts/vmms-ev-revocation-production-preflight.mjs

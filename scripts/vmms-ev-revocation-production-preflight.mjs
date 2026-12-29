@@ -1,0 +1,50 @@
+// Read-only production metadata gate. Never prints connection strings or business rows.
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import pg from 'pg';
+import {reviewedProductionLedger} from '../apps/api/src/reviewed-production-ledger.ts';
+import {migrationChecksums} from '../apps/api/src/migration-checksums.ts';
+import {assertMigrationChecksum, migrationPlan} from '../apps/api/src/migration-plan.ts';
+
+assert.equal(process.env.VMMS_MIGRATION_BRANCH_ID,'br-ancient-fire-bjnkcr4r');
+let url;
+try {url=new URL(process.env.MIGRATION_DATABASE_URL??'');}
+catch {throw Error('A valid production migration connection is required.');}
+assert.ok(/^ep-wispy-butterfly-bj31itym\.(?:[a-z0-9-]+\.)+neon\.tech$/.test(url.hostname));
+assert.equal(decodeURIComponent(url.pathname),'/raymond_gray_vmms');
+const migration='398_ev_report_share_revocations.sql';
+assert.equal(reviewedProductionLedger.at(-1),migration);
+assertMigrationChecksum(migration,await readFile(new URL('../apps/api/migrations/'+migration,import.meta.url),'utf8'),migrationChecksums);
+const pool=new pg.Pool({connectionString:url.toString(),connectionTimeoutMillis:10000,statement_timeout:10000});
+try {
+ const client=await pool.connect();
+ try {
+  await client.query('BEGIN READ ONLY');
+  const ledger=(await client.query('SELECT name FROM public.schema_migrations ORDER BY name COLLATE "C"')).rows.map(r=>r.name);
+  assert.deepEqual(migrationPlan(reviewedProductionLedger,ledger),[migration],'Unexpected pending migrations');
+  const checks=(await client.query(`SELECT
+   current_user='vmms_migrator' AS migration_identity,current_database()='raymond_gray_vmms' AS database,
+   EXISTS(SELECT 1 FROM pg_roles WHERE rolname=current_user AND rolcanlogin
+     AND NOT(rolsuper OR rolbypassrls OR rolcreatedb OR rolcreaterole OR rolinherit)) AS restricted_migrator,
+   EXISTS(SELECT 1 FROM pg_roles WHERE rolname='vmms_cf_runtime' AND rolcanlogin
+     AND NOT(rolsuper OR rolbypassrls OR rolcreatedb OR rolcreaterole OR rolinherit)) AS restricted_worker,
+   has_schema_privilege(current_user,'public','CREATE') AS schema_create,
+   (SELECT pg_get_userbyid(relowner)=current_user FROM pg_class WHERE oid='public.ev_report_shares'::regclass) AS share_owner,
+   has_table_privilege(current_user,'public.evidence_records','REFERENCES') AND
+   has_table_privilege(current_user,'public.staff_users','REFERENCES') AND
+   has_table_privilege(current_user,'public.command_receipts','REFERENCES') AS references_allowed,
+   to_regclass('public.ev_report_share_revocations') IS NULL AS new_table_absent,
+   NOT has_table_privilege('vmms_cf_runtime','public.schema_migrations','INSERT,UPDATE,DELETE,TRUNCATE') AS ledger_readonly,
+   has_table_privilege('vmms_cf_runtime','public.schema_migrations','SELECT') AS ledger_readable`)).rows[0];
+  console.log(JSON.stringify({ledgerCount:ledger.length,pending:[migration],checks}));
+  assert.ok(Object.values(checks).every(v=>v===true),'Production metadata gate failed');
+  await client.query('ROLLBACK');
+ } catch(error) {
+  await client.query('ROLLBACK').catch(()=>{});
+  throw error;
+ } finally {client.release();}
+} catch {
+ // Database errors can contain endpoint details. Keep the failure output bounded.
+ console.error('EV production metadata preflight failed. No writes were requested.');
+ process.exitCode=1;
+} finally {await pool.end();}
