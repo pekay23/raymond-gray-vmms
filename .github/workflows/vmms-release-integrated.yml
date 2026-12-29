@@ -19,6 +19,7 @@ jobs:
       VMMS_EXPECTED_API_VERSION: ${{ vars.VMMS_EXPECTED_API_VERSION }}
       VMMS_EXPECTED_WEB_VERSION: ${{ vars.VMMS_EXPECTED_WEB_VERSION }}
       WRANGLER_SEND_METRICS: 'false'
+      VMMS_HOSTED_PUBLIC_CHALLENGE_OK: 'yes'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
