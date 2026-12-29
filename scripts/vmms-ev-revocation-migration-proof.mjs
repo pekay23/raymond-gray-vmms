@@ -1,5 +1,6 @@
 // Isolated PostgreSQL 17 rehearsal. Never point this at a shared database.
 import assert from 'node:assert/strict';
+import {randomBytes} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import pg from 'pg';
 import {localMigrationLedger} from '../apps/api/src/local-migration-ledger.ts';
@@ -28,12 +29,13 @@ try {
  const migration='398_ev_report_share_revocations.sql';
  assert.equal(localMigrationLedger.at(-1),migration);
  for(const name of localMigrationLedger.slice(0,-1))await apply(owner,name);
- await owner.query('CREATE ROLE vmms_migrator LOGIN CREATEROLE NOSUPERUSER NOCREATEDB NOINHERIT NOBYPASSRLS');
+ const password=randomBytes(24).toString('hex');
+ await owner.query("CREATE ROLE vmms_migrator LOGIN CREATEROLE NOSUPERUSER NOCREATEDB NOINHERIT NOBYPASSRLS PASSWORD '"+password+"'");
  await owner.query('ALTER SCHEMA public OWNER TO vmms_migrator');
  for(const table of ['ev_report_shares','evidence_records','staff_users','command_receipts','schema_migrations'])
   await owner.query('ALTER TABLE public.'+table+' OWNER TO vmms_migrator');
  await owner.query('ALTER FUNCTION public.reject_ev_assessment_history_change() OWNER TO vmms_migrator');
- const mu=new URL(url);mu.username='vmms_migrator';migrator=new pg.Pool({connectionString:mu.toString()});
+ const mu=new URL(url);mu.username='vmms_migrator';mu.password=password;migrator=new pg.Pool({connectionString:mu.toString()});
  await apply(migrator,migration);
  const result=(await owner.query(`SELECT
   (SELECT NOT rolcanlogin AND NOT(rolsuper OR rolcreatedb OR rolcreaterole OR rolinherit OR rolbypassrls)
