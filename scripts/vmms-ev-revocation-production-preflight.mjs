@@ -36,7 +36,10 @@ try {
    to_regclass('public.ev_report_share_revocations') IS NULL AS new_table_absent,
    NOT has_table_privilege('vmms_cf_runtime','public.schema_migrations','INSERT,UPDATE,DELETE,TRUNCATE') AS ledger_readonly,
    has_table_privilege('vmms_cf_runtime','public.schema_migrations','SELECT') AS ledger_readable`)).rows[0];
-  console.log(JSON.stringify({ledgerCount:ledger.length,pending:[migration],checks}));
+  const roleFlags=(await client.query(`SELECT rolcanlogin,rolsuper,rolbypassrls,rolcreatedb,rolcreaterole,rolinherit,
+    (SELECT count(*)::int FROM pg_auth_members WHERE member=(SELECT oid FROM pg_roles WHERE rolname=current_user)) AS memberships
+    FROM pg_roles WHERE rolname=current_user`)).rows[0];
+  console.log(JSON.stringify({ledgerCount:ledger.length,pending:[migration],checks,roleFlags}));
   assert.ok(Object.values(checks).every(v=>v===true),'Production metadata gate failed');
   await client.query('ROLLBACK');
  } catch(error) {
