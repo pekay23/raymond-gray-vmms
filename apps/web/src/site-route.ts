@@ -14,11 +14,16 @@ function slugPart(value: string) {
     .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 70).replace(/-+$/g, "");
 }
 
-function readableSlug(site: SiteName): string {
+function legacySlug(site: SiteName): string {
   const name = uuid.test(site.name) ? "" : slugPart(site.name);
   const code = uuid.test(site.code) ? "" : slugPart(site.code);
   if (!name) return code || "service-centre";
   return !code || code === name ? name : `${name}-${code}`;
+}
+
+function readableSlug(site: SiteName): string {
+  const name = uuid.test(site.name.trim()) ? "" : slugPart(site.name);
+  return name || legacySlug(site);
 }
 
 function siteSuffix(id: string): string {
@@ -40,6 +45,8 @@ export function resolveSiteRoute<T extends SiteName>(key: string | undefined, si
   // A link created by a user with duplicate site names must also work for
   // another user who can see only one of those sites.
   const matches = sites.filter(site => siteRouteSlug(site, sites) === key ||
+    legacySlug(site) === key ||
+    `${legacySlug(site)}-${siteSuffix(site.id)}` === key ||
     `${readableSlug(site)}-${siteSuffix(site.id)}` === key);
   return matches.length === 1 ? matches[0] : undefined;
 }
