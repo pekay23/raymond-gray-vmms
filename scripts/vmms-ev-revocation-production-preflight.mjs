@@ -39,7 +39,13 @@ try {
   const roleFlags=(await client.query(`SELECT rolcanlogin,rolsuper,rolbypassrls,rolcreatedb,rolcreaterole,rolinherit,
     (SELECT count(*)::int FROM pg_auth_members WHERE member=(SELECT oid FROM pg_roles WHERE rolname=current_user)) AS memberships
     FROM pg_roles WHERE rolname=current_user`)).rows[0];
-  console.log(JSON.stringify({ledgerCount:ledger.length,pending:[migration],checks,roleFlags}));
+  const owners=(await client.query(`SELECT c.relname,pg_get_userbyid(c.relowner) AS owner
+    FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+    WHERE n.nspname='public' AND c.relname IN ('ev_report_shares','evidence_records','staff_users','command_receipts','schema_migrations')
+    ORDER BY c.relname`)).rows;
+  const memberships=(await client.query(`SELECT pg_get_userbyid(roleid) AS role,admin_option,inherit_option,set_option
+    FROM pg_auth_members WHERE member=(SELECT oid FROM pg_roles WHERE rolname=current_user) ORDER BY role`)).rows;
+  console.log(JSON.stringify({ledgerCount:ledger.length,pending:[migration],checks,roleFlags,owners,memberships}));
   assert.ok(Object.values(checks).every(v=>v===true),'Production metadata gate failed');
   await client.query('ROLLBACK');
  } catch(error) {
