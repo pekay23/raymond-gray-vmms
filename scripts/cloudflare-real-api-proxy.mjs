@@ -385,17 +385,16 @@ try {
   if (api) await api.close().catch(() => undefined);
   if (admin) await admin.end().catch(() => undefined);
   if (databaseCreated) {
-    try {
-      // Pool shutdown can precede the server observing the socket close.
-      // Never terminate connections while their pool is still handling errors.
-      for (let attempt=0;;attempt++) {
-        try { await owner.query(`DROP DATABASE IF EXISTS "${databaseName}"`); break; }
-        catch (error) {
-          if (error?.code!=='55006'||attempt>=10) throw error;
-          await delay(200);
-        }
+    let dropped=false;
+    // Pool shutdown can precede the server observing the socket close.
+    for (let attempt=0;attempt<=10;attempt++) {
+      try { await owner.query(`DROP DATABASE IF EXISTS "${databaseName}"`); dropped=true; break; }
+      catch (error) {
+        if (error?.code!=='55006'||attempt===10) break;
+        await delay(200);
       }
-    } catch {
+    }
+    if (!dropped) {
       console.error('CRITICAL: disposable proxy database cleanup failed; inspect only local PostgreSQL databases with the vmms_cf_proxy_ prefix.');
       process.exitCode=1;
     }
