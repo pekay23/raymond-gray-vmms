@@ -8,7 +8,7 @@ import {verifyBackchannelLogout} from './oidc-logout.js';
 import {productionConfig,type ProductionIdentityEnv} from './cloudflare-production-config.js';
 import {evidencePathBlocked} from './cloudflare-ingress.js';
 import type {EvidenceServices} from './evidence.js';
-import {reviewedProductionLedger} from './reviewed-production-ledger.js';
+import {evProductionLedger as reviewedProductionLedger} from './reviewed-production-ledger.js';
 type Env=ProductionIdentityEnv&{HYPERDRIVE:{connectionString:string};AUTH_PRODUCTION:{fetch(request:Request):Promise<Response>};VMMS_EDGE_TOKEN:string};
 const internal='https://vmms-production-api.internal';
 const issuerOrigin='https://auth.raymond-gray.org';

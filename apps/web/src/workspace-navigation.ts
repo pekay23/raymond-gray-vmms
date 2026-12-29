@@ -12,6 +12,7 @@ const workOrderRoleCodes = [
   "parts-inventory",
   "parts-logistics",
   "warranty-customer-support",
+  "ev-hv-specialist",
 ] as const;
 
 const vehicleLearningRoleCodes = [

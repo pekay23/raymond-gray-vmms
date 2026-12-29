@@ -57,10 +57,15 @@ export async function readHvResponsibilities(db:Database,s:Scope,requestId:strin
      WHERE a.organisation_id=$1 AND a.site_id=$2 AND a.staff_user_id=u.id ORDER BY responsibility,revision DESC) x) v ON true
    WHERE m.site_id=$2 AND m.active AND m.can_write AND position(lower($3) in lower(u.display_name))>0
    ORDER BY u.display_name,u.id LIMIT $4 OFFSET $5`,[s.organisationId,s.siteId,q,size+1,(sp-1)*size]);
+  const policies=await c.query(`SELECT p.id,p.task_class AS "taskClass",d.title FROM public.vehicle_technical_policy_packages p
+   JOIN public.controlled_document_revisions d ON d.organisation_id=p.organisation_id AND d.site_id=p.site_id
+    AND d.id=p.instruction_revision_id WHERE p.organisation_id=$1 AND p.site_id=$2
+    AND p.state='approved' AND p.g2_requirements->>'highVoltage'='true'
+   ORDER BY p.task_class,d.title LIMIT 100`,[s.organisationId,s.siteId]);
   const assignments=rows.rows.slice(0,size).map(project);
   const candidates=z.array(z.object({id:uuid,name:z.string(),versions:z.partialRecord(hvResponsibility,z.number().int().positive())})).parse(staff.rows.slice(0,size));
-  await recordSensitiveRead(c,s,'hv-responsibilities-read-prepared',assignments.length+candidates.length,requestId);
-  return {assignments,candidates,page:p,staffPage:sp,hasMore:rows.rowCount!>size,hasMoreStaff:staff.rowCount!>size};
+  await recordSensitiveRead(c,s,'hv-responsibilities-read-prepared',Math.min(100,assignments.length+candidates.length+(policies.rowCount??0)),requestId);
+  return {assignments,candidates,policies:policies.rows,page:p,staffPage:sp,hasMore:rows.rowCount!>size,hasMoreStaff:staff.rowCount!>size};
  });
 }
 export async function assignHvResponsibility(db:Database,s:Scope,key:string,raw:unknown){

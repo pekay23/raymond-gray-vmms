@@ -11,6 +11,7 @@ import {matchesQualificationScope} from './work-order-completion-readiness.js';
 import {requireWorkOrderReadAccess} from './work-order-access.js';
 import {recordSensitiveRead} from './sensitive-read-audit.js';
 import {vehicleTaskClass} from './vehicle-task-class.js';
+import {assertHvPermit,recordHvPermit,type HvPermitDependencies,type LoadPermitContext} from './hv-permit-records.js';
 
 
 export const g2DecisionInput=z.object({
@@ -29,7 +30,7 @@ const snapshotShape=z.object({planId:uuid,policyId:uuid,technicalReviewId:uuid,
  qualificationId:uuid,qualificationRevision:z.number().int().positive(),
  executionGrantId:uuid,executionGrantRevision:z.number().int().positive(),
  hvQualificationId:uuid.nullable(),hvQualificationRevision:z.number().int().positive().nullable()})).min(1),
- equipmentEvidenceId:uuid.nullable()});
+ equipmentEvidenceId:uuid.nullable(),hvPermit:z.object({id:uuid,version:z.number().int().positive()}).optional()});
 type Snapshot=z.infer<typeof snapshotShape>;
 const capabilities={price:'work-order.review-scope-price',dispatch:'work-order.dispatch-authorized-scope'} as const;
 async function grant(c:PoolClient,s:Scope,cap:string,person=s.actorId,id:string|null=null,revision:number|null=null){
@@ -81,7 +82,6 @@ async function context(c:PoolClient,s:Scope,orderId:string,scopeId:string,digest
  if(!requirements.success||requirements.data.highVoltage&&requirements.data.hvQualificationCode===policy.required_qualification_code)throw new ApiError(409,'G2_REQUIREMENTS_REQUIRED','The approved policy must explicitly specify systems, equipment and high-voltage requirements.');
  if(!matchesG2Vehicle(requirements.data,{make:w.make,model:w.model,variant:w.variant,powertrain:w.powertrain_class}))
   throw new ApiError(409,'G2_VEHICLE_POLICY_REQUIRED','The approved instructions must cover this exact vehicle variant.');
- if(requirements.data.highVoltage)throw new ApiError(409,'G2_HV_PERMIT_REQUIRED','High-voltage work requires a separately implemented and approved permit workflow.');
  const req=requirements.data,vehicle={powertrain:w.powertrain_class as string,model:w.model as string};
  await grant(c,s,'work-order.review-technical-scope',p.reviewer_id,p.grant_id,p.grant_revision);
  const reviewer=await qualification(c,s,p.reviewer_id,policy.required_qualification_code,vehicle,taskClass,req.systems);
@@ -205,6 +205,10 @@ export async function recordG2Decision(db:Database,s:Scope,key:string,orderId:st
     if(!body.equipmentAndSafetyConfirmed)throw new ApiError(409,'G2_EQUIPMENT_CONFIRMATION_REQUIRED','Confirm the controlled equipment and safety checks.');
     await equipment(c,s,orderId,body.equipmentEvidenceId);
     snapshot={...snapshot,equipmentEvidenceId:body.equipmentEvidenceId};
+    if(ctx.req.highVoltage){
+     const permitCtx=permitContext(ctx,{...base,tasks});
+     snapshot.hvPermit=await assertHvPermit(c,s,orderId,permitCtx,permitDependencies,body.equipmentEvidenceId);
+    }
    }
    const id=randomUUID(),version=ctx.w.version+1;
    await c.query(`INSERT INTO public.work_order_g2_decisions
@@ -240,7 +244,11 @@ export async function assertG2Dispatch(c:PoolClient,s:Scope,orderId:string,taskI
  const saved=snapshotShape.parse(d.snapshot);
  await equipment(c,s,orderId,saved.equipmentEvidenceId);
  const {tasks,...base}=await taskSnapshot(c,s,ctx);
- const current={...base,tasks,equipmentEvidenceId:saved.equipmentEvidenceId};
+ if(ctx.req.highVoltage){
+  if(!saved.hvPermit)throw new ApiError(409,'G2_HV_PERMIT_REQUIRED','A signed HV permit is required.');
+  await assertHvPermit(c,s,orderId,permitContext(ctx,{...base,tasks}),permitDependencies,saved.equipmentEvidenceId,saved.hvPermit);
+ }else if(saved.hvPermit)throw new ApiError(409,'HV_PERMIT_SCOPE_CHANGED','The HV scope changed.');
+ const current={...base,tasks,equipmentEvidenceId:saved.equipmentEvidenceId,...(saved.hvPermit?{hvPermit:saved.hvPermit}:{})};
  if(!isDeepStrictEqual(current,saved))
   throw new ApiError(409,'G2_ASSIGNMENT_CHANGED','The dispatched assignments or qualifications changed.');
  // Only the closeout decisions may advance the version after dispatch.
@@ -281,4 +289,28 @@ export async function readG2Decisions(db:Database,s:Scope,orderId:string,request
   return {canPrice:m.rows[0].can_write&&caps.rows[0].price,canDispatch:m.rows[0].can_write&&caps.rows[0].dispatch,
    decisions:rows.rows,requirements:requirements.success?requirements.data:null,instructionTitle:policy.rows[0]?.title??null};
  });
+}
+
+const permitDependencies:HvPermitDependencies={qualification,active};
+function permitContext(ctx:Awaited<ReturnType<typeof context>>,basis:Omit<Snapshot,'equipmentEvidenceId'>){
+ return {policyId:ctx.p.policy_id as string,scopeRevisionId:ctx.p.id as string,scopeDigest:ctx.p.scope_digest as string,
+  vehicle:ctx.vehicle,taskClass:ctx.taskClass,systems:ctx.req.systems,basis,supervisorId:basis.supervisor.staffId};
+}
+export async function recordG2HvPermit(db:Database,s:Scope,key:string,orderId:string,raw:unknown){
+ const load:LoadPermitContext=async(c,scopeId,digest)=>{
+  const ctx=await context(c,s,orderId,scopeId,digest);
+  if(!ctx.req.highVoltage)throw new ApiError(409,'HV_SCOPE_REQUIRED','This scope does not require an HV permit.');
+  const {tasks,...base}=await taskSnapshot(c,s,ctx);
+  const price=await c.query(`SELECT * FROM public.work_order_g2_decisions WHERE organisation_id=$1 AND site_id=$2
+   AND work_order_id=$3 AND scope_revision_id=$4 AND stage='price'`,[...ctx.args,ctx.p.id]);
+  const pr=price.rows[0];
+  if(!pr||pr.technical_review_id!==ctx.p.review_id||pr.work_order_version!==ctx.w.version||
+     ctx.w.version!==ctx.p.source_work_order_version+3)
+   throw new ApiError(409,'G2_PRICE_REVIEW_REQUIRED','A current price review is required before proposing a permit.');
+  await active(c,s,pr.actor_id);await grant(c,s,capabilities.price,pr.actor_id,pr.grant_id,pr.grant_revision);
+  if(!isDeepStrictEqual(snapshotShape.parse(pr.snapshot),{...base,tasks,equipmentEvidenceId:null}))
+   throw new ApiError(409,'G2_ASSIGNMENT_CHANGED','The reviewed assignments changed.');
+  return permitContext(ctx,{...base,tasks});
+ };
+ return recordHvPermit(db,s,key,orderId,raw,load,permitDependencies);
 }

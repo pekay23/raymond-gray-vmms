@@ -372,6 +372,10 @@ export async function startEvidenceBrowserRuntime(options: {
         const {seedG2Browser}=await import('./seed-g2-browser.js');
         return seedG2Browser(dbOwner,organisationId,siteId,actors,Boolean(options.includeQualityInspector));
       },
+      async seedHvPermitForTest() {
+        const {seedHvPermit}=await import('./seed-hv-permit.js');
+        return seedHvPermit(dbOwner,organisationId,siteId,actors);
+      },
       async seedBillingExamplesForTest() {
         await seedBillingExamples(dbOwner,runtime,organisationId,siteId,Object.values(actors));
       },
