@@ -30469,7 +30469,8 @@
         "Exercise assignment conflicts, partner isolation, recovery, separate consent, safety holds and independent release."
       ],
       "evidence": [
-        "docs/verification/p08-p09-operations-finance-2026-12-27.md"
+        "docs/verification/p08-p09-operations-finance-2026-12-27.md",
+        "docs/verification/production-acceptance-reconciliation-2026-12-29.md"
       ],
       "testReferences": [
         "apps/api/test/technician-reservations.test.ts",
@@ -30479,7 +30480,8 @@
         "role": "implementation-agent",
         "person": null
       },
-      "blockedBy": []
+      "blockedBy": [],
+      "statusNote": "Integrated G2–G4 and HV permit browser proofs passed. Real site staff placement, controlled procedures and partner acceptance remain open."
     },
     {
       "id": "P09-DEC-FINANCE",
@@ -30507,7 +30509,8 @@
         "Reconcile source-linked costs, invoices, receipts, refunds, journals and G5 with synthetic policies; obtain Finance approval for live rules."
       ],
       "evidence": [
-        "docs/verification/p08-p09-operations-finance-2026-12-27.md"
+        "docs/verification/p08-p09-operations-finance-2026-12-27.md",
+        "docs/verification/production-acceptance-reconciliation-2026-12-29.md"
       ],
       "testReferences": [
         "apps/api/test/vehicle-billing-postgres.test.ts",
@@ -30517,7 +30520,8 @@
         "role": "implementation-agent",
         "person": null
       },
-      "blockedBy": []
+      "blockedBy": [],
+      "statusNote": "Synthetic G5 settlement and locking checks and after-sales presentation checks passed. Finance policy and operational sign-off remain separate."
     },
     {
       "id": "P10-DEC-HR",
@@ -30607,7 +30611,8 @@
         "Prove standalone signed assessment, restricted sharing, insurer decisions and post-repair report bound to current release."
       ],
       "evidence": [
-        "docs/verification/p10-p13-start-2026-12-27.md"
+        "docs/verification/p10-p13-start-2026-12-27.md",
+        "docs/verification/production-acceptance-reconciliation-2026-12-29.md"
       ],
       "testReferences": [
         "apps/api/test/ev-assessment.test.ts",
@@ -30617,7 +30622,8 @@
         "role": "implementation-agent",
         "person": null
       },
-      "blockedBy": []
+      "blockedBy": [],
+      "statusNote": "Synthetic signature trust and revocation checks passed. Approved signer fingerprints and external recipient policy remain outstanding."
     },
     {
       "id": "P03-DEC-ACCESS",
@@ -30684,7 +30690,8 @@
         "Capture source scenario results, restore and rollback, staff UAT and explicit owner dispositions on one candidate."
       ],
       "evidence": [
-        "docs/verification/p10-p13-start-2026-12-27.md"
+        "docs/verification/p10-p13-start-2026-12-27.md",
+        "docs/verification/production-acceptance-reconciliation-2026-12-29.md"
       ],
       "testReferences": [
         "apps/api/test/vehicle-billing-postgres.test.ts",
@@ -30694,7 +30701,8 @@
         "role": "implementation-agent",
         "person": null
       },
-      "blockedBy": []
+      "blockedBy": [],
+      "statusNote": "Exact production rollout and main CI passed. Real staff UAT, physical devices, live identity acceptance and management sign-off remain open."
     },
     {
       "id": "P01-RELEASE-RECONCILE",
@@ -30755,7 +30763,8 @@
         "Prove evidence quarantine, current procedures, technical competence and independent inspection deny unsafe release. Keep real evidence acceptance disabled pending approval."
       ],
       "evidence": [
-        "docs/verification/p05-evidence-technical-readiness-2026-12-27.md"
+        "docs/verification/p05-evidence-technical-readiness-2026-12-27.md",
+        "docs/verification/production-acceptance-reconciliation-2026-12-29.md"
       ],
       "testReferences": [
         "apps/api/test/evidence-scanner.test.ts",
@@ -30769,7 +30778,7 @@
         "person": null
       },
       "blockedBy": [],
-      "statusNote": "Disabled-mode and safety projection unit checks passed. Real storage, scanner, PostgreSQL denial and restore checks remain unverified in this session."
+      "statusNote": "Synthetic scanner, restricted database and HV progression checks passed in the integrated release. Production evidence remains disabled and site procedures, equipment, qualifications and named grants require operational evidence."
     },
     {
       "id": "P01-SOURCE-ROUTING",
@@ -31300,7 +31309,8 @@
         "Verify evidence matches the exact candidate and all required checks and logs before release review."
       ],
       "evidence": [
-        "docs/verification/production-workflow-release-2026-12-28.md"
+        "docs/verification/production-workflow-release-2026-12-28.md",
+        "docs/verification/production-acceptance-reconciliation-2026-12-29.md"
       ],
       "testReferences": [
         "scripts/release-evidence.test.mjs",
@@ -31310,7 +31320,8 @@
         "role": "implementation-agent",
         "person": null
       },
-      "blockedBy": []
+      "blockedBy": [],
+      "statusNote": "Integrated candidate and identical main tree passed full verification; production rollout and public smoke passed. Operational acceptance remains separate."
     }
   ],
   "counts": {

@@ -739,3 +739,13 @@ Billing forms now select currency for policies, charges and verified payments, d
 ### After-sales reference adoption
 
 Added linked work-order billing summaries, payer statements with print and CSV, restricted receivables drill-downs, estimate currency selection and related-visit warnings. See [implementation and verification](../verification/after-sales-adoption-2026-12-27.md). Separate Accounts estimate approval and banking evidence rules remain subject to Finance authority and policy. Production and operational acceptance remain pending. Changes are uncommitted.
+
+### Production acceptance reconciliation, 29 December 2026
+
+PR 15 merged at `1299e57`. The deployed candidate `e498030` has the same tree.
+Production release run 52473916282 and main verification run 52474426470
+passed. Public health, readable intake, anonymous session and shared Auth
+routing passed. The owner confirmed sign-in before the cutover.
+See [the acceptance reconciliation](../verification/production-acceptance-reconciliation-2026-12-29.md)
+for exact scope and remaining staff, device, policy and trust decisions.
+No real staff grants or operational approvals were manufactured.
