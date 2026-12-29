@@ -48,8 +48,8 @@ export default{
       NOT EXISTS(SELECT 1 FROM pg_auth_members WHERE member=(SELECT oid FROM pg_roles WHERE rolname=current_user)) AS no_role_memberships,
       has_table_privilege(current_user,'public.schema_migrations','SELECT') AND
       NOT has_table_privilege(current_user,'public.schema_migrations','INSERT,UPDATE,DELETE,TRUNCATE') AS ledger_read_only,
-      (SELECT count(*) FROM public.schema_migrations)=${reviewedProductionLedger.length} AS migrated,
-      (SELECT array_agg(name::text ORDER BY name COLLATE "C") FROM public.schema_migrations)=$1::text[] AS exact_ledger,
+      (SELECT count(*) FROM public.schema_migrations) IN (${reviewedProductionLedger.length},${reviewedProductionLedger.length-1}) AS migrated,
+      (SELECT array_agg(name::text ORDER BY name COLLATE "C") FROM public.schema_migrations) IN ($1::text[],$2::text[]) AS exact_ledger,
       EXISTS(SELECT 1 FROM public.schema_migrations WHERE name='397_runtime_migration_ledger_readonly.sql') AS exact_latest,
       EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='work_orders'
         AND column_name='soh_percent' AND data_type='integer' AND is_nullable='YES') AS battery_column,
@@ -81,8 +81,15 @@ export default{
          'vehicle_post_release_inspections','hv_responsibility_assignments')) AS decision_boundaries,
       (SELECT count(*)=4 AND bool_and(c.relrowsecurity AND c.relforcerowsecurity)
        FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
-       WHERE n.nspname='public' AND c.relname IN ('work_orders','service_requests','staff_role_placements','vehicle_services_booking_links')) AS scoped_rls_forced`,[reviewedProductionLedger]);
-    if(Object.values(checked.rows[0]??{}).length!==19||Object.values(checked.rows[0]).some(x=>x!==true))throw Error('Production ACL/schema gate failed.');
+       WHERE n.nspname='public' AND c.relname IN ('work_orders','service_requests','staff_role_placements','vehicle_services_booking_links')) AS scoped_rls_forced,
+      CASE WHEN EXISTS(SELECT 1 FROM public.schema_migrations WHERE name='398_ev_report_share_revocations.sql')
+        THEN EXISTS(SELECT 1 FROM pg_class c WHERE c.oid=to_regclass('public.ev_report_share_revocations')
+          AND c.relrowsecurity AND c.relforcerowsecurity
+          AND has_table_privilege(current_user,c.oid,'SELECT') AND has_table_privilege(current_user,c.oid,'INSERT')
+          AND NOT has_table_privilege(current_user,c.oid,'UPDATE,DELETE,TRUNCATE'))
+        ELSE to_regclass('public.ev_report_share_revocations') IS NULL END AS revocation_boundary`,
+      [reviewedProductionLedger,reviewedProductionLedger.slice(0,reviewedProductionLedger.indexOf('398_ev_report_share_revocations.sql'))]);
+    if(Object.values(checked.rows[0]??{}).length!==20||Object.values(checked.rows[0]).some(x=>x!==true))throw Error('Production ACL/schema gate failed.');
     await c.query('ROLLBACK');
    }catch(e){await c.query('ROLLBACK').catch(()=>undefined);throw e;}finally{c.release();}
    if(typeof env.AUTH_PRODUCTION?.fetch!=='function')throw Error('Auth service binding is missing.');

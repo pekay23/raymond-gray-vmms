@@ -4,6 +4,13 @@ import { type Database, type Scope, uuid } from './db.js';
 import { runStaffCommand } from './commands.js';
 import { ApiError } from './errors.js';
 
+// The bridge can run before migration 398. Only the exact reviewed ledgers are
+// accepted by the production preflight, and revocation remains unavailable until applied.
+export async function hasEvShareRevocations(client:PoolClient):Promise<boolean> {
+  const result=await client.query("SELECT to_regclass('public.ev_report_share_revocations') IS NOT NULL AS present");
+  return result.rows[0]?.present===true;
+}
+
 export const evShareInput=z.object({expectedVersion:z.number().int().positive(),revision:z.number().int().positive(),
   recipientReference:z.string().trim().min(1).max(500),evidenceId:uuid,reason:z.string().trim().min(1).max(1000)}).strict();
 export const evShareRevocationInput=z.object({expectedVersion:z.number().int().positive(),shareId:uuid,
@@ -45,6 +52,7 @@ export async function recordEvSharing(pool:Database,scope:Scope,key:string,caseI
         await client.query(`INSERT INTO public.ev_report_shares(id,organisation_id,site_id,case_id,revision,recipient_reference,evidence_id,shared_by,command_id)
           VALUES($1,$2,$3,$4,$5,$6,$7,$8,$1)`,[key,scope.organisationId,scope.siteId,caseId,body.revision,body.recipientReference,body.evidenceId,scope.actorId]);
       } else if('shareId' in body) {
+        if(!await hasEvShareRevocations(client)) throw new ApiError(503,'REVOCATION_UNAVAILABLE','Share revocation is not available yet.');
         const share=await client.query('SELECT 1 FROM public.ev_report_shares WHERE organisation_id=$1 AND site_id=$2 AND case_id=$3 AND id=$4',
           [scope.organisationId,scope.siteId,caseId,body.shareId]);
         if(!share.rowCount) throw new ApiError(404,'SHARE_NOT_FOUND','The share is unavailable.');

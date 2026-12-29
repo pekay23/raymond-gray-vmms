@@ -6,6 +6,7 @@ import { ApiError } from './errors.js';
 import { requireActiveReadMembership, recordSensitiveRead } from './sensitive-read-audit.js';
 import { evAssessmentContentSchema } from './ev-assessment.js';
 import { verifyStoredEvReport } from './ev-report-document.js';
+import { hasEvShareRevocations } from './ev-report-sharing.js';
 
 export const createEvAssessmentSchema=z.object({
   expectedWorkOrderVersion:z.number().int().positive(),reason:z.string().trim().min(1).max(1000),
@@ -57,9 +58,11 @@ export async function readEvAssessment(pool:Database,scope:Scope,caseId:string,r
     const postRepair=await client.query(`SELECT revision,assessment_revision,repair_order_id,created_at FROM public.ev_post_repair_reports
       WHERE organisation_id=$1 AND site_id=$2 AND case_id=$3 ORDER BY revision DESC LIMIT 100`,
       [scope.organisationId,scope.siteId,caseId]);
-    const shares=await client.query(`SELECT s.id,s.revision,s.recipient_reference,s.created_at,v.created_at AS revoked_at
-      FROM public.ev_report_shares s LEFT JOIN public.ev_report_share_revocations v
-        ON v.organisation_id=s.organisation_id AND v.site_id=s.site_id AND v.share_id=s.id
+    const revocationsAvailable=await hasEvShareRevocations(client);
+    const shares=await client.query(`SELECT s.id,s.revision,s.recipient_reference,s.created_at,
+      ${revocationsAvailable?'v.created_at':'NULL::timestamptz'} AS revoked_at
+      FROM public.ev_report_shares s ${revocationsAvailable?`LEFT JOIN public.ev_report_share_revocations v
+        ON v.organisation_id=s.organisation_id AND v.site_id=s.site_id AND v.share_id=s.id`:''}
       WHERE s.organisation_id=$1 AND s.site_id=$2 AND s.case_id=$3 ORDER BY s.created_at DESC LIMIT 100`,
       [scope.organisationId,scope.siteId,caseId]);
     const notices=await client.query(`SELECT n.id,n.new_revision,s.revision,s.recipient_reference,a.created_at AS acknowledged_at
