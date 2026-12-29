@@ -26,4 +26,6 @@ The persistence, issue/review/suspend/close commands, audit, revocation and
 concurrent hold/dispatch proofs remain to be implemented and reviewed.
 
 Local checks passed the focused evaluator tests, API typecheck and lint.
+The full `npm run verify` and `npm run verify:release-evidence` also passed
+with disposable local services. Generated logs were excluded from this change.
 No production data, permissions or policy were changed.
