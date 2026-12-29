@@ -1,4 +1,5 @@
 import {useScopedWorkspaceAccess} from '../scoped-workspace-access';
+import {HvPermitPolicyPanel} from '../hv-permit-policy-panel';
 import {TechnicalPolicyWorkspace} from '../technical-policy-workspace';
 import { useQuery } from "@tanstack/react-query";
 import { BookOpen, ChevronLeft, ChevronRight, Download, Search } from "lucide-react";
@@ -65,7 +66,7 @@ export function Documents() {
         Browse procedures approved for use at this service centre. Drafts, documents under review, and replaced versions are not shown.
       </PageHeading>
 
-      {access.data?.navigation.technical && <TechnicalPolicyWorkspace />}
+      {access.data?.navigation.technical && <><TechnicalPolicyWorkspace /><HvPermitPolicyPanel /></>}
       <section className="panel overflow-hidden" aria-labelledby="procedure-library-title">
         <div className="border-b border-zinc-200 p-5 sm:p-6">
           <div className="mb-5 flex items-start gap-3">

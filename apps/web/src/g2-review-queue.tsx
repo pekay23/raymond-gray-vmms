@@ -7,10 +7,10 @@ import {useOnline} from './ui';
 
 const schema=z.object({
  enabled:z.boolean(),
- items:z.array(z.object({id:z.string().uuid(),reference:z.string(),stage:z.enum(['technical','price','dispatch'])})),
+ items:z.array(z.object({id:z.string().uuid(),reference:z.string(),stage:z.enum(['technical','price','dispatch','hv-issue','hv-review','hv-manage'])})),
  hasMore:z.boolean(),
 });
-const labels={technical:'Technical scope review',price:'Price review',dispatch:'Dispatch authorization'};
+const labels={technical:'Technical scope review',price:'Price review',dispatch:'Dispatch authorization','hv-issue':'Propose HV permit','hv-review':'Review HV permit','hv-manage':'Manage expired HV permit'};
 
 export function G2ReviewQueue({site}:{site:Site}) {
  const [page,setPage]=useState(1);

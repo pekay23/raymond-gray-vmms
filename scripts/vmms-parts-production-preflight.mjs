@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import pg from 'pg';
 import {productionLedger} from '../apps/api/src/cloudflare-production-ledger.ts';
-import {reviewedProductionLedger} from '../apps/api/src/reviewed-production-ledger.ts';
+import {evProductionLedger as reviewedProductionLedger} from '../apps/api/src/reviewed-production-ledger.ts';
 assert.equal(process.env.VMMS_MIGRATION_BRANCH_ID,'br-ancient-fire-bjnkcr4r');
 const url=new URL(process.env.MIGRATION_DATABASE_URL??'');
 assert.ok(/^ep-wispy-butterfly-bj31itym\.(?:[a-z0-9-]+\.)+neon\.tech$/.test(url.hostname));

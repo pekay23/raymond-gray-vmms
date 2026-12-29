@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import assert from 'node:assert/strict';
-import {reviewedProductionLedger} from '../apps/api/src/reviewed-production-ledger.ts';
+import {evProductionLedger as reviewedProductionLedger} from '../apps/api/src/reviewed-production-ledger.ts';
 const baseline='d16aa3d040ecb480ad8111e1dc8b200ddfd32c99';
 const target=mkdtempSync(join(tmpdir(),'vmms-parts-bridge-'));
 const archive=join(target,'baseline.tar');

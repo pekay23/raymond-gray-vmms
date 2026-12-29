@@ -5,7 +5,7 @@ import type {Pool} from 'pg';
 type Actor={id:string};
 export async function seedG2Browser(db:Pool,org:string,site:string,actors:{
  creator:Actor; teamLead:Actor; supervisor:Actor; technician:Actor; advisor:Actor; qualityInspector?:Actor
-},inspectionRequired=false) {
+},inspectionRequired=false,highVoltage=false) {
  const id=()=>randomUUID();
  const order=id(),vehicle=id(),customer=id(),party=id(),visit=id(),complaint=id(),task=id(),
   proposal=id(),response=id(),doc=id(),revision=id(),policy=id(),instruction=id(),equipment=id(),
@@ -87,8 +87,8 @@ export async function seedG2Browser(db:Pool,org:string,site:string,actors:{
  await q("INSERT INTO aggregate_roots(id,organisation_id,site_id,aggregate_type) VALUES($1,$2,$3,'vehicle-technical-policy')",[policy,org,site]);
  await q(`INSERT INTO vehicle_technical_policy_packages(id,organisation_id,site_id,task_class,instruction_revision_id,inspection_required,inspection_schedule_revision_id,required_qualification_code,evidence_id,state,created_by,approved_by,approved_at,approver_grant_id,approver_grant_revision,reason,g2_requirements,head_inspection_revision_id)
  VALUES($1,$2,$3,'repair',$4,$9,CASE WHEN $9 THEN $4::uuid ELSE NULL END,'TEST-ONLY',$5,'approved',$6,$6,now(),$7,1,'Synthetic only',$8,$10)`,
- [policy,org,site,revision,instruction,creator,grant.rows[0].id,JSON.stringify({vehicles:[{make:'Test',model:'Vehicle',variant:'Test variant',powertrain:'EV'}],systems:['TEST-SYSTEM'],equipment:['Synthetic equipment'],highVoltage:false,hvQualificationCode:null}),inspectionRequired,headRevision]);
+ [policy,org,site,revision,instruction,creator,grant.rows[0].id,JSON.stringify({vehicles:[{make:'Test',model:'Vehicle',variant:'Test variant',powertrain:'EV'}],systems:['TEST-SYSTEM'],equipment:['Synthetic equipment'],highVoltage,hvQualificationCode:highVoltage?'TEST-HV':null}),inspectionRequired,headRevision]);
  await evidence(equipment,'work-order',order);
  await q('INSERT INTO work_order_evidence_links(organisation_id,site_id,work_order_id,evidence_id,attached_by) VALUES($1,$2,$3,$4,$5)',[org,site,order,equipment,creator]);
- return {order,policy,proposal,equipment,plan,task};
+ return {order,policy,proposal,equipment,plan,task,instruction};
 }
