@@ -57,12 +57,15 @@ function activate(id) {
   assert.equal(active(), id);
 }
 async function smoke() {
-  const response = await fetch('https://vmms.raymond-gray.org/signed-out', {
-    redirect: 'manual', cache: 'no-store', signal: AbortSignal.timeout(15000),
-  });
-  assert.equal(response.status, 200);
-  assert.match(response.headers.get('content-type') ?? '', /text\/html/i);
-  assert.match(await response.text(), /<html/i);
+  const result = spawnSync('curl', [
+    '--silent', '--show-error', '--fail', '--max-time', '20',
+    '--retry', '3', '--retry-delay', '2', '--retry-all-errors',
+    '--write-out', '\nVMMS_HTTP_STATUS:%{http_code}:%{content_type}',
+    'https://vmms.raymond-gray.org/signed-out',
+  ], { encoding: 'utf8', maxBuffer: 4 * 1024 * 1024, timeout: 90000 });
+  assert.equal(result.status, 0, 'Public smoke request failed');
+  assert.match(result.stdout, /VMMS_HTTP_STATUS:200:text\/html/i);
+  assert.match(result.stdout, /<html/i);
 }
 let stage = 'preflight';
 try {
@@ -75,9 +78,10 @@ try {
   stage = 'binding comparison';
   assert.deepEqual(bindings(version), originalBindings);
   assert.equal(active(), previous);
-  stage = 'activation and smoke';
+  stage = 'activation';
   try {
     activate(version);
+    stage = 'public smoke';
     await smoke();
   } catch (error) {
     if (active() === version) activate(previous);
