@@ -1,0 +1,24 @@
+name: VMMS HV production metadata preflight
+on:
+  push:
+    branches: [codex/vmms-hv-readonly-preflight-20261229]
+permissions:
+  contents: read
+jobs:
+  metadata:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: e49803067fb6e3ec9f58cd2cd6c3b5fc365ffbc5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Inspect exact production schema and role metadata read-only
+        env:
+          MIGRATION_DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
+          VMMS_MIGRATION_BRANCH_ID: br-ancient-fire-bjnkcr4r
+        run: node --import tsx scripts/vmms-hv-production-preflight.mjs before
