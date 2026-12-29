@@ -5359,7 +5359,8 @@ test('external payment verification requires a grant and records one immutable u
 
 
 test('partner claims isolate named managers and require independent review and verified settlement',async()=>{
-  const agreement=randomUUID(),person=randomUUID(),affiliation=randomUUID(),reservation=randomUUID(),claim=randomUUID();
+  const agreement=randomUUID(),person=randomUUID(),affiliation=randomUUID(),reservation=randomUUID();
+  let claim:string=randomUUID();
   const scope={organisationId:orgA,siteId:siteA,actorId:actorA};
   await admin.query('INSERT INTO technician_people(id,staff_user_id) VALUES($1,$2)',[person,actorB]);
   await admin.query(`INSERT INTO technician_affiliations(id,organisation_id,site_id,person_id,capacity,approval_state,effective_from,approved_by,approval_reference)
@@ -5376,8 +5377,18 @@ test('partner claims isolate named managers and require independent review and v
   await admin.query(`INSERT INTO partner_claim_managers(organisation_id,site_id,agreement_id,staff_user_id,effective_from,approved_by,approval_reference)
     VALUES($1,$2,$3,$4,now()-interval '1 day',$4,'synthetic')`,[orgA,siteA,agreement,actorA]);
   const input={claimId:claim,agreementId:agreement,reservationId:reservation,amountMinor:'5000',currency:'GHS',reason:'Synthetic claim'};
-  const submitted=await submitPartnerClaim(runtime,scope,randomUUID(),input);
-  assert.equal(submitted.state,'submitted');
+  const competingIds=[claim,randomUUID()];
+  const submissions=await Promise.allSettled(competingIds.map(claimId=>
+    submitPartnerClaim(runtime,scope,randomUUID(),{...input,claimId})));
+  assert.equal(submissions.filter(result=>result.status==='fulfilled').length,1);
+  const winner=submissions.find(result=>result.status==='fulfilled');
+  assert(winner?.status==='fulfilled');
+  assert.equal(winner.value.state,'submitted');
+  claim=winner.value.id;
+  for(const result of submissions) if(result.status==='rejected')
+    assert(result.reason instanceof ApiError && result.reason.code==='RESERVATION_ALREADY_CLAIMED');
+  const claimCount=await admin.query('SELECT count(*)::int AS count FROM partner_claims WHERE organisation_id=$1 AND site_id=$2 AND reservation_id=$3',[orgA,siteA,reservation]);
+  assert.equal(claimCount.rows[0].count,1);
   await assert.rejects(submitPartnerClaim(runtime,scope,randomUUID(),{...input,claimId:randomUUID()}),
     (error:unknown)=>error instanceof ApiError && error.code==='RESERVATION_ALREADY_CLAIMED');
   await assert.rejects(submitPartnerClaim(runtime,{...scope,actorId:operatorA},randomUUID(),{...input,claimId:randomUUID()}));

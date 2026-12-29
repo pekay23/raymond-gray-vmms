@@ -17,10 +17,10 @@ The product goal remains open until the specification, approved rollout scope, o
 | Tasks including epics | configuration-required | 19 |
 | Tasks including epics | deferred | 12 |
 | Tasks including epics | implemented | 14 |
-| Tasks including epics | in-progress | 143 |
+| Tasks including epics | in-progress | 142 |
 | Tasks including epics | not-applicable | 1 |
 | Tasks including epics | planned | 456 |
-| Tasks including epics | verified | 133 |
+| Tasks including epics | verified | 134 |
 
 ## Next delivery: Single-site workshop operations pilot
 
@@ -555,7 +555,7 @@ Deferred after the workshop operations pilot:
 | P08-DEC-OPERATIONS | Verify December workshop and partner journeys | in-progress |  | docs/verification/p08-p09-operations-finance-2026-12-27.md |
 | P12-DEC-EV | Verify standalone EV and insurer assessment journeys | in-progress |  | docs/verification/p10-p13-start-2026-12-27.md |
 | P05-DEC-SAFETY | Verify December technical evidence and safety readiness | in-progress |  | docs/verification/p05-evidence-technical-readiness-2026-12-27.md |
-| P08-GATE-AND-CLAIM-CONFLICT | Verify workshop gate guidance and duplicate partner claims | in-progress |  | docs/verification/p08-p09-operations-finance-2026-12-27.md |
+| P08-GATE-AND-CLAIM-CONFLICT | Verify workshop gate guidance and duplicate partner claims | verified |  | docs/verification/production-workflow-release-2026-12-28.md |
 | P12-REPORT-INTEGRITY | Verify stored EV report integrity | verified |  | docs/verification/production-workflow-release-2026-12-28.md |
 
 ## 4-commercial

@@ -31119,12 +31119,12 @@
         "Pekay-7Dec:1-2,20-25",
         "Pekay-16Dec:1-5,7,9-12"
       ],
-      "status": "in-progress",
+      "status": "verified",
       "acceptance": [
         "Verify scoped gate guidance and duplicate claim conflicts with synthetic PostgreSQL and API tests."
       ],
       "evidence": [
-        "docs/verification/p08-p09-operations-finance-2026-12-27.md"
+        "docs/verification/production-workflow-release-2026-12-28.md"
       ],
       "testReferences": [
         "apps/api/test/workshop-gate-guidance.test.ts",
@@ -31320,10 +31320,10 @@
       "configuration-required": 19,
       "deferred": 12,
       "implemented": 14,
-      "in-progress": 143,
+      "in-progress": 142,
       "not-applicable": 1,
       "planned": 456,
-      "verified": 133
+      "verified": 134
     },
     "byPhase": {
       "0-discovery": 20,
