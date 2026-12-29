@@ -28,6 +28,8 @@ else process.exit(1);
 `,{mode:0o755});
   writeFileSync(preload,`globalThis.fetch=async input=>{
 const u=new URL(input);
+if(process.env.FAKE_CHALLENGE==='yes'&&u.hostname==='vmms.raymond-gray.org')return new Response('',{status:403,headers:{'cf-mitigated':'challenge'}});
+if(process.env.FAKE_DENY==='yes'&&u.hostname==='vmms.raymond-gray.org')return new Response('',{status:403});
 if(process.env.FAKE_FAIL==='yes'&&u.pathname.endsWith('/health')&&!globalThis.failedOnce){globalThis.failedOnce=true;return new Response('',{status:503});}
 if(u.hostname==='api.raymond-gray.org')return new Response('',{status:403});
 if(u.pathname.endsWith('/health'))return Response.json({status:'ready'});
@@ -41,6 +43,9 @@ throw Error('Unexpected request');
   const run=(action,extra={})=>spawnSync(process.execPath,['--import',preload,resolve('scripts/vmms-release-ev-398.mjs'),action],
    {env:{...env,...extra},encoding:'utf8'});
   for(const action of ['preflight','upload']){const r=run(action);assert.equal(r.status,0,r.stderr);}
+  assert.notEqual(run('preflight',{FAKE_CHALLENGE:'yes'}).status,0);
+  assert.equal(run('preflight',{FAKE_CHALLENGE:'yes',VMMS_HOSTED_PUBLIC_CHALLENGE_OK:'yes'}).status,0);
+  assert.notEqual(run('preflight',{FAKE_DENY:'yes',VMMS_HOSTED_PUBLIC_CHALLENGE_OK:'yes'}).status,0);
   assert.notEqual(run('api',{FAKE_FAIL:'yes'}).status,0);
   assert.equal(JSON.parse(readFileSync(state)).api,oldApi);
   for(const action of ['api','assert-api','web']){const r=run(action);assert.equal(r.status,0,r.stderr);}

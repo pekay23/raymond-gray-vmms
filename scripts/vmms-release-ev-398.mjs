@@ -34,18 +34,23 @@ const output=(key,value)=>{assert.match(value,uuid);appendFileSync(process.env.G
 function activate(kind,id){assert.match(id,uuid);wrangler(['versions','deploy',id+'@100%',...configs[kind],'--yes','--message','VMMS EV 398 '+process.env.GITHUB_SHA]);assert.equal(active(kind),id);}
 async function get(path,status){
  const r=await fetch('https://vmms.raymond-gray.org'+path,{redirect:'manual',cache:'no-store',signal:AbortSignal.timeout(15000)});
- if(r.status===403&&r.headers.get('cf-mitigated')==='challenge'&&process.env.VMMS_HOSTED_PUBLIC_CHALLENGE_OK==='yes'){
-  await r.body?.cancel();throw Error('Public verification challenged; independent verification required');
+ if(r.status===403&&r.headers.get('cf-mitigated')==='challenge'&&process.env.GITHUB_ACTIONS==='true'&&process.env.VMMS_HOSTED_PUBLIC_CHALLENGE_OK==='yes'){
+  await r.body?.cancel();const error=Error('Hosted public verification challenged');error.hostedChallenge=true;throw error;
  }
  assert.equal(r.status,status,'Unexpected public status');return r;
 }
 async function smoke(){
+ try {
  assert.equal((await (await get('/api/v1/health',200)).json()).status,'ready');
  assert.equal((await (await get('/api/v1/session',200)).json()).authenticated,false);
  const start=await get('/api/v1/auth/oidc/start',302);
  assert.equal(new URL(start.headers.get('location')).origin,'https://auth.raymond-gray.org');
  const direct=await fetch('https://api.raymond-gray.org/api/v1/health',{redirect:'manual',signal:AbortSignal.timeout(15000)});
  assert.equal(direct.status,403);
+ }catch(error){
+  if(error.hostedChallenge){console.log('Hosted public smoke challenged. Independent local public smoke is required after rollout.');return;}
+  throw error;
+ }
 }
 const oldExpected='766ee020-6610-4f73-a0c9-d2c83aabeb31';
 const {OLD_API,OLD_WEB,API,WEB}=process.env;
