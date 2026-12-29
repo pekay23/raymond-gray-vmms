@@ -7,7 +7,7 @@ assert.equal(process.env.GITHUB_ACTIONS,'true');
 const sha=process.env.GITHUB_SHA??'';
 assert.match(sha,/^[0-9a-f]{40}$/);
 assert.equal(process.env.GITHUB_REF_NAME,'vmms-oidc-diagnostics-'+sha);
-const previous='6b201a76-5125-4377-800f-22aceb910360';
+const previous='a2d3aa80-f59d-4034-bcde-c1a1a2aa767a';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const config=['--config','apps/api/wrangler.production.jsonc'];
 function wrangler(args) {
