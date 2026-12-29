@@ -43,7 +43,7 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: Prepare exact separately verified rollback bridge
         run: |
-          git worktree add --detach /tmp/vmms-hv-bridge a2d65507b97a7042c1206f10aa129d87e6e21259
+          git worktree add --detach /tmp/vmms-hv-bridge 6e328dba1f08746fbe01f9833af8ba2cc20a56a9
           ln -s "$GITHUB_WORKSPACE/node_modules" /tmp/vmms-hv-bridge/node_modules
           ln -s "$GITHUB_WORKSPACE/apps/api/node_modules" /tmp/vmms-hv-bridge/apps/api/node_modules
       - run: bun run --filter @vmms/web cloudflare:build
