@@ -97,3 +97,5 @@ Commit `64b2fac64bc7129fb074ba05174b17c3dca40bc9` passed the 22-check hosted ver
 ## Restricted PostgreSQL commercial and payroll proofs
 
 The release verifier now requires `npm run verify:finance-postgres`. It checks the loopback-only test environment and restricted runtime identity before running the billing, technical closeout and payroll PostgreSQL tests. It rejects skipped or missing proofs. Five tests passed with zero skips. Billing exercises current release and inspection, exact net settlement, competing handovers and a concurrent hold. Payroll exercises source reconciliation, independent approval, exact amounts and concurrent posting replay. This evidence uses disposable synthetic databases and does not activate Finance policy or payroll in production.
+
+The same restricted PostgreSQL billing fixture now verifies employee self-profile access, denial of another employee's profile at the API and RLS layers, and denial after site membership revocation. This verifies P10-HR-SELF-ACCESS only. Employment lifecycle and staff acceptance remain separate.

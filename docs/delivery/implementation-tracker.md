@@ -17,10 +17,10 @@ The product goal remains open until the specification, approved rollout scope, o
 | Tasks including epics | configuration-required | 19 |
 | Tasks including epics | deferred | 12 |
 | Tasks including epics | implemented | 14 |
-| Tasks including epics | in-progress | 144 |
+| Tasks including epics | in-progress | 143 |
 | Tasks including epics | not-applicable | 1 |
 | Tasks including epics | planned | 456 |
-| Tasks including epics | verified | 132 |
+| Tasks including epics | verified | 133 |
 
 ## Next delivery: Single-site workshop operations pilot
 
@@ -282,7 +282,7 @@ Deferred after the workshop operations pilot:
 | P03-RECENT-MFA | Verify recent MFA for staff access commands | verified |  | docs/delivery/VMMS-HANDOFF.md |
 | P03-IDENTITY-CLAIM | Implement reviewed enrollment claim and staff bootstrap | verified |  | docs/verification/p03-staff-access-2026-12-27.md, docs/architecture/staff-access-matrix.md, docs/architecture/staff-identity-owner-runbook.md |
 | P03-ROLE-COVERAGE | Complete persona and grant coverage | verified |  | docs/verification/p03-staff-access-2026-12-27.md, docs/architecture/staff-access-matrix.md, docs/architecture/staff-identity-owner-runbook.md |
-| P10-HR-SELF-ACCESS | Verify private HR self-access and isolation | in-progress |  | docs/verification/p10-p13-start-2026-12-27.md |
+| P10-HR-SELF-ACCESS | Verify private HR self-access and isolation | verified |  | docs/verification/production-workflow-release-2026-12-28.md |
 
 ## 2-core-workflow
 

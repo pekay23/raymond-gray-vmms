@@ -31190,15 +31190,16 @@
       "sourceRefs": [
         "Pekay-7Dec:16,19"
       ],
-      "status": "in-progress",
+      "status": "verified",
       "acceptance": [
         "Prove self-profile access, reviewer isolation and revoked membership on restricted PostgreSQL."
       ],
       "evidence": [
-        "docs/verification/p10-p13-start-2026-12-27.md"
+        "docs/verification/production-workflow-release-2026-12-28.md"
       ],
       "testReferences": [
-        "apps/api/test/vehicle-hr.test.ts"
+        "apps/api/test/vehicle-billing-postgres.test.ts",
+        "scripts/finance-postgres-proof.mjs"
       ],
       "owner": {
         "role": "implementation-agent",
@@ -31319,10 +31320,10 @@
       "configuration-required": 19,
       "deferred": 12,
       "implemented": 14,
-      "in-progress": 144,
+      "in-progress": 143,
       "not-applicable": 1,
       "planned": 456,
-      "verified": 132
+      "verified": 133
     },
     "byPhase": {
       "0-discovery": 20,

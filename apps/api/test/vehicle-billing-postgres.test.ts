@@ -490,5 +490,17 @@ test('approved source through checked invoice, allocation and receipt',async()=>
  assert.equal((await readVehicleHrDocuments(runtime,scope(verifier),subject)).items.length,1);
  await assert.rejects(()=>readVehicleHrDocuments(runtime,scope(subject),subject));
  await assert.rejects(()=>readVehicleHr(runtime,scope(subject),proposer));
+ const selfHr=await readVehicleHr(runtime,scope(subject));
+ assert.equal(selfHr.attendanceSubjectId,subject);
+ assert.deepEqual(selfHr.profiles.map(profile=>profile.subjectId),[subject]);
+ assert.equal(selfHr.canReviewSiteAttendance,false);
+ assert.deepEqual(selfHr.actions,[]);
+ await scoped(runtime,scope(subject),async client=>{
+  const other=await client.query('SELECT staff_user_id FROM vehicle_employee_profiles WHERE organisation_id=$1 AND site_id=$2 AND staff_user_id=$3',[org,site,proposer]);
+  assert.equal(other.rowCount,0,'Self access must not expose another staff profile');
+ });
+ await admin.query('UPDATE memberships SET active=false WHERE user_id=$1 AND site_id=$2',[subject,site]);
+ await assert.rejects(()=>readVehicleHr(runtime,scope(subject)),{code:'SITE_FORBIDDEN'});
+
 });
 }
