@@ -150,3 +150,9 @@ Remaining verification includes staged evidence visibility; pending, rejected, s
 - Design candidates: [API-streamed quarantine](candidates/evidence-a.md), [direct quarantine upload](candidates/evidence-b.md); independent review was recorded during the 8 November 2026 design run.
 - Work-order flow synthesis: this document records Candidate B as the API/command base, with Candidate A's lost-response recovery and granular interface states. It is scoped to work-order evidence and does not approve new visual art direction.
 - Runtime references: [Fastify stream parsing](https://fastify.dev/docs/latest/Reference/ContentTypeParser/), [ClamAV INSTREAM protocol](https://docs.clamav.net/manual/Usage/ClamdProtocol.html), [S3Mock local integration limits](https://github.com/adobe/S3Mock), [archived MinIO Community upstream](https://github.com/minio/minio).
+
+## Cloudflare private scanner candidate
+
+The candidate private service binding sends the quarantined byte stream to a separately hosted ClamAV handler. The handler bounds the stream and requires complete consumption. The binding accepts only a valid ClamAV verdict and SHA-256, with a total timeout and bounded response. The existing scan processor independently compares the quarantine, scanner and accepted-copy hashes before recording acceptance.
+
+The handler requires private authenticated transport supplied by its host. It has no public route or production binding. Local tests use real disposable ClamAV for clean and EICAR bytes, malformed responses, limits and timeout. A separate Workerd test exercises R2 quarantine, a private scanner service binding and hash-checked promotion with a synthetic scanner. These tests do not establish production scanner hosting, restricted identities, retention, backup/restore or activation approval.

@@ -105,3 +105,7 @@ The PostgreSQL foundation suite also exercises two simultaneous partner-claim su
 ## Cloudflare private evidence store candidate
 
 The Cloudflare R2 adapter now has a local Workerd proof for fixed-length quarantine writes, conditional overwrite denial, exact object-key boundaries, promotion, retry, deletion and byte preservation. The adapter is not connected to the production Worker. Production evidence remains disabled. A reviewed scanner integration, private bucket and restricted worker identity, retention and recovery controls, and approved operational ownership are still required before activation. No Cloudflare resources were created.
+
+## Private scanner binding proof
+
+The candidate now includes a bounded private ClamAV handler and a fail-closed service-binding client. Real local ClamAV passed clean and EICAR hash checks, oversized input, malformed verdict and timeout checks. Local Workerd passed R2 quarantine, private scanner binding, hash verification and promotion using a synthetic scanner service. The private transport and hosted scanner remain unconfigured. Production evidence stays disabled.

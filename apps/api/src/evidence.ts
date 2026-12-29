@@ -248,7 +248,7 @@ function objectStream(response: GetObjectCommandOutput): ReadableStream<Uint8Arr
   return body.transformToWebStream();
 }
 
-class ClamAvScanner implements MalwareScanner {
+export class ClamAvScanner implements MalwareScanner {
   constructor(private readonly host: string, private readonly port: number, private readonly timeoutMs: number) {}
 
   async scan(input: ReadableStream<Uint8Array>): Promise<ScanVerdict> {

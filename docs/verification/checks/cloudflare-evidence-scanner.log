@@ -1,0 +1,6 @@
+
+> raymond-gray-vmms@0.1.0 verify:cloudflare-evidence-scanner
+> node --import tsx scripts/cloudflare-evidence-scanner-proof.mjs
+
+PASS real ClamAV private handler, clean/infected byte hashes, size limit, malformed verdict and timeout.
+PASS local Workerd R2 quarantine, private scanner binding, hash check and promotion.
