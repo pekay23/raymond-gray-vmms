@@ -281,8 +281,8 @@ export function PageHeading({
   action?: ReactNode;
 }) {
   return (
-    <header className="mb-7 flex flex-wrap items-end justify-between gap-4">
-      <div>
+    <header className="mb-5 flex flex-wrap items-end justify-between gap-3">
+      <div className="min-w-0">
         {eyebrow && <p className="mb-2 text-xs font-semibold uppercase text-zinc-600">
           {eyebrow}
         </p>}
@@ -290,7 +290,7 @@ export function PageHeading({
           {title}
         </h1>
         {children && (
-          <p className="mt-3 max-w-2xl text-pretty text-sm leading-6 text-zinc-600">
+          <p className="mt-2 max-w-2xl text-pretty text-sm leading-6 text-zinc-600">
             {children}
           </p>
         )}

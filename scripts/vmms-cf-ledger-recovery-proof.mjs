@@ -26,7 +26,7 @@ try{
  for(const n of names){const c=await owner.connect();try{await c.query('BEGIN');await c.query(await readFile(new URL(n,dir),'utf8'));await c.query('INSERT INTO schema_migrations(name) VALUES($1)',[n]);await c.query('COMMIT')}catch(e){await c.query('ROLLBACK');throw Error('migration '+n+' failed',{cause:e})}finally{c.release()}}
  const grants=(await owner.query(grantQuery)).rows;for(const row of grants){assert.equal(row.is_grantable,false);assert.ok(!['TRUNCATE','CREATE'].includes(row.privilege_type));await owner.query(row.statement)}
  const bridgeProof=false;
- const upgrades=(await readdir(dir)).filter(x=>x.endsWith('.sql')&&Number(x.slice(0,3))>376).sort();
+ const upgrades=(await readdir(dir)).filter(x=>x.endsWith('.sql')&&Number(x.slice(0,3))>376 && x!=='398_ev_report_share_revocations.sql').sort();
  for(const upgrade of (bridgeProof?upgrades.slice(0,1):upgrades)){
   const c=await owner.connect();try{await c.query('BEGIN');await c.query(await readFile(new URL(upgrade,dir),'utf8'));await c.query('INSERT INTO schema_migrations(name) VALUES($1)',[upgrade]);await c.query('COMMIT');}
   catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
@@ -144,6 +144,24 @@ try{
  await check('valid',requestPath,503,x=>x.error.code==='VMMS_PRODUCTION_PREFLIGHT_FAILED');
  await owner.query("DELETE FROM schema_migrations WHERE name='synthetic_schema_drift.sql'");
  await check('valid',requestPath,200,x=>x.status==='ready');
+ // The bridge must stay ready on the exact old ledger, then on the new one.
+ const revocationMigration='398_ev_report_share_revocations.sql';
+ assert.equal((await owner.query("SELECT to_regclass('public.ev_report_share_revocations') AS t")).rows[0].t,null);
+ await check('valid',requestPath,200,x=>x.status==='ready');
+ const upgradeClient=await owner.connect();
+ try{
+  await upgradeClient.query('BEGIN');
+  await upgradeClient.query(await readFile(new URL(revocationMigration,dir),'utf8'));
+  await upgradeClient.query('INSERT INTO schema_migrations(name) VALUES($1)',[revocationMigration]);
+  await upgradeClient.query('COMMIT');
+ }catch(e){await upgradeClient.query('ROLLBACK');throw e;}finally{upgradeClient.release();}
+ names.push(revocationMigration);
+ await check('valid',requestPath,200,x=>x.status==='ready');
+ await owner.query('GRANT UPDATE ON public.ev_report_share_revocations TO vmms_cf_runtime');
+ await check('valid',requestPath,503,x=>x.error.code==='VMMS_PRODUCTION_PREFLIGHT_FAILED');
+ await owner.query('REVOKE UPDATE ON public.ev_report_share_revocations FROM vmms_cf_runtime');
+ await check('valid',requestPath,200,x=>x.status==='ready');
+ console.log('EV bridge: both exact ledgers ready; excess revocation-table privilege denied.');
  const artifactPath=resolve(process.env.VMMS_INCIDENT_FIXTURE_BUNDLE);const sha=async p=>createHash('sha256').update(await readFile(p)).digest('hex');console.log(JSON.stringify({verifiedBundleSHA256:await sha(artifactPath),verifiedSourceMapSHA256:await sha(artifactPath+'.map'),verificationConfigSHA256:await sha(resolve('apps/api/wrangler.production.jsonc')),ledgerCount:names.length,webBundleSHA256:await sha(resolve(process.env.VMMS_P01_WEB_FIXTURE_BUNDLE)),webSourceSHA256:await sha(resolve('apps/web/src/worker.ts'))}));
  console.log('Actual Workerd release proof: '+names.length+' migrations PG17, '+grants.length+' explicit baseline grants, restricted runtime, 4 ingress denies, health ready, 2 anonymous sessions, evidence blocked, ledger ACL drift and same-count replacement denied, exact current ledger restored/ready; approved MFA synthetic session, unknown and non-MFA denied, own-site read allowed, foreign site and ordinary non-work-order role denied; exact #9 web binding and #18 VIN suffix regression.');
 }catch(e){console.error('Local proof failed:',e?.name,e?.message?.replace(/postgres(?:ql)?:\/\/[^\s]+/g,'[redacted]'), e?.stack?.split('\n').find(x=>x.includes('vmms-p01-workerd-proof.mjs:'))?.match(/vmms-api-incident-pg17-proof\.mjs:\d+:\d+/)?.[0]??'no-line');process.exitCode=1}

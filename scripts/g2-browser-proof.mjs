@@ -50,7 +50,7 @@ try {
  await intake.page.getByRole('button',{name:'Use this vehicle'}).click();
  const related=intake.page.getByRole('link',{name:/SYN-G2-BROWSER/});
  await related.waitFor();
- assert.equal(await related.getAttribute('href'),'/sites/synthetic-browser-site-browse/work-orders/'+fixture.order);
+ assert.equal(await related.getAttribute('href'),'/sites/synthetic-browser-site/work-orders/'+fixture.order);
  assert.equal(await related.getAttribute('target'),'_blank');
  console.log('PASS returning vehicle shows scoped related job without discarding intake');
  async function openApproval(session,label) {

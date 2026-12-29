@@ -39,6 +39,22 @@ export function verifyStoredEvReport(report:{
     throw new ApiError(503,'REPORT_INTEGRITY_ERROR','The report is unavailable.');
   }
 }
+/** External sharing requires an independently configured signer fingerprint. */
+export function verifyTrustedEvReport(
+  report:Parameters<typeof verifyStoredEvReport>[0],
+  configuredIds:string|undefined=process.env.EV_REPORT_TRUSTED_KEY_IDS,
+) {
+  verifyStoredEvReport(report);
+  const ids=configuredIds?.split(',').map(value=>value.trim())??[];
+  if(!ids.length || ids.length>100 || ids.some(id=>!(/^[a-f0-9]{64}$/).test(id)) ||
+    new Set(ids).size!==ids.length) {
+    throw new ApiError(503,'REPORT_TRUST_UNAVAILABLE','Approved report signing trust is not configured.');
+  }
+  if(!ids.includes(report.key_id)) {
+    throw new ApiError(503,'REPORT_SIGNER_UNTRUSTED','The report signer is not trusted for sharing.');
+  }
+}
+
 export async function createSignedEvReport(snapshot:EvReportSnapshot) {
   const {key,keyId,publicKeyPem}=reportSigningKey();
   const details=snapshot.content.reportDetails;

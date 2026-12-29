@@ -1,3 +1,4 @@
+import { hasEvShareRevocations } from './ev-report-sharing.js';
 import { createHash, randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
@@ -122,9 +123,12 @@ export async function issueEvReport(pool:Database,scope:Scope,key:string,caseId:
         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
         [scope.organisationId,scope.siteId,caseId,revision,artifact.pdf,artifact.sha256,artifact.signature,
           artifact.keyId,artifact.publicKeyPem,issuedAt]);
+      const revocationsAvailable=await hasEvShareRevocations(client);
       await client.query(`INSERT INTO public.ev_report_supersession_notices(organisation_id,site_id,share_id,case_id,new_revision)
         SELECT organisation_id,site_id,id,case_id,$4 FROM public.ev_report_shares
-        WHERE organisation_id=$1 AND site_id=$2 AND case_id=$3 AND revision<$4`,
+        WHERE organisation_id=$1 AND site_id=$2 AND case_id=$3 AND revision<$4
+          ${revocationsAvailable?`AND NOT EXISTS (SELECT 1 FROM public.ev_report_share_revocations v
+            WHERE v.organisation_id=ev_report_shares.organisation_id AND v.site_id=ev_report_shares.site_id AND v.share_id=ev_report_shares.id)`:''}`,
         [scope.organisationId,scope.siteId,caseId,revision]);
       await client.query('UPDATE ev_assessment_cases SET version=$4 WHERE organisation_id=$1 AND site_id=$2 AND id=$3',
         [scope.organisationId,scope.siteId,caseId,current.version+1]);

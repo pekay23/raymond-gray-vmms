@@ -154,3 +154,88 @@ The web origin and proxied health returned HTTP 200, the session endpoint
 returned an unauthenticated response, and direct API access returned the
 expected verified-ingress denial. No migrations, grants, financial records or
 evidence activation changed.
+
+## EV sharing revocation review candidate · 2026-12-29
+
+The local candidate records revocation of a specific disclosure using the
+existing current EV sharing grant, accepted case evidence, expected case
+version, idempotency receipt, audit event and outbox transaction. The original
+share remains immutable. New supersession notices exclude revoked shares.
+The staff view shows recorded and revoked shares and supports selecting a share
+by recipient and revision. Revocation cannot retrieve an externally delivered
+copy. There is no insurer recipient authentication or delivery endpoint in this
+candidate, so recipient access revocation and external trust remain unverified.
+
+Disposable PostgreSQL proof
+`node --import tsx --test --test-name-pattern="EV assessment issues an independently reviewed signed report" apps/api/test/foundation.test.ts`
+passed, including replay, duplicate and cross-site denial, preserved history,
+audit and supersession filtering. `npm run typecheck --workspace @vmms/api`
+and `npm run typecheck --workspace @vmms/web` passed. The full
+`npm run verify` passed with a disposable local PostgreSQL instance, and
+`npm run verify:release-evidence` matched the candidate fingerprint.
+
+Migration 398 is local-only. The production manifest and Worker currently
+require the exact ledger through 397. The follow-up bridge recognizes only the exact 397 and 398 ledgers, checks
+the new table's forced RLS and restricted runtime privileges when present, and
+leaves revocation unavailable before migration. A disposable PostgreSQL 17
+and actual Workerd proof passed on both ledgers and denied excess UPDATE
+privilege. The existing 397 Worker cannot serve the 398 ledger.
+
+Before production, review the migration and restricted role grants, verify
+backup/restore and rollback compatibility, and authorize the exact coordinated
+rollout. Deploy and verify the bridge first, apply only migration 398 through
+the separate migration identity, then verify health and restricted privileges.
+Rollback after migration requires a bridge-compatible Worker, preserving the
+append-only table and its data. Do not run the migration against the
+current Worker or deploy this candidate against the old schema. No production
+migration, signing trust, Finance activation, grants or data changes were made.
+P12 external insurer trust, independent billing and staff acceptance remain open.
+
+### Bridge deployment readback
+
+The API bridge from exact source `37dad03f80cb6f33ee6e76539fda1eb35978e336`
+passed [hosted verification](https://github.com/pekay23/raymond-gray-vmms/actions/runs/52439361083).
+Cloudflare API version `766ee020-6610-4f73-a0c9-d2c83aabeb31` was deployed.
+The proxied health endpoint returned 200 with `ready`, session returned 200
+with `authenticated:false`, the direct API returned 403 with
+`VERIFIED_INGRESS_REQUIRED`, and the readable intake URL returned HTML 200.
+Migration 398 was not applied. The web release and revocation feature remain
+pending the coordinated schema cutover. The bridge can be rolled back to the
+previous API only while the old ledger remains in place.
+
+### Migration identity and constrained table owner
+
+The production read-only preflight found exactly 192 migrations and only 398
+pending. The existing `vmms_migrator` inherits `neon_superuser` and has
+BYPASSRLS, CREATEDB and CREATEROLE. It is a privileged migration broker, not a
+restricted runtime identity. It owns the referenced application tables. The
+restricted Cloudflare runtime remains separate.
+
+The revised, unapplied migration creates `vmms_ev_share_history_owner` as
+NOLOGIN, NOSUPERUSER, NOCREATEDB, NOCREATEROLE, NOINHERIT and NOBYPASSRLS.
+It temporarily grants schema CREATE, REFERENCES and trigger EXECUTE, creates
+the forced-RLS append-only table under that owner, then revokes usable
+membership and temporary privileges. PostgreSQL may retain an admin-only
+creator membership for the migration broker, with SET and INHERIT disabled.
+The existing share uniqueness constraint is added by the migration broker.
+The exact SQL checksum is recorded in the migration checksum manifest.
+
+A PostgreSQL 17 rehearsal using a non-superuser migration broker passed
+`node --import tsx scripts/vmms-ev-revocation-migration-proof.mjs`.
+The Workerd bridge proof and focused EV route proof passed. Production
+metadata preflight checks the broker's existing privileges and the required
+grant options without reading business records. Production authorization
+for this exact migration and new non-login owner remains separate. No
+production schema or role changes were made by the preflight.
+
+The proposed tagged release workflow `vmms-release-ev-398.yml` requires
+successful exact-SHA candidate verification and production metadata preflight.
+It uploads inactive versions, activates and checks the compatible API,
+rechecks the old ledger, applies only migration 398, checks the new ledger and
+restricted table owner, then activates the web version. It preserves the
+compatible API if migration fails. A failed web health check restores the
+previous web version. The tag is the explicit release trigger and must only be
+created after the owner approves the exact migration and role creation.
+`node --test scripts/vmms-release-ev-398.test.mjs` verifies the release
+sequencing and API rollback with local mocks. The production metadata gate
+is read-only and cannot authorize the release.

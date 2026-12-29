@@ -8,6 +8,8 @@ import { EvGovernanceActions } from './ev-governance-actions';
 
 const caseSchema = z.object({
   id: z.string().uuid(), workOrderId: z.string().uuid(), version: z.number().int().positive(),
+  shares: z.array(z.object({id:z.string().uuid(),revision:z.number().int().positive(),recipientReference:z.string(),
+    createdAt:z.string(),revokedAt:z.string().nullable()})).default([]),
   revisions: z.array(z.object({ revision: z.number().int().positive(), state: z.enum(['draft', 'issued']),
     actorId: z.string().uuid(), actorName:z.string().nullable().optional(), createdAt: z.string(), content: z.unknown() })),
 });
@@ -30,6 +32,7 @@ export function EvAssessment({ caseId }: { caseId: string }) {
     {assessment.data && <EvAssessmentActions path={path} siteId={site.id} caseId={caseId} version={assessment.data.version}
       draftRevision={assessment.data.revisions[0]?.state==='draft'?assessment.data.revisions[0].revision:null}
       canIssue={assessment.data.revisions[0]?.state==='draft'&&assessment.data.revisions[0].actorId!==session.user.id} />}
-    {assessment.data?.revisions.some(r=>r.state==='issued') && <EvGovernanceActions path={path} version={assessment.data.version} revision={Math.max(...assessment.data.revisions.filter(r=>r.state==='issued').map(r=>r.revision))} />}
+    {assessment.data?.revisions.some(r=>r.state==='issued') && <EvGovernanceActions path={path} version={assessment.data.version} revision={Math.max(...assessment.data.revisions.filter(r=>r.state==='issued').map(r=>r.revision))}
+      shares={assessment.data.shares} onSaved={()=>void assessment.refetch()} />}
   </>;
 }

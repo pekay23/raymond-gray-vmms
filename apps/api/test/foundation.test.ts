@@ -5504,6 +5504,8 @@ test('EV assessment issues an independently reviewed signed report through scope
   const self=await post(base+'/issues',jarA,{expectedVersion:3,draftRevision:2,reviewReason:'Self review'});
   assert.equal(self.statusCode,409,self.body);
   const previous=process.env.EV_REPORT_SIGNING_PRIVATE_KEY_PEM;
+  const previousTrust=process.env.EV_REPORT_TRUSTED_KEY_IDS;
+  delete process.env.EV_REPORT_TRUSTED_KEY_IDS;
   const crypto=await import('node:crypto');
   const keys=crypto.generateKeyPairSync('ed25519');
   process.env.EV_REPORT_SIGNING_PRIVATE_KEY_PEM=keys.privateKey.export({type:'pkcs8',format:'pem'}).toString();
@@ -5580,21 +5582,49 @@ test('EV assessment issues an independently reviewed signed report through scope
     }
     assert.match(postPdf.headers['cache-control'] as string,/no-store/);
     assert.match(postSig.headers['cache-control'] as string,/no-store/);
+    const untrusted=await post(base+'/shares',jarA,{expectedVersion:6,revision:3,recipientReference:'Synthetic recipient',evidenceId:decisionEvidence,reason:'Untrusted signer test'});
+    assert.equal(untrusted.statusCode,503,untrusted.body);
+    assert.equal(untrusted.json().code,'REPORT_TRUST_UNAVAILABLE',untrusted.body);
+    process.env.EV_REPORT_TRUSTED_KEY_IDS=crypto.createHash('sha256').update(keys.publicKey.export({type:'spki',format:'der'})).digest('hex');
     const share=await post(base+'/shares',jarA,{expectedVersion:6,revision:3,recipientReference:'Synthetic recipient',evidenceId:decisionEvidence,reason:'Verified secure handoff'});
     assert.equal(share.statusCode,201,share.body);
-    const nextDraft=await post(base+'/drafts',jarA,{expectedVersion:7,content,reason:'Corrected report'});
+    const secondShare=await post(base+'/shares',jarA,{expectedVersion:7,revision:3,recipientReference:'Second synthetic recipient',evidenceId:decisionEvidence,reason:'Synthetic disclosure'});
+    assert.equal(secondShare.statusCode,201,secondShare.body);
+    const shareId=(secondShare.json() as {id:string}).id;
+    const revokeBody={expectedVersion:8,shareId,evidenceId:decisionEvidence,reason:'Synthetic withdrawal'};
+    const revokeKey=randomUUID();
+    const revoke=()=>app.inject({method:'POST',url:base+'/share-revocations',headers:headers(jarA,revokeKey),payload:revokeBody});
+    const revoked=await revoke();
+    assert.equal(revoked.statusCode,201,revoked.body);
+    const replay=await revoke();
+    assert.equal(replay.statusCode,201,replay.body);
+    assert.deepEqual(replay.json(),revoked.json());
+    const duplicate=await post(base+'/share-revocations',jarA,{...revokeBody,expectedVersion:9});
+    assert.equal(duplicate.statusCode,409,duplicate.body);
+    const wrongCase=await post(base+'/share-revocations',jarA,{...revokeBody,expectedVersion:9,shareId:randomUUID()});
+    assert.equal(wrongCase.statusCode,404,wrongCase.body);
+    const deniedRevoke=await post(base+'/share-revocations',jarB,{...revokeBody,expectedVersion:9});
+    assert.equal(deniedRevoke.statusCode,403,deniedRevoke.body);
+    const nextDraft=await post(base+'/drafts',jarA,{expectedVersion:9,content,reason:'Corrected report'});
     assert.equal(nextDraft.statusCode,201,nextDraft.body);
-    const nextIssue=await post(base+'/issues',learningReviewerJar,{expectedVersion:8,draftRevision:4,reviewReason:'Independent correction review'});
+    const nextIssue=await post(base+'/issues',learningReviewerJar,{expectedVersion:10,draftRevision:4,reviewReason:'Independent correction review'});
     assert.equal(nextIssue.statusCode,201,nextIssue.body);
     const caseRead=await app.inject({url:base,headers:headers(jarA)});
     assert.equal(caseRead.statusCode,200,caseRead.body);
     const notices=(caseRead.json() as {supersessionNotices:{id:string;acknowledgedAt:string|null}[]}).supersessionNotices;
     assert.equal(notices.length,1);
-    const ack=await post(base+'/notice-acknowledgements',jarA,{expectedVersion:9,noticeId:notices[0]!.id,evidenceId:decisionEvidence,reason:'Verified correction notification'});
+    const shares=(caseRead.json() as {shares:{id:string;revokedAt:string|null}[]}).shares;
+    assert.equal(shares.length,2);
+    assert.ok(shares.find(item=>item.id===shareId)?.revokedAt);
+    const audit=await admin.query("SELECT count(*)::int AS count FROM domain_events WHERE organisation_id=$1 AND site_id=$2 AND aggregate_id=$3 AND event_type='ev-assessment.share-revoked'",[orgA,siteA,caseId]);
+    assert.equal(audit.rows[0].count,1);
+    const ack=await post(base+'/notice-acknowledgements',jarA,{expectedVersion:11,noticeId:notices[0]!.id,evidenceId:decisionEvidence,reason:'Verified correction notification'});
     assert.equal(ack.statusCode,201,ack.body);
   } finally {
     if(previous===undefined) delete process.env.EV_REPORT_SIGNING_PRIVATE_KEY_PEM;
     else process.env.EV_REPORT_SIGNING_PRIVATE_KEY_PEM=previous;
+    if(previousTrust===undefined) delete process.env.EV_REPORT_TRUSTED_KEY_IDS;
+    else process.env.EV_REPORT_TRUSTED_KEY_IDS=previousTrust;
   }
 });
 

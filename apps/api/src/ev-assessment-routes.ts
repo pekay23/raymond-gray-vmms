@@ -7,7 +7,7 @@ import { createEvAssessment, createEvAssessmentSchema, readEvAssessment, readEvR
 import { issueEvReport, issueEvReportSchema, saveEvReportDraft, saveEvReportDraftSchema } from './ev-report-issue.js';
 import { approveEvTemplate, createEvTemplate, evTemplateApproval, evTemplateDraft, listEvTemplates } from './ev-assessment-templates.js';
 import { insurerDecisionInput, issueEvPostRepairReport, postRepairInput, readEvPostRepairReport, recordEvInsurerDecision } from './ev-assessment-decisions.js';
-import { evNoticeAckInput, evShareInput, recordEvSharing } from './ev-report-sharing.js';
+import { evNoticeAckInput, evShareInput, evShareRevocationInput, recordEvSharing } from './ev-report-sharing.js';
 
 const caseParams=z.object({siteId:uuid,caseId:uuid});
 const reportParams=caseParams.extend({revision:z.coerce.number().int().positive()});
@@ -54,6 +54,11 @@ export function registerEvAssessmentRoutes(app:FastifyInstance,pool:Database) {
     const {siteId,caseId}=caseParams.parse(request.params);
     return reply.code(201).send(await recordEvSharing(pool,await authorisedScope(pool,request,siteId,true),
       uuid.parse(request.headers['idempotency-key']),caseId,evShareInput.parse(request.body),'share'));
+  });
+  app.post('/api/v1/sites/:siteId/ev-assessments/:caseId/share-revocations',async(request,reply)=>{
+    const {siteId,caseId}=caseParams.parse(request.params);
+    return reply.code(201).send(await recordEvSharing(pool,await authorisedScope(pool,request,siteId,true),
+      uuid.parse(request.headers['idempotency-key']),caseId,evShareRevocationInput.parse(request.body),'revoke'));
   });
   app.post('/api/v1/sites/:siteId/ev-assessments/:caseId/notice-acknowledgements',async(request,reply)=>{
     const {siteId,caseId}=caseParams.parse(request.params);

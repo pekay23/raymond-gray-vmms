@@ -24,10 +24,14 @@ try {
   page.on("pageerror",error=>console.error("PAGE ERROR",error.message));
   await page.goto(origin+'/sites/'+siteId+'/intake?source=test#visit');
   try { await page.getByRole('heading',{name:'Register a vehicle visit',exact:true}).waitFor(); } catch (error) { console.error('URL',page.url(),'BODY', (await page.locator('body').innerText()).slice(0,1000)); throw error; }
-  assert.equal(new URL(page.url()).pathname,'/sites/raymond-gray-accra-acc/intake');
+  assert.equal(new URL(page.url()).pathname,'/sites/raymond-gray-accra/intake');
   assert.equal(new URL(page.url()).search,'?source=test');
   assert.equal(new URL(page.url()).hash,'#visit');
   assert.equal(await page.getByRole('heading',{name:'Register a vehicle visit',exact:true}).count(),1);
+  assert.equal(await page.getByRole('heading',{level:1}).count(),1);
+  const sidebar=page.locator('#workspace-navigation');
+  assert.equal(await sidebar.getByText('Raymond Gray Accra',{exact:true}).count(),1);
+  assert.equal(await sidebar.getByText('Service Advisor',{exact:true}).count(),1);
   assert.equal(await page.getByText('Register a vehicle visit for operations review.',{exact:true}).count(),0);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await context.close();
