@@ -136,3 +136,21 @@ evidence is still disabled. Private hosted scanner and bucket bindings,
 restricted worker identity, retention and measured recovery, qualified staff
 authority and physical staff acceptance remain open. No production resources,
 grants, schedules or data were changed during this verification.
+
+## Billing evidence scope release
+
+Commit `997fb5dd18e8f27ae00deab7082464c781e0ea71` requires accepted source
+and payer evidence to target the same work order when proposing and approving
+a charge. Only work-order, vehicle-owner-approval and diagnostic evidence
+purposes are eligible. Independent approval and distinct evidence checks remain
+in force. Existing records are unchanged. Legacy proposals with mismatched
+evidence are denied at approval.
+
+The restricted PostgreSQL proof, lint, typecheck, all 27 local checks and
+[hosted CI](https://github.com/pekay23/raymond-gray-vmms/actions/runs/52435338882)
+passed. The production API Wrangler dry run passed. The existing Cloudflare
+API Worker was deployed as version `53ca94e9-da35-48ba-ac0a-7549b0eb4d57`.
+The web origin and proxied health returned HTTP 200, the session endpoint
+returned an unauthenticated response, and direct API access returned the
+expected verified-ingress denial. No migrations, grants, financial records or
+evidence activation changed.
