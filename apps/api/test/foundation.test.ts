@@ -5504,6 +5504,8 @@ test('EV assessment issues an independently reviewed signed report through scope
   const self=await post(base+'/issues',jarA,{expectedVersion:3,draftRevision:2,reviewReason:'Self review'});
   assert.equal(self.statusCode,409,self.body);
   const previous=process.env.EV_REPORT_SIGNING_PRIVATE_KEY_PEM;
+  const previousTrust=process.env.EV_REPORT_TRUSTED_KEY_IDS;
+  delete process.env.EV_REPORT_TRUSTED_KEY_IDS;
   const crypto=await import('node:crypto');
   const keys=crypto.generateKeyPairSync('ed25519');
   process.env.EV_REPORT_SIGNING_PRIVATE_KEY_PEM=keys.privateKey.export({type:'pkcs8',format:'pem'}).toString();
@@ -5580,6 +5582,10 @@ test('EV assessment issues an independently reviewed signed report through scope
     }
     assert.match(postPdf.headers['cache-control'] as string,/no-store/);
     assert.match(postSig.headers['cache-control'] as string,/no-store/);
+    const untrusted=await post(base+'/shares',jarA,{expectedVersion:6,revision:3,recipientReference:'Synthetic recipient',evidenceId:decisionEvidence,reason:'Untrusted signer test'});
+    assert.equal(untrusted.statusCode,503,untrusted.body);
+    assert.equal(untrusted.json().code,'REPORT_TRUST_UNAVAILABLE',untrusted.body);
+    process.env.EV_REPORT_TRUSTED_KEY_IDS=crypto.createHash('sha256').update(keys.publicKey.export({type:'spki',format:'der'})).digest('hex');
     const share=await post(base+'/shares',jarA,{expectedVersion:6,revision:3,recipientReference:'Synthetic recipient',evidenceId:decisionEvidence,reason:'Verified secure handoff'});
     assert.equal(share.statusCode,201,share.body);
     const secondShare=await post(base+'/shares',jarA,{expectedVersion:7,revision:3,recipientReference:'Second synthetic recipient',evidenceId:decisionEvidence,reason:'Synthetic disclosure'});
@@ -5617,6 +5623,8 @@ test('EV assessment issues an independently reviewed signed report through scope
   } finally {
     if(previous===undefined) delete process.env.EV_REPORT_SIGNING_PRIVATE_KEY_PEM;
     else process.env.EV_REPORT_SIGNING_PRIVATE_KEY_PEM=previous;
+    if(previousTrust===undefined) delete process.env.EV_REPORT_TRUSTED_KEY_IDS;
+    else process.env.EV_REPORT_TRUSTED_KEY_IDS=previousTrust;
   }
 });
 
