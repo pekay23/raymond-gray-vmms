@@ -28,7 +28,9 @@ jobs:
       - name: Require exact verified source
         env:
           GH_TOKEN: ${{ github.token }}
+          APPROVED_SHA: ${{ vars.VMMS_INTEGRATED_RELEASE_APPROVED_SHA }}
         run: |
+          test "$APPROVED_SHA" = "$GITHUB_SHA"
           test "$GITHUB_REF_NAME" = "vmms-release-integrated-$GITHUB_SHA"
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           gh api "repos/$GITHUB_REPOSITORY/actions/workflows/vmms-current-verification.yml/runs?head_sha=$GITHUB_SHA&per_page=100" |
