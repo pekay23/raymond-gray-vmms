@@ -30,6 +30,24 @@ try {
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
       assert.deepEqual(errors, []);
       assert.deepEqual(failures, []);
+      // Verify the signed-out card independently of the shared brand caption.
+      const signedOut = await context.newPage();
+      const signedOutErrors = [];
+      signedOut.on('pageerror', error => signedOutErrors.push(error.message));
+      try {
+        const signedOutResponse = await signedOut.goto(origin + '/signed-out', {
+          waitUntil: 'networkidle', timeout: 45000,
+        });
+        assert.equal(signedOutResponse?.status(), 200);
+        const heading = signedOut.getByRole('heading', { name: 'You’re signed out' });
+        await heading.waitFor();
+        const card = heading.locator('..');
+        assert.equal((await card.innerText()).includes('Vehicle maintenance management'), false);
+        await signedOut.getByRole('link', { name: 'Sign in to the staff workspace' }).waitFor();
+        await signedOut.getByRole('link', { name: 'Sign in as a vehicle owner' }).waitFor();
+        assert.equal(await signedOut.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+        assert.deepEqual(signedOutErrors, []);
+      } finally { await signedOut.close(); }
       // Intercept the provider destination so the browser proves the handoff
       // without entering credentials or authenticating a real staff account.
       await context.route('https://auth.raymond-gray.org/**', route => route.fulfill({
