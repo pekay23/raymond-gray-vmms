@@ -238,8 +238,7 @@ function SignedOutPage() {
       <div className="w-full max-w-lg">
         <div className="mb-8 flex justify-center"><Brand /></div>
         <section className="panel p-6 sm:p-8" aria-labelledby="signed-out-title">
-          <p className="text-xs font-semibold uppercase tracking-wider text-emerald-800">Vehicle maintenance management</p>
-          <h1 id="signed-out-title" className="mt-3 text-3xl font-semibold text-zinc-950">You’re signed out</h1>
+          <h1 id="signed-out-title" className="text-3xl font-semibold text-zinc-950">You’re signed out</h1>
           <p className="mt-3 text-sm leading-6 text-zinc-600">Your VMMS sessions on this browser have been cleared. Choose an account type when you’re ready to sign in again.</p>
           {centralUnavailable&&<p role="status" className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
             We could not confirm sign-out from the shared account service. On a shared device, also close your shared account session before leaving.
