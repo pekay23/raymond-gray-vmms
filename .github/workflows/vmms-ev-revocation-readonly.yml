@@ -47,3 +47,5 @@ jobs:
           VMMS_EV_DISPOSABLE: 'yes'
           VMMS_EV_DISPOSABLE_URL: postgresql://fixture_owner:synthetic-ev-only@127.0.0.1:5432/raymond_gray_vmms
         run: node --import tsx scripts/vmms-ev-revocation-migration-proof.mjs
+      - name: Verify tagged release sequencing and rollback without network
+        run: node --test scripts/vmms-release-ev-398.test.mjs

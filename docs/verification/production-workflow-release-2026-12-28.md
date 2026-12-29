@@ -227,3 +227,15 @@ metadata preflight checks the broker's existing privileges and the required
 grant options without reading business records. Production authorization
 for this exact migration and new non-login owner remains separate. No
 production schema or role changes were made by the preflight.
+
+The proposed tagged release workflow `vmms-release-ev-398.yml` requires
+successful exact-SHA candidate verification and production metadata preflight.
+It uploads inactive versions, activates and checks the compatible API,
+rechecks the old ledger, applies only migration 398, checks the new ledger and
+restricted table owner, then activates the web version. It preserves the
+compatible API if migration fails. A failed web health check restores the
+previous web version. The tag is the explicit release trigger and must only be
+created after the owner approves the exact migration and role creation.
+`node --test scripts/vmms-release-ev-398.test.mjs` verifies the release
+sequencing and API rollback with local mocks. The production metadata gate
+is read-only and cannot authorize the release.
