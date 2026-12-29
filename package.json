@@ -56,6 +56,8 @@
     "verify:checklist-report-browser": "node scripts/work-order-checklist-report-browser.mjs",
     "verify:checklist-review-browser": "node scripts/checklist-review-browser.mjs",
     "verify:checklist-preparation-browser": "node scripts/checklist-preparation-browser.mjs",
+    "verify:g2-progression": "node --import tsx scripts/g2-browser-proof.mjs --run --inspection --scan",
+    "verify:hv-responsibilities": "node --import tsx scripts/hv-responsibilities-browser.mjs --run",
     "verify:role-workspaces": "node --import tsx scripts/role-workspace-browser-proof.mjs --run",
     "verify:production-entry": "node scripts/vmms-production-entry-smoke.mjs --run",
     "verify:direct-pricing-postgres": "node scripts/vehicle-services-pricing-postgres-proof.mjs",

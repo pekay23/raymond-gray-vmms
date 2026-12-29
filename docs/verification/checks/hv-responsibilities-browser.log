@@ -1,0 +1,5 @@
+
+> raymond-gray-vmms@0.1.0 verify:hv-responsibilities
+> node --import tsx scripts/hv-responsibilities-browser.mjs --run
+
+PASS scoped HV nomination and withdrawal, worker read/write denial in Chromium

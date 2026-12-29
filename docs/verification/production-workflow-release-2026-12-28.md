@@ -81,3 +81,7 @@ The first hosted runs exposed a connection-string scheme mismatch and missing ge
 ## Required role workspace browser proof
 
 The release verifier now runs `npm run verify:role-workspaces` against an isolated PostgreSQL workspace. The check passed for 30 synthetic accounts and 217 visible pages at 390px, with cross-tenant denial, no page errors, no UUID-based site links and no horizontal overflow. The full local verifier passed 19 checks. This checks page access and rendering, while mutation workflows and real staff acceptance remain separate.
+
+## Required approval and HV browser proofs
+
+The release verifier now requires the isolated G2–G4 Chromium journey with real synthetic ClamAV scanning and authenticated download, and the scoped HV responsibility nomination/withdrawal browser proof. Both passed in the complete local run of 21 checks. These tests exercise denial and independent inspection paths. They do not create live qualifications, permits or financial approvals, and do not establish staff acceptance.

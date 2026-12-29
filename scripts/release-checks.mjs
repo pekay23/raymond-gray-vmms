@@ -18,4 +18,6 @@ export const verificationCommands = [
   ['technician-assigned-tasks-browser', ['run', 'verify:my-assigned-tasks-browser']],
   ['queue-pagination-browser', ['run', 'verify:queue-pagination-browser']],
   ['role-workspaces-browser', ['run', 'verify:role-workspaces']],
+  ['g2-progression-browser', ['run', 'verify:g2-progression']],
+  ['hv-responsibilities-browser', ['run', 'verify:hv-responsibilities']],
 ];

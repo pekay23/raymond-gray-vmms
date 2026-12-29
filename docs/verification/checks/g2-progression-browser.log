@@ -1,0 +1,17 @@
+
+> raymond-gray-vmms@0.1.0 verify:g2-progression
+> node --import tsx scripts/g2-browser-proof.mjs --run --inspection --scan
+
+12:06:56 AM [vite] (client) Re-optimizing dependencies because vite config has changed
+PASS readable site URL, single intake title and compact mobile layout
+PASS returning vehicle shows scoped related job without discarding intake
+PASS technical review and separate price authority
+PASS independent price review
+PASS dispatch with scoped evidence and confirmation
+PASS scoped G2 approval discovery and no-grant denial
+PASS technician read-only authorization view
+PASS independent inspection required before release
+PASS post-release hazard reporting and inspection denial
+PASS collection-zone release and separate Head inspection
+PASS G3 declaration/evidence and G4 independent authority, CSRF and deny paths
+PASS real ClamAV scan, work-order attachment and authenticated image download
