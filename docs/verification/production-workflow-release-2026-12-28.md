@@ -109,3 +109,30 @@ The Cloudflare R2 adapter now has a local Workerd proof for fixed-length quarant
 ## Private scanner binding proof
 
 The candidate now includes a bounded private ClamAV handler and a fail-closed service-binding client. Real local ClamAV passed clean and EICAR hash checks, oversized input, malformed verdict and timeout checks. Local Workerd passed R2 quarantine, private scanner binding, hash verification and promotion using a synthetic scanner service. The private transport and hosted scanner remain unconfigured. Production evidence stays disabled.
+
+## Integrated local evidence worker and production source reconciliation
+
+Commit `cc4d37ecba668a9cdd4302131bb2272c324f2816` passed all 27 local
+verification checks and [hosted verification](https://github.com/pekay23/raymond-gray-vmms/actions/runs/52432547437).
+The new `npm run verify:cloudflare-evidence-worker-integration` gate runs the
+scheduled worker in local Workerd with disposable PostgreSQL, R2 emulation and
+a synthetic private scanner binding. It checks clean byte preservation,
+infected rejection without promotion and direct table denial. The separate
+real ClamAV gate covers the scanner protocol. The Worker build is a dry run
+with no bindings. Neither test provisions hosted resources.
+
+Read-only Cloudflare deployment metadata showed the API at version
+`21720655-65e1-42ed-ab2a-7f5931aba50f` annotated `08cb7b2` and the web at
+version `3f52f55e-46c1-4b16-842b-2ab8941828ca` annotated `04f4511`,
+both at 100%. The following source comparisons returned no differences.
+
+- `git diff --name-status 04f4511..HEAD -- apps/web/src apps/web/public apps/web/package.json apps/web/wrangler.production.jsonc`
+- `git diff --name-status 08cb7b2..HEAD -- apps/api/src/cloudflare-production-candidate.ts apps/api/src/routes.ts apps/api/src/identity.ts apps/api/wrangler.production.jsonc`
+
+The remaining API source changes add inactive evidence candidates and narrow a
+type. Production health returned HTTP 200 with `ready`. The signed-in browser
+showed the readable workspace address and a single intake heading. Production
+evidence is still disabled. Private hosted scanner and bucket bindings,
+restricted worker identity, retention and measured recovery, qualified staff
+authority and physical staff acceptance remain open. No production resources,
+grants, schedules or data were changed during this verification.
