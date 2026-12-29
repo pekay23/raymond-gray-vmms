@@ -13,7 +13,9 @@ const config = ['--config', 'apps/web/wrangler.production.jsonc', '--env='];
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' });
 assert.equal(git('rev-parse', 'HEAD').trim(), sha);
-const paths = git('diff', '--name-only', base, sha).trim().split('\n').sort();
+// Documentation changes do not enter the web bundle. All other changes must
+// match the reviewed web-only release exactly.
+const paths = git('diff', '--name-only', base, sha).trim().split('\n').filter(path => !path.startsWith('docs/')).sort();
 assert.deepEqual(paths, [
   '.github/workflows/vmms-signedout-ui-release.yml',
   'apps/web/src/workspace.tsx',
