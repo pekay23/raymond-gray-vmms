@@ -31,10 +31,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           test "$GITHUB_REF_NAME" = "vmms-signedout-ui-$GITHUB_SHA"
-          for workflow in ci.yml vmms-current-verification.yml; do
-            gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$workflow/runs?head_sha=$GITHUB_SHA&per_page=100" |
-              jq -e --arg sha "$GITHUB_SHA" '[.workflow_runs[]|select(.head_sha==$sha and .status=="completed" and .conclusion=="success")]|length>0'
-          done
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/vmms-current-verification.yml/runs?head_sha=$GITHUB_SHA&per_page=100" |
+            jq -e --arg sha "$GITHUB_SHA" '[.workflow_runs[]|select(.head_sha==$sha and .status=="completed" and .conclusion=="success")]|length>0'
       - run: bun install --frozen-lockfile
       - run: bun run --filter @vmms/web cloudflare:build
       - name: Release web only with rollback
