@@ -202,3 +202,28 @@ with `authenticated:false`, the direct API returned 403 with
 Migration 398 was not applied. The web release and revocation feature remain
 pending the coordinated schema cutover. The bridge can be rolled back to the
 previous API only while the old ledger remains in place.
+
+### Migration identity and constrained table owner
+
+The production read-only preflight found exactly 192 migrations and only 398
+pending. The existing `vmms_migrator` inherits `neon_superuser` and has
+BYPASSRLS, CREATEDB and CREATEROLE. It is a privileged migration broker, not a
+restricted runtime identity. It owns the referenced application tables. The
+restricted Cloudflare runtime remains separate.
+
+The revised, unapplied migration creates `vmms_ev_share_history_owner` as
+NOLOGIN, NOSUPERUSER, NOCREATEDB, NOCREATEROLE, NOINHERIT and NOBYPASSRLS.
+It temporarily grants schema CREATE, REFERENCES and trigger EXECUTE, creates
+the forced-RLS append-only table under that owner, then revokes usable
+membership and temporary privileges. PostgreSQL may retain an admin-only
+creator membership for the migration broker, with SET and INHERIT disabled.
+The existing share uniqueness constraint is added by the migration broker.
+The exact SQL checksum is recorded in the migration checksum manifest.
+
+A PostgreSQL 17 rehearsal using a non-superuser migration broker passed
+`node --import tsx scripts/vmms-ev-revocation-migration-proof.mjs`.
+The Workerd bridge proof and focused EV route proof passed. Production
+metadata preflight checks the broker's existing privileges and the required
+grant options without reading business records. Production authorization
+for this exact migration and new non-login owner remains separate. No
+production schema or role changes were made by the preflight.

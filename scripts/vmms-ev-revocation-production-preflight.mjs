@@ -24,15 +24,18 @@ try {
   assert.deepEqual(migrationPlan(reviewedProductionLedger,ledger),[migration],'Unexpected pending migrations');
   const checks=(await client.query(`SELECT
    current_user='vmms_migrator' AS migration_identity,current_database()='raymond_gray_vmms' AS database,
-   EXISTS(SELECT 1 FROM pg_roles WHERE rolname=current_user AND rolcanlogin
-     AND NOT(rolsuper OR rolbypassrls OR rolcreatedb OR rolcreaterole OR rolinherit)) AS restricted_migrator,
+   EXISTS(SELECT 1 FROM pg_roles WHERE rolname=current_user AND rolcanlogin AND NOT rolsuper AND rolcreaterole)
+     AND pg_has_role(current_user,'neon_superuser','USAGE') AS existing_migration_broker,
+   NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname='vmms_ev_share_history_owner') AS owner_role_absent,
    EXISTS(SELECT 1 FROM pg_roles WHERE rolname='vmms_cf_runtime' AND rolcanlogin
      AND NOT(rolsuper OR rolbypassrls OR rolcreatedb OR rolcreaterole OR rolinherit)) AS restricted_worker,
-   has_schema_privilege(current_user,'public','CREATE') AS schema_create,
+   has_schema_privilege(current_user,'public','CREATE WITH GRANT OPTION') AS schema_grant,
+   has_function_privilege(current_user,'public.reject_ev_assessment_history_change()','EXECUTE WITH GRANT OPTION') AS trigger_grant,
    (SELECT pg_get_userbyid(relowner)=current_user FROM pg_class WHERE oid='public.ev_report_shares'::regclass) AS share_owner,
-   has_table_privilege(current_user,'public.evidence_records','REFERENCES') AND
-   has_table_privilege(current_user,'public.staff_users','REFERENCES') AND
-   has_table_privilege(current_user,'public.command_receipts','REFERENCES') AS references_allowed,
+   has_table_privilege(current_user,'public.ev_report_shares','REFERENCES WITH GRANT OPTION') AND
+   has_table_privilege(current_user,'public.evidence_records','REFERENCES WITH GRANT OPTION') AND
+   has_table_privilege(current_user,'public.staff_users','REFERENCES WITH GRANT OPTION') AND
+   has_table_privilege(current_user,'public.command_receipts','REFERENCES WITH GRANT OPTION') AS references_grant,
    to_regclass('public.ev_report_share_revocations') IS NULL AS new_table_absent,
    NOT has_table_privilege('vmms_cf_runtime','public.schema_migrations','INSERT,UPDATE,DELETE,TRUNCATE') AS ledger_readonly,
    has_table_privilege('vmms_cf_runtime','public.schema_migrations','SELECT') AS ledger_readable`)).rows[0];

@@ -2,67 +2,67 @@
 > raymond-gray-vmms@0.1.0 verify:my-assigned-tasks-browser
 > node scripts/my-assigned-tasks-browser.mjs
 
-3:10:22 AM [vite] http proxy error: /api/v1/sites/10000000-0000-4000-8000-000000000002/workspace-access
+3:34:53 AM [vite] http proxy error: /api/v1/sites/10000000-0000-4000-8000-000000000002/workspace-access
 Error: connect ECONNREFUSED 127.0.0.1:4100
     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2085:16)
-3:10:22 AM [vite] http proxy error: /api/v1/sites/10000000-0000-4000-8000-000000000002/g2-review-queue?page=1
+3:34:53 AM [vite] http proxy error: /api/v1/sites/10000000-0000-4000-8000-000000000002/g2-review-queue?page=1
 Error: connect ECONNREFUSED 127.0.0.1:4100
     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2085:16)
-3:10:22 AM [vite] http proxy error: /api/v1/sites/10000000-0000-4000-8000-000000000002/workspace-access
+3:34:53 AM [vite] http proxy error: /api/v1/sites/10000000-0000-4000-8000-000000000002/workspace-access
 Error: connect ECONNREFUSED 127.0.0.1:4100
     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2085:16)
-3:10:23 AM [vite] http proxy error: /api/v1/sites/10000000-0000-4000-8000-000000000002/workspace-access
+3:34:54 AM [vite] http proxy error: /api/v1/sites/10000000-0000-4000-8000-000000000002/workspace-access
 Error: connect ECONNREFUSED 127.0.0.1:4100
     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2085:16)
-3:10:23 AM [vite] http proxy error: /api/v1/sites/10000000-0000-4000-8000-000000000002/g2-review-queue?page=1
+3:34:54 AM [vite] http proxy error: /api/v1/sites/10000000-0000-4000-8000-000000000002/g2-review-queue?page=1
 Error: connect ECONNREFUSED 127.0.0.1:4100
     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2085:16)
-3:10:23 AM [vite] http proxy error: /api/v1/sites/10000000-0000-4000-8000-000000000002/workspace-access
+3:34:54 AM [vite] http proxy error: /api/v1/sites/10000000-0000-4000-8000-000000000002/workspace-access
 Error: connect ECONNREFUSED 127.0.0.1:4100
     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2085:16)
-3:10:24 AM [vite] http proxy error: /api/v1/sites/10000000-0000-4000-8000-000000000002/workspace-access
+3:34:55 AM [vite] http proxy error: /api/v1/sites/10000000-0000-4000-8000-000000000002/workspace-access
 Error: connect ECONNREFUSED 127.0.0.1:4100
     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2085:16)
-3:10:24 AM [vite] http proxy error: /api/v1/sites/10000000-0000-4000-8000-000000000002/g2-review-queue?page=1
+3:34:56 AM [vite] http proxy error: /api/v1/sites/10000000-0000-4000-8000-000000000002/g2-review-queue?page=1
 Error: connect ECONNREFUSED 127.0.0.1:4100
     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2085:16)
-3:10:24 AM [vite] http proxy error: /api/v1/sites/10000000-0000-4000-8000-000000000002/workspace-access
+3:34:56 AM [vite] http proxy error: /api/v1/sites/10000000-0000-4000-8000-000000000002/workspace-access
 Error: connect ECONNREFUSED 127.0.0.1:4100
     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2085:16)
-3:10:25 AM [vite] http proxy error: /api/v1/sites/10000000-0000-4000-8000-000000000002/workspace-access
+3:34:56 AM [vite] http proxy error: /api/v1/sites/10000000-0000-4000-8000-000000000002/workspace-access
 Error: connect ECONNREFUSED 127.0.0.1:4100
     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2085:16)
-3:10:25 AM [vite] http proxy error: /api/v1/sites/10000000-0000-4000-8000-000000000002/g2-review-queue?page=1
+3:34:57 AM [vite] http proxy error: /api/v1/sites/10000000-0000-4000-8000-000000000002/g2-review-queue?page=1
 Error: connect ECONNREFUSED 127.0.0.1:4100
     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2085:16)
-3:10:25 AM [vite] http proxy error: /api/v1/sites/10000000-0000-4000-8000-000000000002/workspace-access
+3:34:57 AM [vite] http proxy error: /api/v1/sites/10000000-0000-4000-8000-000000000002/workspace-access
 Error: connect ECONNREFUSED 127.0.0.1:4100
     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2085:16)
-3:10:26 AM [vite] http proxy error: /api/v1/sites/10000000-0000-4000-8000-000000000002/workspace-access
+3:34:57 AM [vite] http proxy error: /api/v1/sites/10000000-0000-4000-8000-000000000002/workspace-access
 Error: connect ECONNREFUSED 127.0.0.1:4100
     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2085:16)
-3:10:26 AM [vite] http proxy error: /api/v1/sites/10000000-0000-4000-8000-000000000002/g2-review-queue?page=1
+3:34:57 AM [vite] http proxy error: /api/v1/sites/10000000-0000-4000-8000-000000000002/g2-review-queue?page=1
 Error: connect ECONNREFUSED 127.0.0.1:4100
     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2085:16)
-3:10:26 AM [vite] http proxy error: /api/v1/sites/10000000-0000-4000-8000-000000000002/workspace-access
+3:34:57 AM [vite] http proxy error: /api/v1/sites/10000000-0000-4000-8000-000000000002/workspace-access
 Error: connect ECONNREFUSED 127.0.0.1:4100
     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2085:16)
-3:10:27 AM [vite] http proxy error: /api/v1/sites/10000000-0000-4000-8000-000000000002/workspace-access
+3:34:58 AM [vite] http proxy error: /api/v1/sites/10000000-0000-4000-8000-000000000002/workspace-access
 Error: connect ECONNREFUSED 127.0.0.1:4100
     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2085:16)
-3:10:27 AM [vite] http proxy error: /api/v1/sites/10000000-0000-4000-8000-000000000002/partner-claims
+3:34:58 AM [vite] http proxy error: /api/v1/sites/10000000-0000-4000-8000-000000000002/partner-claims
 Error: connect ECONNREFUSED 127.0.0.1:4100
     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2085:16)
-3:10:29 AM [vite] http proxy error: /api/v1/sites/10000000-0000-4000-8000-000000000002/workspace-access
+3:35:00 AM [vite] http proxy error: /api/v1/sites/10000000-0000-4000-8000-000000000002/workspace-access
 Error: connect ECONNREFUSED 127.0.0.1:4100
     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2085:16)
-3:10:29 AM [vite] http proxy error: /api/v1/sites/10000000-0000-4000-8000-000000000002/partner-claims
+3:35:00 AM [vite] http proxy error: /api/v1/sites/10000000-0000-4000-8000-000000000002/partner-claims
 Error: connect ECONNREFUSED 127.0.0.1:4100
     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2085:16)
-3:10:30 AM [vite] http proxy error: /api/v1/sites/10000000-0000-4000-8000-000000000002/workspace-access
+3:35:01 AM [vite] http proxy error: /api/v1/sites/10000000-0000-4000-8000-000000000002/workspace-access
 Error: connect ECONNREFUSED 127.0.0.1:4100
     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2085:16)
-3:10:30 AM [vite] http proxy error: /api/v1/sites/10000000-0000-4000-8000-000000000002/partner-claims
+3:35:01 AM [vite] http proxy error: /api/v1/sites/10000000-0000-4000-8000-000000000002/partner-claims
 Error: connect ECONNREFUSED 127.0.0.1:4100
     at TCPConnectWrap.afterConnect [as oncomplete] (node:net:2085:16)
 Wrote [workspace]/docs/verification/browser/my-assigned-tasks.json (PASS)

@@ -83,7 +83,11 @@ export default{
        FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
        WHERE n.nspname='public' AND c.relname IN ('work_orders','service_requests','staff_role_placements','vehicle_services_booking_links')) AS scoped_rls_forced,
       CASE WHEN EXISTS(SELECT 1 FROM public.schema_migrations WHERE name='398_ev_report_share_revocations.sql')
-        THEN EXISTS(SELECT 1 FROM pg_class c WHERE c.oid=to_regclass('public.ev_report_share_revocations')
+        THEN EXISTS(SELECT 1 FROM pg_class c JOIN pg_roles r ON r.oid=c.relowner
+          WHERE c.oid=to_regclass('public.ev_report_share_revocations') AND r.rolname='vmms_ev_share_history_owner'
+          AND NOT (r.rolcanlogin OR r.rolsuper OR r.rolcreatedb OR r.rolcreaterole OR r.rolinherit OR r.rolbypassrls)
+          AND NOT has_schema_privilege(r.oid,'public','CREATE')
+          AND NOT EXISTS(SELECT 1 FROM pg_auth_members m WHERE m.roleid=r.oid AND (m.inherit_option OR m.set_option))
           AND c.relrowsecurity AND c.relforcerowsecurity
           AND has_table_privilege(current_user,c.oid,'SELECT') AND has_table_privilege(current_user,c.oid,'INSERT')
           AND NOT has_table_privilege(current_user,c.oid,'UPDATE,DELETE,TRUNCATE'))
