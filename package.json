@@ -63,7 +63,8 @@
     "verify:direct-pricing-postgres": "node scripts/vehicle-services-pricing-postgres-proof.mjs",
     "verify:greenfield-browser": "node scripts/greenfield-payroll-browser.mjs",
     "lint": "eslint apps/api/src apps/api/api apps/api/scripts apps/api/test apps/web/src apps/web/scripts scripts eslint.config.mjs",
-    "verify:finance-postgres": "node scripts/finance-postgres-proof.mjs"
+    "verify:finance-postgres": "node scripts/finance-postgres-proof.mjs",
+    "verify:cloudflare-evidence-store": "node scripts/cloudflare-evidence-store-proof.mjs"
   },
   "patchedDependencies": {
     "find-my-way@9.10.2": "patches/find-my-way@9.10.2.patch"

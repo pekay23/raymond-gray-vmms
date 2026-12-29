@@ -1,0 +1,5 @@
+
+> raymond-gray-vmms@0.1.0 verify:cloudflare-evidence-store
+> node scripts/cloudflare-evidence-store-proof.mjs
+
+PASS local Workerd R2 quarantine, overwrite denial, scoped promotion, retry and deletion.

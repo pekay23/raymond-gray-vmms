@@ -101,3 +101,7 @@ The release verifier now requires `npm run verify:finance-postgres`. It checks t
 The same restricted PostgreSQL billing fixture now verifies employee self-profile access, denial of another employee's profile at the API and RLS layers, and denial after site membership revocation. This verifies P10-HR-SELF-ACCESS only. Employment lifecycle and staff acceptance remain separate.
 
 The PostgreSQL foundation suite also exercises two simultaneous partner-claim submissions for one reservation. Exactly one commits and the other returns `RESERVATION_ALREADY_CLAIMED`, with one stored claim. The full foundation suite passed 109/109. This verifies the scoped P08 gate-guidance and claim-conflict task only.
+
+## Cloudflare private evidence store candidate
+
+The Cloudflare R2 adapter now has a local Workerd proof for fixed-length quarantine writes, conditional overwrite denial, exact object-key boundaries, promotion, retry, deletion and byte preservation. The adapter is not connected to the production Worker. Production evidence remains disabled. A reviewed scanner integration, private bucket and restricted worker identity, retention and recovery controls, and approved operational ownership are still required before activation. No Cloudflare resources were created.

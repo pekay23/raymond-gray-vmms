@@ -15,6 +15,7 @@ export const verificationCommands = [
   ['api-integration', ['test']],
   ['finance-postgres', ['run', 'verify:finance-postgres']],
   ['direct-pricing-postgres', ['run', 'verify:direct-pricing-postgres']],
+  ['cloudflare-evidence-store', ['run', 'verify:cloudflare-evidence-store']],
   ['evidence-browser-real-services', ['run', 'verify:evidence-browser-real']],
   ['technician-assigned-tasks-browser', ['run', 'verify:my-assigned-tasks-browser']],
   ['queue-pagination-browser', ['run', 'verify:queue-pagination-browser']],
