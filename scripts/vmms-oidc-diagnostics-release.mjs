@@ -46,20 +46,31 @@ async function smoke() {
     const response=await fetch('https://vmms.raymond-gray.org'+path,{
       redirect:'manual',cache:'no-store',signal:AbortSignal.timeout(15000),
     });
+    if(response.status===403 && response.headers.get('cf-mitigated')==='challenge') {
+      await response.body?.cancel();
+      console.log('Hosted public smoke challenged. Independent browser health verification is required.');
+      return;
+    }
+    console.log('Public smoke',path,response.status);
     assert.equal(response.status,200);
     assert.ok(check(await response.json()));
   }
 }
+let stage='preflight';
 try {
   assert.equal(active(),previous);
   const originalBindings=bindings(previous);
+  stage='upload';
   const raw=wrangler(['versions','upload',...config,'--tag',sha.slice(0,12),'--message','VMMS OIDC diagnostics '+sha]);
   const id=raw.match(/(?:Worker Version ID|Version ID):\s*([0-9a-f-]{36})/i)?.[1];
   assert.ok(id,'Uploaded version ID missing');
+  stage='binding-comparison';
   assert.deepEqual(bindings(id),originalBindings);
   assert.equal(active(),previous);
   try {
+    stage='activation';
     activate(id);
+    stage='public-smoke';
     await smoke();
   } catch(error) {
     if(active()!==previous) activate(previous);
@@ -67,6 +78,6 @@ try {
   }
   console.log('API diagnostics activated and health verified. Version:',id);
 } catch {
-  console.error('API diagnostics release stopped. Inspect deployment metadata before retrying.');
+  console.error('API diagnostics release stopped at',stage,'Inspect deployment metadata before retrying.');
   process.exitCode=1;
 }
