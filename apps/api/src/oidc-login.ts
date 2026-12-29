@@ -6,7 +6,7 @@ import type { Database } from './db.js';
 import { ApiError } from './errors.js';
 import { issueSession } from './identity.js';
 import { issueOwnerSession } from './owner-identity.js';
-import { newAuthorizationParameters, type OidcProvider } from './oidc-client.js';
+import { newAuthorizationParameters, OidcExchangeFailure, type OidcProvider } from './oidc-client.js';
 
 const callbackParameters = z.record(z.string(),z.string());
 const statePattern=/^[A-Za-z0-9_-]{32,128}$/;
@@ -39,6 +39,12 @@ export async function signInStep<T>(stage:SignInStage,operation:()=>Promise<T>):
 }
 
 const loginFailure=(audience:'staff'|'owner'='staff')=>new OidcLoginFailure(audience,'OIDC_LOGIN_FAILED');
+type CallbackStage = 'parameters'|'state'|'binding-missing'|'binding-invalid'|'transaction-missing'|'provider-response'|'exchange'|'issuer'|'session';
+function callbackFailure(stage:CallbackStage,audience:'staff'|'owner'='staff',exchange?:OidcExchangeFailure) {
+  // No callback parameters, identities, cookies, provider messages or tokens.
+  console.warn('VMMS OIDC callback rejected', stage, ...(exchange ? [exchange.stage] : []));
+  return loginFailure(audience);
+}
 
 export type OidcLoginStart={authorizationUrl:URL;cookie:{name:string;value:string;path:string}};
 
@@ -74,23 +80,23 @@ export function startOwnerOidcLogin(input:{pool:Database;config:Config;provider:
 
 export async function completeOidcLogin(input:{pool:Database;request:FastifyRequest;reply:FastifyReply;config:Config;provider:OidcProvider}) {
   const parsed=callbackParameters.safeParse(input.request.query);
-  if (!parsed.success || Object.keys(parsed.data).some(key=>!supportedParameters.has(key))) throw loginFailure();
+  if (!parsed.success || Object.keys(parsed.data).some(key=>!supportedParameters.has(key))) throw callbackFailure('parameters');
   const state=parsed.data.state;
-  if (typeof state!=='string'||!statePattern.test(state)) throw loginFailure();
+  if (typeof state!=='string'||!statePattern.test(state)) throw callbackFailure('state');
 
   const cookieName=bindingCookieName(state);
   const encoded=input.request.cookies[cookieName];
-  if (!encoded) throw loginFailure();
+  if (!encoded) throw callbackFailure('binding-missing');
   const binding=input.request.unsignCookie(encoded);
-  if (!binding.valid || !binding.value) throw loginFailure();
+  if (!binding.valid || !binding.value) throw callbackFailure('binding-invalid');
 
   const consumed=await input.pool.query(
     'SELECT nonce,code_verifier AS "codeVerifier",login_intent AS "loginIntent",owner_invitation_token_hash AS "ownerInvitationTokenHash" FROM public.consume_oidc_login_transaction($1,$2)',
     [digest(state),digest(binding.value)],
   );
   const transaction=z.object({nonce:z.string(),codeVerifier:z.string(),loginIntent:z.enum(['staff','owner']),ownerInvitationTokenHash:z.string().regex(/^[0-9a-f]{64}$/).nullable()}).optional().parse(consumed.rows[0]);
-  if (!transaction) throw loginFailure();
-  if (parsed.data.error || !parsed.data.code) throw loginFailure(transaction.loginIntent);
+  if (!transaction) throw callbackFailure('transaction-missing');
+  if (parsed.data.error || !parsed.data.code) throw callbackFailure('provider-response',transaction.loginIntent);
 
   const callbackUrl=new URL(input.config.OIDC_CALLBACK_URL);
   for (const [key,value] of Object.entries(parsed.data)) callbackUrl.searchParams.set(key,value);
@@ -102,10 +108,10 @@ export async function completeOidcLogin(input:{pool:Database;request:FastifyRequ
       codeVerifier:transaction.codeVerifier,
       callbackUrl,
     });
-  } catch {
-    throw loginFailure(transaction.loginIntent);
+  } catch (error) {
+    throw callbackFailure('exchange',transaction.loginIntent,error instanceof OidcExchangeFailure ? error : undefined);
   }
-  if (subject.issuer!==input.config.OIDC_ISSUER) throw loginFailure(transaction.loginIntent);
+  if (subject.issuer!==input.config.OIDC_ISSUER) throw callbackFailure('issuer',transaction.loginIntent);
 
   if (transaction.loginIntent==='owner') {
     try {
@@ -126,7 +132,7 @@ export async function completeOidcLogin(input:{pool:Database;request:FastifyRequ
   try {
     await issueSession(input.pool,input.request,input.reply,input.config,row.id,subject);
   } catch(error) {
-    if (error instanceof ApiError&&error.code==='OIDC_LOGIN_FAILED') throw loginFailure('staff');
+    if (error instanceof ApiError&&error.code==='OIDC_LOGIN_FAILED') throw callbackFailure('session','staff');
     throw error;
   }
   return {audience:'staff' as const};
