@@ -1,16 +1,9 @@
 import { createHash, createPrivateKey, createPublicKey, sign, verify } from 'node:crypto';
-import { createRequire } from 'node:module';
-import { readFileSync } from 'node:fs';
 import PDFDocument from 'pdfkit';
+import { reportFont } from './report-font.js';
 import { ApiError } from './errors.js';
 import { drawReportBrand, drawReportWebsite } from './report-brand.js';
 import type { EvAssessmentContent } from './ev-assessment.js';
-
-const require=createRequire(import.meta.url);
-let font:Buffer|undefined;
-function reportFont() {
-  return font??=readFileSync(require.resolve('@expo-google-fonts/noto-sans/400Regular/NotoSans_400Regular.ttf'));
-}
 
 export type EvReportSnapshot={
   caseId:string; revision:number; issuedAt:string; workOrderReference:string;
@@ -46,11 +39,27 @@ export function verifyStoredEvReport(report:{
     throw new ApiError(503,'REPORT_INTEGRITY_ERROR','The report is unavailable.');
   }
 }
+/** External sharing requires an independently configured signer fingerprint. */
+export function verifyTrustedEvReport(
+  report:Parameters<typeof verifyStoredEvReport>[0],
+  configuredIds:string|undefined=process.env.EV_REPORT_TRUSTED_KEY_IDS,
+) {
+  verifyStoredEvReport(report);
+  const ids=configuredIds?.split(',').map(value=>value.trim())??[];
+  if(!ids.length || ids.length>100 || ids.some(id=>!(/^[a-f0-9]{64}$/).test(id)) ||
+    new Set(ids).size!==ids.length) {
+    throw new ApiError(503,'REPORT_TRUST_UNAVAILABLE','Approved report signing trust is not configured.');
+  }
+  if(!ids.includes(report.key_id)) {
+    throw new ApiError(503,'REPORT_SIGNER_UNTRUSTED','The report signer is not trusted for sharing.');
+  }
+}
+
 export async function createSignedEvReport(snapshot:EvReportSnapshot) {
   const {key,keyId,publicKeyPem}=reportSigningKey();
   const details=snapshot.content.reportDetails;
   if(!details) throw new ApiError(409,'REPORT_DETAILS_REQUIRED','Assessment report details are required.');
-  const doc=new PDFDocument({size:'A4',margin:48,bufferPages:true,autoFirstPage:false,
+  const doc=new PDFDocument({font:'',size:'A4',margin:48,bufferPages:true,autoFirstPage:false,
     info:{Title:'Raymond Gray EV and Hybrid Insurance Technical Assessment Report',Author:'Raymond Gray',
       CreationDate:new Date(snapshot.issuedAt)}});
   const output:Buffer[]=[];
@@ -145,7 +154,7 @@ export async function createSignedPostRepairReport(input:{
   inspectionId:string|null;evidenceIds:string[];verificationSummary:string;insurerDecisionId:string;
 }) {
   const {key,keyId,publicKeyPem}=reportSigningKey();
-  const doc=new PDFDocument({size:'A4',margin:48,bufferPages:true,info:{Title:'Raymond Gray EV Post-repair Verification Report',
+  const doc=new PDFDocument({font:'',size:'A4',margin:48,bufferPages:true,info:{Title:'Raymond Gray EV Post-repair Verification Report',
     Author:'Raymond Gray',CreationDate:new Date(input.issuedAt)}});
   const chunks:Buffer[]=[];
   const completed=new Promise<Buffer>((resolve,reject)=>{

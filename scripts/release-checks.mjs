@@ -1,5 +1,6 @@
 export const verificationCommands = [
   ['release-evidence-tests', ['run', 'verify:release-evidence:test']],
+  ['integrated-release-sequence', ['run', 'verify:integrated-release']],
   ['traceability', ['run', 'docs:check']],
   ['traceability-tests', ['run', 'docs:test']],
   ['historical-import-templates', ['run', 'historical:templates:check']],
@@ -10,6 +11,7 @@ export const verificationCommands = [
   ['typecheck', ['run', 'typecheck']],
   ['lint', ['run', 'lint']],
   ['build', ['run', 'build']],
+  ['cloudflare-report-pdf', ['run', 'verify:cloudflare-report-pdf']],
   ['cloudflare-real-api-proxy', ['run', 'verify:cloudflare-real-api-proxy']],
   ['responsive-sign-in-images', ['run', 'verify:responsive']],
   ['api-integration', ['test']],
@@ -26,4 +28,5 @@ export const verificationCommands = [
   ['service-requests-browser', ['run', 'verify:service-requests-browser']],
   ['g2-progression-browser', ['run', 'verify:g2-progression']],
   ['hv-responsibilities-browser', ['run', 'verify:hv-responsibilities']],
+  ['hv-permit-browser', ['run', 'verify:hv-permit-browser']],
 ];

@@ -18,6 +18,7 @@
     "verify": "node scripts/verify.mjs",
     "verify:release-evidence": "node scripts/check-release-evidence.mjs",
     "verify:release-evidence:test": "node --test scripts/release-evidence.test.mjs",
+    "verify:integrated-release": "node --test scripts/vmms-release-integrated.test.mjs",
     "verify:browser-smoke": "node scripts/browser-smoke.mjs",
     "verify:owner-session-expiry-browser": "node scripts/owner-session-expiry-browser.mjs",
     "historical:templates:check": "python3 scripts/check-historical-import-templates.py",
@@ -64,10 +65,12 @@
     "verify:greenfield-browser": "node scripts/greenfield-payroll-browser.mjs",
     "lint": "eslint apps/api/src apps/api/api apps/api/scripts apps/api/test apps/web/src apps/web/scripts scripts eslint.config.mjs",
     "verify:finance-postgres": "node scripts/finance-postgres-proof.mjs",
+    "verify:cloudflare-report-pdf": "node scripts/cloudflare-report-pdf-proof.mjs",
     "verify:cloudflare-evidence-store": "node scripts/cloudflare-evidence-store-proof.mjs",
     "verify:cloudflare-evidence-worker-integration": "node scripts/cloudflare-evidence-worker-integration.mjs",
     "verify:cloudflare-evidence-worker": "node scripts/cloudflare-evidence-worker-build.mjs",
-    "verify:cloudflare-evidence-scanner": "node --import tsx scripts/cloudflare-evidence-scanner-proof.mjs"
+    "verify:cloudflare-evidence-scanner": "node --import tsx scripts/cloudflare-evidence-scanner-proof.mjs",
+    "verify:hv-permit-browser": "node --import tsx scripts/hv-permit-browser-proof.mjs --run"
   },
   "patchedDependencies": {
     "find-my-way@9.10.2": "patches/find-my-way@9.10.2.patch"

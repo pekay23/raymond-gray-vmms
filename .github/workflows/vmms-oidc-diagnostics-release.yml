@@ -1,0 +1,36 @@
+name: VMMS OIDC diagnostics release
+on:
+  push:
+    tags: ['vmms-oidc-diagnostics-*']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: vmms-production-release
+  cancel-in-progress: false
+jobs:
+  release:
+    environment: production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+      - name: Require exact verified source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$GITHUB_REF_NAME" = "vmms-oidc-diagnostics-$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/vmms-current-verification.yml/runs?head_sha=$GITHUB_SHA&per_page=100" |
+            jq -e --arg sha "$GITHUB_SHA" '[.workflow_runs[]|select(.head_sha==$sha and .status=="completed" and .conclusion=="success")]|length>0'
+      - run: bun install --frozen-lockfile
+      - name: Release API diagnostics with rollback
+        run: node scripts/vmms-oidc-diagnostics-release.mjs

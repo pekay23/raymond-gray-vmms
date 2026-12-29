@@ -11,6 +11,10 @@ import {
   randomPKCECodeVerifier,
   randomState,
   randomNonce,
+  ResponseBodyError,
+  AuthorizationResponseError,
+  WWWAuthenticateChallengeError,
+  ClientError,
   type CustomFetch,
 } from 'openid-client';
 import { z } from 'zod';
@@ -18,6 +22,30 @@ import type { Config } from './config.js';
 
 const mfaAssuranceClass = 'urn:raymond-gray:auth:mfa';
 const subjectClaims = z.object({ iss: z.string().url(), sub: z.string().min(1).max(255), sid: z.string().min(1).max(255).optional(), iat: z.number().int().positive(), auth_time:z.number().int().positive().optional(), acr: z.string().optional(), amr: z.array(z.string()).optional() });
+
+// Only fixed categories may cross the diagnostic boundary.
+export class OidcExchangeFailure extends Error {
+  constructor(readonly stage: 'discovery'|'grant-invalid-client'|'grant-invalid-grant'|'grant-invalid-request'|'grant-unauthorized-client'|'grant-invalid-scope'|'grant-access-denied'|'grant-provider-other'|'grant-authorization-response'|'grant-authenticate'|'grant-client'|'grant-other'|'claims'|'issuer'|'mfa', message='OIDC exchange failed') {
+    super(message);
+  }
+}
+
+function grantFailure(error: unknown): OidcExchangeFailure {
+  if (error instanceof WWWAuthenticateChallengeError) return new OidcExchangeFailure('grant-authenticate');
+  if (error instanceof AuthorizationResponseError) return new OidcExchangeFailure('grant-authorization-response');
+  if (error instanceof ResponseBodyError) {
+    switch (error.error) {
+      case 'invalid_client': return new OidcExchangeFailure('grant-invalid-client');
+      case 'invalid_grant': return new OidcExchangeFailure('grant-invalid-grant');
+      case 'invalid_request': return new OidcExchangeFailure('grant-invalid-request');
+      case 'unauthorized_client': return new OidcExchangeFailure('grant-unauthorized-client');
+      case 'invalid_scope': return new OidcExchangeFailure('grant-invalid-scope');
+      case 'access_denied': return new OidcExchangeFailure('grant-access-denied');
+      default: return new OidcExchangeFailure('grant-provider-other');
+    }
+  }
+  return new OidcExchangeFailure(error instanceof ClientError ? 'grant-client' : 'grant-other');
+}
 
 export type AuthorizationParameters = {
   state: string;
@@ -64,15 +92,17 @@ export class OidcClient implements OidcProvider {
   }
 
   async exchangeAuthorizationCode(input: AuthorizationParameters & { callbackUrl: URL }): Promise<VerifiedSubject> {
-    const client = await this.configuration();
+    const client = await this.configuration().catch(() => { throw new OidcExchangeFailure('discovery'); });
     const tokens = await authorizationCodeGrant(client, input.callbackUrl, {
       expectedState: input.state,
       expectedNonce: input.nonce,
       pkceCodeVerifier: input.codeVerifier,
-    });
-    const claims = subjectClaims.parse(tokens.claims());
-    if (claims.iss !== this.config.OIDC_ISSUER) throw new Error('The identity issuer did not match the configured issuer.');
-    if (this.config.OIDC_REQUIRE_MFA_ASSURANCE && (claims.acr !== mfaAssuranceClass || !claims.amr?.includes('mfa'))) throw new Error('The identity provider did not prove fresh multi-factor authentication.');
+    }).catch((error: unknown) => { throw grantFailure(error); });
+    const parsed = subjectClaims.safeParse(tokens.claims());
+    if (!parsed.success) throw new OidcExchangeFailure('claims');
+    const claims = parsed.data;
+    if (claims.iss !== this.config.OIDC_ISSUER) throw new OidcExchangeFailure('issuer', 'The identity issuer did not match the configured issuer.');
+    if (this.config.OIDC_REQUIRE_MFA_ASSURANCE && (claims.acr !== mfaAssuranceClass || !claims.amr?.includes('mfa'))) throw new OidcExchangeFailure('mfa', 'The identity provider did not prove fresh multi-factor authentication.');
     return { issuer: claims.iss, subject: claims.sub, ...(claims.sid ? { sessionId: claims.sid } : {}), issuedAt: claims.iat, ...(claims.acr===mfaAssuranceClass&&claims.amr?.includes('mfa')&&claims.auth_time?{mfaAt:claims.auth_time}:{}) };
   }
 

@@ -1,0 +1,66 @@
+name: VMMS HV permit review
+
+on:
+  pull_request:
+  push:
+    branches: [codex/vmms-hv-permit-workflow-20261229]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  workerd-bridge:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: raymond_gray_vmms
+          POSTGRES_USER: fixture_owner
+          POSTGRES_PASSWORD: synthetic-vmms-incident-ci-only
+        ports: [55491:5432]
+        options: >-
+          --health-cmd "pg_isready -U fixture_owner -d raymond_gray_vmms"
+          --health-interval 3s --health-timeout 3s --health-retries 30
+    env:
+      VMMS_P01_DISPOSABLE: 'yes'
+      VMMS_P01_PG_PORT: '55491'
+      WRANGLER_SEND_METRICS: 'false'
+      WRANGLER_HIDE_BANNER: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Prepare exact baseline and bridge worktrees
+        run: |
+          git fetch origin d63231fdc07876fab23800fca3bfcd253b9612f2 6e328dba1f08746fbe01f9833af8ba2cc20a56a9
+          git worktree add --detach "$RUNNER_TEMP/hv-base" d63231fdc07876fab23800fca3bfcd253b9612f2
+          git worktree add --detach "$RUNNER_TEMP/hv-bridge" 6e328dba1f08746fbe01f9833af8ba2cc20a56a9
+          for tree in "$RUNNER_TEMP/hv-base" "$RUNNER_TEMP/hv-bridge"; do
+            ln -s "$GITHUB_WORKSPACE/node_modules" "$tree/node_modules"
+            ln -s "$GITHUB_WORKSPACE/apps/api/node_modules" "$tree/apps/api/node_modules"
+            ln -s "$GITHUB_WORKSPACE/apps/web/node_modules" "$tree/apps/web/node_modules"
+          done
+      - name: Build exact local Worker artifacts
+        run: |
+          npm install --prefix "$RUNNER_TEMP/hv-miniflare" --ignore-scripts --no-audit --no-fund --save-exact miniflare@5.20261217.1
+          (cd "$RUNNER_TEMP/hv-base" && bunx wrangler deploy --dry-run --config apps/api/wrangler.production.jsonc --outdir "$RUNNER_TEMP/hv-old")
+          (cd "$RUNNER_TEMP/hv-bridge" && bunx wrangler deploy --dry-run --config apps/api/wrangler.production.jsonc --outdir "$RUNNER_TEMP/hv-bridge-bundle")
+          bunx wrangler deploy --dry-run --config apps/api/wrangler.hv-candidate.jsonc --outdir "$RUNNER_TEMP/hv-new"
+          bun run --filter @vmms/web cloudflare:build
+          bunx wrangler deploy --dry-run --config apps/web/wrangler.production.jsonc --env="" --outdir "$RUNNER_TEMP/hv-web"
+      - name: Verify disposable PostgreSQL and Workerd transition
+        run: |
+          export VMMS_INCIDENT_MINIFLARE_PACKAGE="$RUNNER_TEMP/hv-miniflare/package.json"
+          export VMMS_INCIDENT_FIXTURE_BUNDLE="$RUNNER_TEMP/hv-old/cloudflare-production-candidate.js"
+          export VMMS_HV_BRIDGE_BUNDLE="$RUNNER_TEMP/hv-bridge-bundle/cloudflare-production-candidate.js"
+          export VMMS_HV_FIXTURE_BUNDLE="$RUNNER_TEMP/hv-new/cloudflare-hv-candidate.js"
+          export VMMS_P01_WEB_FIXTURE_BUNDLE="$RUNNER_TEMP/hv-web/worker.js"
+          node scripts/vmms-cf-ledger-recovery-proof.mjs

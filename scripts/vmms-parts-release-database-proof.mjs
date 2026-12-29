@@ -4,7 +4,7 @@ import {randomUUID} from 'node:crypto';
 import {readFile,readdir} from 'node:fs/promises';
 import pg from 'pg';
 import {productionLedger} from '../apps/api/src/cloudflare-production-ledger.ts';
-import {reviewedProductionLedger} from '../apps/api/src/reviewed-production-ledger.ts';
+import {evProductionLedger as reviewedProductionLedger} from '../apps/api/src/reviewed-production-ledger.ts';
 assert.equal(process.env.VMMS_PARTS_DISPOSABLE,'yes');
 const url=new URL(process.env.VMMS_PARTS_DISPOSABLE_URL??'');
 assert.equal(url.hostname,'127.0.0.1');assert.equal(url.username,'fixture_owner');
@@ -16,7 +16,7 @@ try {
  assert.deepEqual(identity,{who:'fixture_owner',rolsuper:true,major:17});
  assert.equal((await owner.query("SELECT to_regclass('public.schema_migrations') AS t")).rows[0].t,null);
  const dir=new URL('../apps/api/migrations/',import.meta.url);
- assert.deepEqual((await readdir(dir)).filter(n=>n.endsWith('.sql')).sort(),reviewedProductionLedger);
+ assert.deepEqual((await readdir(dir)).filter(n=>n.endsWith('.sql')&&n<'399_').sort(),reviewedProductionLedger);
  for(const role of ['vmms_runtime','vmms_cf_runtime']){
   assert.equal((await owner.query('SELECT 1 FROM pg_roles WHERE rolname=$1',[role])).rowCount,0);
   await owner.query('CREATE ROLE '+role+" LOGIN PASSWORD 'synthetic-release-only' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS");

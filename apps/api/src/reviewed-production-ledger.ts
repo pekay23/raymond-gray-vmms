@@ -1,3 +1,4 @@
-// Exact reviewed additive schema generation for the Cloudflare recovery.
+// Candidate for the separately reviewed additive 399 rollout.
 import {localMigrationLedger} from './local-migration-ledger.js';
-export const reviewedProductionLedger = [...localMigrationLedger] as const;
+export const reviewedProductionLedger = localMigrationLedger;
+export const evProductionLedger = localMigrationLedger.slice(0,localMigrationLedger.indexOf('399_hv_permit_workflow.sql'));

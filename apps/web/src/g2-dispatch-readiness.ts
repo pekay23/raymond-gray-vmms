@@ -2,10 +2,11 @@ export function dispatchBlockers(input: {
   requirements: { highVoltage: boolean } | null;
   acceptedEvidenceCount: number;
   evidenceAvailable: boolean;
+  hvPermitReady?: boolean;
 }): string[] {
   const blockers: string[] = [];
   if (!input.requirements) blockers.push("The approved technical requirements are unavailable. Ask the technical policy owner to review the policy.");
-  if (input.requirements?.highVoltage) blockers.push("High-voltage dispatch requires an approved permit workflow. Keep the work held and refer it to the technical manager.");
+  if (input.requirements?.highVoltage && !input.hvPermitReady) blockers.push("High-voltage dispatch requires a current independently issued permit for this scope.");
   if (input.acceptedEvidenceCount === 0) {
     blockers.push(input.evidenceAvailable
       ? "Attach accepted equipment and safety evidence to this work order before dispatch."

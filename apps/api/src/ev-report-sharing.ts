@@ -3,6 +3,7 @@ import type { PoolClient } from 'pg';
 import { type Database, type Scope, uuid } from './db.js';
 import { runStaffCommand } from './commands.js';
 import { ApiError } from './errors.js';
+import { verifyTrustedEvReport } from './ev-report-document.js';
 
 // The bridge can run before migration 398. Only the exact reviewed ledgers are
 // accepted by the production preflight, and revocation remains unavailable until applied.
@@ -49,6 +50,11 @@ export async function recordEvSharing(pool:Database,scope:Scope,key:string,caseI
         const issued=await client.query(`SELECT max(revision)::int AS revision FROM public.ev_assessment_revisions
           WHERE organisation_id=$1 AND site_id=$2 AND case_id=$3 AND state='issued'`,[scope.organisationId,scope.siteId,caseId]);
         if(issued.rows[0]?.revision!==body.revision) throw new ApiError(409,'STALE_REPORT','Only the latest issued report may be shared.');
+        const artifact=await client.query(`SELECT pdf,sha256,signature,key_id,public_key_pem FROM public.ev_assessment_artifacts
+          WHERE organisation_id=$1 AND site_id=$2 AND case_id=$3 AND revision=$4`,
+          [scope.organisationId,scope.siteId,caseId,body.revision]);
+        if(!artifact.rowCount) throw new ApiError(409,'REPORT_NOT_FOUND','The issued report is unavailable.');
+        verifyTrustedEvReport(artifact.rows[0]);
         await client.query(`INSERT INTO public.ev_report_shares(id,organisation_id,site_id,case_id,revision,recipient_reference,evidence_id,shared_by,command_id)
           VALUES($1,$2,$3,$4,$5,$6,$7,$8,$1)`,[key,scope.organisationId,scope.siteId,caseId,body.revision,body.recipientReference,body.evidenceId,scope.actorId]);
       } else if('shareId' in body) {
