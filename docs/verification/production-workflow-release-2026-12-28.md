@@ -190,3 +190,15 @@ append-only table and its data. Do not run the migration against the
 current Worker or deploy this candidate against the old schema. No production
 migration, signing trust, Finance activation, grants or data changes were made.
 P12 external insurer trust, independent billing and staff acceptance remain open.
+
+### Bridge deployment readback
+
+The API bridge from exact source `37dad03f80cb6f33ee6e76539fda1eb35978e336`
+passed [hosted verification](https://github.com/pekay23/raymond-gray-vmms/actions/runs/52439361083).
+Cloudflare API version `766ee020-6610-4f73-a0c9-d2c83aabeb31` was deployed.
+The proxied health endpoint returned 200 with `ready`, session returned 200
+with `authenticated:false`, the direct API returned 403 with
+`VERIFIED_INGRESS_REQUIRED`, and the readable intake URL returned HTML 200.
+Migration 398 was not applied. The web release and revocation feature remain
+pending the coordinated schema cutover. The bridge can be rolled back to the
+previous API only while the old ledger remains in place.
