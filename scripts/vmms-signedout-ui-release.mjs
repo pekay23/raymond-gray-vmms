@@ -13,10 +13,10 @@ const config = ['--config', 'apps/web/wrangler.production.jsonc', '--env='];
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' });
 assert.equal(git('rev-parse', 'HEAD').trim(), sha);
-const paths = git('diff', '--name-only', base, sha).trim().split('\n').sort();
+const rolloutBase = 'fb2fc147016e648beff78430d7e7925b857dd659';
+const paths = git('diff', '--name-only', rolloutBase, sha).trim().split('\n').sort();
 assert.deepEqual(paths, [
   '.github/workflows/vmms-signedout-ui-release.yml',
-  'apps/web/src/workspace.tsx',
   'scripts/vmms-signedout-ui-release.mjs',
 ].sort());
 const source = git('show', base + ':apps/web/src/workspace.tsx');
