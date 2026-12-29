@@ -89,3 +89,7 @@ The release verifier now requires the isolated G2–G4 Chromium journey with rea
 ## Service request and work-plan journeys
 
 The 22-check local release verifier now includes the real API/PostgreSQL service-request browser journey, including response-loss retry, contact history, responsive layout and accessibility. The separate work-plan browser journey passed in UI-only mode, covering scoped assignments, task evidence, declarations, handover and hold handling. Its assertions were updated to the existing waiting-state contract and readable site routes. PDF text extraction and pagination were skipped in that separate run. These synthetic checks do not establish live staff acceptance or authorize technical work.
+
+## Hosted approval and service journey verification
+
+Commit `64b2fac64bc7129fb074ba05174b17c3dca40bc9` passed the 22-check hosted verification in [run 52416301831](https://github.com/pekay23/raymond-gray-vmms/actions/runs/52416301831). The separate Sales/PDI browser script still expects the deferred Sales module to open. The current workshop pilot explicitly excludes that module in the web navigation and rejects its mutation routes on the server. Its full Sales/PDI journey is therefore unverified and remains outside pilot scope. Do not enable it to satisfy the old script. Production health returned ready. No production data or authority was changed in these proofs.
