@@ -1,3 +1,4 @@
+import { startEvidenceWorkerProof } from './support/cloudflare-evidence-worker-proof.js';
 import { restrictedEvidenceQueries } from '../src/cloudflare-evidence-worker.js';
 import assert from 'node:assert/strict';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
@@ -799,6 +800,55 @@ test('restricted Cloudflare evidence worker scans without direct table access', 
     assert.equal(download.body, bytes.toString());
   } finally {
     await pool.end();
+    await owner.query(`DROP ROLE "${login}"`);
+  }
+});
+
+test('local Workerd executes the restricted evidence scan through R2 and a private binding',
+  { skip: process.env.VMMS_CF_WORKER_INTEGRATION !== '1', timeout: 120000 }, async () => {
+  assert.ok(['127.0.0.1','localhost','[::1]'].includes(new URL(ownerUrl).hostname), 'Use a disposable loopback database.');
+  const login = 'vmms_cf_evidence_worker';
+  await owner.query(`CREATE ROLE "${login}" LOGIN NOINHERIT PASSWORD '${workerPassword}' NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS`);
+  await owner.query(`GRANT vmms_evidence_worker TO "${login}"`);
+  const url = new URL(testRuntimeUrl); url.username=login; url.password=workerPassword;
+  let proof: Awaited<ReturnType<typeof startEvidenceWorkerProof>> | undefined;
+  try {
+    const headers=await staffHeaders();
+    const {bytes,evidenceId}=await uploadPdf(headers,'workerd-scan.pdf');
+    proof=await startEvidenceWorkerProof(url.toString());
+    const seeded=await fetch(`${proof.origin}/fixture/quarantine/${evidenceId}`,{method:'POST',body:new Uint8Array(bytes)});
+    assert.equal(seeded.status,200,await seeded.text());
+    for(let attempt=0;attempt<20;attempt++) {
+      const scheduled=await fetch(`${proof.origin}/__scheduled`,{signal:AbortSignal.timeout(30000)});
+      assert.equal(scheduled.status,200,await scheduled.text());
+      const status=await app.inject({method:'GET',url:`/api/v1/sites/${siteId}/evidence/${evidenceId}`,headers});
+      if(status.json().state==='accepted') break;
+    }
+    const result=await dbOwner.query('SELECT accepted_key FROM evidence_records WHERE id=$1',[evidenceId]);
+    assert.equal(result.rows[0]?.accepted_key,`accepted/${evidenceId}`);
+    const accepted=await fetch(`${proof.origin}/verify/accepted/${evidenceId}`);
+    assert.equal(accepted.status,200);
+    assert.deepEqual(Buffer.from(await accepted.arrayBuffer()),bytes);
+    const infectedBytes=Buffer.from('%PDF-1.4\nsynthetic-infected-marker\n%%EOF\n');
+    const intent=await createUploadIntent(headers,'rejected.pdf',infectedBytes.length);
+    const uploaded=await submitEvidenceBytes(headers,intent,infectedBytes);
+    assert.equal(uploaded.statusCode,202,uploaded.body);
+    const infectedId=z.object({evidenceId:z.string().uuid()}).parse(uploaded.json()).evidenceId;
+    const seededInfected=await fetch(`${proof.origin}/fixture/quarantine/${infectedId}`,{method:'POST',body:new Uint8Array(infectedBytes)});
+    assert.equal(seededInfected.status,200);
+    for(let attempt=0;attempt<20;attempt++) {
+      const scheduled=await fetch(`${proof.origin}/__scheduled`,{signal:AbortSignal.timeout(30000)});
+      assert.equal(scheduled.status,200,await scheduled.text());
+      const status=await app.inject({method:'GET',url:`/api/v1/sites/${siteId}/evidence/${infectedId}`,headers});
+      if(status.json().state==='rejected') break;
+    }
+    const rejected=await app.inject({method:'GET',url:`/api/v1/sites/${siteId}/evidence/${infectedId}`,headers});
+    assert.equal(rejected.json().state,'rejected');
+    assert.equal((await fetch(`${proof.origin}/verify/accepted/${infectedId}`)).status,404);
+    const copied=await fetch(`${proof.origin}/fixture/quarantine/${evidenceId}`);
+    assert.equal(copied.status,404,'The fixture cannot expose object reads.');
+  } finally {
+    if(proof) await proof.stop();
     await owner.query(`DROP ROLE "${login}"`);
   }
 });

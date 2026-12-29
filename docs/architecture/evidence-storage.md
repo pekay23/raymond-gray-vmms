@@ -166,3 +166,10 @@ has no bindings, public routes, schedules or activation flag. Production
 activation still requires reviewed private R2 and scanner bindings, restricted
 Hyperdrive identity, retention and recovery evidence, and explicit operational
 approval. A successful build does not establish those conditions.
+
+The local Worker integration gate runs the actual scheduled entry point in
+Workerd with a disposable PostgreSQL database, local R2 emulation and a private
+synthetic scanner service binding. It checks byte-for-byte promotion and an
+infected verdict that cannot produce an accepted object. The fixture endpoints
+exist only in a temporary local wrapper. The real ClamAV protocol is verified
+separately. Neither proof provisions or activates hosted resources.
