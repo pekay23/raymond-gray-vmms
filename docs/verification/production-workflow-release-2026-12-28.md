@@ -154,3 +154,31 @@ The web origin and proxied health returned HTTP 200, the session endpoint
 returned an unauthenticated response, and direct API access returned the
 expected verified-ingress denial. No migrations, grants, financial records or
 evidence activation changed.
+
+## EV sharing revocation review candidate · 2026-12-29
+
+The local candidate records revocation of a specific disclosure using the
+existing current EV sharing grant, accepted case evidence, expected case
+version, idempotency receipt, audit event and outbox transaction. The original
+share remains immutable. New supersession notices exclude revoked shares.
+The staff view shows recorded and revoked shares and supports selecting a share
+by recipient and revision. Revocation cannot retrieve an externally delivered
+copy. There is no insurer recipient authentication or delivery endpoint in this
+candidate, so recipient access revocation and external trust remain unverified.
+
+Disposable PostgreSQL proof
+`node --import tsx --test --test-name-pattern="EV assessment issues an independently reviewed signed report" apps/api/test/foundation.test.ts`
+passed, including replay, duplicate and cross-site denial, preserved history,
+audit and supersession filtering. `npm run typecheck --workspace @vmms/api`
+and `npm run typecheck --workspace @vmms/web` passed. The full
+`npm run verify` passed with a disposable local PostgreSQL instance, and
+`npm run verify:release-evidence` matched the candidate fingerprint.
+
+Migration 398 is local-only. The production manifest and Worker currently
+require the exact ledger through 397. Before production, review the migration
+and restricted role grants, prepare and prove a Worker bridge that accepts
+both exact ledgers, verify backup/restore and rollback compatibility, and
+authorize that exact coordinated rollout. Do not run the migration against the
+current Worker or deploy this candidate against the old schema. No production
+migration, signing trust, Finance activation, grants or data changes were made.
+P12 external insurer trust, independent billing and staff acceptance remain open.

@@ -57,6 +57,11 @@ export async function readEvAssessment(pool:Database,scope:Scope,caseId:string,r
     const postRepair=await client.query(`SELECT revision,assessment_revision,repair_order_id,created_at FROM public.ev_post_repair_reports
       WHERE organisation_id=$1 AND site_id=$2 AND case_id=$3 ORDER BY revision DESC LIMIT 100`,
       [scope.organisationId,scope.siteId,caseId]);
+    const shares=await client.query(`SELECT s.id,s.revision,s.recipient_reference,s.created_at,v.created_at AS revoked_at
+      FROM public.ev_report_shares s LEFT JOIN public.ev_report_share_revocations v
+        ON v.organisation_id=s.organisation_id AND v.site_id=s.site_id AND v.share_id=s.id
+      WHERE s.organisation_id=$1 AND s.site_id=$2 AND s.case_id=$3 ORDER BY s.created_at DESC LIMIT 100`,
+      [scope.organisationId,scope.siteId,caseId]);
     const notices=await client.query(`SELECT n.id,n.new_revision,s.revision,s.recipient_reference,a.created_at AS acknowledged_at
       FROM public.ev_report_supersession_notices n JOIN public.ev_report_shares s
         ON s.organisation_id=n.organisation_id AND s.site_id=n.site_id AND s.id=n.share_id
@@ -71,6 +76,8 @@ export async function readEvAssessment(pool:Database,scope:Scope,caseId:string,r
         insurerReference:r.insurer_reference,reason:r.reason,createdAt:r.created_at})),
       postRepairReports:postRepair.rows.map(r=>({revision:r.revision,assessmentRevision:r.assessment_revision,
         repairOrderId:r.repair_order_id,createdAt:r.created_at})),
+      shares:shares.rows.map(r=>({id:r.id,revision:r.revision,recipientReference:r.recipient_reference,
+        createdAt:r.created_at,revokedAt:r.revoked_at})),
       supersessionNotices:notices.rows.map(r=>({id:r.id,previousRevision:r.revision,newRevision:r.new_revision,
         recipientReference:r.recipient_reference,acknowledgedAt:r.acknowledged_at}))};
   });
