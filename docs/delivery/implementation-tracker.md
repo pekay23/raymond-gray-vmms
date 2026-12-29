@@ -17,10 +17,10 @@ The product goal remains open until the specification, approved rollout scope, o
 | Tasks including epics | configuration-required | 19 |
 | Tasks including epics | deferred | 12 |
 | Tasks including epics | implemented | 14 |
-| Tasks including epics | in-progress | 147 |
+| Tasks including epics | in-progress | 144 |
 | Tasks including epics | not-applicable | 1 |
 | Tasks including epics | planned | 456 |
-| Tasks including epics | verified | 129 |
+| Tasks including epics | verified | 132 |
 
 ## Next delivery: Single-site workshop operations pilot
 
@@ -687,8 +687,8 @@ Deferred after the workshop operations pilot:
 | P06-DEC-POLICY | Reconcile December tariffs and configurable commercial policy | in-progress |  | docs/verification/p06-p07-policy-intake-2026-12-27.md |
 | P09-DEC-FINANCE | Verify December job costing and operational finance | in-progress |  | docs/verification/p08-p09-operations-finance-2026-12-27.md |
 | P11-DEC-PAYROLL | Complete December remuneration posting and correction proof | in-progress |  | docs/verification/p10-p13-start-2026-12-27.md |
-| P09-G5-LOCKED-HANDOVER | Verify locked G5 handover and net settlement | in-progress |  | docs/verification/p08-p09-operations-finance-2026-12-27.md |
-| P11-PAYABLE-INTEGRITY | Verify exact payroll payable amounts | in-progress |  | docs/verification/p10-p13-start-2026-12-27.md |
+| P09-G5-LOCKED-HANDOVER | Verify locked G5 handover and net settlement | verified |  | docs/verification/production-workflow-release-2026-12-28.md |
+| P11-PAYABLE-INTEGRITY | Verify exact payroll payable amounts | verified |  | docs/verification/production-workflow-release-2026-12-28.md |
 
 ## 5-governance
 
@@ -867,7 +867,7 @@ Deferred after the workshop operations pilot:
 | P01-RELEASE-RECONCILE | Reconcile production release and credential remediation | verified |  | docs/delivery/VMMS-HANDOFF.md, docs/verification/phase-acceptance-index.json |
 | P01-SOURCE-ROUTING | Route outstanding source and tracker acceptance to delivery phases | verified |  | docs/verification/vehicle-operations-acceptance-matrix.md, docs/verification/phase-acceptance-index.json, scripts/build-phase-acceptance-index.py |
 | P01-MIGRATOR-REMEDIATION | Remediate exposed production migration credential | verified |  | docs/delivery/VMMS-HANDOFF.md |
-| P13-CANDIDATE-EVIDENCE | Verify candidate-bound release evidence | in-progress |  | docs/verification/p10-p13-start-2026-12-27.md |
+| P13-CANDIDATE-EVIDENCE | Verify candidate-bound release evidence | verified |  | docs/verification/production-workflow-release-2026-12-28.md |
 
 ## 7-platforms
 

@@ -93,3 +93,7 @@ The 22-check local release verifier now includes the real API/PostgreSQL service
 ## Hosted approval and service journey verification
 
 Commit `64b2fac64bc7129fb074ba05174b17c3dca40bc9` passed the 22-check hosted verification in [run 52416301831](https://github.com/pekay23/raymond-gray-vmms/actions/runs/52416301831). The separate Sales/PDI browser script still expects the deferred Sales module to open. The current workshop pilot explicitly excludes that module in the web navigation and rejects its mutation routes on the server. Its full Sales/PDI journey is therefore unverified and remains outside pilot scope. Do not enable it to satisfy the old script. Production health returned ready. No production data or authority was changed in these proofs.
+
+## Restricted PostgreSQL commercial and payroll proofs
+
+The release verifier now requires `npm run verify:finance-postgres`. It checks the loopback-only test environment and restricted runtime identity before running the billing, technical closeout and payroll PostgreSQL tests. It rejects skipped or missing proofs. Five tests passed with zero skips. Billing exercises current release and inspection, exact net settlement, competing handovers and a concurrent hold. Payroll exercises source reconciliation, independent approval, exact amounts and concurrent posting replay. This evidence uses disposable synthetic databases and does not activate Finance policy or payroll in production.

@@ -31157,15 +31157,16 @@
         "Pekay-Finance:1-11",
         "Pekay-16Dec:6,8"
       ],
-      "status": "in-progress",
+      "status": "verified",
       "acceptance": [
         "Verify G5 grant locking, current release, net settlement and competing handovers on restricted PostgreSQL."
       ],
       "evidence": [
-        "docs/verification/p08-p09-operations-finance-2026-12-27.md"
+        "docs/verification/production-workflow-release-2026-12-28.md"
       ],
       "testReferences": [
-        "apps/api/test/vehicle-g5-handover.test.ts"
+        "apps/api/test/vehicle-billing-postgres.test.ts",
+        "scripts/finance-postgres-proof.mjs"
       ],
       "owner": {
         "role": "implementation-agent",
@@ -31222,15 +31223,16 @@
         "Pekay-Finance:5,7,11",
         "Pekay-16Dec:3,6"
       ],
-      "status": "in-progress",
+      "status": "verified",
       "acceptance": [
         "Verify exact amounts, source reconciliation and concurrent payable posting on PostgreSQL."
       ],
       "evidence": [
-        "docs/verification/p10-p13-start-2026-12-27.md"
+        "docs/verification/production-workflow-release-2026-12-28.md"
       ],
       "testReferences": [
-        "apps/api/test/vehicle-payroll-payables.test.ts"
+        "apps/api/test/vehicle-payroll-postgres.test.ts",
+        "scripts/finance-postgres-proof.mjs"
       ],
       "owner": {
         "role": "implementation-agent",
@@ -31292,15 +31294,16 @@
         "Pekay-Finance:11",
         "Pekay-EV:6"
       ],
-      "status": "in-progress",
+      "status": "verified",
       "acceptance": [
         "Verify evidence matches the exact candidate and all required checks and logs before release review."
       ],
       "evidence": [
-        "docs/verification/p10-p13-start-2026-12-27.md"
+        "docs/verification/production-workflow-release-2026-12-28.md"
       ],
       "testReferences": [
-        "scripts/release-evidence.test.mjs"
+        "scripts/release-evidence.test.mjs",
+        "scripts/check-release-evidence.mjs"
       ],
       "owner": {
         "role": "implementation-agent",
@@ -31316,10 +31319,10 @@
       "configuration-required": 19,
       "deferred": 12,
       "implemented": 14,
-      "in-progress": 147,
+      "in-progress": 144,
       "not-applicable": 1,
       "planned": 456,
-      "verified": 129
+      "verified": 132
     },
     "byPhase": {
       "0-discovery": 20,

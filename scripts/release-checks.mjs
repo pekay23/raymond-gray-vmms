@@ -13,6 +13,7 @@ export const verificationCommands = [
   ['cloudflare-real-api-proxy', ['run', 'verify:cloudflare-real-api-proxy']],
   ['responsive-sign-in-images', ['run', 'verify:responsive']],
   ['api-integration', ['test']],
+  ['finance-postgres', ['run', 'verify:finance-postgres']],
   ['direct-pricing-postgres', ['run', 'verify:direct-pricing-postgres']],
   ['evidence-browser-real-services', ['run', 'verify:evidence-browser-real']],
   ['technician-assigned-tasks-browser', ['run', 'verify:my-assigned-tasks-browser']],
