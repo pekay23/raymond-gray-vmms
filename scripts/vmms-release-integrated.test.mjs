@@ -40,7 +40,7 @@ if(u.pathname.endsWith('/session'))return Response.json({authenticated:false});
 if(u.pathname.endsWith('/start'))return new Response('',{status:302,headers:{location:'https://auth.raymond-gray.org/login'}});
 throw Error('Unexpected request');
 };`);
-  const sha='a'.repeat(40),env={...process.env,PATH:dir+':'+process.env.PATH,GITHUB_ACTIONS:'true',
+  const sha='a'.repeat(40),env={...process.env,PATH:dir+':'+process.env.PATH,GITHUB_ACTIONS:'true',VMMS_HOSTED_PUBLIC_CHALLENGE_OK:'',
    GITHUB_SHA:sha,GITHUB_REF_NAME:'vmms-release-integrated-'+sha,GITHUB_OUTPUT:output,FAKE_STATE:state,
    VMMS_EXPECTED_API_VERSION:oldApi,VMMS_EXPECTED_WEB_VERSION:oldWeb,OLD_API:oldApi,OLD_WEB:oldWeb,API:newApi,WEB:newWeb};
   const run=(action,extra={})=>spawnSync(process.execPath,['--import',preload,resolve('scripts/vmms-release-integrated.mjs'),action],
