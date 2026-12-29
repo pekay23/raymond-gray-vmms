@@ -14,6 +14,7 @@ export const workOrderReadRoles = [
   'parts-inventory',
   'parts-logistics',
   'warranty-customer-support',
+  'ev-hv-specialist',
 ] as const;
 
 export async function requireWorkOrderReadAccess(pool: Database, scope: Scope): Promise<void> {
@@ -38,12 +39,12 @@ export async function requireWorkOrderReadAccessInTransaction(client: PoolClient
 /** Parts-only membership provides work-order context, not workshop editing authority. */
 export async function rejectPartsOnlyWorkshopEdit(client: PoolClient, scope: Scope, allowCustomerSupport = false) {
   const result = await client.query(`SELECT
-    bool_or(p.role_code IN ('parts-inventory','parts-logistics','warranty-customer-support')) AS parts,
+    bool_or(p.role_code IN ('parts-inventory','parts-logistics','warranty-customer-support','ev-hv-specialist')) AS parts,
     bool_or(p.role_code=ANY($4::text[])) AS other_workshop
     FROM public.staff_role_placements p
     JOIN public.staff_role_profiles r ON r.code=p.role_code AND r.active
     WHERE p.organisation_id=$1 AND p.site_id=$2 AND p.staff_user_id=$3 AND p.state='active'`,
-    [scope.organisationId,scope.siteId,scope.actorId,workOrderReadRoles.filter(role=>role!=='parts-inventory'&&role!=='parts-logistics'&&(allowCustomerSupport||role!=='warranty-customer-support'))]);
+    [scope.organisationId,scope.siteId,scope.actorId,workOrderReadRoles.filter(role=>role!=='parts-inventory'&&role!=='parts-logistics'&&role!=='ev-hv-specialist'&&(allowCustomerSupport||role!=='warranty-customer-support'))]);
   if (result.rows[0]?.parts && !result.rows[0]?.other_workshop) {
     throw new ApiError(403,'ROLE_REQUIRED','Your role provides work-order context only. An authorised workshop role is required to edit this record.');
   }

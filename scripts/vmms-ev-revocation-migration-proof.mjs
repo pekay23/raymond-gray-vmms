@@ -27,8 +27,8 @@ try {
   catch(e){await c.query('ROLLBACK');throw Error(name+': '+e.message,{cause:e});}finally{c.release();}
  };
  const migration='398_ev_report_share_revocations.sql';
- assert.equal(localMigrationLedger.at(-1),migration);
- for(const name of localMigrationLedger.slice(0,-1))await apply(owner,name);
+ assert.ok(localMigrationLedger.includes(migration));
+ for(const name of localMigrationLedger.slice(0,localMigrationLedger.indexOf(migration)))await apply(owner,name);
  const password=randomBytes(24).toString('hex');
  await owner.query("CREATE ROLE vmms_migrator LOGIN CREATEROLE NOSUPERUSER NOCREATEDB NOINHERIT NOBYPASSRLS PASSWORD '"+password+"'");
  await owner.query('ALTER SCHEMA public OWNER TO vmms_migrator');

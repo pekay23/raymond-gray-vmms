@@ -7,6 +7,7 @@ import {Button,Failure,Loading,useOnline,useToast} from './ui';
 import {useStaff} from './workspace';
 import {evidenceEnabled} from './evidence-capability';
 import {dispatchBlockers} from './g2-dispatch-readiness';
+import {HvPermitOrderPanel,useHvPermits} from './hv-permit-order-panel';
 
 const schema=z.object({
   canReview:z.boolean(),
@@ -113,6 +114,7 @@ function G2DecisionPanel({order,proposal,refresh}:{order:WorkOrder;proposal:Prop
   const path=orderPath(site.id,order.id)+'/g2-decisions';
   const query=useQuery({queryKey:['g2-decisions',site.id,order.id,order.version],
     queryFn:()=>request(path,decisionsSchema),enabled:online,retry:false});
+  const hv=useHvPermits(order.id,online&&query.data?.requirements?.highVoltage===true);
   useApprovalAnchor('g2-authorization',query.isSuccess);
   const attempt=useRef<{content:string;key:string}|null>(null);
   const save=useMutation({mutationFn:({stage,body}:{stage:'price'|'dispatch';body:{
@@ -135,12 +137,16 @@ function G2DecisionPanel({order,proposal,refresh}:{order:WorkOrder;proposal:Prop
   const stage=price?'dispatch':'price';
   const allowed=stage==='price'?query.data.canPrice:query.data.canDispatch;
   const evidence=order.evidence.filter(e=>e.attachedAt&&e.state==='accepted');
-  const blockers=dispatchBlockers({requirements:query.data.requirements,acceptedEvidenceCount:evidence.length,evidenceAvailable:evidenceEnabled});
+  const issuedPermit=hv.data?.permits.find(p=>p.state==='issued'&&p.scopeRevisionId===proposal.id&&Date.parse(p.validUntil)>Date.now());
+  const blockers=dispatchBlockers({requirements:query.data.requirements,acceptedEvidenceCount:evidence.length,
+    evidenceAvailable:evidenceEnabled,hvPermitReady:!!issuedPermit});
   const dispatchBlocked=stage==='dispatch'&&!dispatch&&blockers.length>0;
   return <section id="g2-authorization" className="space-y-3" aria-label="G2 authorization">
     <h3 className="font-semibold">Scope authorization and dispatch</h3>
     <ApprovalProgress technical price={!!price} dispatch={!!dispatch} dispatchBlocked={dispatchBlocked}/>
     <p className="text-sm">Price review: {price?'Recorded by '+price.actor:'Pending'} · Dispatch: {dispatch?'Recorded by '+dispatch.actor:'Pending'}</p>
+    {query.data.requirements?.highVoltage&&price&&
+      <HvPermitOrderPanel order={order} scopeId={proposal.id} scopeDigest={proposal.scopeDigest} canPropose={!dispatch} query={hv}/>}
     {dispatchBlocked&&<div role="status" className="space-y-2 rounded-lg border border-amber-300 p-3 text-sm">
       <p className="font-semibold">Dispatch is blocked</p>
       <ul className="list-disc space-y-1 pl-5">{blockers.map(reason=><li key={reason}>{reason}</li>)}</ul>
@@ -159,7 +165,7 @@ function G2DecisionPanel({order,proposal,refresh}:{order:WorkOrder;proposal:Prop
           {query.data.requirements?.highVoltage&&<p>High-voltage qualification required.</p>}
         </div>
         <label className="block text-sm">Accepted equipment and safety evidence
-          <select name="evidence" required defaultValue="" className="mt-1 block w-full">
+          <select name="evidence" required defaultValue={issuedPermit?.equipmentEvidenceId??""} className="mt-1 block w-full">
             <option value="" disabled>Select attached evidence</option>
             {evidence.map(e=><option key={e.evidenceId} value={e.evidenceId}>{e.displayName}</option>)}
           </select>

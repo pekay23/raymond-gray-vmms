@@ -20,4 +20,5 @@ export const localMigrationLedger = [
   '396_hv_responsibility_assignments.sql',
   '397_runtime_migration_ledger_readonly.sql',
   '398_ev_report_share_revocations.sql',
+  '399_hv_permit_workflow.sql',
 ] as const;

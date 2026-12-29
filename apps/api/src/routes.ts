@@ -1,3 +1,6 @@
+import {recordHvPolicy,readHvPolicies} from './hv-permit-policy.js';
+import {readHvPermits} from './hv-permit-records.js';
+import {recordG2HvPermit} from './g2-dispatch.js';
 import {postReleaseInput,recordPostReleaseInspection} from './vehicle-post-release-inspection.js';
 import {readVehicleCloseoutWorkspace} from './vehicle-closeout-workspace.js';
 import { associateSupplier,receiveParts,moveParts,readInventory,readStockHistory,readInventoryOptions,readSupplier,updateSupplier } from './parts-inventory.js';
@@ -1468,6 +1471,28 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
     const scope=await authorisedScope(pool,request,siteId,true);
     const body=z.object({expectedVersion:z.number().int().positive(),reason:z.string().trim().min(1).max(500)}).strict().parse(request.body);
     return endRolePlacement(pool,scope,uuid.parse(request.headers['idempotency-key']),placementId,body);
+  });
+  app.get('/api/v1/sites/:siteId/hv-permit-policies',async(request,reply)=>{
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    const result=await readHvPolicies(pool,await authorisedScope(pool,request,siteId),request.id);
+    reply.header('Cache-Control','no-store');return result;
+  });
+  app.post('/api/v1/sites/:siteId/hv-permit-policies',async request=>{
+    requireCsrf(request,config);await requireRecentStaffMfa(pool,request,config);
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    return recordHvPolicy(pool,await authorisedScope(pool,request,siteId,true),
+      uuid.parse(request.headers['idempotency-key']),request.body);
+  });
+  app.get('/api/v1/sites/:siteId/work-orders/:id/hv-permits',async(request,reply)=>{
+    const {siteId,id}=z.object({siteId:uuid,id:uuid}).parse(request.params);
+    const result=await readHvPermits(pool,await authorisedScope(pool,request,siteId),id,request.id);
+    reply.header('Cache-Control','no-store');return result;
+  });
+  app.post('/api/v1/sites/:siteId/work-orders/:id/hv-permits',async request=>{
+    requireCsrf(request,config);await requireRecentStaffMfa(pool,request,config);
+    const {siteId,id}=z.object({siteId:uuid,id:uuid}).parse(request.params);
+    return recordG2HvPermit(pool,await authorisedScope(pool,request,siteId,true),
+      uuid.parse(request.headers['idempotency-key']),id,request.body);
   });
   app.get('/api/v1/sites/:siteId/hv-responsibilities',async(request,reply)=>{
     const {siteId}=z.object({siteId:uuid}).parse(request.params);

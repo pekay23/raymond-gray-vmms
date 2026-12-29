@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import pg from 'pg';
-import {reviewedProductionLedger} from '../apps/api/src/reviewed-production-ledger.ts';
+import {evProductionLedger as reviewedProductionLedger} from '../apps/api/src/reviewed-production-ledger.ts';
 import {migrationChecksums} from '../apps/api/src/migration-checksums.ts';
 import {assertMigrationChecksum, migrationPlan} from '../apps/api/src/migration-plan.ts';
 

@@ -14,7 +14,7 @@ const item=z.object({assignmentId:z.string().uuid(),staffId:z.string().uuid(),st
  scopeReference:z.string(),reason:z.string(),assignedBy:z.string(),recordedAt:z.string()});
 type Item=z.infer<typeof item>;
 const list=z.object({assignments:z.array(item),candidates:z.array(z.object({id:z.string().uuid(),name:z.string(),
- versions:z.record(z.string(),z.number().int().positive())})),page:z.number(),staffPage:z.number(),hasMore:z.boolean(),hasMoreStaff:z.boolean()});
+ versions:z.record(z.string(),z.number().int().positive())})),policies:z.array(z.object({id:z.string().uuid(),taskClass:z.string(),title:z.string()})),page:z.number(),staffPage:z.number(),hasMore:z.boolean(),hasMoreStaff:z.boolean()});
 
 export function HvResponsibilities(){
  const {site}=useStaff(),online=useOnline(),client=useQueryClient(),toast=useToast();
@@ -68,7 +68,7 @@ export function HvResponsibilities(){
       </select></label>
       <div className="flex gap-3"><Button type="button" variant="secondary" disabled={staffPage===1} onClick={()=>{setStaffPage(p=>p-1);setStaffId('');}}>Previous staff</Button>
        <Button type="button" variant="secondary" disabled={!query.data.hasMoreStaff} onClick={()=>{setStaffPage(p=>p+1);setStaffId('');}}>Next staff</Button></div>
-      <label>Responsibility<select value={role} onChange={e=>setRole(responsibility.parse(e.target.value))}>
+      <label>Responsibility<select value={role} onChange={e=>{setRole(responsibility.parse(e.target.value));setScope('');}}>
        {responsibility.options.map(r=><option key={r} value={r}>{labels[r]}</option>)}
       </select></label>
       {!!query.data.candidates.find(c=>c.id===staffId)?.versions[role]&&
@@ -77,8 +77,15 @@ export function HvResponsibilities(){
      {editing&&<label>Nomination status<select value={state} onChange={e=>setState(z.enum(['nominated','withdrawn']).parse(e.target.value))}>
       <option value="nominated">Nominated</option><option value="withdrawn">Withdrawn</option>
      </select></label>}
-     <label>Scope reference<textarea required maxLength={500} value={scope} onChange={e=>setScope(e.target.value)}
-      placeholder="Vehicle, task or controlled scope reference"/></label>
+     {role==='assessor'?<label>Scope reference<textarea required maxLength={500} value={scope} onChange={e=>setScope(e.target.value)}
+      placeholder="Controlled competence assessment scope"/></label>:<label>Approved HV technical policy
+       <select required value={scope} onChange={e=>setScope(e.target.value)}>
+        <option value="">Select policy</option>
+        {scope&&!query.data.policies.some(p=>p.id===scope)&&<option value={scope}>Previous scope · {scope.slice(0,8)}</option>}
+        {query.data.policies.map(p=><option key={p.id} value={p.id}>{p.taskClass} · {p.title}</option>)}
+       </select>
+       <span className="text-sm">Permit nominations must match the technical policy used for the job.</span>
+      </label>}
      <label>Reason<textarea required maxLength={1000} value={reason} onChange={e=>setReason(e.target.value)}/></label>
      <FormError error={save.error}/>
      <div className="flex flex-wrap gap-3">
@@ -92,7 +99,7 @@ export function HvResponsibilities(){
     {query.data.assignments.length?<ul className="mt-3 divide-y divide-zinc-200">
      {query.data.assignments.map(row=><li key={row.assignmentId} className="py-4">
       <strong>{row.staffName}</strong> · {labels[row.responsibility]} · {row.state}
-      <p className="text-sm">Scope · {row.scopeReference}</p>
+      <p className="text-sm">Scope · {query.data.policies.find(p=>p.id===row.scopeReference)?.title??row.scopeReference}</p>
       <p className="text-sm">Reason · {row.reason}</p>
       <p className="text-sm text-zinc-600">Recorded by {row.assignedBy} · {new Date(row.recordedAt).toLocaleString(undefined,{timeZone:site.timeZone})}</p>
       <Button className="mt-2" type="button" variant="secondary" disabled={!site.canWrite} onClick={()=>edit(row)}>

@@ -69,7 +69,8 @@
     "verify:cloudflare-evidence-store": "node scripts/cloudflare-evidence-store-proof.mjs",
     "verify:cloudflare-evidence-worker-integration": "node scripts/cloudflare-evidence-worker-integration.mjs",
     "verify:cloudflare-evidence-worker": "node scripts/cloudflare-evidence-worker-build.mjs",
-    "verify:cloudflare-evidence-scanner": "node --import tsx scripts/cloudflare-evidence-scanner-proof.mjs"
+    "verify:cloudflare-evidence-scanner": "node --import tsx scripts/cloudflare-evidence-scanner-proof.mjs",
+    "verify:hv-permit-browser": "node --import tsx scripts/hv-permit-browser-proof.mjs --run"
   },
   "patchedDependencies": {
     "find-my-way@9.10.2": "patches/find-my-way@9.10.2.patch"
