@@ -40,9 +40,9 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: Prepare exact baseline and bridge worktrees
         run: |
-          git fetch origin d63231fdc07876fab23800fca3bfcd253b9612f2 aa6dac18c80d83ff44f98812773d40b26e72d570
+          git fetch origin d63231fdc07876fab23800fca3bfcd253b9612f2 a2d65507b97a7042c1206f10aa129d87e6e21259
           git worktree add --detach "$RUNNER_TEMP/hv-base" d63231fdc07876fab23800fca3bfcd253b9612f2
-          git worktree add --detach "$RUNNER_TEMP/hv-bridge" aa6dac18c80d83ff44f98812773d40b26e72d570
+          git worktree add --detach "$RUNNER_TEMP/hv-bridge" a2d65507b97a7042c1206f10aa129d87e6e21259
           for tree in "$RUNNER_TEMP/hv-base" "$RUNNER_TEMP/hv-bridge"; do
             ln -s "$GITHUB_WORKSPACE/node_modules" "$tree/node_modules"
             ln -s "$GITHUB_WORKSPACE/apps/api/node_modules" "$tree/apps/api/node_modules"

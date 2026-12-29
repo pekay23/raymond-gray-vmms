@@ -34,7 +34,7 @@ The strict HV Worker accepts only the complete 399 ledger and the required
 append-only privileges. The existing 398 Worker will reject 399. Before any
 production migration, separately review and deploy the ledger bridge from the
 398 codebase, which accepts the exact 397, 398 and 399 ledgers while retaining
-the existing application behavior. Verify the bridge and its ACL checks first.
+the existing application behavior and the reviewed OIDC callback diagnostics. Verify the bridge and its ACL checks first.
 Apply only the separately authorised, checksum-verified 399 migration using the
 restricted migration identity, then verify bridge health. Deploy the strict
 HV Worker and corresponding reviewed web build only after that verification.
