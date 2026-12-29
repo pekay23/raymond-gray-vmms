@@ -3,7 +3,7 @@ import { createHash, generateKeyPairSync, randomBytes, sign, verify } from 'node
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { after, before, test } from 'node:test';
 import type { Config } from '../src/config.js';
-import { OidcClient, newAuthorizationParameters } from '../src/oidc-client.js';
+import { OidcClient, OidcExchangeFailure, newAuthorizationParameters } from '../src/oidc-client.js';
 import { verifyBackchannelLogout } from '../src/oidc-logout.js';
 
 const clientId = 'vmms-oidc-test';
@@ -248,8 +248,8 @@ test('OIDC client validates callback binding, exact redirect, PKCE, issuer, audi
     signatureError = error;
   }
   assert.ok(signatureError, 'ID tokens with a tampered signature must be rejected.');
-  assert(signatureError instanceof Error);
-  assert.match(signatureError.message, /invalid response encountered/i);
+  assert(signatureError instanceof OidcExchangeFailure);
+  assert.equal(signatureError.stage, 'grant-client');
   assert.equal(receivedTokenCodes.at(-1), 'bad-signature-code');
 
   const wrongVerifier = await setToken('wrong-verifier-code');
