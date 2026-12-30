@@ -1,4 +1,6 @@
 import {useRef} from 'react';
+import {evidenceEnabled} from './evidence-capability';
+import {hvEvidenceBlocker} from './hv-evidence-readiness';
 import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query';
 import {z} from 'zod';
 import {request,orderPath,type WorkOrder} from './api';
@@ -32,6 +34,7 @@ export function HvPermitOrderPanel({order,scopeId,scopeDigest,canPropose,query}:
  if(query.isError)return <Failure error={query.error} retry={()=>void query.refetch()}/>;
  const {permits,capabilities:c}=query.data;
  const evidence=order.evidence.filter(e=>e.attachedAt&&e.state==='accepted');
+ const evidenceBlocker=hvEvidenceBlocker(evidenceEnabled,evidence.length);
  const select=(name:string,label:string)=><label>{label}<select name={name} required defaultValue="">
   <option value="" disabled>Select accepted evidence</option>
   {evidence.map(e=><option key={e.evidenceId} value={e.evidenceId}>{e.displayName}</option>)}
@@ -56,7 +59,9 @@ export function HvPermitOrderPanel({order,scopeId,scopeDigest,canPropose,query}:
     </>}
    </form>
   </div>)}
-  {canPropose&&c.issue&&!permits.some(p=>p.state==='issued'||p.state==='proposed')&&<form className="grid gap-3" onSubmit={e=>{
+  {canPropose&&c.issue&&!permits.some(p=>p.state==='issued'||p.state==='proposed')&&evidenceBlocker&&
+   <p role="status" className="text-sm">{evidenceBlocker}</p>}
+  {canPropose&&c.issue&&!evidenceBlocker&&!permits.some(p=>p.state==='issued'||p.state==='proposed')&&<form className="grid gap-3" onSubmit={e=>{
    e.preventDefault();const f=new FormData(e.currentTarget),until=new Date(String(f.get('until')));
    if(!Number.isFinite(until.getTime()))return;
    save.mutate({action:'propose',scopeRevisionId:scopeId,scopeDigest,validUntil:until.toISOString(),
