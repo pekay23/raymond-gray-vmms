@@ -105,7 +105,7 @@ export const workOrderCompletionReadinessSchema = z.object({
     'open-hold','effective-g2-scope-unavailable','effective-task-instructions-unavailable',
     'authority-validation-unavailable','signoff-command-unavailable',
   ]),message:z.string().min(1),taskId:uuid.nullable()}).strict()),
-  state:z.literal('blocked'),
+  state:z.enum(['blocked','ready-for-review']),
 }).strict();
 export type WorkOrderWorkflowContext = z.infer<typeof workOrderWorkflowContextSchema>;
 export const supervisorHandoffSchema = z.object({ expectedVersion, supervisorUserId: uuid, workPlanRevisionId: uuid, reason: z.string().trim().min(1).max(1000) }).strict();

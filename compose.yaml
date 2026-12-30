@@ -32,6 +32,9 @@ services:
     image: clamav/clamav:1.4
     platform: linux/amd64
     profiles: ["evidence"]
+    # Disposable fixtures use the image signatures without a network update.
+    environment:
+      CLAMAV_NO_FRESHCLAMD: "true"
     ports:
       - "127.0.0.1:${VMMS_EVIDENCE_FIXTURE_CLAMAV_PORT:-13310}:3310"
     restart: "no"

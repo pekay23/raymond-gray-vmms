@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { stripVTControlCharacters } from 'node:util';
 import { readFile, readdir } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 
@@ -52,10 +53,11 @@ export function evidenceLogDigest(content) {
 
 /** Keep local paths and connection credentials out of shared release evidence. */
 export function sanitizeEvidenceLog(content, root, home) {
-  let cleaned = content.replaceAll('\r\n', '\n').replace(/[ \t]+$/gm, '');
+  let cleaned = stripVTControlCharacters(content).replaceAll('\r\n', '\n').replace(/[ \t]+$/gm, '');
   for (const [path, label] of [[root.replace(/[\\/]+$/, ''), '[workspace]'], [home, '[home]']]) {
     if (path) cleaned = cleaned.replaceAll(path, label);
   }
   return cleaned.replace(/postgres(?:ql)?:\/\/[^\s]+/gi, '[database URL]')
-    .replace(/Bearer\s+[A-Za-z0-9._~-]+/gi, 'Bearer [redacted]');
+    .replace(/Bearer\s+[A-Za-z0-9._~-]+/gi, 'Bearer [redacted]')
+    .replace(/(^[^\S\r\n]*-\s*(?:cookie|set-cookie|x-csrftoken|authorization):)[^\r\n]*/gim, '$1 [redacted]');
 }

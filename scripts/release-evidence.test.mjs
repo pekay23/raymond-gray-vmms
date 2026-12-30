@@ -52,3 +52,9 @@ test('shared evidence removes local paths and database credentials', () => {
   const log = sanitizeEvidenceLog('/home/dev/project/file /home/dev/file postgres://user:secret@localhost/db Bearer abc123\r\n', '/home/dev/project/', '/home/dev');
   assert.equal(log, '[workspace]/file [home]/file [database URL] Bearer [redacted]\n');
 });
+
+test('shared evidence redacts browser request credentials', () => {
+  const log = sanitizeEvidenceLog('\x1b[2m  - cookie: session=secret\n  - X-CSRFToken: secret\n  - authorization: secret\n', '', '');
+  assert.doesNotMatch(log, /secret/);
+  assert.match(log, /cookie: \[redacted\]/);
+});

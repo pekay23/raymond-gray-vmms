@@ -50,9 +50,12 @@ try {
       assert(links.length>0,'expected workspace navigation');
       for (const href of links) {
         try {
-          await page.goto(origin+href);
+          await page.goto(origin+href,{waitUntil:'domcontentloaded',timeout:60000});
           await page.locator('main#workspace-main h1').first().waitFor({timeout:15000});
-          await page.waitForLoadState('networkidle',{timeout:15000});
+          // Polling pages may never reach network idle. Wait for the rendered
+          // workspace's loading states instead, then inspect its actual alerts.
+          await page.waitForFunction(() => ![...document.querySelectorAll('main#workspace-main [role=status]')]
+            .some(node => /^Loading\b/i.test(node.textContent?.trim() ?? '')), undefined, {timeout:15000});
           const alerts=await page.locator('main#workspace-main [role=alert]').allTextContents();
           if(alerts.length) failures.push({role:runtime.accountRoleCodes[actor.username],href,alerts});
           const legacyLinks=await page.locator('main#workspace-main a[href], nav#workspace-primary-navigation a[href]').evaluateAll(

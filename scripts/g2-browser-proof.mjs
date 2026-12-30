@@ -140,6 +140,11 @@ try {
   requestType:'supervisor-review',completionDeclaration:{actionsSummary:'Synthetic action',
    checksSummary:'Synthetic checks',outcome:'reported-complete',remainingWork:'None'},note:'Synthetic declaration'});
  assert.equal(declaration.status(),200,await declaration.text());
+ const readyView=await dispatch.ctx.request.get(origin+'/api/v1/sites/'+runtime.siteId+orderPath);
+ assert.equal(readyView.status(),200,await readyView.text());
+ const readiness=(await readyView.json()).completionReadiness;
+ assert.equal(readiness.state,'ready-for-review',JSON.stringify(readiness.blockers));
+ assert.deepEqual(readiness.blockers,[]);
  const completion=await post(dispatch,orderPath+'/technical-completion',completionBody);
  assert.equal(completion.status(),201,await completion.text());
  const completed=await completion.json();
