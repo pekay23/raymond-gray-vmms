@@ -132,8 +132,11 @@ export function createHvProductionApi(
     if(req.routeOptions.url==='/api/v1/auth/oidc/callback') console.log('VMMS OIDC callback status',reply.statusCode,req.id);
    });
    app.addHook('onError',async(req,_reply,error)=>{const detail=error as {code?:unknown};const code=typeof detail.code==='string'&&/^[A-Z0-9_]{1,40}$/.test(detail.code)?detail.code:'none';console.warn('VMMS API failure',req.id,req.routeOptions.url??'unmatched',code);});
+   stage='create-app';
    await createApp(config,pool,oidc,evidence ?? disabledEvidence,(token,c)=>verifyBackchannelLogout(token,c,issuerFetch),undefined,app);
+   stage='ready';
    await app.ready();
+   stage='forward';
    const headers=new Headers(request.headers);headers.delete('x-vmms-edge-to-api');
    for(const name of ['x-forwarded-for','x-real-ip','cf-connecting-ip','cf-worker','forwarded'])headers.delete(name);
    const bodyAllowed=request.method!=='GET'&&request.method!=='HEAD';
@@ -152,7 +155,8 @@ export function createHvProductionApi(
     const code=(error as {code?:unknown})?.code;
     console.warn('Evidence candidate preflight failure',stage,
       error instanceof Error && error.message==='Production ACL/schema gate failed.' ? 'acl-schema' :
-      typeof code==='string' && /^[A-Z0-9_]{1,40}$/.test(code) ? code : 'unclassified');
+      typeof code==='string' && /^[A-Z0-9_]{1,40}$/.test(code) ? code :
+      error instanceof TypeError ? 'type-error' : error instanceof Error && error.name==='Error' ? 'error' : 'unclassified');
    }
    if(app)await app.close().catch(()=>undefined);else await pool.end().catch(()=>undefined);
    return fail('VMMS_PRODUCTION_PREFLIGHT_FAILED');
