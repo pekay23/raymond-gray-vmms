@@ -4,6 +4,7 @@ import { lockWorkOrderRoot, runStaffCommand } from './commands.js';
 import { type Database, type Scope, uuid } from './db.js';
 import { ApiError } from './errors.js';
 import { lockVehicleFinancePeriod } from './vehicle-refunds.js';
+import { readG5Settlement } from './vehicle-g5-settlement.js';
 
 const input = z.object({
   workOrderId: uuid, expectedWorkOrderVersion: z.number().int().positive(),
@@ -56,47 +57,21 @@ export async function recordG5CommercialHandover(pool: Database, scope: Scope, c
         AND NOT EXISTS (SELECT 1 FROM public.work_order_hold_resolutions r WHERE r.organisation_id=h.organisation_id
         AND r.site_id=h.site_id AND r.work_order_id=h.work_order_id AND r.hold_id=h.id) LIMIT 1`, args);
       if (holds.rowCount) throw new ApiError(409, 'SAFETY_HOLD_OPEN', 'Resolve safety holds before commercial handover.');
-      const invoice = await client.query(`SELECT id,total_minor,currency_code,payer_party_id FROM public.vehicle_invoice_revisions
-        WHERE organisation_id=$1 AND site_id=$2 AND work_order_id=$3 AND id=$4 AND state='issued'`, [...args, body.invoiceRevisionId]);
-      if (!invoice.rowCount) throw new ApiError(409, 'ISSUED_INVOICE_REQUIRED', 'An issued invoice is required.');
-      if (invoice.rows[0].payer_party_id !== work.rows[0].client_party_id) throw new ApiError(409, 'PAYER_MISMATCH', 'Invoice payer does not match the work order client.');
-      const otherInvoices = await client.query(`SELECT 1 FROM public.vehicle_invoice_revisions
-        WHERE organisation_id=$1 AND site_id=$2 AND work_order_id=$3 AND state='issued' AND id<>$4 LIMIT 1`,
-        [...args, body.invoiceRevisionId]);
-      if (otherInvoices.rowCount) throw new ApiError(409, 'MULTIPLE_INVOICES_REVIEW_REQUIRED', 'Reconcile all issued invoices before handover.');
-      const balance = await client.query(`SELECT
-        (SELECT coalesce(sum(a.amount_minor),0) FROM public.vehicle_payment_allocations a
-          WHERE a.organisation_id=$1 AND a.site_id=$2 AND a.invoice_revision_id=$3) AS allocated,
-        (SELECT coalesce(sum(r.amount_minor),0) FROM public.vehicle_refund_postings r
-          JOIN public.vehicle_payment_allocations a ON a.organisation_id=r.organisation_id AND a.site_id=r.site_id AND a.id=r.allocation_id
-          WHERE a.organisation_id=$1 AND a.site_id=$2 AND a.invoice_revision_id=$3) AS refunded,
-        (SELECT coalesce(sum(n.amount_minor),0) FROM public.vehicle_refund_credit_notes n
-          JOIN public.vehicle_payment_allocations a ON a.organisation_id=n.organisation_id AND a.site_id=n.site_id AND a.id=n.allocation_id
-          WHERE a.organisation_id=$1 AND a.site_id=$2 AND a.invoice_revision_id=$3) AS credited,
-        EXISTS(SELECT 1 FROM public.vehicle_refund_proposals p
-          JOIN public.vehicle_payment_allocations a ON a.organisation_id=p.organisation_id AND a.site_id=p.site_id AND a.id=p.allocation_id
-          WHERE a.organisation_id=$1 AND a.site_id=$2 AND a.invoice_revision_id=$3
-          AND NOT EXISTS(SELECT 1 FROM public.vehicle_refund_postings r WHERE r.organisation_id=p.organisation_id AND r.site_id=p.site_id AND r.refund_id=p.id)) AS pending_refund`,
-        [scope.organisationId, scope.siteId, body.invoiceRevisionId]);
-      const b = balance.rows[0];
-      if (b.pending_refund) throw new ApiError(409, 'REFUND_PENDING', 'Resolve pending refunds before commercial handover.');
-      const paid = BigInt(b.allocated) - BigInt(b.refunded);
-      const due = BigInt(invoice.rows[0].total_minor) - BigInt(b.credited);
-      if (due < 0n || paid < 0n || paid !== due) throw new ApiError(409, 'COMMERCIAL_BALANCE_OPEN', 'Verified allocations do not settle the net issued invoice.');
+      const settlement=await readG5Settlement(client,scope,body.workOrderId,body.invoiceRevisionId,work.rows[0].client_party_id);
       const id = randomUUID();
       const inserted = await client.query(`INSERT INTO public.vehicle_g5_handover_decisions
         (id,organisation_id,site_id,work_order_id,technical_release_id,invoice_revision_id,paid_minor,currency_code,
         recipient_name,custody_reference,handover_notes,decided_by,decision_grant_id,command_id)
         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING created_at`,
         [id, scope.organisationId, scope.siteId, body.workOrderId, body.technicalReleaseId, body.invoiceRevisionId,
-          paid.toString(), invoice.rows[0].currency_code, body.recipientName, body.custodyReference, body.handoverNotes,
+          settlement.paidMinor, settlement.currency, body.recipientName, body.custodyReference, body.handoverNotes,
           scope.actorId, grant.id, commandId]);
       await client.query('UPDATE public.work_orders SET version=version+1 WHERE organisation_id=$1 AND site_id=$2 AND id=$3', args);
       const created = inserted.rows[0].created_at as Date;
       return { aggregateId: body.workOrderId, aggregateType: 'work-order', version: version + 1,
         previous: { version, authority: grant },
-        next: { id, workOrderId: body.workOrderId, state: 'commercially-closed', paidMinor: paid.toString(),
-          currency: invoice.rows[0].currency_code, createdAt: created.toISOString() }, reason: body.handoverNotes };
+        next: { id, workOrderId: body.workOrderId, state: 'commercially-closed', paidMinor: settlement.paidMinor,
+          currency: settlement.currency, createdAt: created.toISOString() }, reason: body.handoverNotes };
     },
     project: async (_client, mutation) => result.parse(mutation.next),
   });

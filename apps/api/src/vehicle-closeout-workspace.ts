@@ -3,13 +3,14 @@ import {ApiError} from './errors.js';
 import {vehicleTaskClass} from './vehicle-task-class.js';
 import {requireWorkOrderReadAccess} from './work-order-access.js';
 import {assertG2Dispatch} from './g2-dispatch.js';
+import {readG5Settlement} from './vehicle-g5-settlement.js';
 
 export async function readVehicleCloseoutWorkspace(pool:Database,scope:Scope,orderId:string,requestId:string) {
   await requireWorkOrderReadAccess(pool,scope);
   return scoped(pool,scope,async client=>{
     const membership=await client.query('SELECT public.lock_membership($1,$2) AS can_write',[scope.actorId,scope.siteId]);
     if(membership.rows[0]?.can_write==null)throw new ApiError(403,'SITE_FORBIDDEN','Active site membership is required.');
-    const work=await client.query('SELECT version,service_kind FROM public.work_orders WHERE organisation_id=$1 AND site_id=$2 AND id=$3',
+    const work=await client.query('SELECT version,service_kind,client_party_id FROM public.work_orders WHERE organisation_id=$1 AND site_id=$2 AND id=$3',
       [scope.organisationId,scope.siteId,orderId]);
     if(!work.rowCount)throw new ApiError(404,'NOT_FOUND','Work order not found.');
     const {version,service_kind}=work.rows[0];
@@ -40,24 +41,45 @@ export async function readVehicleCloseoutWorkspace(pool:Database,scope:Scope,ord
       WHERE organisation_id=$1 AND site_id=$2 AND work_order_id=$3 AND collection_zone_reference IS NOT NULL`,
       [scope.organisationId,scope.siteId,orderId]);
     const releaseId=release.rows[0]?.id??null;
+    const canReviewHandover=canWrite&&authority.handover;
     let invoices:{id:string;number:string}[]=[],handoverReady=false;
-    if(canWrite&&authority.handover&&releaseId){
-      const inspection=await client.query(`SELECT outcome,work_order_version FROM public.vehicle_post_release_inspections
-       WHERE organisation_id=$1 AND site_id=$2 AND work_order_id=$3 AND release_id=$4
-       ORDER BY work_order_version DESC LIMIT 1`,[scope.organisationId,scope.siteId,orderId,releaseId]);
-      handoverReady=inspection.rows[0]?.outcome==='passed'&&inspection.rows[0]?.work_order_version===version-1;
-      if(handoverReady){
+    const handoverBlockers:{code:string;message:string}[]=[];
+    const block=(code:string,message:string)=>handoverBlockers.push({code,message});
+    if(canReviewHandover){
+      if(!releaseId)block('TECHNICAL_RELEASE_REQUIRED','Record the technical release first.');
+      else {
+        const prior=await client.query('SELECT 1 FROM public.vehicle_g5_handover_decisions WHERE organisation_id=$1 AND site_id=$2 AND work_order_id=$3',
+          [scope.organisationId,scope.siteId,orderId]);
+        if(prior.rowCount)block('HANDOVER_ALREADY_RECORDED','Commercial handover is already recorded.');
+        const inspection=await client.query(`SELECT outcome,work_order_version FROM public.vehicle_post_release_inspections
+          WHERE organisation_id=$1 AND site_id=$2 AND work_order_id=$3 AND release_id=$4
+          ORDER BY work_order_version DESC LIMIT 1`,[scope.organisationId,scope.siteId,orderId,releaseId]);
+        if(inspection.rows[0]?.outcome!=='passed'||inspection.rows[0]?.work_order_version!==version-1)
+          block('POST_RELEASE_INSPECTION_REQUIRED','A current passing post-release inspection is required.');
+        const holds=await client.query(`SELECT 1 FROM public.holds h WHERE h.organisation_id=$1 AND h.site_id=$2 AND h.work_order_id=$3
+          AND NOT EXISTS (SELECT 1 FROM public.work_order_hold_resolutions r WHERE r.organisation_id=h.organisation_id
+          AND r.site_id=h.site_id AND r.work_order_id=h.work_order_id AND r.hold_id=h.id) LIMIT 1`,[scope.organisationId,scope.siteId,orderId]);
+        if(holds.rowCount)block('SAFETY_HOLD_OPEN','Resolve safety holds before commercial handover.');
         const issued=await client.query(`SELECT id,number_text FROM public.vehicle_invoice_revisions
-         WHERE organisation_id=$1 AND site_id=$2 AND work_order_id=$3 AND state='issued' ORDER BY number_text`,
-         [scope.organisationId,scope.siteId,orderId]);
+          WHERE organisation_id=$1 AND site_id=$2 AND work_order_id=$3 AND state='issued' ORDER BY number_text`,
+          [scope.organisationId,scope.siteId,orderId]);
         invoices=issued.rows.map(r=>({id:r.id,number:r.number_text}));
+        if(!invoices.length)block('ISSUED_INVOICE_REQUIRED','An issued invoice is required.');
+        else {
+          try { await readG5Settlement(client,scope,orderId,invoices[0]!.id,work.rows[0].client_party_id); }
+          catch(error) {
+            if(!(error instanceof ApiError)||!['ISSUED_INVOICE_REQUIRED','PAYER_MISMATCH','MULTIPLE_INVOICES_REVIEW_REQUIRED','REFUND_PENDING','COMMERCIAL_BALANCE_OPEN'].includes(error.code))throw error;
+            block(error.code,error.message);
+          }
+        }
       }
+      handoverReady=handoverBlockers.length===0;
     }
     await client.query(`INSERT INTO public.work_order_read_events
       (id,organisation_id,site_id,work_order_id,actor_id,action,projection_revision,work_order_version,request_id)
       VALUES(gen_random_uuid(),$1,$2,$3,$4,'detail-read-prepared',1,$5,$6)`,
       [scope.organisationId,scope.siteId,orderId,scope.actorId,version,requestId]);
     return {version,taskClass,policy,effectiveG2Available,canComplete:canWrite&&authority.completion,canRelease:canWrite&&authority.release,
-      canInspect:canWrite&&authority.inspection,canPostInspect:canWrite&&authority.post,releaseId,canHandover:handoverReady,invoices};
+      canInspect:canWrite&&authority.inspection,canPostInspect:canWrite&&authority.post,releaseId,canReviewHandover, handoverBlockers,canHandover:handoverReady,invoices};
   });
 }

@@ -8,7 +8,7 @@ import {Button,Failure,FormError,Loading,useOnline,useToast} from './ui';
 const workspaceSchema=z.object({
   version:z.number().int().positive(),taskClass:z.string().nullable(),
   policy:z.object({id:z.string().uuid(),inspectionRequired:z.boolean()}).nullable(),
-  canComplete:z.boolean(),canRelease:z.boolean(),canInspect:z.boolean(),canPostInspect:z.boolean(),releaseId:z.string().uuid().nullable(),canHandover:z.boolean(),invoices:z.array(z.object({id:z.string().uuid(),number:z.string()})),effectiveG2Available:z.boolean()
+  canComplete:z.boolean(),canRelease:z.boolean(),canInspect:z.boolean(),canPostInspect:z.boolean(),releaseId:z.string().uuid().nullable(),canHandover:z.boolean(),canReviewHandover:z.boolean().optional().default(false),handoverBlockers:z.array(z.object({code:z.string(),message:z.string()})).optional().default([]),invoices:z.array(z.object({id:z.string().uuid(),number:z.string()})),effectiveG2Available:z.boolean()
 });
 const resultSchema=z.object({id:z.string().uuid(),workOrderId:z.string().uuid(),version:z.number().int().positive()});
 
@@ -26,11 +26,11 @@ export function VehicleCloseoutWorkspace({siteId,order,showGuidance,refresh}:{
     if(attempt.current.body!==body)attempt.current={body,key:crypto.randomUUID()};
     return request(base+'/'+input.path,z.union([resultSchema,z.object({id:z.string().uuid(),workOrderId:z.string().uuid(),state:z.literal('commercially-closed')})]),{method:'POST',commandId:attempt.current.key,body:input.body});
   },onSuccess:()=>{attempt.current={body:'',key:''};setAction(null);void query.refetch();refresh();notify('Technical decision recorded.');}});
-  if(!showGuidance&&!query.data?.canComplete&&!query.data?.canRelease&&!query.data?.canInspect&&!query.data?.canPostInspect&&!query.data?.canHandover)return null;
+  if(!showGuidance&&!query.data?.canComplete&&!query.data?.canRelease&&!query.data?.canInspect&&!query.data?.canPostInspect&&!query.data?.canHandover&&!query.data?.canReviewHandover)return null;
   if(!online)return <p role="status" className="panel mb-6">Reconnect to review technical closeout.</p>;
   if(query.isPending)return <Loading label="Loading technical closeout"/>;
   if(query.isError)return <Failure error={query.error} retry={()=>void query.refetch()}/>;
-  const {policy,canComplete,canInspect,canRelease,canPostInspect,releaseId,canHandover,invoices,version,effectiveG2Available}=query.data;
+  const {policy,canComplete,canInspect,canRelease,canPostInspect,releaseId,canHandover,canReviewHandover,handoverBlockers,invoices,version,effectiveG2Available}=query.data;
   const evidence=order.evidence.filter(item=>item.state==='accepted');
   const actions=[
     ...(canComplete&&effectiveG2Available?[{path:'technical-completion' as const,label:'Sign technical completion'}]:[]),
@@ -46,16 +46,17 @@ export function VehicleCloseoutWorkspace({siteId,order,showGuidance,refresh}:{
     {!policy?<p role="status" className="text-sm text-amber-800">No effective approved technical policy is available for this service. Ask the authorised technical policy owner to review it.</p>:
       <p className="text-sm">Applicable policy · {query.data.taskClass?.replaceAll('-',' ')} · {policy.inspectionRequired?'Independent inspection required':'Inspection requirement set by approved policy'}</p>}
     {!canComplete&&!canRelease&&!canInspect&&<p className="text-sm text-zinc-600">Your account has no current closeout authority. Ask the authorised technical manager to review the grant.</p>}
-    {policy&&actions.length>0&&<div className="flex flex-wrap gap-2">{actions.map(item=>
+    {canReviewHandover&&handoverBlockers.length>0&&<div role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950"><h3 className="font-semibold">Commercial handover is blocked</h3><ul className="mt-1 list-disc pl-5">{handoverBlockers.map(item=><li key={item.code}>{item.message}</li>)}</ul></div>}
+    {actions.length>0&&<div className="flex flex-wrap gap-2">{actions.map(item=>
       <Button key={item.path} type="button" variant="secondary" onClick={()=>{save.reset();setAction(item.path);}}>{item.label}</Button>)}</div>}
-    {policy&&action&&<form className="grid gap-3 border-t pt-4" onSubmit={event=>{
+    {(policy||action==='commercial-handover')&&action&&<form className="grid gap-3 border-t pt-4" onSubmit={event=>{
       event.preventDefault();
       const data=new FormData(event.currentTarget);
       const common={expectedVersion:version,reason:String(data.get('reason')??'')};
       const body=action==='commercial-handover'?{expectedWorkOrderVersion:version,technicalReleaseId:releaseId,
         invoiceRevisionId:String(data.get('invoice')??''),recipientName:String(data.get('recipient')??''),
         custodyReference:String(data.get('custody')??''),handoverNotes:common.reason}:
-        {...common,...(action==='post-release-inspections'?{releaseId}:{policyId:policy.id}),
+        {...common,...(action==='post-release-inspections'?{releaseId}:{policyId:policy!.id}),
         ...(action==='technical-release'?{collectionZoneReference:String(data.get('collectionZone')??'')}:{}),
         ...(action==='post-release-inspections'?{evidenceId:String(data.get('evidence')??''),outcome:String(data.get('outcome')??'')}:{}),
         ...(action==='independent-inspections'?{evidenceId:String(data.get('evidence')??''),outcome:String(data.get('outcome')??'')}: {})};
