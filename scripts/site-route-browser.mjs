@@ -10,9 +10,9 @@ let browser;
 try {
  await vite.listen();
  const origin = new URL(vite.resolvedUrls.local[0]).origin;
- browser = await chromium.launch({headless:true,channel:'chrome'});
+ browser = await chromium.launch({headless:true,channel:process.env.VMMS_BROWSER_CHANNEL || 'chrome'});
  for (const width of [375,1280]) {
-  const context = await browser.newContext({viewport:{width,height:850}});
+  const context = await browser.newContext({viewport:{width,height:850},timezoneId:'America/New_York'});
   await context.route('**/api/**',async route=>{
    const path=new URL(route.request().url()).pathname;
    if(path==='/api/v1/owner/session') return route.fulfill({json:{authenticated:false}});
@@ -20,6 +20,7 @@ try {
    return route.fulfill({status:403,json:{message:'Synthetic test only'}});
   });
   const page=await context.newPage();
+  await page.clock.install({time:new Date('2026-07-01T12:30:00Z')});
   page.setDefaultTimeout(8000);
   page.on("pageerror",error=>console.error("PAGE ERROR",error.message));
   await page.goto(origin+'/sites/'+siteId+'/intake?source=test#visit');
@@ -33,6 +34,13 @@ try {
   assert.equal(await sidebar.getByText('Raymond Gray Accra',{exact:true}).count(),1);
   assert.equal(await sidebar.getByText('Service Advisor',{exact:true}).count(),1);
   assert.equal(await page.getByText('Register a vehicle visit for operations review.',{exact:true}).count(),0);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  assert.equal(await page.getByLabel('Service centre time 12:30 · UTC+0').count(),1);
+  if(width < 900) await page.getByRole('button',{name:'Open navigation menu'}).click();
+  await sidebar.getByRole('link',{name:'Today',exact:true}).click();
+  await page.getByRole('heading',{name:'Today',exact:true}).waitFor();
+  assert.equal(new URL(page.url()).pathname,'/sites/raymond-gray-accra/today');
+  assert.equal(await page.getByRole('heading',{level:1}).count(),1);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await context.close();
  }
