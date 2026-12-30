@@ -14,6 +14,7 @@ export async function prepareEvidenceJourney({ owner, env, manifest, databaseUrl
   await owner.query('GRANT vmms_evidence_worker TO vmms_cf_evidence_worker');
   const api = await readFile(resolve(apiPath), 'utf8');
   const worker = await readFile(resolve(workerPath), 'utf8');
+  const web = await readFile(resolve(process.env.VMMS_P01_WEB_FIXTURE_BUNDLE), 'utf8');
   const text = value => ({ type: 'text', value });
   const bindings = {
     EVIDENCE_BUCKET: { type: 'r2', name: 'synthetic-evidence-journey' },
@@ -39,6 +40,10 @@ export async function prepareEvidenceJourney({ owner, env, manifest, databaseUrl
     { config: { name: 'evidence-api-review', manifest: manifest(api), compatibilityDate: '2026-12-23',
       compatibilityFlags: ['nodejs_compat','enable_nodejs_http_server_modules'],
       env: { ...env, ...bindings, EVIDENCE_CANDIDATE_ENABLED: text('true'), EVIDENCE_ALLOWED_MEDIA_TYPES: text('image/png') } } },
+    { config: { name: 'evidence-web-review', manifest: manifest(web), compatibilityDate: '2026-11-10',
+      env: { VMMS_DEPLOYMENT_STAGE: text('production'), VMMS_API_ORIGIN: text('https://api.raymond-gray.org'),
+        VMMS_EDGE_TOKEN: env.VMMS_EDGE_TOKEN, VMMS_API: { type: 'worker', worker: 'evidence-api-review' },
+        ASSETS: { type: 'worker', worker: 'p01-assets' } } } },
     { config: { name: 'evidence-worker-review', manifest: workerManifest, compatibilityDate: '2026-12-23',
       compatibilityFlags: ['nodejs_compat'],
       env: { ...bindings, EVIDENCE_CANDIDATE_ENABLED: text('true'),
@@ -48,12 +53,12 @@ export async function prepareEvidenceJourney({ owner, env, manifest, databaseUrl
   ];
 }
 
-export async function verifyEvidenceJourney({ mf, cookie, site, foreignSite, edge }) {
+export async function verifyEvidenceJourney({ mf, cookie, site, foreignSite }) {
   if (!process.env.VMMS_EVIDENCE_API_FIXTURE_BUNDLE) return;
-  const api = await mf.getWorker('evidence-api-review');
+  const api = await mf.getWorker('evidence-web-review');
   const worker = await mf.getWorker('evidence-worker-review');
-  const base = 'https://vmms-production-api.internal';
-  const ingress = { 'x-vmms-edge-to-api': edge, 'x-vmms-verified-client-ip': '192.0.2.10' };
+  const base = 'https://vmms.raymond-gray.org';
+  const ingress = { 'cf-connecting-ip': '192.0.2.10' };
   const session = await api.fetch(base + '/api/v1/session', { headers: { ...ingress, cookie } });
   if (session.status !== 200) {
     const result = await session.clone().json().catch(() => null);
