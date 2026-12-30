@@ -9,7 +9,7 @@ import {productionConfig,type ProductionIdentityEnv} from './cloudflare-producti
 import {evidencePathBlocked} from './cloudflare-ingress.js';
 import type {EvidenceServices} from './evidence.js';
 import {reviewedProductionLedger} from './reviewed-production-ledger.js';
-type Env=ProductionIdentityEnv&{HYPERDRIVE:{connectionString:string};AUTH_PRODUCTION:{fetch(request:Request):Promise<Response>};VMMS_EDGE_TOKEN:string};
+export type HvProductionApiEnv=ProductionIdentityEnv&{HYPERDRIVE:{connectionString:string};AUTH_PRODUCTION:{fetch(request:Request):Promise<Response>};VMMS_EDGE_TOKEN:string};
 const internal='https://vmms-production-api.internal';
 const issuerOrigin='https://auth.raymond-gray.org';
 const frontOrigin='https://vmms.raymond-gray.org';
@@ -23,15 +23,24 @@ async function equalSecret(candidate:string|null,secret:string|undefined){
  const b=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(secret)));
  let equal=0;for(let i=0;i<a.length;i++)equal|=(a[i]??0)^(b[i]??0);return equal===0;
 }
-export default{
- async fetch(request:Request,env:Env):Promise<Response>{
+export function createHvProductionApi(
+ evidenceCandidate?: (env: HvProductionApiEnv) => EvidenceServices | null,
+ allowCandidatePath?: (method: string, path: string) => boolean,
+) { return {
+ async fetch(request:Request,env:HvProductionApiEnv):Promise<Response>{
   const u=new URL(request.url);
   if(u.origin!==internal||(!u.pathname.startsWith('/api/v1/')&&u.pathname!='/api/v1')||!await equalSecret(request.headers.get('x-vmms-edge-to-api'),env.VMMS_EDGE_TOKEN))return fail('VERIFIED_INGRESS_REQUIRED',403);
   const clientKey=request.headers.get('x-vmms-verified-client-ip');
   if(!clientKey||(!isIP(clientKey)&&!(clientKey==='auth-backchannel'&&u.pathname===backchannel&&request.method==='POST')))return fail('VERIFIED_INGRESS_REQUIRED',403);
   // Evidence explicitly disabled in this candidate; no storage, scanner or
   // background scan worker is configured and no acceptance can occur.
-  if(evidencePathBlocked(u.pathname))return fail('EVIDENCE_FEATURE_DISABLED',503);
+  let evidence: EvidenceServices | null = null;
+  if (evidenceCandidate) {
+   try { evidence = evidenceCandidate(env); } catch { return fail('EVIDENCE_CANDIDATE_NOT_READY'); }
+  }
+  if(evidencePathBlocked(u.pathname) &&
+    (!evidence || !allowCandidatePath?.(request.method,u.pathname)))
+   return fail('EVIDENCE_FEATURE_DISABLED',503);
   let config;try{config=productionConfig(env,env.HYPERDRIVE.connectionString);}catch{return fail('PRODUCTION_CONFIG_NOT_READY');}
   const pool=makePool(env.HYPERDRIVE.connectionString);let app:FastifyInstance|undefined;
   try{
@@ -123,7 +132,7 @@ export default{
     if(req.routeOptions.url==='/api/v1/auth/oidc/callback') console.log('VMMS OIDC callback status',reply.statusCode,req.id);
    });
    app.addHook('onError',async(req,_reply,error)=>{const detail=error as {code?:unknown};const code=typeof detail.code==='string'&&/^[A-Z0-9_]{1,40}$/.test(detail.code)?detail.code:'none';console.warn('VMMS API failure',req.id,req.routeOptions.url??'unmatched',code);});
-   await createApp(config,pool,oidc,disabledEvidence,(token,c)=>verifyBackchannelLogout(token,c,issuerFetch),undefined,app);
+   await createApp(config,pool,oidc,evidence ?? disabledEvidence,(token,c)=>verifyBackchannelLogout(token,c,issuerFetch),undefined,app);
    await app.ready();
    const headers=new Headers(request.headers);headers.delete('x-vmms-edge-to-api');
    for(const name of ['x-forwarded-for','x-real-ip','cf-connecting-ip','cf-worker','forwarded'])headers.delete(name);
@@ -143,4 +152,6 @@ export default{
    return fail('VMMS_PRODUCTION_PREFLIGHT_FAILED');
   }
  }
-};
+}; }
+
+export default createHvProductionApi();
