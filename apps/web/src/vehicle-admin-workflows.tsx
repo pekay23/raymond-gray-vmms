@@ -2,6 +2,7 @@ import { useRef,useState,type FormEvent } from 'react';
 import { useQuery,useQueryClient } from '@tanstack/react-query';
 import { Link, NavLink } from "./site-links";
 import { currencyMinorUnitDigits,formatCurrencyMinorUnits,parseCurrencyAmountToMinorUnits } from './formatting';
+import { currencyAmount } from './finance-form-amount';
 import { z } from 'zod';
 import { request,sitePath } from './api';
 import { Button,Empty,Failure,Loading,PageHeading,useOnline,useToast } from './ui';
@@ -306,14 +307,14 @@ export function VehicleRefunds() {
  const policyChoices=policies.filter(p=>mode==='policy-approve'?!p.approved:p.approved).map(p=>opt(p.id,p.currency+' · '+recordedMoney(p.maxMinor,p.currency)));
  const refundChoices=items.filter(r=>r.state===(mode==='approve'?'proposed':'approved')).map(r=>opt(r.id,recordedMoney(r.amountMinor,r.currency)+' · '+r.reasonKind));
  const modeFields:Record<string,Field[]>={
-  policy:[f('currency','Currency'),f('maxMinor','Maximum refund in minor units','number'),
+  policy:[f('currency','Currency'),f('maxMinor','Maximum refund in selected currency'),
    ...refundKinds.map(k=>f(k,k,'checkbox',undefined,true)),f('taxReference','Approved tax treatment reference'),
    f('recipientRuleReference','Recipient verification rule'),f('effectiveFrom','Effective from','date'),
    f('effectiveUntil','Effective until','date',undefined,true),reason],
   'policy-approve':[f('target','Policy','select',policyChoices),f('reference','Approval reference')],
   close:[f('startsOn','Period start','date'),f('endsOn','Period end','date'),reason],
   propose:[f('policyId','Approved policy','select',policyChoices),f('paymentId','Verified payment ID'),
-   f('allocationId','Allocation ID for an invoice refund','text',undefined,true),f('amountMinor','Amount in minor units','number'),
+   f('allocationId','Allocation ID for an invoice refund','text',undefined,true),f('amountMinor','Amount in selected currency'),
    f('currency','Currency'),f('reasonKind','Correction type','select',options(refundKinds)),f('accountingDate','Accounting date','date'),
    f('recipientPartyId','Original payer ID'),f('recipientEvidenceId','Accepted recipient evidence ID'),reason],
   approve:[f('target','Refund','select',refundChoices),f('evidenceId','Accepted approval evidence ID'),reason],
@@ -339,13 +340,13 @@ export function VehicleRefunds() {
     <CommandForm key={mode+selected} title="Complete selected action" path={base+(endpoints[mode]??(
      mode==='policy-approve'?'/refund-policy-proposals/'+selected+'/approval':'/refund-proposals/'+selected+(mode==='approve'?'/approval':'/verification')))}
      fields={modeFields[mode]!.filter(x=>x.name!=='target')} build={(d,key)=>{
-      if(mode==='policy')return {id:key,currency:s(d,'currency'),maxMinor:s(d,'maxMinor'),allowedReasons:refundKinds.filter(k=>d.has(k)),
+      if(mode==='policy')return {id:key,currency:s(d,'currency'),maxMinor:currencyAmount(d,'maxMinor'),allowedReasons:refundKinds.filter(k=>d.has(k)),
        taxReference:s(d,'taxReference'),recipientRuleReference:s(d,'recipientRuleReference'),effectiveFrom:s(d,'effectiveFrom'),
        effectiveUntil:nullable(d,'effectiveUntil'),reason:s(d,'reason')};
       if(mode==='policy-approve')return {reference:s(d,'reference')};
       if(mode==='close')return {id:key,startsOn:s(d,'startsOn'),endsOn:s(d,'endsOn'),reason:s(d,'reason')};
       if(mode==='propose')return {id:key,policyId:s(d,'policyId'),paymentId:s(d,'paymentId'),allocationId:nullable(d,'allocationId'),
-       amountMinor:s(d,'amountMinor'),currency:s(d,'currency'),reasonKind:s(d,'reasonKind'),accountingDate:s(d,'accountingDate'),
+       amountMinor:currencyAmount(d,'amountMinor'),currency:s(d,'currency'),reasonKind:s(d,'reasonKind'),accountingDate:s(d,'accountingDate'),
        recipientPartyId:s(d,'recipientPartyId'),recipientEvidenceId:s(d,'recipientEvidenceId'),reason:s(d,'reason')};
       if(mode==='approve')return {evidenceId:s(d,'evidenceId'),reason:s(d,'reason')};
       return {id:key,externalReference:s(d,'externalReference'),evidenceId:s(d,'evidenceId'),originalRouteVerified:d.has('originalRouteVerified'),
@@ -370,7 +371,7 @@ function JournalLines({accounts}:{accounts:Option[]}) {
   {Array.from({length:count},(_,i)=><div className="rounded border p-3" key={i}>
    <h3 className="mb-2 font-medium">Line {i+1}</h3>
    <Fields fields={[f('account'+i,'Account','select',accounts),f('unit'+i,'Unit','select',unitOptions),
-    f('debit'+i,'Debit in minor units','number',undefined,true),f('credit'+i,'Credit in minor units','number',undefined,true)]}/>
+    f('debit'+i,'Debit in selected currency','text',undefined,true),f('credit'+i,'Credit in selected currency','text',undefined,true)]}/>
   </div>)}
   <div className="flex gap-2"><Button type="button" variant="secondary" disabled={count>=100} onClick={()=>setCount(v=>v+1)}>Add line</Button>
    <Button type="button" variant="secondary" disabled={count<=2} onClick={()=>setCount(v=>v-1)}>Remove last line</Button></div>
@@ -396,7 +397,7 @@ export function VehicleManagementLedger() {
    ...units.filter(u=>u!=='corporate').map(u=>f('weight-'+u,u+' allocation weight in basis points','number',undefined,true)),reason],
   budget:[f('unit','Unit','select',unitOptions),f('accountId','Account','select',accountOptions),
    f('startsOn','Period start','date'),f('endsOn','Period end','date'),f('currency','Currency'),
-   f('amountMinor','Budget in minor units','number'),f('budgetClass','Budget class','select',options(['capital','pre-opening','fixed','variable'])),reason],
+   f('amountMinor','Budget in selected currency'),f('budgetClass','Budget class','select',options(['capital','pre-opening','fixed','variable'])),reason],
  };
  const pending=(data.data?.requests??[]).filter(r=>r.approved===null);
  return <><PageHeading eyebrow="Vehicle finance" title="Management ledger">Review source-linked journals, allocate shared costs once and report by unit.</PageHeading>
@@ -425,11 +426,11 @@ export function VehicleManagementLedger() {
       const content=mode==='account'?{code:s(d,'code'),class:s(d,'class'),costBehavior:nullable(d,'costBehavior')}:
        mode==='journal'?{postingDate:s(d,'postingDate'),currency:s(d,'currency'),sourceKind:s(d,'sourceKind'),sourceId:s(d,'sourceId'),
         lines:Array.from({length:100},(_,i)=>i).filter(i=>d.has('account'+i)).map(i=>({accountId:s(d,'account'+i),unit:s(d,'unit'+i),
-         debitMinor:s(d,'debit'+i)||'0',creditMinor:s(d,'credit'+i)||'0'}))}:
+         debitMinor:currencyAmount(d,'debit'+i,true),creditMinor:currencyAmount(d,'credit'+i,true)}))}:
        mode==='allocation'?{postingDate:s(d,'postingDate'),sourceJournalId:s(d,'sourceJournalId'),
         targets:units.filter(u=>u!=='corporate'&&n(d,'weight-'+u)>0).map(u=>({unit:u,weight:n(d,'weight-'+u)}))}:
        {unit:s(d,'unit'),accountId:s(d,'accountId'),startsOn:s(d,'startsOn'),endsOn:s(d,'endsOn'),
-        currency:s(d,'currency'),amountMinor:s(d,'amountMinor'),budgetClass:s(d,'budgetClass')};
+        currency:s(d,'currency'),amountMinor:currencyAmount(d,'amountMinor'),budgetClass:s(d,'budgetClass')};
       return {kind:mode,content,...common};
      }}>
       {mode==='journal'&&<JournalLines key={lineCount} accounts={accountOptions}/>}
@@ -634,16 +635,24 @@ export function VehicleRates() {
    <section className="panel p-5"><h2 className="section-title">Rate proposals</h2>
     {q.data.items.length?q.data.items.map(r=><article key={r.id} className="border-t py-3">
      <strong>{r.payload.service} · {r.payload.currency}</strong><p>{r.approved===null?'Awaiting approval':r.approved?'Approved':'Declined'} · {r.publicVisible?'Published':'Private'}</p>
-     <Details value={r.payload}/></article>):<Empty title="No rates">No tariffs are active until independently approved.</Empty>}</section>
+     <dl className="mt-2 grid gap-2 sm:grid-cols-2">
+      <div><dt>Attendance fee</dt><dd>{recordedMoney(r.payload.attendanceMinor,r.payload.currency)}</dd></div>
+      <div><dt>Additional hourly fee</dt><dd>{recordedMoney(r.payload.hourlyMinor,r.payload.currency)}</dd></div>
+      <div><dt>Diagnostic fee</dt><dd>{recordedMoney(r.payload.diagnosticMinor,r.payload.currency)}</dd></div>
+      <div><dt>Included minutes</dt><dd>{r.payload.includedMinutes}</dd></div>
+      <div><dt>Effective from</dt><dd>{r.payload.effectiveFrom}</dd></div>
+      <div><dt>Effective until</dt><dd>{r.payload.effectiveUntil??'Open ended'}</dd></div>
+      <div><dt>Approval source</dt><dd>{r.payload.approvalSourceReference}</dd></div>
+     </dl></article>):<Empty title="No rates">No tariffs are active until independently approved.</Empty>}</section>
    {actions.includes('finance.rate-card.prepare')&&<CommandForm title="Propose tariff" path={base+'/proposals'}
     fields={[f('service','Service','select',options(['routine-service','repair-callout','roadside-callout'])),f('currency','Currency'),
      f('effectiveFrom','Effective from','datetime-local'),f('effectiveUntil','Effective until','datetime-local',undefined,true),
-     f('attendanceMinor','Attendance fee in minor units','number'),f('includedMinutes','Included minutes','number'),
-     f('hourlyMinor','Additional hourly fee in minor units','number'),f('diagnosticMinor','Diagnostic fee in minor units','number'),
+     f('attendanceMinor','Attendance fee in selected currency'),f('includedMinutes','Included minutes','number'),
+     f('hourlyMinor','Additional hourly fee in selected currency'),f('diagnosticMinor','Diagnostic fee in selected currency'),
      f('approvalSourceReference','Approved tariff source reference')]}
     build={d=>({service:s(d,'service'),currency:s(d,'currency'),effectiveFrom:new Date(s(d,'effectiveFrom')).toISOString(),
-     effectiveUntil:s(d,'effectiveUntil')?new Date(s(d,'effectiveUntil')).toISOString():null,attendanceMinor:s(d,'attendanceMinor'),
-     includedMinutes:n(d,'includedMinutes'),hourlyMinor:s(d,'hourlyMinor'),diagnosticMinor:s(d,'diagnosticMinor'),
+     effectiveUntil:s(d,'effectiveUntil')?new Date(s(d,'effectiveUntil')).toISOString():null,attendanceMinor:currencyAmount(d,'attendanceMinor'),
+     includedMinutes:n(d,'includedMinutes'),hourlyMinor:currencyAmount(d,'hourlyMinor'),diagnosticMinor:currencyAmount(d,'diagnosticMinor'),
      approvalSourceReference:s(d,'approvalSourceReference')})}/>}
    {actions.includes('finance.rate-card.approve')&&<section className="panel mt-4 p-5"><Choice label="Proposal to review"
     values={q.data.items.filter(r=>r.approved===null).map(r=>opt(r.id,r.payload.service+' · '+r.id))} value={selected} onChange={setSelected}/></section>}
