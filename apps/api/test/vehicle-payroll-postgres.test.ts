@@ -84,7 +84,7 @@ test('independent payroll review reconciles verified handovers, statements and l
   await lockVehiclePayrollPeriod(db,scope(reviewer),randomUUID(),period.periodId,'Lock');
   await assert.rejects(()=>postVehiclePayrollPayables(db,scope(reviewer),randomUUID(),period.periodId,{reason:'Self post'}));
   const key=randomUUID(),posted=await postVehiclePayrollPayables(db,scope(poster),key,period.periodId,{reason:'Post'});
-  assert.equal(posted.grossMinor,'160000');assert.equal(posted.netMinor,'159900');
+  assert.equal(posted.grossMinor,'160000');assert.equal(posted.netMinor,'159900');assert.equal(posted.currency,'GHS');
   const workspace=await readPayrollWorkspace(db,scope(reviewer));
   assert.equal(workspace.calculations?.length,1);
   assert.equal(workspace.contributions?.length,1);

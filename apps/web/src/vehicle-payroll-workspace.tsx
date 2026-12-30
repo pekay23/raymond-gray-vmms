@@ -7,6 +7,7 @@ import { useStaff } from './workspace';
 import { RecordSummary } from './record-presentation';
 import { CommandForm,type Field } from './vehicle-admin-workflows';
 import { Failure,Loading,PageHeading } from './ui';
+import {parseCurrencyAmountToMinorUnits} from './formatting';
 
 const f=(name:string,label:string,type:Field['type']='text',options?:Field['options'],optional=false):Field=>({name,label,type,...(options?{options}:{}),optional});
 const opts=(items:string[])=>items.map(v=>[v,v] as const);
@@ -14,25 +15,30 @@ const v=(d:FormData,k:string)=>String(d.get(k)??'').trim();
 const reason=f('reason','Review reason','textarea'),period=f('periodId','Period UUID'),
  proposal=f('proposalId','Proposal UUID'),basis=f('basis','Evidence or policy reference','textarea');
 function payrollPolicyBody(d:FormData){
- const amount=z.string().regex(/^(0|[1-9][0-9]{0,17})$/);
+ const currency=v(d,'currency');
  const exact=(key:string,label:string)=>{
-  const value=v(d,key); if(!amount.safeParse(value).success)throw new Error(label+' must be a whole nonnegative amount in minor units.');
-  return value;
+  try {
+   const amount=parseCurrencyAmountToMinorUnits(v(d,key),currency);
+   if(!/^(0|[1-9][0-9]{0,17})$/.test(amount))throw new RangeError('Amount is too large.');
+   return amount;
+  } catch(error) { throw new Error(label+' · '+(error instanceof Error?error.message:'Enter a valid currency amount.'),{cause:error}); }
  };
  const base=exact('base','Technician base'),cap=exact('cap','Technician top-up ceiling');
- const techMax=v(d,'technicianMaxTotal'),managerBase=v(d,'managerBase'),managerCap=v(d,'managerCap'),managerMax=v(d,'managerMaxTotal');
+ const optional=(key:string,label:string)=>v(d,key)?exact(key,label):'';
+ const techMax=optional('technicianMaxTotal','Technician maximum total'),
+  managerBase=optional('managerBase','Manager base'),managerCap=optional('managerCap','Manager top-up ceiling'),
+  managerMax=optional('managerMaxTotal','Manager maximum total');
  const checkMax=(label:string,value:string,baseValue:string,capValue:string)=>{
   if(!value)return;
-  if(!amount.safeParse(value).success||!baseValue||!capValue||BigInt(value)<BigInt(baseValue)||BigInt(value)>BigInt(baseValue)+BigInt(capValue))
+  if(!baseValue||!capValue||BigInt(value)<BigInt(baseValue)||BigInt(value)>BigInt(baseValue)+BigInt(capValue))
    throw new Error(label+' must be at least the base and no more than base plus top-up ceiling.');
  };
  if(Boolean(managerBase)!==Boolean(managerCap))throw new Error('Manager base and top-up ceiling must be supplied together.');
- if(managerBase){exact('managerBase','Manager base');exact('managerCap','Manager top-up ceiling');}
  checkMax('Technician maximum total',techMax,base,cap);
  checkMax('Manager maximum total',managerMax,managerBase,managerCap);
  return {scheme:v(d,'scheme'),basisReference:v(d,'basis'),content:{
   currency:v(d,'currency'),effectiveFrom:v(d,'from'),effectiveUntil:v(d,'until')||null,
-  servicingContributionMinor:v(d,'servicing'),repairContributionMinor:v(d,'repair'),mixedWorkRule:v(d,'mixed'),
+  servicingContributionMinor:exact('servicing','Servicing contribution'),repairContributionMinor:exact('repair','Repair contribution'),mixedWorkRule:v(d,'mixed'),
   technicianBaseMinor:base,technicianTopUpCapMinor:cap,...(techMax?{technicianMaxTotalMinor:techMax}:{}),
   managerBaseMinor:managerBase||null,managerTopUpCapMinor:managerCap||null,...(managerMax?{managerMaxTotalMinor:managerMax}:{})}};
 }
@@ -50,13 +56,13 @@ export function VehiclePayrollWorkspace() {
  const why=(d:FormData)=>({reason:v(d,'reason')});
  const actions:Action[]=[
   {title:'Propose payroll policy',cap:'payroll.policy.prepare',fields:[f('scheme','Scheme','select',opts(['mobile-collective','workshop'])),
-   f('currency','Currency code'),f('from','Effective from','date'),f('until','Effective until','date',undefined,true),
-   f('servicing','Servicing contribution, minor units','number'),f('repair','Repair contribution, minor units','number'),
+   {...f('currency','Currency code'),initial:'GHS'},f('from','Effective from','date'),f('until','Effective until','date',undefined,true),
+   f('servicing','Servicing contribution in selected currency','text'),f('repair','Repair contribution in selected currency','text'),
    f('mixed','Mixed work rule','select',opts(['excluded','servicing','repair'])),
-   f('base','Technician base, minor units','number'),f('cap','Technician top-up ceiling, minor units','number'),
-   f('technicianMaxTotal','Technician maximum total, minor units','number',undefined,true),
-   f('managerBase','Manager base, minor units','number',undefined,true),f('managerCap','Manager top-up ceiling, minor units','number',undefined,true),
-   f('managerMaxTotal','Manager maximum total, minor units','number',undefined,true),basis],
+   f('base','Technician base in selected currency','text'),f('cap','Technician top-up ceiling in selected currency','text'),
+   f('technicianMaxTotal','Technician maximum total in selected currency','text',undefined,true),
+   f('managerBase','Manager base in selected currency','text',undefined,true),f('managerCap','Manager top-up ceiling in selected currency','text',undefined,true),
+   f('managerMaxTotal','Manager maximum total in selected currency','text',undefined,true),basis],
    path:simple('policy-proposals'),body:payrollPolicyBody},
   {title:'Approve payroll policy',cap:'payroll.policy.approve',fields:[proposal,reason],path:keyed('policy-proposals','proposalId','approval'),body:why},
   {title:'Prepare payroll period',cap:'payroll.period.prepare',fields:[f('scheme','Scheme','select',opts(['mobile-collective','workshop'])),
