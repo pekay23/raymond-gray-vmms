@@ -17,6 +17,7 @@ import { requestVehicleLedger,decideVehicleLedger,reportVehicleLedger,vehicleLed
 import { proposeVehicleDocument,decideVehicleDocument,requestVehicleDocumentDelivery,downloadVehicleDocument,
  processVehicleDocumentDelivery,readVehicleDocuments } from '../src/vehicle-financial-documents.js';
 import { proposeVehicleRate,decideVehicleRate,readPublishedVehicleRates } from '../src/vehicle-service-rates.js';
+import { readVehicleCloseoutWorkspace } from '../src/vehicle-closeout-workspace.js';
 import { recordG5CommercialHandover } from '../src/vehicle-g5-handover.js';
 import { openHold } from '../src/workshop.js';
 import { assignHvResponsibility,readHvResponsibilities } from '../src/hv-responsibilities.js';
@@ -271,6 +272,18 @@ test('approved source through checked invoice, allocation and receipt',async()=>
   reasonKind:'partial-refund',accountingDate:day,recipientPartyId:payer,recipientEvidenceId:payerEvidence,reason:'Synthetic correction'};
  await proposeVehicleRefund(runtime,scope(proposer),randomUUID(),input);
  await approveVehicleRefund(runtime,scope(approver),randomUUID(),refundId,{evidenceId:payerEvidence,reason:'Reviewed'});
+ // The synthetic handover actor also has a scoped workshop read role.
+ const placement=randomUUID();
+ await admin.query("INSERT INTO aggregate_roots(id,organisation_id,site_id,aggregate_type) VALUES($1,$2,$3,'staff-role-placement')",[placement,org,site]);
+ await admin.query("INSERT INTO staff_role_placements(id,organisation_id,site_id,staff_user_id,role_code,revision,created_by,updated_by) VALUES($1,$2,$3,$4,'supervisor',1,$4,$4)",[placement,org,site,allocator]);
+ const pendingCloseout=await readVehicleCloseoutWorkspace(runtime,scope(allocator),order,randomUUID());
+ assert.equal(pendingCloseout.canReviewHandover,true);
+ assert.equal(pendingCloseout.canHandover,false);
+ assert.ok(pendingCloseout.handoverBlockers.some(b=>b.code==='REFUND_PENDING'));
+ const deniedCloseout=await readVehicleCloseoutWorkspace(runtime,scope(head),order,randomUUID());
+ assert.equal(deniedCloseout.canReviewHandover,false);
+ assert.deepEqual(deniedCloseout.handoverBlockers,[]);
+ assert.deepEqual(deniedCloseout.invoices,[]);
  await assert.rejects(()=>verifyVehicleRefund(runtime,scope(verifier),randomUUID(),refundId,{
   id:randomUUID(),externalReference:'TEST-REFUND',evidenceId:evidence,originalRouteVerified:true,creditNote:null,reason:'Missing credit',
  }));
@@ -336,6 +349,9 @@ test('approved source through checked invoice, allocation and receipt',async()=>
   assert.equal(raw.rowCount,0,'Head totals do not grant raw invoice access');
  });
  await assert.rejects(()=>readVehicleFinanceReport(runtime,{...scope(head),siteId:randomUUID()}));
+ const readyCloseout=await readVehicleCloseoutWorkspace(runtime,scope(allocator),order,randomUUID());
+ assert.equal(readyCloseout.canHandover,true);
+ assert.deepEqual(readyCloseout.handoverBlockers,[]);
  const g5={workOrderId:order,expectedWorkOrderVersion:version+2,technicalReleaseId:release,
   invoiceRevisionId:issuedRevisionId,recipientName:'Synthetic recipient',custodyReference:'TEST-CUSTODY',handoverNotes:'Synthetic race'};
  const hazard={expectedVersion:version+2,scope:{kind:'workOrder' as const},category:'safety' as const,
