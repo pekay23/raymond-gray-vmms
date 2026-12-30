@@ -1,4 +1,5 @@
 import { siteDisplayName } from "./site-route";
+import { SiteClock } from "./site-clock";
 import { VehiclePayrollWorkspace } from './vehicle-payroll-workspace';
 import { resolveSiteRoute, siteRouteSlug } from "./site-route";
 import { SiteLinksProvider } from "./site-links";
@@ -922,7 +923,7 @@ function Workspace({ session }: { session: StaffSession }) {
           </main>
           <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200 px-5 py-5 text-xs text-zinc-600 sm:px-8">
             <span>Raymond Gray VMMS</span>
-            <span>Times shown in Africa/Accra · UTC+0</span>
+            <SiteClock timeZone={site.timeZone} />
           </footer>
         </div>
       </div>
