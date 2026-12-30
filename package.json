@@ -58,6 +58,7 @@
     "verify:checklist-report-browser": "node scripts/work-order-checklist-report-browser.mjs",
     "verify:checklist-review-browser": "node scripts/checklist-review-browser.mjs",
     "verify:checklist-preparation-browser": "node scripts/checklist-preparation-browser.mjs",
+    "verify:g5-handover-browser": "node --import tsx scripts/g5-browser-proof.mjs --run",
     "verify:g2-progression": "node --import tsx scripts/g2-browser-proof.mjs --run --inspection --scan",
     "verify:hv-responsibilities": "node --import tsx scripts/hv-responsibilities-browser.mjs --run",
     "verify:role-workspaces": "node --import tsx scripts/role-workspace-browser-proof.mjs --run",
