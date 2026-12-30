@@ -65,3 +65,9 @@ retention or recovery. See evidence-storage.md and the synthetic restore drill.
   authorizations must be verified separately before grants are issued.
 - Obtain a separate exact release authorization after the isolated and staging
   proofs. Keep production evidence disabled until those gates pass.
+
+## Platform references
+
+- [R2 Workers API](https://developers.cloudflare.com/workers/runtime-apis/bindings/r2/) covers conditional writes and known-length streams.
+- [Service bindings](https://developers.cloudflare.com/workers/runtime-apis/bindings/service-bindings/) describes private Worker-to-Worker access.
+- [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) covers per-isolate memory and request limits. Validate the actual account plan and workload before sizing.
