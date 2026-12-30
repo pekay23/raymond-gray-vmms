@@ -4,8 +4,7 @@ import { config as loadEnv } from 'dotenv';
 import pg from 'pg';
 import { z } from 'zod';
 import { migrationPlan, assertReviewedManifest, assertMigrationChecksum } from '../src/migration-plan.js';
-import { productionLedger } from '../src/cloudflare-production-ledger.js';
-import { reviewedProductionLedger } from '../src/reviewed-production-ledger.js';
+import { edgeReadProductionLedger } from '../src/reviewed-production-ledger.js';
 import { localMigrationLedger } from '../src/local-migration-ledger.js';
 import { migrationChecksums } from '../src/migration-checksums.js';
 
@@ -16,6 +15,7 @@ if (migrationTarget==='production' && process.env.NODE_ENV!=='production') throw
 if (!['non-production','production'].includes(migrationTarget)) throw new Error('VMMS_MIGRATION_TARGET must be non-production or production.');
 const url=z.url().parse(process.env.MIGRATION_DATABASE_URL);
 if (migrationTarget==='production') {
+  if (process.env.VMMS_MIGRATION_RELEASE!=='400-edge-personal-read') throw new Error('This candidate requires explicit approval for the 400 edge personal-read release.');
   const target=new URL(url);
   if (target.hostname.includes('-pooler') || !target.hostname.endsWith('.neon.tech')) throw new Error('Production migrations require a direct Neon connection.');
   if (decodeURIComponent(target.pathname.slice(1))!=='raymond_gray_vmms') throw new Error('Production migrations must target the raymond_gray_vmms database.');
@@ -23,7 +23,7 @@ if (migrationTarget==='production') {
 }
 const directory=new URL('../migrations/',import.meta.url);
 const files=(await readdir(directory)).filter(name=>name.endsWith('.sql')).sort();
-assertReviewedManifest(files,migrationTarget==='production'?reviewedProductionLedger:localMigrationLedger);
+assertReviewedManifest(files,migrationTarget==='production'?edgeReadProductionLedger:localMigrationLedger);
 const contents=new Map<string,string>();
 for (const name of files) {
   const sql=await readFile(new URL(name,directory),'utf8');
@@ -48,7 +48,7 @@ try {
   const pending=migrationPlan(files,ledger.rows.map(row=>row.name));
   if (migrationTarget==='production') {
     // Never initialize or repair a production database from an unknown baseline.
-    if (ledger.rows.length<productionLedger.length-2 || ledger.rows.length>reviewedProductionLedger.length) throw new Error('Production ledger is not a reviewed release baseline.');
+    if (ledger.rows.length<edgeReadProductionLedger.length-1 || ledger.rows.length>edgeReadProductionLedger.length || pending.some(name=>name!=='400_edge_personal_partner_hr_read.sql')) throw new Error('Production ledger is not the exact reviewed 399/400 baseline.');
     const role=await client.query("SELECT rolcanlogin AND NOT(rolsuper OR rolbypassrls OR rolcreatedb OR rolcreaterole OR rolinherit) AS safe FROM pg_roles WHERE rolname='vmms_cf_runtime'");
     if (role.rows[0]?.safe!==true) throw new Error('Provision the restricted vmms_cf_runtime role before production migrations.');
   }

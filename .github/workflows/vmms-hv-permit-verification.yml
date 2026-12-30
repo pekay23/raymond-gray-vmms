@@ -54,6 +54,7 @@ jobs:
           (cd "$RUNNER_TEMP/hv-base" && bunx wrangler deploy --dry-run --config apps/api/wrangler.production.jsonc --outdir "$RUNNER_TEMP/hv-old")
           (cd "$RUNNER_TEMP/hv-bridge" && bunx wrangler deploy --dry-run --config apps/api/wrangler.production.jsonc --outdir "$RUNNER_TEMP/hv-bridge-bundle")
           bunx wrangler deploy --dry-run --config apps/api/wrangler.hv-candidate.jsonc --outdir "$RUNNER_TEMP/hv-new"
+          bunx wrangler deploy --dry-run --config apps/api/wrangler.edge-read-bridge.jsonc --outdir "$RUNNER_TEMP/edge-bridge"
           bun run --filter @vmms/web cloudflare:build
           bunx wrangler deploy --dry-run --config apps/web/wrangler.production.jsonc --env="" --outdir "$RUNNER_TEMP/hv-web"
       - name: Verify disposable PostgreSQL and Workerd transition
@@ -61,6 +62,33 @@ jobs:
           export VMMS_INCIDENT_MINIFLARE_PACKAGE="$RUNNER_TEMP/hv-miniflare/package.json"
           export VMMS_INCIDENT_FIXTURE_BUNDLE="$RUNNER_TEMP/hv-old/cloudflare-production-candidate.js"
           export VMMS_HV_BRIDGE_BUNDLE="$RUNNER_TEMP/hv-bridge-bundle/cloudflare-production-candidate.js"
+          export VMMS_EDGE_BRIDGE_BUNDLE="$RUNNER_TEMP/edge-bridge/cloudflare-edge-read-bridge.js"
           export VMMS_HV_FIXTURE_BUNDLE="$RUNNER_TEMP/hv-new/cloudflare-hv-candidate.js"
           export VMMS_P01_WEB_FIXTURE_BUNDLE="$RUNNER_TEMP/hv-web/worker.js"
           node scripts/vmms-cf-ledger-recovery-proof.mjs
+
+  personal-read:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: raymond_gray_vmms
+          POSTGRES_USER: fixture_owner
+          POSTGRES_PASSWORD: synthetic-local-only
+        ports: [55492:5432]
+        options: >-
+          --health-cmd "pg_isready -U fixture_owner -d raymond_gray_vmms"
+          --health-interval 3s --health-timeout 3s --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: node --import tsx scripts/vmms-edge-personal-read-proof.mjs
+        env:
+          VMMS_EDGE_DISPOSABLE: 'yes'
+          VMMS_EDGE_OWNER_URL: postgresql://fixture_owner:synthetic-local-only@127.0.0.1:55492/raymond_gray_vmms
