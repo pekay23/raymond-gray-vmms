@@ -39,6 +39,7 @@ try{
  const clientId=src.match(/const productionVmmsClientId='([^']+)'/)[1];const txt=value=>({type:'text',value});const canonical='https://vmms.raymond-gray.org',issuer='https://auth.raymond-gray.org/api/auth';
  const env={HYPERDRIVE:{type:'hyperdrive',id:'00000000000000000000000000000000',dev:{remote:false,connectionString:url('vmms_cf_runtime',runtimePassword)}},AUTH_PRODUCTION:{type:'worker',worker:'synthetic-auth-fixture'},VMMS_EDGE_TOKEN:txt(fixtureAuth),SESSION_SECRET:txt('f'.repeat(64)),OIDC_CLIENT_SECRET:txt('b'.repeat(64)),OIDC_CLIENT_ID:txt(clientId),OIDC_ISSUER:txt(issuer),WEB_ORIGIN:txt(canonical),OIDC_CALLBACK_URL:txt(canonical+'/api/v1/auth/oidc/callback'),OIDC_LOGOUT_CALLBACK_URL:txt(canonical+'/api/v1/auth/oidc/logout/callback'),OIDC_REQUIRE_MFA_ASSURANCE:txt('true'),STAFF_MESSAGES_ENABLED:txt('false'),EVIDENCE_MODE:txt('disabled'),CLOUDFLARE_PRODUCTION_ENABLED:txt('true')};
  const hvBundle=process.env.VMMS_HV_FIXTURE_BUNDLE?await readFile(resolve(process.env.VMMS_HV_FIXTURE_BUNDLE),'utf8'):null;
+ const edgeBundle=process.env.VMMS_EDGE_BRIDGE_BUNDLE?await readFile(resolve(process.env.VMMS_EDGE_BRIDGE_BUNDLE),'utf8'):null;
  const bridgeBundle=process.env.VMMS_HV_BRIDGE_BUNDLE?await readFile(resolve(process.env.VMMS_HV_BRIDGE_BUNDLE),'utf8'):null;
  assert.equal(Boolean(hvBundle),Boolean(bridgeBundle),'HV rollout proof requires both exact bundles.');
  const manifest=contents=>({mainModule:'worker.js',modulesRoot:process.cwd(),modules:{'worker.js':{type:'esm',contents}}});
@@ -75,7 +76,7 @@ try{
  const webBundle=await readFile(resolve(process.env.VMMS_P01_WEB_FIXTURE_BUNDLE),'utf8');
  const browserCaller="export default {fetch(r,e){const u=new URL(r.url);const h=new Headers(r.headers);h.set('cf-connecting-ip','192.0.2.11');return e.WEB.fetch(new Request('https://vmms.raymond-gray.org'+u.pathname+u.search,{method:r.method,headers:h,redirect:'manual'}));}}";
  const syntheticAssets="export default {fetch(r){return new URL(r.url).pathname==='/'?new Response('<!doctype html><h1>Synthetic P01 shell</h1>',{headers:{'Content-Type':'text/html'}}):new Response(null,{status:404});}}";
- mf=new Miniflare({host:'127.0.0.1',port:0,workers:[{config:{name:'fixture-caller',manifest:manifest(caller),compatibilityDate:'2026-12-23',env:{FIXTURE_EDGE:txt(fixtureAuth),API:{type:'worker',worker:'fixture-api'}}}},...(hvBundle&&bridgeBundle?[
+ mf=new Miniflare({host:'127.0.0.1',port:0,workers:[{config:{name:'fixture-caller',manifest:manifest(caller),compatibilityDate:'2026-12-23',env:{FIXTURE_EDGE:txt(fixtureAuth),API:{type:'worker',worker:'fixture-api'}}}},...(edgeBundle?[{config:{name:'edge-bridge',manifest:manifest(edgeBundle),compatibilityDate:'2026-12-23',compatibilityFlags:['nodejs_compat','enable_nodejs_http_server_modules'],env}}]:[]),...(hvBundle&&bridgeBundle?[
   {config:{name:'hv-candidate',manifest:manifest(hvBundle),compatibilityDate:'2026-12-23',compatibilityFlags:['nodejs_compat','enable_nodejs_http_server_modules'],env}},
   {config:{name:'hv-bridge',manifest:manifest(bridgeBundle),compatibilityDate:'2026-12-23',compatibilityFlags:['nodejs_compat','enable_nodejs_http_server_modules'],env}}
  ]:[]),{config:{name:'fixture-api-offline',manifest:manifest(bundle),compatibilityDate:'2026-12-23',compatibilityFlags:['nodejs_compat','enable_nodejs_http_server_modules'],env:{...env,HYPERDRIVE:{...env.HYPERDRIVE,dev:{remote:false,connectionString:url('vmms_cf_runtime',runtimePassword).replace(':'+portNo+'/',':1/')}}}}},{config:{name:'fixture-api',manifest:manifest(bundle),compatibilityDate:'2026-12-23',compatibilityFlags:['nodejs_compat','enable_nodejs_http_server_modules'],env}},{config:{name:'synthetic-auth-fixture',manifest:manifest(authSource),compatibilityDate:'2026-12-23'}},{config:{name:'p01-web',manifest:manifest(webBundle),compatibilityDate:'2026-11-10',env:{VMMS_DEPLOYMENT_STAGE:txt('production'),VMMS_API_ORIGIN:txt('https://api.raymond-gray.org'),VMMS_EDGE_TOKEN:txt(fixtureAuth),VMMS_API:{type:'worker',worker:'fixture-api'},ASSETS:{type:'worker',worker:'p01-assets'}}}},{config:{name:'p01-web-missing',manifest:manifest(webBundle),compatibilityDate:'2026-11-10',env:{VMMS_DEPLOYMENT_STAGE:txt('production'),VMMS_API_ORIGIN:txt('https://fixture-unreachable.invalid'),VMMS_EDGE_TOKEN:txt(fixtureAuth),ASSETS:{type:'worker',worker:'p01-assets'}}}},{config:{name:'p01-assets',manifest:manifest(syntheticAssets),compatibilityDate:'2026-11-10'}},{config:{name:'p01-browser',manifest:manifest(browserCaller),compatibilityDate:'2026-11-10',env:{WEB:{type:'worker',worker:'p01-web'}}}}]});
@@ -197,6 +198,20 @@ try{
   await owner.query('REVOKE UPDATE ON public.hv_permit_history FROM vmms_cf_runtime');
   await workerHealth('hv-bridge',200);await workerHealth('hv-candidate',200);
   console.log('PASS HV bridge on 398/399, strict candidate on 399, old-worker rollback hazard and excess privilege denial.');
+  if(edgeBundle){
+   await owner.query('REVOKE SELECT ON public.vehicle_employee_profiles,public.remuneration_statement_revisions,public.partner_claims,public.partner_claim_agreements,public.partner_claim_managers,public.technician_reservations,public.vehicle_hr_requests,public.vehicle_hr_decisions,public.vehicle_attendance_events,public.vehicle_hr_documents FROM vmms_cf_runtime');
+   await workerHealth('edge-bridge',200);
+   const edgeMigration='400_edge_personal_partner_hr_read.sql',c=await owner.connect();
+   try{await c.query('BEGIN');await c.query(await readFile(new URL(edgeMigration,dir),'utf8'));await c.query('INSERT INTO schema_migrations(name) VALUES($1)',[edgeMigration]);await c.query('COMMIT');}
+   catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+   await workerHealth('edge-bridge',200);await workerHealth('hv-candidate',503);
+   await owner.query('REVOKE SELECT ON public.vehicle_employee_profiles FROM vmms_cf_runtime');
+   await workerHealth('edge-bridge',503);
+   await owner.query('GRANT SELECT ON public.vehicle_employee_profiles TO vmms_cf_runtime');
+   await workerHealth('edge-bridge',200);
+   console.log('PASS edge bridge on 399/400, old worker rejects 400, missing profile privilege denied.');
+  }
+
  }
  const artifactPath=resolve(process.env.VMMS_INCIDENT_FIXTURE_BUNDLE);const sha=async p=>createHash('sha256').update(await readFile(p)).digest('hex');console.log(JSON.stringify({verifiedBundleSHA256:await sha(artifactPath),verifiedSourceMapSHA256:await sha(artifactPath+'.map'),verificationConfigSHA256:await sha(resolve('apps/api/wrangler.production.jsonc')),ledgerCount:names.length,webBundleSHA256:await sha(resolve(process.env.VMMS_P01_WEB_FIXTURE_BUNDLE)),webSourceSHA256:await sha(resolve('apps/web/src/worker.ts'))}));
  console.log('Actual Workerd release proof: '+names.length+' migrations PG17, '+grants.length+' explicit baseline grants, restricted runtime, 4 ingress denies, health ready, 2 anonymous sessions, evidence blocked, ledger ACL drift and same-count replacement denied, exact current ledger restored/ready; approved MFA synthetic session, unknown and non-MFA denied, own-site read allowed, foreign site and ordinary non-work-order role denied; exact #9 web binding and #18 VIN suffix regression.');

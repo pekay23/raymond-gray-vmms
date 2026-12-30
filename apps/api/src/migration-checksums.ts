@@ -194,4 +194,5 @@ export const migrationChecksums: Readonly<Record<string,string>> = {
   '397_runtime_migration_ledger_readonly.sql': '8a4609305c81bd215179e4c8fe1c4716662a6b3a177478ba00dba12a04f46ba1',
   '399_hv_permit_workflow.sql': '38d4df457d02351d0dcbc9e8a69e154c7b667ca6197e84040a7d93f829d77d0f',
   '398_ev_report_share_revocations.sql': 'e9e7739e58f2b27a89123e7dad46b30eac7a54a43eaf802a35a2e8558092502a',
+  '400_edge_personal_partner_hr_read.sql': '1646b8ff8b4af66645ab7568bb1aeedccb444f12aa66f9cfae409ee3ca1b463b',
 };
