@@ -53,7 +53,7 @@ export async function prepareEvidenceJourney({ owner, env, manifest, databaseUrl
   ];
 }
 
-export async function verifyEvidenceJourney({ mf, cookie, site, foreignSite, workOrder }) {
+export async function verifyEvidenceJourney({ mf, cookie, peerCookie, site, foreignSite, workOrder }) {
   if (!process.env.VMMS_EVIDENCE_API_FIXTURE_BUNDLE) return;
   const api = await mf.getWorker('evidence-web-review');
   const worker = await mf.getWorker('evidence-worker-review');
@@ -109,6 +109,11 @@ export async function verifyEvidenceJourney({ mf, cookie, site, foreignSite, wor
   assert.equal(pending.status, 409, 'pending attachment: ' + await pending.clone().text());
   assert.equal((await pending.json()).error.code, 'EVIDENCE_NOT_ACCEPTED');
   assert.equal((await worker.fetch('https://synthetic-worker.invalid/fixture/run')).status, 200);
+  const peerHeaders = { ...ingress, cookie: peerCookie };
+  const peerRecord = () => api.fetch(base + path + '/' + linked, { headers: peerHeaders });
+  const peerDownload = () => api.fetch(base + path + '/' + linked + '/download', { headers: peerHeaders });
+  assert.equal((await peerRecord()).status, 404, 'unlinked metadata must remain private');
+  assert.equal((await peerDownload()).status, 404, 'unlinked download must remain private');
   const key = randomUUID();
   const attached = await attach(version, key);
   assert.equal(attached.status, 200, 'attach: ' + await attached.clone().text());
@@ -122,7 +127,11 @@ export async function verifyEvidenceJourney({ mf, cookie, site, foreignSite, wor
   const orderDownload = await download(site, linked);
   assert.equal(orderDownload.status, 200, 'linked download: ' + await orderDownload.clone().text());
   assert.deepEqual(Buffer.from(await orderDownload.arrayBuffer()), png);
+  assert.equal((await peerRecord()).status, 200, 'linked metadata for authorized peer');
+  const peerFile = await peerDownload();
+  assert.equal(peerFile.status, 200, 'linked download for authorized peer');
+  assert.deepEqual(Buffer.from(await peerFile.arrayBuffer()), png);
   assert.ok([403, 404].includes((await download(foreignSite, linked)).status));
   console.log('PASS synthetic authenticated Workerd evidence upload, restricted scan, byte-exact download, foreign-site and infected denial.');
-  console.log('PASS synthetic work-order evidence pending denial, scan, attachment, replay, stale denial and linked download.');
+  console.log('PASS synthetic work-order evidence pending and peer denial, scan, attachment, replay, stale denial and authorized peer download.');
 }
