@@ -57,32 +57,31 @@ function activate(id) {
   assert.equal(active(), id);
 }
 async function smoke() {
-  const response = await fetch('https://vmms.raymond-gray.org/signed-out', {
-    redirect: 'manual', cache: 'no-store', signal: AbortSignal.timeout(15000),
-  });
-  console.log('Signed-out public smoke status:', response.status);
-  if (response.status === 403 && response.headers.get('cf-mitigated') === 'challenge' &&
-      process.env.GITHUB_ACTIONS === 'true' &&
-      process.env.VMMS_HOSTED_PUBLIC_CHALLENGE_OK === 'yes') {
-    await response.body?.cancel();
-    console.log('Hosted public smoke challenged. Independent local public verification required.');
-    return;
+  async function publicCheck(path) {
+    const response = await fetch('https://vmms.raymond-gray.org' + path, {
+      redirect: 'manual', cache: 'no-store', signal: AbortSignal.timeout(15000),
+    });
+    console.log('Public smoke', path, response.status);
+    if (response.status === 403 && response.headers.get('cf-mitigated') === 'challenge' &&
+        process.env.GITHUB_ACTIONS === 'true' &&
+        process.env.VMMS_HOSTED_PUBLIC_CHALLENGE_OK === 'yes') {
+      await response.body?.cancel();
+      console.log('Hosted smoke challenged. Independent public verification required.');
+      return null;
+    }
+    assert.equal(response.status, 200);
+    return response;
   }
-  assert.equal(response.status, 200);
-  assert.match(response.headers.get('content-type') ?? '', /text\/html/i);
-  assert.match(await response.text(), /<html/i);
-  const health = await fetch('https://vmms.raymond-gray.org/api/v1/health', {
-    redirect: 'manual', cache: 'no-store', signal: AbortSignal.timeout(15000),
-  });
-  if (health.status === 403 && health.headers.get('cf-mitigated') === 'challenge' &&
-      process.env.VMMS_HOSTED_PUBLIC_CHALLENGE_OK === 'yes') {
-    await health.body?.cancel();
-    console.log('Hosted health smoke challenged. Independent local public verification required.');
-    return;
+  const page = await publicCheck('/signed-out');
+  if (page) {
+    assert.match(page.headers.get('content-type') ?? '', /text\/html/i);
+    assert.match(await page.text(), /<html/i);
   }
-  assert.equal(health.status, 200);
-  assert.match(health.headers.get('content-type') ?? '', /application\/json/i);
-  await health.json();
+  const health = await publicCheck('/api/v1/health');
+  if (health) {
+    assert.match(health.headers.get('content-type') ?? '', /application\/json/i);
+    assert.equal((await health.json()).status, 'ready');
+  }
 }
 let stage = 'preflight';
 try {
