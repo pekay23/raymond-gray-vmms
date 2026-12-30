@@ -32,8 +32,7 @@ export function createHvProductionApi(
   if(u.origin!==internal||(!u.pathname.startsWith('/api/v1/')&&u.pathname!='/api/v1')||!await equalSecret(request.headers.get('x-vmms-edge-to-api'),env.VMMS_EDGE_TOKEN))return fail('VERIFIED_INGRESS_REQUIRED',403);
   const clientKey=request.headers.get('x-vmms-verified-client-ip');
   if(!clientKey||(!isIP(clientKey)&&!(clientKey==='auth-backchannel'&&u.pathname===backchannel&&request.method==='POST')))return fail('VERIFIED_INGRESS_REQUIRED',403);
-  // Evidence explicitly disabled in this candidate; no storage, scanner or
-  // background scan worker is configured and no acceptance can occur.
+  // The default deployed entry supplies no evidence factory.
   let evidence: EvidenceServices | null = null;
   if (evidenceCandidate) {
    try { evidence = evidenceCandidate(env); } catch { return fail('EVIDENCE_CANDIDATE_NOT_READY'); }
@@ -42,7 +41,7 @@ export function createHvProductionApi(
     (!evidence || !allowCandidatePath?.(request.method,u.pathname)))
    return fail('EVIDENCE_FEATURE_DISABLED',503);
   let config;try{config=productionConfig(env,env.HYPERDRIVE.connectionString);}catch{return fail('PRODUCTION_CONFIG_NOT_READY');}
-  const pool=makePool(env.HYPERDRIVE.connectionString);let app:FastifyInstance|undefined;
+  const pool=makePool(env.HYPERDRIVE.connectionString);let app:FastifyInstance|undefined;let stage='database';
   try{
    const c=await pool.connect();
    try{
@@ -127,6 +126,7 @@ export function createHvProductionApi(
     return response;
    };
    const oidc=new OidcClient(config,async(input,options)=>{const {body,...rest}=options;return issuerFetch(input,{...rest,...(body!==undefined?{body}:{})});});
+   stage='application';
    app=Fastify({...fastifyServerOptions(config),trustProxy:false,logger:false,routerOptions:{compile:false}});
    app.addHook('onResponse',async(req,reply)=>{
     if(req.routeOptions.url==='/api/v1/auth/oidc/callback') console.log('VMMS OIDC callback status',reply.statusCode,req.id);
@@ -147,7 +147,13 @@ export function createHvProductionApi(
     async pull(controller){try{const next=await reader.read();if(next.done){controller.close();await close();}else controller.enqueue(next.value);}catch(e){controller.error(e);await close();}},
     async cancel(reason){await reader.cancel(reason).catch(()=>undefined);await close();}
    }),{status:response.status,statusText:response.statusText,headers:out});
-  }catch{
+  }catch(error){
+   if(evidenceCandidate) {
+    const code=(error as {code?:unknown})?.code;
+    console.warn('Evidence candidate preflight failure',stage,
+      error instanceof Error && error.message==='Production ACL/schema gate failed.' ? 'acl-schema' :
+      typeof code==='string' && /^[A-Z0-9_]{1,40}$/.test(code) ? code : 'unclassified');
+   }
    if(app)await app.close().catch(()=>undefined);else await pool.end().catch(()=>undefined);
    return fail('VMMS_PRODUCTION_PREFLIGHT_FAILED');
   }
