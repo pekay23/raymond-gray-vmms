@@ -62,3 +62,30 @@ ready-for-review projection and independent sign-off and denial paths.
 Public baseline checks returned 200 for the web, readable intake, health and
 anonymous session, and 302 to shared Auth for OIDC start. A real authenticated
 post-release journey and external acceptance remain separate.
+
+## Cloudflare release record
+
+PR 29 merged as `e68f2fbdf442c3b6de811aa88d25bdc51b09a911`.
+The merged tree equals the reviewed PR head `e6bfb32b30f49b0e8a008a702884c8ed6baa39f7`.
+[Main verification](https://github.com/pekay23/raymond-gray-vmms/actions/runs/52809954771)
+passed, as did the PR Workerd and personal-read checks.
+
+Cloudflare version uploads used the production web config and the
+edge-read-bridge API config. Binding metadata matched the prior active
+versions, including the existing secret bindings and private service
+connections. No database migrations or new grants were applied.
+
+| Worker | Previous version | Activated version |
+| --- | --- | --- |
+| Web | `39c68dc8-af73-4d19-af9e-63701ce6bc44` | `b43abd6e-ae2a-4bb4-8966-e832b2008822` |
+| API | `4dd28d25-4a1c-4619-ba90-ae40af6b7eb5` | `979c3e78-cd63-4e1e-a510-1f9b6b575591` |
+
+The web was activated first, followed by the API. Public readable intake,
+health and anonymous session returned 200 after each activation. OIDC start
+returned 302 to shared Auth. Direct API ingress remained denied. The browser
+reached the shared sign-in page after release. A fresh authenticated
+post-release staff journey was not completed because the browser session was
+signed out. Physical UAT and site-specific approvals remain open.
+
+Rollback uses `wrangler versions deploy <previous-version>@100%` with the
+corresponding production config. The prior versions are listed above.
