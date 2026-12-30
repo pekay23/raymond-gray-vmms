@@ -2,6 +2,7 @@
 > raymond-gray-vmms@0.1.0 verify:responsive
 > bun run --filter @vmms/web verify:responsive
 
+@vmms/web verify:responsive: 11:02:01 PM [vite] (client) Re-optimizing dependencies because vite config has changed
 @vmms/web verify:responsive: VERIFIED phone-280: 280px at DPR 1, workshop 10881 bytes, logo 11340 bytes, layout shift 0
 @vmms/web verify:responsive: VERIFIED phone-320: 320px at DPR 1, workshop 10881 bytes, logo 11340 bytes, layout shift 0
 @vmms/web verify:responsive: VERIFIED phone-390: 390px at DPR 1, workshop 10881 bytes, logo 11340 bytes, layout shift 0

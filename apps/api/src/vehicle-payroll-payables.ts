@@ -7,7 +7,7 @@ import { runStaffCommand } from './commands.js';
 import { ApiError } from './errors.js';
 
 const input=z.object({reason:z.string().trim().min(1).max(1000)}).strict();
-const result=z.object({periodId:uuid,postedCount:z.number().int().positive(),grossMinor:z.string(),netMinor:z.string()});
+const result=z.object({periodId:uuid,postedCount:z.number().int().positive(),grossMinor:z.string(),netMinor:z.string(),currency:z.string().regex(/^[A-Z]{3}$/).optional()});
 // PostgreSQL bigint values arrive as decimal strings. Do not coerce null,
 // booleans or floating-point numbers into amounts.
 const minor=z.union([z.bigint(),z.string().regex(/^(0|[1-9][0-9]*)$/)])
@@ -68,6 +68,8 @@ export async function postVehiclePayrollPayables(pool:Database,scope:Scope,comma
       const eligible=new Set(all.rows.map(row=>uuid.parse(row.employee_id)));
       if(statements.length!==eligible.size||statements.some(row=>!eligible.has(row.employee_id)))
         throw new ApiError(409,'ROSTER_MISMATCH','Statements must match the approved roster.');
+      if(new Set(statements.map(row=>row.currency_code)).size!==1)
+        throw new ApiError(409,'STATEMENT_CURRENCY_MISMATCH','Payroll statements must use one policy currency.');
       const existing=await client.query('SELECT 1 FROM public.vehicle_payroll_payables WHERE organisation_id=$1 AND site_id=$2 AND period_id=$3 LIMIT 1',
         [scope.organisationId,scope.siteId,id]);
       if(existing.rowCount)throw new ApiError(409,'PAYABLE_ALREADY_POSTED','Payables have already been posted for this period.');
@@ -81,7 +83,7 @@ export async function postVehiclePayrollPayables(pool:Database,scope:Scope,comma
             row.deductions_minor.toString(),row.net_minor.toString(),scope.actorId,grant.id,grant.grant_revision,commandId]);
       }
       return {aggregateId:id,aggregateType:'remuneration-period',version:4,previous:{state:'locked',payables:0},
-        next:{periodId:id,postedCount:statements.length,grossMinor:gross.toString(),netMinor:net.toString()},reason:body.reason};
+        next:{periodId:id,postedCount:statements.length,grossMinor:gross.toString(),netMinor:net.toString(),currency:statements[0]!.currency_code},reason:body.reason};
     },
     project:async(_client,mutation)=>result.parse(mutation.next),
   });

@@ -3,8 +3,14 @@ import { useMutation } from '@tanstack/react-query';
 import { z } from 'zod';
 import { request, sitePath } from './api';
 import { Button, FormError, useOnline } from './ui';
+import {formatCurrencyMinorUnits} from './formatting';
 
-const posted=z.object({periodId:z.string().uuid(),postedCount:z.number().int().positive(),grossMinor:z.string(),netMinor:z.string()});
+const posted=z.object({periodId:z.string().uuid(),postedCount:z.number().int().positive(),grossMinor:z.string(),netMinor:z.string(),currency:z.string().optional()});
+
+function displayTotal(value:string,currency:string) {
+  try { return formatCurrencyMinorUnits(value,currency); }
+  catch { return 'Unavailable for the recorded currency'; }
+}
 
 /** Finance-only action. The server independently checks period lock, grants, roster and statements. */
 export function VehiclePayrollPayablePosting({siteId,periodId}:{siteId:string;periodId:string}) {
@@ -20,7 +26,7 @@ export function VehiclePayrollPayablePosting({siteId,periodId}:{siteId:string;pe
     <h2 id="payable-posting-title" className="section-title">Post approved payroll liability</h2>
     <p className="mt-2 text-sm text-zinc-700">This records an amount owed to employees. It does not send a payment. The server requires a locked period and independently approved statements. The server verifies the approved calculation, including top-ups and deductions. Unreconciled changes block posting.</p>
     {result?<p className="mt-4 text-sm text-emerald-800" role="status">
-      Recorded {result.postedCount} employee payable{result.postedCount===1?'':'s'} for this period. Net total is {result.netMinor} minor units.
+      Recorded {result.postedCount} employee payable{result.postedCount===1?'':'s'} for this period. {result.currency&&<>Net total is {displayTotal(result.netMinor,result.currency)}.</>}
     </p>:<form className="mt-4 grid gap-3" onSubmit={event=>{event.preventDefault();mutation.mutate();}}>
       <label className="grid gap-1 text-sm font-medium" htmlFor="payable-reason">Posting reason
         <textarea id="payable-reason" className="rounded border p-2" required minLength={1} maxLength={1000}
