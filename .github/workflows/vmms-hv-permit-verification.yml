@@ -54,6 +54,8 @@ jobs:
           (cd "$RUNNER_TEMP/hv-base" && bunx wrangler deploy --dry-run --config apps/api/wrangler.production.jsonc --outdir "$RUNNER_TEMP/hv-old")
           (cd "$RUNNER_TEMP/hv-bridge" && bunx wrangler deploy --dry-run --config apps/api/wrangler.production.jsonc --outdir "$RUNNER_TEMP/hv-bridge-bundle")
           bunx wrangler deploy --dry-run --config apps/api/wrangler.hv-candidate.jsonc --outdir "$RUNNER_TEMP/hv-new"
+          bunx wrangler deploy --dry-run --config apps/api/wrangler.evidence-api-review.jsonc --outdir "$RUNNER_TEMP/evidence-api"
+          bunx wrangler deploy --dry-run --config apps/api/wrangler.evidence-candidate.jsonc --outdir "$RUNNER_TEMP/evidence-worker"
           bun run --filter @vmms/web cloudflare:build
           bunx wrangler deploy --dry-run --config apps/web/wrangler.production.jsonc --env="" --outdir "$RUNNER_TEMP/hv-web"
       - name: Verify disposable PostgreSQL and Workerd transition
@@ -63,4 +65,6 @@ jobs:
           export VMMS_HV_BRIDGE_BUNDLE="$RUNNER_TEMP/hv-bridge-bundle/cloudflare-production-candidate.js"
           export VMMS_HV_FIXTURE_BUNDLE="$RUNNER_TEMP/hv-new/cloudflare-hv-candidate.js"
           export VMMS_P01_WEB_FIXTURE_BUNDLE="$RUNNER_TEMP/hv-web/worker.js"
+          export VMMS_EVIDENCE_API_FIXTURE_BUNDLE="$RUNNER_TEMP/evidence-api/cloudflare-evidence-api-candidate.js"
+          export VMMS_EVIDENCE_WORKER_FIXTURE_BUNDLE="$RUNNER_TEMP/evidence-worker/cloudflare-evidence-worker.js"
           node scripts/vmms-cf-ledger-recovery-proof.mjs

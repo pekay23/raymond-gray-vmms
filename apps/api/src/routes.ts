@@ -135,9 +135,14 @@ function keepDeferredModuleClosed(config: Config, module: PilotModule) {
   requirePilotModule(module, config.NODE_ENV);
 }
 
-export async function createApp(config:Config,pool:Database=makePool(config.DATABASE_URL),providedOidcProvider?:OidcProvider,providedEvidenceServices?:EvidenceServices,providedLogoutVerifier?:(token:string,config:Config)=>Promise<VerifiedLogout>,testCredentialPool?:Database,providedFastify?:FastifyInstance) {
+export async function createApp(config:Config,pool:Database=makePool(config.DATABASE_URL),providedOidcProvider?:OidcProvider,providedEvidenceServices?:EvidenceServices,providedLogoutVerifier?:(token:string,config:Config)=>Promise<VerifiedLogout>,testCredentialPool?:Database,providedFastify?:FastifyInstance,evidenceActivation?:'reviewed-private-candidate') {
   const productionEvidenceDisabled = config.NODE_ENV === 'production' || config.VMMS_DEPLOYMENT_STAGE === 'production';
-  if (productionEvidenceDisabled && (providedEvidenceServices?.store || providedEvidenceServices?.scanner)) {
+  const privateCandidateReady = evidenceActivation === 'reviewed-private-candidate'
+    && !!providedEvidenceServices?.store && !!providedEvidenceServices.scanner
+    && providedEvidenceServices.allowedMediaTypes.size > 0
+    && providedEvidenceServices.maxUploadBytes > 0 && providedEvidenceServices.maxUploadBytes <= 10 * 1024 * 1024;
+  if (productionEvidenceDisabled && (providedEvidenceServices?.store || providedEvidenceServices?.scanner)
+    && !privateCandidateReady) {
     throw new Error('Production evidence services must remain disabled until a reviewed release.');
   }
   const role=await pool.query('SELECT rolname,rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user');
