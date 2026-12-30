@@ -39,6 +39,8 @@ try {
   if (existing.rows.length && (existing.rows[0].rolsuper || existing.rows[0].rolbypassrls || !existing.rows[0].rolcanlogin)) throw new Error('vmms_runtime must be a login role without superuser or row-level-security bypass privileges.');
   if (!existing.rows.length) await client.query("CREATE ROLE vmms_runtime LOGIN PASSWORD 'vmms_runtime_local_development_only' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS");
   if (migrationTarget==='production') {
+    const identity=await client.query("SELECT current_user='vmms_migrator' AS approved");
+    if (identity.rows[0]?.approved!==true) throw new Error('The 400 release requires the existing vmms_migrator owner identity.');
     const table=await client.query("SELECT to_regclass('public.schema_migrations') IS NOT NULL AS present");
     if (table.rows[0]?.present!==true) throw new Error('Production migration ledger is missing.');
   } else {
