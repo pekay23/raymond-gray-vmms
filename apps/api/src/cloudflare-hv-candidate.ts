@@ -41,7 +41,7 @@ export function createHvProductionApi(
     (!evidence || !allowCandidatePath?.(request.method,u.pathname)))
    return fail('EVIDENCE_FEATURE_DISABLED',503);
   let config;try{config=productionConfig(env,env.HYPERDRIVE.connectionString);}catch{return fail('PRODUCTION_CONFIG_NOT_READY');}
-  const pool=makePool(env.HYPERDRIVE.connectionString);let app:FastifyInstance|undefined;let stage='database';
+  const pool=makePool(env.HYPERDRIVE.connectionString);let app:FastifyInstance|undefined;
   try{
    const c=await pool.connect();
    try{
@@ -126,17 +126,14 @@ export function createHvProductionApi(
     return response;
    };
    const oidc=new OidcClient(config,async(input,options)=>{const {body,...rest}=options;return issuerFetch(input,{...rest,...(body!==undefined?{body}:{})});});
-   stage='application';
    app=Fastify({...fastifyServerOptions(config),trustProxy:false,logger:false,routerOptions:{compile:false}});
    app.addHook('onResponse',async(req,reply)=>{
     if(req.routeOptions.url==='/api/v1/auth/oidc/callback') console.log('VMMS OIDC callback status',reply.statusCode,req.id);
    });
    app.addHook('onError',async(req,_reply,error)=>{const detail=error as {code?:unknown};const code=typeof detail.code==='string'&&/^[A-Z0-9_]{1,40}$/.test(detail.code)?detail.code:'none';console.warn('VMMS API failure',req.id,req.routeOptions.url??'unmatched',code);});
-   stage='create-app';
-   await createApp(config,pool,oidc,evidence ?? disabledEvidence,(token,c)=>verifyBackchannelLogout(token,c,issuerFetch),undefined,app);
-   stage='ready';
+   await createApp(config,pool,oidc,evidence ?? disabledEvidence,(token,c)=>verifyBackchannelLogout(token,c,issuerFetch),undefined,app,
+    evidence ? 'reviewed-private-candidate' : undefined);
    await app.ready();
-   stage='forward';
    const headers=new Headers(request.headers);headers.delete('x-vmms-edge-to-api');
    for(const name of ['x-forwarded-for','x-real-ip','cf-connecting-ip','cf-worker','forwarded'])headers.delete(name);
    const bodyAllowed=request.method!=='GET'&&request.method!=='HEAD';
@@ -150,14 +147,7 @@ export function createHvProductionApi(
     async pull(controller){try{const next=await reader.read();if(next.done){controller.close();await close();}else controller.enqueue(next.value);}catch(e){controller.error(e);await close();}},
     async cancel(reason){await reader.cancel(reason).catch(()=>undefined);await close();}
    }),{status:response.status,statusText:response.statusText,headers:out});
-  }catch(error){
-   if(evidenceCandidate) {
-    const code=(error as {code?:unknown})?.code;
-    console.warn('Evidence candidate preflight failure',stage,
-      error instanceof Error && error.message==='Production ACL/schema gate failed.' ? 'acl-schema' :
-      typeof code==='string' && /^[A-Z0-9_]{1,40}$/.test(code) ? code :
-      error instanceof TypeError ? 'type-error' : error instanceof Error && error.name==='Error' ? 'error' : 'unclassified');
-   }
+  }catch{
    if(app)await app.close().catch(()=>undefined);else await pool.end().catch(()=>undefined);
    return fail('VMMS_PRODUCTION_PREFLIGHT_FAILED');
   }

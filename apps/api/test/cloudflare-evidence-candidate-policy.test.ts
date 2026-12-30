@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { createApp } from '../src/routes.js';
+import type { Config } from '../src/config.js';
+import type { Database } from '../src/db.js';
 import { candidateEvidence, candidateEvidencePath } from '../src/cloudflare-evidence-candidate-policy.js';
 
 const id = '10000000-0000-4000-8000-000000000001';
@@ -43,4 +46,12 @@ test('only existing evidence routes and methods may pass the candidate ingress',
     ['GET', `${site}/other/download`], ['POST', '/api/v1/sites/not-a-uuid/evidence/intents'],
     ['GET', `${site}/evidence/${id}/download/extra`],
   ]) assert.equal(candidateEvidencePath(method!, path!), false, path);
+});
+
+test('production rejects evidence services without the explicit candidate entry', async () => {
+  const services = candidateEvidence({ EVIDENCE_CANDIDATE_ENABLED: 'true',
+    EVIDENCE_ALLOWED_MEDIA_TYPES: 'image/png', EVIDENCE_BUCKET: bucket, EVIDENCE_SCANNER: scanner });
+  assert.ok(services);
+  await assert.rejects(createApp({ NODE_ENV: 'production' } as Config, {} as Database, undefined, services),
+    /Production evidence services must remain disabled/);
 });
