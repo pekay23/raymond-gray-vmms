@@ -23,10 +23,13 @@ download authorization checks remain in the API. The candidate retains the
 - Existing local Workerd R2 and private scanner binding tests passed. The real
   local ClamAV probe checked clean and standard antivirus test-signature
   rejection, byte hashes, limits, malformed responses and timeout.
-- The candidate does not yet prove a complete authenticated upload, scan,
-  attachment and download across the integrated API, worker and browser.
-  Require that proof against disposable PostgreSQL and private synthetic
-  storage before requesting an activation release.
+- The integrated Workerd proof at 3bb7fef passed authenticated upload, pending
+  denial, scan, byte-exact download, foreign-site denial and infected denial
+  against disposable PostgreSQL and synthetic private storage/scanner fixtures.
+  The separate ClamAV probe covers the real scanner protocol. This does not
+  establish a hosted scanner connection, a physical-device browser journey or
+  an end-to-end work-order attachment in the deployed environment.
+  CI run 52652844364 passed on that revision.
 
 - `npm run cloudflare:evidence-review:build --workspace @vmms/web` builds the
   separate review UI. It does not activate the production web Worker.
