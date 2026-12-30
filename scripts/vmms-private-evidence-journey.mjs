@@ -53,7 +53,7 @@ export async function prepareEvidenceJourney({ owner, env, manifest, databaseUrl
   ];
 }
 
-export async function verifyEvidenceJourney({ mf, cookie, site, foreignSite }) {
+export async function verifyEvidenceJourney({ mf, cookie, site, foreignSite, workOrder }) {
   if (!process.env.VMMS_EVIDENCE_API_FIXTURE_BUNDLE) return;
   const api = await mf.getWorker('evidence-web-review');
   const worker = await mf.getWorker('evidence-worker-review');
@@ -70,10 +70,11 @@ export async function verifyEvidenceJourney({ mf, cookie, site, foreignSite }) {
     'x-csrftoken': decodeURIComponent(csrfCookie.slice('vmms_csrf='.length)) };
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/aXcAAAAASUVORK5CYII=', 'base64');
   const path = '/api/v1/sites/' + site + '/evidence';
-  async function upload(bytes, name) {
-    const intent = await api.fetch(base + path + '/intents', { method: 'POST', headers: {
+  async function upload(bytes, name, orderId) {
+    const intentPath = orderId ? '/api/v1/sites/' + site + '/work-orders/' + orderId + '/evidence/intents' : path + '/intents';
+    const intent = await api.fetch(base + intentPath, { method: 'POST', headers: {
       ...headers, 'content-type': 'application/json', 'idempotency-key': randomUUID(),
-    }, body: JSON.stringify({ purpose: 'attachment', displayName: name, declaredMediaType: 'image/png', expectedBytes: bytes.length }) });
+    }, body: JSON.stringify({ ...(orderId ? {} : { purpose: 'attachment' }), displayName: name, declaredMediaType: 'image/png', expectedBytes: bytes.length }) });
     assert.equal(intent.status, 200, 'create intent: ' + await intent.clone().text());
     const { id } = await intent.json();
     const content = await api.fetch(base + path + '/intents/' + id + '/content', { method: 'PUT',
@@ -94,5 +95,34 @@ export async function verifyEvidenceJourney({ mf, cookie, site, foreignSite }) {
   const infected = await upload(Buffer.concat([png, Buffer.from('synthetic-infected-marker')]), 'rejected.png');
   assert.equal((await worker.fetch('https://synthetic-worker.invalid/fixture/run')).status, 200);
   assert.equal((await download(site, infected)).status, 404);
+  const orderPath = '/api/v1/sites/' + site + '/work-orders/' + workOrder;
+  const order = await api.fetch(base + orderPath, { headers });
+  assert.equal(order.status, 200, 'synthetic work order: ' + await order.clone().text());
+  const { version } = await order.json();
+  assert.ok(Number.isInteger(version) && version > 0);
+  const linked = await upload(png, 'work-order.png', workOrder);
+  const attach = (version, key) => api.fetch(base + orderPath + '/evidence', {
+    method: 'POST', headers: { ...headers, 'content-type': 'application/json', 'idempotency-key': key },
+    body: JSON.stringify({ expectedVersion: version, evidenceId: linked }),
+  });
+  const pending = await attach(version, randomUUID());
+  assert.equal(pending.status, 409, 'pending attachment: ' + await pending.clone().text());
+  assert.equal((await pending.json()).error.code, 'EVIDENCE_NOT_ACCEPTED');
+  assert.equal((await worker.fetch('https://synthetic-worker.invalid/fixture/run')).status, 200);
+  const key = randomUUID();
+  const attached = await attach(version, key);
+  assert.equal(attached.status, 200, 'attach: ' + await attached.clone().text());
+  const updated = await attached.json();
+  assert.equal(updated.version, version + 1);
+  const replay = await attach(version, key);
+  assert.equal(replay.status, 200, 'idempotent attachment replay');
+  assert.equal((await replay.json()).version, updated.version);
+  const stale = await attach(version, randomUUID());
+  assert.equal(stale.status, 409, 'stale attachment');
+  const orderDownload = await download(site, linked);
+  assert.equal(orderDownload.status, 200, 'linked download: ' + await orderDownload.clone().text());
+  assert.deepEqual(Buffer.from(await orderDownload.arrayBuffer()), png);
+  assert.ok([403, 404].includes((await download(foreignSite, linked)).status));
   console.log('PASS synthetic authenticated Workerd evidence upload, restricted scan, byte-exact download, foreign-site and infected denial.');
+  console.log('PASS synthetic work-order evidence pending denial, scan, attachment, replay, stale denial and linked download.');
 }
