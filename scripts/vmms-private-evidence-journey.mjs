@@ -41,7 +41,6 @@ export async function prepareEvidenceJourney({ owner, env, manifest, databaseUrl
       compatibilityFlags: ['nodejs_compat','enable_nodejs_http_server_modules'],
       env: { ...env, ...bindings, EVIDENCE_CANDIDATE_ENABLED: text('true'), EVIDENCE_ALLOWED_MEDIA_TYPES: text('image/png') } } },
     { config: { name: 'evidence-web-review', manifest: manifest(web), compatibilityDate: '2026-11-10',
-      routes: ['vmms.raymond-gray.org/*'],
       env: { VMMS_DEPLOYMENT_STAGE: text('production'), VMMS_API_ORIGIN: text('https://api.raymond-gray.org'),
         VMMS_EDGE_TOKEN: env.VMMS_EDGE_TOKEN, VMMS_API: { type: 'worker', worker: 'evidence-api-review' },
         ASSETS: { type: 'worker', worker: 'p01-assets' } } } },
