@@ -1,4 +1,6 @@
 import {useRef} from 'react';
+import {evidenceEnabled} from './evidence-capability';
+import {hvEvidenceBlocker} from './hv-evidence-readiness';
 import {useMutation,useQuery,useQueryClient} from '@tanstack/react-query';
 import {z} from 'zod';
 import {ApiError,request,sitePath} from './api';
@@ -29,6 +31,7 @@ export function HvPermitPolicyPanel(){
  if(query.error instanceof ApiError&&query.error.status===403)return null;
  if(query.isError)return <Failure error={query.error} retry={()=>void query.refetch()}/>;
  const data=query.data;
+ const evidenceBlocker=hvEvidenceBlocker(evidenceEnabled,data.evidence.length);
  return <section className="panel space-y-4 p-5">
   <h2 className="section-title">HV permit policies</h2>
   <p className="text-sm">A separate authorised reviewer must approve each site policy. No validity period or qualification is assumed.</p>
@@ -47,7 +50,9 @@ export function HvPermitPolicyPanel(){
      <Button type="submit" disabled={save.isPending}>Record decision</Button>
     </form>}
   </details>)}
-  {data.canDraft&&<form className="grid gap-3" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);
+  {data.canDraft&&evidenceBlocker&&<p role="status" className="text-sm">{evidenceBlocker}</p>}
+  {data.canDraft&&!evidenceBlocker&&data.technicalPolicies.length===0&&<p role="status" className="text-sm">An approved technical policy is required before drafting an HV permit policy.</p>}
+  {data.canDraft&&!evidenceBlocker&&data.technicalPolicies.length>0&&<form className="grid gap-3" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);
    save.mutate({action:'draft',settings:{technicalPolicyId:String(f.get('policy')),evidenceId:String(f.get('evidence')),
     maxValiditySeconds:Number(f.get('seconds')),issuerQualification:String(f.get('issuer')).trim(),
     reviewerQualification:String(f.get('reviewer')).trim(),supervisorQualification:String(f.get('supervisor')).trim()},
