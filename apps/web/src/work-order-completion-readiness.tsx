@@ -24,12 +24,13 @@ export function WorkOrderCompletionReadiness({
           <h2 id="completion-readiness-title" className="section-title">Supervisor completion preparation</h2>
           <p className="mt-1 text-sm text-zinc-600">A live summary of recorded task work and what still prevents technical sign-off.</p>
         </div>
-        <span className="inline-flex rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-900">Sign-off blocked</span>
+        <span className="inline-flex rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-900">{readiness.state === 'ready-for-review' ? 'Ready for Supervisor review' : 'Preparation incomplete'}</span>
       </div>
 
       <div className="space-y-5 px-5 py-5 sm:px-6">
         <div>
           <h3 className="text-sm font-semibold text-zinc-900">What must be resolved</h3>
+          {readiness.blockers.length === 0 && <p className="mt-2 text-sm text-zinc-700">The assigned Supervisor can review the current records and use the separate technical completion action. The server rechecks evidence and authority when signing.</p>}
           <ul className="mt-2 space-y-2">
             {readiness.blockers.map((blocker, index) => (
               <li key={`${blocker.code}-${blocker.taskId ?? "order"}-${index}`} className="border-l-2 border-amber-500 pl-3 text-sm leading-5 text-zinc-800">

@@ -27,7 +27,6 @@ test('readiness remains blocked for unconfigured G2 and sign-off even when work 
   assert.ok(blockers.includes('effective-g2-scope-unavailable'));
   assert.ok(blockers.includes('effective-task-instructions-unavailable'));
   assert.ok(blockers.includes('authority-validation-unavailable'));
-  assert.ok(blockers.includes('signoff-command-unavailable'));
 });
 
 test('readiness identifies partial actions, outstanding follow-ups and checklist outcomes awaiting review by task', () => {
@@ -74,11 +73,10 @@ test('policy evidence and controlled revisions are independent of assignment and
     assert.match(instruction!.message,policy.effective?/evidence/:/schedule/);
     assert.ok(result.blockers.some(b=>b.taskId===taskId && b.code==='authority-validation-unavailable'));
   }
-  const result=projectWorkOrderCompletionReadiness({...base,policy:{effective:true,evidence:true},missingQualifications:[]});
-  assert.equal(result.state,'blocked');
-  assert.ok(!result.blockers.some(b=>b.taskId || b.code==='effective-task-instructions-unavailable'));
-  for(const code of ['effective-g2-scope-unavailable','authority-validation-unavailable','signoff-command-unavailable'])
-    assert.ok(result.blockers.some(b=>b.code===code));
+  const result=projectWorkOrderCompletionReadiness({...base,policy:{effective:true,evidence:true},
+    missingQualifications:[],effectiveG2:true,supervisorGrantCurrent:true});
+  assert.equal(result.state,'ready-for-review');
+  assert.deepEqual(result.blockers,[]);
 });
 
 test('scoped readiness binds the service class and omits private qualification fields',async()=>{
@@ -131,18 +129,24 @@ test('a current handoff alone cannot establish supervisor authority or clear G2'
   }
 });
 
-test('EV readiness explicitly retains HV and equipment prerequisites',()=>{
-  const ev=projectWorkOrderCompletionReadiness({
-    currentWorkPlan:true,currentSupervisorHandoff:true,supervisorGrantCurrent:true,
-    powertrain:'EV',tasks:[],openHoldCount:0,
-  });
-  assert.match(ev.blockers.find(b=>b.code==='authority-validation-unavailable')!.message,/calibrated equipment/);
-  assert.match(ev.blockers.find(b=>b.code==='authority-validation-unavailable')!.message,/HV authority/);
-  const ice=projectWorkOrderCompletionReadiness({
-    currentWorkPlan:true,currentSupervisorHandoff:true,supervisorGrantCurrent:true,
-    powertrain:'ICE',tasks:[],openHoldCount:0,
-  });
-  assert.doesNotMatch(ice.blockers.find(b=>b.code==='authority-validation-unavailable')!.message,/HV authority/);
+test('review readiness never substitutes for G2, policy, qualification or supervisor authority',()=>{
+  const base={currentWorkPlan:true,currentSupervisorHandoff:true,openHoldCount:0,tasks:[task()],
+    declarationStatuses:{[taskId]:'complete'},policy:{effective:true,evidence:true},
+    missingQualifications:[],effectiveG2:true,supervisorGrantCurrent:true};
+  assert.equal(projectWorkOrderCompletionReadiness(base).state,'ready-for-review');
+  const cases: [Partial<Parameters<typeof projectWorkOrderCompletionReadiness>[0]>,string][] = [
+    [{effectiveG2:false},'effective-g2-scope-unavailable'],
+    [{policy:null},'effective-task-instructions-unavailable'],
+    [{missingQualifications:[taskId]},'authority-validation-unavailable'],
+    [{supervisorGrantCurrent:false},'authority-validation-unavailable'],
+    [{openHoldCount:1},'open-hold'],
+    [{tasks:[]},'task-assignment-required'],
+  ];
+  for(const [change,code] of cases){
+    const result=projectWorkOrderCompletionReadiness({...base,...change});
+    assert.equal(result.state,'blocked');
+    assert.ok(result.blockers.some(b=>b.code===code));
+  }
 });
 
 test('only a current complete technician declaration clears the task declaration blocker',()=>{
@@ -154,5 +158,5 @@ test('only a current complete technician declaration clears the task declaration
   }
   const result=projectWorkOrderCompletionReadiness({...base,declarationStatuses:{[taskId]:'complete'}});
   assert.ok(!result.blockers.some(b=>b.code==='task-declaration-required'));
-  assert.ok(result.blockers.some(b=>b.code==='signoff-command-unavailable'));
+  assert.equal(result.state,'blocked'); // Other prerequisites remain unverified.
 });

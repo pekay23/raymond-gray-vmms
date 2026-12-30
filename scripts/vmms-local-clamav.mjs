@@ -28,7 +28,7 @@ export async function startLocalClamAv() {
   let created = false;
   const close = async () => { if (created) { await docker('rm', '-f', '-v', name); created = false; } };
   try {
-    await docker('run', '-d', '--rm', '--pull=never', '--platform', 'linux/amd64', '--name', name,
+    await docker('run', '-d', '--rm', '--pull=never', '--platform', 'linux/amd64', '--name', name, '-e', 'CLAMAV_NO_FRESHCLAMD=true',
       '-p', '127.0.0.1::3310', 'clamav/clamav:1.4');
     created = true;
     const port = Number((await docker('port', name, '3310/tcp')).split(':').at(-1));

@@ -194,6 +194,7 @@ export function projectWorkOrderCompletionReadiness(input:{
   const blockers:z.infer<typeof workOrderCompletionReadinessSchema>['blockers']=[];
   if(!input.currentWorkPlan) blockers.push({code:'current-work-plan-required',message:'The Team Lead must prepare a current work plan.',taskId:null});
   if(!input.currentSupervisorHandoff) blockers.push({code:'supervisor-handoff-required',message:'The Team Lead must hand the current plan to a Supervisor.',taskId:null});
+  if(input.currentWorkPlan && tasks.length===0) blockers.push({code:'task-assignment-required',message:'The current work plan needs at least one assigned task.',taskId:null});
   for(const task of tasks){
     if(!task.assigneeName) blockers.push({code:'task-assignment-required',message:`${task.reference} has no assigned technician or engineer.`,taskId:task.taskId});
     else if(task.workEntryCount===0) blockers.push({code:'task-work-record-required',message:`${task.reference} has no recorded task work yet.`,taskId:task.taskId});
@@ -221,14 +222,9 @@ export function projectWorkOrderCompletionReadiness(input:{
       blockers.push({code:'authority-validation-unavailable',taskId:task.taskId,
         message:`${task.reference} requires an active writable assignment and current qualification covering the powertrain, model and task class. Review any restrictions.`});
   }
-  const prerequisites = input.powertrain === 'EV'
-    ? 'Confirm vehicle-specific instructions, execution grants, accepted training, calibrated equipment, pre-use checks and current HV authority before work.'
-    : 'Confirm vehicle-specific instructions, execution grants, accepted training, calibrated equipment and pre-use checks before work.';
-  blockers.push({code:'authority-validation-unavailable',message:prerequisites,taskId:null});
   if(input.currentSupervisorHandoff && input.supervisorGrantCurrent!==true)
     blockers.push({code:'authority-validation-unavailable',taskId:null,
-      message:'Confirm the assigned Supervisor has writable site access, matching powertrain and current technical completion authority.'});
-  blockers.push({code:'signoff-command-unavailable',message:'This checklist cannot sign off work. Technical completion requires a separate authorised Supervisor decision.',taskId:null});
+      message:'Confirm the assigned Supervisor has writable site access and current technical completion authority.'});
   return workOrderCompletionReadinessSchema.parse({currentWorkPlan:input.currentWorkPlan,currentSupervisorHandoff:input.currentSupervisorHandoff,
-    openHoldCount:input.openHoldCount,tasks,blockers,state:'blocked'});
+    openHoldCount:input.openHoldCount,tasks,blockers,state:blockers.length?'blocked':'ready-for-review'});
 }

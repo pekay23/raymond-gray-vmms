@@ -1,11 +1,11 @@
 {
-  "recordedAt": "2026-12-29T03:59:33.873Z",
+  "recordedAt": "2026-12-30T18:00:58.961Z",
   "platform": "darwin",
   "node": "v26.15.1",
   "scope": "Local development build and real PostgreSQL API integration; no production, provider backup/restore, device or staff UAT claim.",
   "changedDuringChecks": false,
   "changedSourcePaths": [],
-  "candidateFingerprint": "5ae2a6a592b345534fe935d4c762f23cb28db202a7f18874a5a15b7d9d242eae",
+  "candidateFingerprint": "4fbb8059cb13c3e747b322a17a9d7c05ab11fbe10cfea7c998d7288a50a5018e",
   "sourceHashes": [
     [
       ".github/workflows/ci.yml",
@@ -13,11 +13,27 @@
     ],
     [
       ".github/workflows/vmms-current-verification.yml",
-      "5ba2913517ff18924022357e1b1fe44bc82a6b4db69424d31e3a016ff1487adb"
+      "ffe21e1d91120dcae31e634c6efb0604f78f4a33e8a44431380f1f6579a0e2d6"
+    ],
+    [
+      ".github/workflows/vmms-edge-read-release.yml",
+      "601a7ca9bafff4b20336dca69b6d5d35c99a37b7a25c9f1b0bbd3d250b8a6e18"
     ],
     [
       ".github/workflows/vmms-ev-revocation-readonly.yml",
       "ae45cd0c092632aa1923a6654e4a85d8e594543a4b959cf3fff4d2780508903f"
+    ],
+    [
+      ".github/workflows/vmms-hv-evidence-ui-release.yml",
+      "c1201c5d6a483d66177d3b42683025b3723460ea9b17d7f96702be6bf3c16d9d"
+    ],
+    [
+      ".github/workflows/vmms-hv-permit-verification.yml",
+      "6fd5b1f75f8c26d8521cffa401f6d23622354e21587f59d7a260004559eaa22d"
+    ],
+    [
+      ".github/workflows/vmms-oidc-diagnostics-release.yml",
+      "dde13aea9225de3896ebea19be82a6f1c6628eac599cd2f90c9f07ffd7d88c9e"
     ],
     [
       ".github/workflows/vmms-p01-release-verification.yml",
@@ -41,7 +57,15 @@
     ],
     [
       ".github/workflows/vmms-release-ev-398.yml",
-      "14ded4ee2c01725108bd84c1cffe047bacad5240fae195a268591972a3655bab"
+      "1e2c2bfae64fe23415673d066d7f97dd3578df718ac076e85c0953faeb491cd8"
+    ],
+    [
+      ".github/workflows/vmms-release-hv-399.yml",
+      "a9d415dbf80c900bc1f87137f0fbf03269a92303e6319502dc6c8a08b9c3d8ff"
+    ],
+    [
+      ".github/workflows/vmms-release-integrated.yml",
+      "941e1bea0c859f34ca4089184eaa2987d8bbbd571425bf4daec7d60da16f2fda"
     ],
     [
       ".github/workflows/vmms-release-p03.yml",
@@ -50,6 +74,14 @@
     [
       ".github/workflows/vmms-release-parts.yml",
       "6d57e3a0adb5f9c368ebb56a785870701a907387ecff21e855778e1de0799dc2"
+    ],
+    [
+      ".github/workflows/vmms-signedout-ui-release.yml",
+      "7b89b0759f0af884d0e4b3d7597c5203e006a0f36887d687b422c7d1845f035d"
+    ],
+    [
+      ".github/workflows/vmms-site-navigation-release.yml",
+      "7b9de68242281873c5da3bf7e1573207789b958c9b60ca3d3fd74958cb6d8360"
     ],
     [
       "api/v1/[...path].ts",
@@ -832,6 +864,14 @@
       "e9e7739e58f2b27a89123e7dad46b30eac7a54a43eaf802a35a2e8558092502a"
     ],
     [
+      "apps/api/migrations/399_hv_permit_workflow.sql",
+      "38d4df457d02351d0dcbc9e8a69e154c7b667ca6197e84040a7d93f829d77d0f"
+    ],
+    [
+      "apps/api/migrations/400_edge_personal_partner_hr_read.sql",
+      "1646b8ff8b4af66645ab7568bb1aeedccb444f12aa66f9cfae409ee3ca1b463b"
+    ],
+    [
       "apps/api/package-lock.json",
       "32c37ce2ba9d91dd3a91b3396544f840f44edc6bed0775c8249a760e6c5e1995"
     ],
@@ -861,7 +901,7 @@
     ],
     [
       "apps/api/scripts/migrate.ts",
-      "f7729761ea6bbd723ca691cb9af4da2eda95849175165c5182e1839b47efcf8c"
+      "d57ff6af15c36cb06b0ced16648e2d6a1554f96efe81eeac5e53a64c91c64944"
     ],
     [
       "apps/api/scripts/prepare-local-role-fixture.ts",
@@ -896,6 +936,10 @@
       "856a9d94465a6de7c8a1e6a2f9328ae03038357f756bf30993d5656531d3bc86"
     ],
     [
+      "apps/api/src/cloudflare-edge-read-bridge.ts",
+      "03a65365a7da5e6286f14f44e729c0276b3d9022f59dda9f720aafe7c08d2562"
+    ],
+    [
       "apps/api/src/cloudflare-evidence-scanner.ts",
       "c88149f41c063fdca06bedfcf597e6514829733f21a7366ce12b2cf0d6a12e40"
     ],
@@ -908,6 +952,10 @@
       "f9742a0845a954c70a75dee9635978738bfac63b5a565499c0830eb628b86420"
     ],
     [
+      "apps/api/src/cloudflare-hv-candidate.ts",
+      "254d0ddb7269e85b6a2d1efda92befead5a0b0555241d4c09a195d112a106c49"
+    ],
+    [
       "apps/api/src/cloudflare-ingress.ts",
       "9640e7afcdbaf7dab24c5bf05e4ef560964850699b75aadebab5dc2b39166e0c"
     ],
@@ -917,7 +965,7 @@
     ],
     [
       "apps/api/src/cloudflare-production-candidate.ts",
-      "eee8136e9cfd149b7cf85fac13b1ad4cb3917057c17df2aac2a25014d90e7cd7"
+      "e5c11661ad32331f5fa90b0c4b1c4780cee87b54334414c7d8f86bd38e5659df"
     ],
     [
       "apps/api/src/cloudflare-production-config.ts",
@@ -989,7 +1037,7 @@
     ],
     [
       "apps/api/src/ev-report-document.ts",
-      "2439e2c3b3ab9155b4c5cb3aebff43164cb6705953af8ceb6657b9144377f11f"
+      "20dbca5f0402e860dff40d3b2f9bcfca7d9dd72250f1ac2719a11c8682b0b8ac"
     ],
     [
       "apps/api/src/ev-report-issue.ts",
@@ -997,7 +1045,7 @@
     ],
     [
       "apps/api/src/ev-report-sharing.ts",
-      "2419515390c66bb37ec9f880af7664435c81668819f470d588d6c4d05331bbcb"
+      "67ac48ce947ddffbe9c29eacd15b858212cbad081cf23d8f14c964a4a641a993"
     ],
     [
       "apps/api/src/evidence-worker.ts",
@@ -1017,11 +1065,11 @@
     ],
     [
       "apps/api/src/g2-dispatch.ts",
-      "8f66ba020103617022b0b6b50141c92c780e2f4193c1cd0c02b4f28a80f09b8e"
+      "3a37c6f3cfb7fdaf7fc1d876771bc05095a97ef187eeff0d242158ce6cabe28a"
     ],
     [
       "apps/api/src/g2-review-queue.ts",
-      "0d37f98d31ece3db129690affd9aa6645a1eee2a76a11d36efdd0e44c63e5c34"
+      "768c70743d6f9e973ee2bd340dd57a5797c5ba77b63baee387130e94b731b3ce"
     ],
     [
       "apps/api/src/g2-technical-scope-review.ts",
@@ -1032,8 +1080,16 @@
       "c474c379a8875dd4c02f196668eb0fe21442ce60b5615e03ea83227f967420a3"
     ],
     [
+      "apps/api/src/hv-permit-policy.ts",
+      "9e1df8c8fc6b8d7687071b786ad09c351003856429603ce8d3c43d600390fdd3"
+    ],
+    [
+      "apps/api/src/hv-permit-records.ts",
+      "9fd37624bfd502a7f81e18beac3d42c1f772dd069b894559bcc60c7e8b3c1354"
+    ],
+    [
       "apps/api/src/hv-responsibilities.ts",
-      "aa9403a723c06fa2ff27e40831ff87223c05c372d7027d186fe6f83b82134243"
+      "343f501a6530d115d0d3f5663a2150c565104cc6731f99b78307d0ea98893da1"
     ],
     [
       "apps/api/src/identity.ts",
@@ -1049,11 +1105,11 @@
     ],
     [
       "apps/api/src/local-migration-ledger.ts",
-      "497f3c396800f36825ef4d2178ff988c595ec6eaa43595115169ebd5c77b32c6"
+      "85894ceaf0506f24ae29895920d824a46b1a8527262febc8839adc04625dd7f3"
     ],
     [
       "apps/api/src/migration-checksums.ts",
-      "93f855f4610c73b99b21135c6e1a39ca1283abc9693c9152e4524aaa42cf135b"
+      "6406fa5ffed8400fe0fc88246f7ac7ac0c5e93a1df02ac93b6d9e41e23c2e97a"
     ],
     [
       "apps/api/src/migration-plan.ts",
@@ -1065,11 +1121,11 @@
     ],
     [
       "apps/api/src/oidc-client.ts",
-      "f517308a7a0dc0c71474e923129ff137458466148993eb532f5eced4dfcf74aa"
+      "57a1c5c539bd26b18028898ed2062515cac62511d75b25f5134142ecc6db63ba"
     ],
     [
       "apps/api/src/oidc-login.ts",
-      "5f9b26d73f26336ea3068624142e92bc23237627464620237b571ead29dbd783"
+      "f425a05f31c43309c98599b5bf8a993330822bb224e464aeac62b4a930121382"
     ],
     [
       "apps/api/src/oidc-logout.ts",
@@ -1168,12 +1224,20 @@
       "f171f8e135ff427bcd4b7ec26a27c078c0078e9eaa4687f77a9b25369939eaf0"
     ],
     [
+      "apps/api/src/report-font-data.ts",
+      "6ff288f8a805bd4404f33e63f98be3aeb80a8abef503e3e0953697214c7afe16"
+    ],
+    [
+      "apps/api/src/report-font.ts",
+      "5e31f57e7380c6d6dbacb1f0edfe81e47bf8d7910a88b7f9e861aca21abb0116"
+    ],
+    [
       "apps/api/src/reviewed-production-ledger.ts",
-      "d43e5a8d81df785443a3da72644ce1a81ddcadc804548a37810ef2b8d9fe68fe"
+      "7ee98dfb5f772d0cfa2d457817e0050d55eacc14b07edb6c7c2ba4653ef2265c"
     ],
     [
       "apps/api/src/routes.ts",
-      "78e65f48aace1d76edd109764526ffa9954807e47ed5b11573dfc2a3e9642752"
+      "607f941a704daa056a95b4c092d576eefd2abc78c74e7d645ddd8133634fca7c"
     ],
     [
       "apps/api/src/sales-deliveries.ts",
@@ -1181,7 +1245,7 @@
     ],
     [
       "apps/api/src/schemas.ts",
-      "59d1909172aac1f3f03fbdc0ce01c8e83768c7b93a80927cc4a0f3eda8126ef4"
+      "deb4403db1a78d6c326e5a6c3d29313f93a9947199533be8baceeda910b0db7a"
     ],
     [
       "apps/api/src/sensitive-read-audit.ts",
@@ -1273,7 +1337,7 @@
     ],
     [
       "apps/api/src/vehicle-financial-documents.ts",
-      "d386503a4c61bf9c073b10ab647676285e9a8ad1114b3a6e103cba963531b633"
+      "45ef46ab0506b024792632c9a0122cdb4eee2259cdde480ac5a0154298d2281d"
     ],
     [
       "apps/api/src/vehicle-g5-handover.ts",
@@ -1373,7 +1437,7 @@
     ],
     [
       "apps/api/src/work-order-access.ts",
-      "06507ae1bd7517de15aba7490131134c3054d750bbbe200934f6b9988843c6d9"
+      "289c1ba9402f67e5af9ea43e37ec117b066a8fa44779119cff41c4023d218897"
     ],
     [
       "apps/api/src/work-order-checklist-outcomes.ts",
@@ -1401,7 +1465,7 @@
     ],
     [
       "apps/api/src/work-order-completion-readiness.ts",
-      "43ca5e940bb476613c90bd17c88a03a940cc18ba69bae2f0a3b11262147c15f6"
+      "9ff8071676b1be035b5748894c4805f2a31f119562857e8ab79538fddc847991"
     ],
     [
       "apps/api/src/work-order-diagnostic-review-queue.ts",
@@ -1497,7 +1561,7 @@
     ],
     [
       "apps/api/test/ev-report-integrity.test.ts",
-      "e1696f25ce03e8289d261186d8f5ce701e9f5c49284c08925a15fe7c69263d56"
+      "51a1d9aa00fadbb78073541cc5bfd8b0a25981cbf654c027f0bc7c7d0e3a4e74"
     ],
     [
       "apps/api/test/evidence-production-disabled.test.ts",
@@ -1517,7 +1581,7 @@
     ],
     [
       "apps/api/test/foundation.test.ts",
-      "db1bc99b5ae7ae13d89fdd275ef4008edc8c142863aa5e9019abf5d9702afb7d"
+      "613eea0d2fa77c83a4e5d2d62abf8fd9b0d75263e9dd87658355f568bac62f26"
     ],
     [
       "apps/api/test/greenfield-csv-postgres.test.ts",
@@ -1548,8 +1612,12 @@
       "1ff8415762b96747f3fa81ef3cfeaf8db7c68001431f2d7a92b8abb9a437b58f"
     ],
     [
+      "apps/api/test/oidc-callback-diagnostics.test.ts",
+      "dd0a2446cd678716657c499f95e3f3fa5db785a4d81538d5335893980b355e7a"
+    ],
+    [
       "apps/api/test/oidc-client.test.ts",
-      "892e1b00ffe45d57e5e5d340e295e51ebf3fa72ca3f349c0ce6830528312eff0"
+      "f536de9a59378134e6e5ee30f55325b3f8ce6ade9e614d137946832755044e4f"
     ],
     [
       "apps/api/test/oidc-login-diagnostics.test.ts",
@@ -1597,7 +1665,7 @@
     ],
     [
       "apps/api/test/support/evidence-browser-runtime.ts",
-      "b8547fe8a6d0d88cf7743979619b7c876e65baed2f56142d46c8a0ffc4e22b8c"
+      "8b336b72995c9950288895f03cabf3f9d238a94aa2c020aef3369a394ba664a6"
     ],
     [
       "apps/api/test/support/seed-billing-examples.ts",
@@ -1609,7 +1677,11 @@
     ],
     [
       "apps/api/test/support/seed-g2-browser.ts",
-      "31fb72ef9a680bab095bf118c6522e6cd789b133a70246f0bf956ac2090e7e97"
+      "bb27df5beeca6fc0c2c9ccf086ef5e695095011f2b4339325b257faa338854d3"
+    ],
+    [
+      "apps/api/test/support/seed-hv-permit.ts",
+      "59f4aa4434d97636fea1d1a3d816e3e46d53ca85bd20b3aa2135992d57489416"
     ],
     [
       "apps/api/test/technician-reservations.test.ts",
@@ -1697,7 +1769,7 @@
     ],
     [
       "apps/api/test/work-order-completion-readiness.test.ts",
-      "8a2c4060081f31fa8192e82251cd5f7750550aa6ba3d326a676a14c442a5224e"
+      "d8fa8fcaa36d18f3dddba59880c767f9d188fad6eb9f75feef022ee1385eb4d1"
     ],
     [
       "apps/api/test/work-order-policy.test.ts",
@@ -1724,8 +1796,16 @@
       "d7eda0bb73348d6be989ab2a0fc688f88060a5d190f9d4e00f70cb170dc5243d"
     ],
     [
+      "apps/api/wrangler.edge-read-bridge.jsonc",
+      "a7b4e50b836fe818117ed306a9e94fd4012b040e6137e5dc8d1ef44946b27009"
+    ],
+    [
       "apps/api/wrangler.evidence-candidate.jsonc",
       "805f32d75030178b3adb0d60617f9f7a475ccf4d162b8eab2e4ed4e08753aa2e"
+    ],
+    [
+      "apps/api/wrangler.hv-candidate.jsonc",
+      "305caaf8c9d2d885f712582e3d8ca33a74e3e783a92f29edc9781f161cb3f202"
     ],
     [
       "apps/api/wrangler.production.jsonc",
@@ -1765,7 +1845,7 @@
     ],
     [
       "apps/web/package.json",
-      "74bb7f9d6aabef9674c5905159b728d8ac985c5e20dcb3086bd524e818079e7d"
+      "dc22d0df681ba04d6a514dc602f68c47671714db3a59355a0ee8e309f69f644c"
     ],
     [
       "apps/web/public/apple-touch-icon.png",
@@ -1961,7 +2041,7 @@
     ],
     [
       "apps/web/src/api.ts",
-      "ae8890e4fd356afc40b6cc4dbf9513c52a0f8f15917a858c794d85cc36d854ca"
+      "f12bf03aac1c7540b491a011f97439b494e46a5060b671ffbba5e4cba661de24"
     ],
     [
       "apps/web/src/assets/vehicle-identification-guidance.md",
@@ -2009,15 +2089,15 @@
     ],
     [
       "apps/web/src/g2-dispatch-readiness.test.ts",
-      "f182fd3a5faa94da2c12738c169e36c17689dc4c863c9a85c35875c80d3aa501"
+      "4ef0feff7553ed57741842e37047bffbea142448757edd775201f180b6204667"
     ],
     [
       "apps/web/src/g2-dispatch-readiness.ts",
-      "7e221b53f806d5d3ccb20d85b11cdc7b2f97ae52f2f46ac92924565299304222"
+      "7b2aaeb1dab23d0211911bdabb28ad3b0e81e4e08cdf7444410a64544267b8db"
     ],
     [
       "apps/web/src/g2-review-queue.tsx",
-      "736227391cf330b5bc0dc540666355784fb0337d0b997bd4453e7737835382bc"
+      "66cbf739773502e73bd89e45b0be478690abe0a280e1f69c7bf6627a80a0beaa"
     ],
     [
       "apps/web/src/generated.d.ts",
@@ -2034,6 +2114,22 @@
     [
       "apps/web/src/greenfield-csv.tsx",
       "bb7a6a25e6a8d1a9b3ba87c573004512b8b28f9ef6a597ad1b940dcb1ec124d7"
+    ],
+    [
+      "apps/web/src/hv-evidence-readiness.test.ts",
+      "0f2d50d2909fa35501bee8374890e038b4455352a90207df8829912af8896b91"
+    ],
+    [
+      "apps/web/src/hv-evidence-readiness.ts",
+      "4549b924743ed2a9353f8023043e24b200582d913a21fe9c39cd79ac00568f93"
+    ],
+    [
+      "apps/web/src/hv-permit-order-panel.tsx",
+      "ef6457e0d5621ebe75c64f104db605b5d19bab6b9f1c7a2557b0c06bf2be6e8b"
+    ],
+    [
+      "apps/web/src/hv-permit-policy-panel.tsx",
+      "68ac786b922c0c21afe9a43de9985d9d288dae62808f32e0bc76512a5fb92c6d"
     ],
     [
       "apps/web/src/intake-facts.tsx",
@@ -2053,7 +2149,7 @@
     ],
     [
       "apps/web/src/pages/documents.tsx",
-      "57c030e845c81c66d8ea427926af519e37b26941b46907f3166c048c3fd9370f"
+      "5a6ad027942b35f848d3720adfb6d8232670baabeaa599d23b53eb14797af22a"
     ],
     [
       "apps/web/src/pages/finance-setup.tsx",
@@ -2069,7 +2165,7 @@
     ],
     [
       "apps/web/src/pages/hv-responsibilities.tsx",
-      "5142e487ee8b91adec2358823dcf141c9f6ccb64d80554259ec89ea78ac984d5"
+      "682cb2da2e908204d4f3dda502ccd46154567b700d9e7a1968672209cfd8b7a5"
     ],
     [
       "apps/web/src/pages/intake.tsx",
@@ -2204,16 +2300,24 @@
       "3578337db14887269e5fa101677e9a840a6187de3bdb837d7a77b7aaae12deae"
     ],
     [
+      "apps/web/src/site-clock.test.ts",
+      "5b428076338042d5d6cc6b8432236a906b7618048460c9f0af748e8bb1b6db4e"
+    ],
+    [
+      "apps/web/src/site-clock.tsx",
+      "ead34bbb8221ab646e7a11e2e549d05728380090fb4b4f3cc7770f910e5a4067"
+    ],
+    [
       "apps/web/src/site-links.tsx",
       "1230a4e580fe80badd6212ae6d4479ca7a4e4335485ac2b86e8420ecbf7fe9c0"
     ],
     [
       "apps/web/src/site-route.test.ts",
-      "61497581690eff2e9da0832ad1ef2f8a78b76600055234e36e4643ff845a9a6a"
+      "322525fa051f882bd221b7a160d29f5f3cbe7a74f5861cd24307374c2992aeb9"
     ],
     [
       "apps/web/src/site-route.ts",
-      "bc012fb5d5e1087c9cc7aad083f1f7af7957dd1e712a01192fa022a76aedb5dd"
+      "720d8c00331caba52baeddd129894ab15923272f5f95217ee791e6858b9b3f43"
     ],
     [
       "apps/web/src/source-report-capture.tsx",
@@ -2241,11 +2345,11 @@
     ],
     [
       "apps/web/src/technical-scope-review.tsx",
-      "3c868f7a65888b143d7151f26ca41286a70c2a4390c5eee8a1fc7ff9c3c82fa2"
+      "aa81c3fcb5a6743f1d63be5c4fddc4d83ae3ae858fe35d7fcfdaac404a3f19d8"
     ],
     [
       "apps/web/src/ui.tsx",
-      "445fba382e032832e7e2cd6a262f2110dc7a69a630e04fe622bf9ff826cf0e5f"
+      "5a82bdc69a792c87916fd4225f474e614ef323f445f4899cd7445d93305acc56"
     ],
     [
       "apps/web/src/vehicle-admin-workflows.tsx",
@@ -2317,7 +2421,7 @@
     ],
     [
       "apps/web/src/work-order-completion-readiness.tsx",
-      "c0022f9178d29e1c93401c7dba661c3f81a7a7fa9aca77a3fac9343593ee7252"
+      "3098b0fd155b3ff0fa64d96ffe3313ee0ebb751fa78051212102f3aff303f524"
     ],
     [
       "apps/web/src/work-order-evidence.tsx",
@@ -2349,11 +2453,11 @@
     ],
     [
       "apps/web/src/workspace-navigation.test.ts",
-      "081ae09a28389398094f54c0582c49ecc64e01c98d93f7e63577024c342fe7c7"
+      "4b59f6484a9e6a76cedef6698304c8bb257df962bf900fb796b31ca3e3bcf272"
     ],
     [
       "apps/web/src/workspace-navigation.ts",
-      "f8fab093f1dc4e3bb21b0f68d264c249d5982367ebb3ae934f35d250e3db71c6"
+      "4d68067bc1cdf55ab668880f18e0815d7e8359594c22b1850d5ec15cb4237eca"
     ],
     [
       "apps/web/src/workspace-pages.test.ts",
@@ -2369,7 +2473,7 @@
     ],
     [
       "apps/web/src/workspace.tsx",
-      "13bc7a0eab859447854b7019666c0cd51e615e45f09a58569faf0a61b022bb72"
+      "8664c7b6a5478d8a63127208849386afa813e70bc79f172aaa6a3836823fd705"
     ],
     [
       "apps/web/test/checklist-preparation.tsx",
@@ -2413,7 +2517,7 @@
     ],
     [
       "compose.yaml",
-      "474227bad5999267e92c8a6e341481080014cd3b02a9897304b2597031b1289a"
+      "597e63203f2ae42c581491838557b52ac0d40e82600cf91f7f5d6ffbec44b04a"
     ],
     [
       "docs/README.md",
@@ -2756,6 +2860,10 @@
       "3efed544309156b5c0fc66b47f0e9aeb692015a4c883d162c610fc67742b1abf"
     ],
     [
+      "docs/architecture/hv-permit-progression.md",
+      "29ec40384fc490d353cdb30c16f8494d3b6848e4ecf8dbc8eedd161ff4b50090"
+    ],
+    [
       "docs/architecture/identity-runtime-data-boundary.md",
       "469b34f9b0099ffe8721054518644dc63f048540b42bbe705808df020615258f"
     ],
@@ -3021,7 +3129,7 @@
     ],
     [
       "docs/delivery/VMMS-HANDOFF.md",
-      "a3ccb622dc875d66986c640be5eb509c8f98bcc1bd47e6e5212e4853c49e226d"
+      "a665299ec9f886d628c14f034ae7d11271452909e2fa2cbd5a6d069762b7b608"
     ],
     [
       "docs/delivery/decisions.tsv",
@@ -3037,7 +3145,7 @@
     ],
     [
       "docs/delivery/implementation-tracker.md",
-      "6d35b1364ad47505ec385f13c6ae09876647354bb9a6b5bbb3f21980dbb4f3df"
+      "fa22201889ea568c4dac862e1b5a6a8e3084893d3e547be87223ca6f9045da92"
     ],
     [
       "docs/delivery/managed-services-redesign-plan-2026-11-16.md",
@@ -3065,7 +3173,7 @@
     ],
     [
       "docs/delivery/tasks.json",
-      "f6e415f17803adbcec10a73dbd0087a4388903701760119f2dfb5f1ad549d2b2"
+      "4a7561d67895b3ec5df37da5f4b6fb3421b66fb96c5400399ac028acf9d19696"
     ],
     [
       "docs/delivery/vmms-restructure-proposal.md",
@@ -3141,7 +3249,7 @@
     ],
     [
       "package.json",
-      "d44e1a7b48b455906bf7db31b336176246bc8c0d5a5acf420697259b09dfa853"
+      "93019523cd64e6177b19e88ca32b509fa25556fede622e648bbeb8f266d2ed66"
     ],
     [
       "scripts/after-sales-workshop-browser.mjs",
@@ -3165,7 +3273,7 @@
     ],
     [
       "scripts/build-parts-release-bridge.mjs",
-      "f0a3babe00a3e18fb5c8ad01d062cbdb8b83b1f270035185c03ffed3ba2ebab8"
+      "e66eabb676dcf3c8d7593b5b78a4acb75ff3d575743887e55a149b70baccee03"
     ],
     [
       "scripts/build-phase-acceptance-index.py",
@@ -3221,7 +3329,11 @@
     ],
     [
       "scripts/cloudflare-real-api-proxy.mjs",
-      "246ba2b2ca1e6fd59f5a5f11f54cfa76376863504b1a236d573c1a642aa17721"
+      "05ff2c1c104bb9ef69605b9317de1d54b5e65ac5ee4d67903f7d577a21263042"
+    ],
+    [
+      "scripts/cloudflare-report-pdf-proof.mjs",
+      "c6bc7e0eb353b008cc76dd14ba70e4d6b7d997f58ad53c59857fb9deb04612ee"
     ],
     [
       "scripts/cloudflare-web-proxy-preview.mjs",
@@ -3276,8 +3388,12 @@
       "2b6eb1b2a0404a12c5a793483ae32b6e1ce4b059c0a916ba885ef1e5521b270a"
     ],
     [
+      "scripts/fixtures/cloudflare-report-pdf-worker.ts",
+      "57fc790c725508a416c6cddbaab3b85ecf2b437808462ff3e34a097fec1eb71b"
+    ],
+    [
       "scripts/g2-browser-proof.mjs",
-      "b91e6cd872670e41f6e75bcb4b40ba7317a8a440922c1a6dc825ad114aff2be9"
+      "98909a3b6692cda92239402db80124aed64cc17b248e9f5cc5d3cd09697f7d56"
     ],
     [
       "scripts/greenfield-payroll-browser.mjs",
@@ -3290,6 +3406,10 @@
     [
       "scripts/head-workspace-review-browser.mjs",
       "057c57e716ee74ef06369f96f1db74cd4e4dd83117e899ca8816a77325bda353"
+    ],
+    [
+      "scripts/hv-permit-browser-proof.mjs",
+      "d3182263c08d75b61cf1cd00d4ccfd2097ce2e6afb589d551682fb123b82dc8f"
     ],
     [
       "scripts/hv-responsibilities-browser.mjs",
@@ -3369,15 +3489,15 @@
     ],
     [
       "scripts/release-checks.mjs",
-      "dd5c46666c8deec04447fceef54815a906b05a102eadff6a823f5bae4ae4e3d3"
+      "72a5d07f0d197c98c58538f4624298bedd363abf97e5be22c9ba3258a6a7816d"
     ],
     [
       "scripts/release-evidence-fingerprint.mjs",
-      "69de95df6df44377d878fb2a2410ee9d5387fea38f228bb9772bd1563e2b56f4"
+      "c0efd636fde3abeb6a7df555e6f932132f03677890302818341fc984bc9ed050"
     ],
     [
       "scripts/release-evidence.test.mjs",
-      "8770ae304d08ed8a2f1d58dbde7791eb7fe39df6f39d18eee4a4bf856c923786"
+      "58570d9c633b7d9ab720b24b8f4aebb348ec765efc89f747f29188a80d9bae90"
     ],
     [
       "scripts/report-pdf-visual.mjs",
@@ -3385,7 +3505,7 @@
     ],
     [
       "scripts/role-workspace-browser-proof.mjs",
-      "20cf0edaf46c06a78e07b78999c8916b8e101051be21348ef9b4af237b01093b"
+      "8843cda29705c7d4a57897dac09e21e1bd55cbf902a96ad97463a3efca02b7cd"
     ],
     [
       "scripts/sales-deliveries-real-browser.mjs",
@@ -3421,7 +3541,7 @@
     ],
     [
       "scripts/site-route-browser.mjs",
-      "4a0fd3aa5f6c0d70ad756f86adc3b452b5fec059bd9e703ca03a0e37358e809d"
+      "4d3ce568a451fb3920c26a91574de52f004ca84954c546822ea78670667eabf1"
     ],
     [
       "scripts/smoke-local-oidc.py",
@@ -3497,23 +3617,47 @@
     ],
     [
       "scripts/vmms-cf-ledger-recovery-proof.mjs",
-      "ff61185ffb2d6afaf39bad158715eab941834a9a1ea4d0d0aba092980182107e"
+      "a931d790bd9280302099ed6b7722b73912fb2db9470acd02d8795b3c9439933c"
+    ],
+    [
+      "scripts/vmms-edge-personal-read-proof.mjs",
+      "9d8775c61cc350029ac1b10d4c5775be281d03a80a5d07bd0668b7eb2113ea38"
+    ],
+    [
+      "scripts/vmms-edge-read-production-preflight.mjs",
+      "88735773d58f69833fd5ee71c65cf71baf36d0f7d6f44cf902492fc656c6ce03"
+    ],
+    [
+      "scripts/vmms-edge-read-release.mjs",
+      "f71a700b6802dfe1bcae8d4cc883c9d7d8bbb7c7c8ce73726d8cea25a08626bb"
     ],
     [
       "scripts/vmms-ev-revocation-migration-proof.mjs",
-      "289eed63abef1ca6912ed47f55b344ae69445add5a35d0dcf3fccbfb6cd2c501"
+      "4882a7744bc16304502600e608ceb70e9c836a54fe04f87578903b11369256c3"
     ],
     [
       "scripts/vmms-ev-revocation-production-preflight.mjs",
-      "ea943a0495fe83a675837239b61326bd841966b6f1a02fbe2a4de8e21ca6f6f6"
+      "2d0e5654e294a52a21434c78ac4d3d2d99a84f12e1ba9ac0bb58c8f7ae4cdacd"
+    ],
+    [
+      "scripts/vmms-hv-evidence-ui-release.mjs",
+      "3d71f6b072e0535d3c3ebd357e942581d0db3b924a7d02f5f7018096ae75c6af"
+    ],
+    [
+      "scripts/vmms-hv-production-preflight.mjs",
+      "2c1c920bbf8851ce4050ba35ffe63021257244e516ae19e942684c596701d821"
     ],
     [
       "scripts/vmms-local-clamav.mjs",
-      "6e306810cf64ee3253e20025ae981712ff4952272b50e97efa25bfee8b3697d7"
+      "f300ca5393ab4b21cae5f0892850c8d1c94fe050436207e09c338fc0498a57c7"
     ],
     [
       "scripts/vmms-local-journey-runner.mjs",
       "1c9544f7f17be009c79358ad33190467c3f298f21b87f0a540b650f257b887b6"
+    ],
+    [
+      "scripts/vmms-oidc-diagnostics-release.mjs",
+      "dc95547d9c68fb69e61b97ee8ccfdf95614b353db13dfae51d67559dd704c296"
     ],
     [
       "scripts/vmms-p01-workerd-proof.mjs",
@@ -3549,15 +3693,15 @@
     ],
     [
       "scripts/vmms-parts-production-preflight.mjs",
-      "1b199be204e826a1766082aa46dfa1dd8611bb77cd26d2c9500bba02eea6fb30"
+      "d7339c463d2b3fab39bbc0cd7f554e0dd819212bef5d8b2921506592c1a2b5f5"
     ],
     [
       "scripts/vmms-parts-release-database-proof.mjs",
-      "98ffda6a843d12906f5ba9354d7903d3a49d7e3e9d337cb2bb7c3c85c2f40089"
+      "319f3eda93747281dc4cfa7d2f6c3081e5610ffc6754f239bd7462d5bfc9f4e0"
     ],
     [
       "scripts/vmms-production-entry-smoke.mjs",
-      "8668aba01b9b9bc6764f62a502899ca0dfa763ea4fe32d528e22118993cf315e"
+      "a3bf1570b83392322734ba3c4adfff86a4599389eb8bd8df80c044361ead7035"
     ],
     [
       "scripts/vmms-release-377-db-check.mjs",
@@ -3573,11 +3717,27 @@
     ],
     [
       "scripts/vmms-release-ev-398.mjs",
-      "ceee4bec70bd9277699b969c896ce5a21b74df3eabb07568059de83d54b3d8ab"
+      "93edc9a21e46e106867e8843c8d45d8ec1dd10a25859f9b910c7cdf9827957b6"
     ],
     [
       "scripts/vmms-release-ev-398.test.mjs",
-      "bf9e298bd2a10de92bd302d7a7e25bb0ac2496c656c011fc548185699cbf76a9"
+      "e418908e98817a2c869cc87263a2d3654bd3819880b9cc05c63cac327adca479"
+    ],
+    [
+      "scripts/vmms-release-hv-399.mjs",
+      "13a245874c1ce0a4c82af7ca8fa4b6efb21b150a54269ede4a5920ac7bc4456b"
+    ],
+    [
+      "scripts/vmms-release-hv-399.test.mjs",
+      "159680250a7b0bf8efd48eb117b28da83d6e69b5b3a9e3097e1820f9e3cd4b8a"
+    ],
+    [
+      "scripts/vmms-release-integrated.mjs",
+      "1aa8086a19a0ff19392ca287b2981fb8fc1cdd035cf1a6a94009c69587d7405a"
+    ],
+    [
+      "scripts/vmms-release-integrated.test.mjs",
+      "5d1d68d1ebd110e41cbc3ac7e2b8f46838d5cd1d43ab29fc5f8c5628a5e90866"
     ],
     [
       "scripts/vmms-release-p03.mjs",
@@ -3590,6 +3750,14 @@
     [
       "scripts/vmms-release-parts.mjs",
       "c9d85f22ef6302b88882e0429cc66e78350e8c4a6f0d83a6da3e806541005a4e"
+    ],
+    [
+      "scripts/vmms-signedout-ui-release.mjs",
+      "af9f18ea0c68f7446706fa59dd209e80027a7400089d81d3cb0ac78b45c89abd"
+    ],
+    [
+      "scripts/vmms-site-navigation-release.mjs",
+      "636c6c56794785ed3225ca61fe406cdcd9d06a71f74ebc5e8227c8ce1c794ca5"
     ],
     [
       "scripts/work-order-checklist-report-browser.mjs",
@@ -3632,11 +3800,24 @@
         "run",
         "verify:release-evidence:test"
       ],
-      "startedAt": "2026-12-29T03:54:16.055Z",
-      "finishedAt": "2026-12-29T03:54:16.192Z",
+      "startedAt": "2026-12-30T17:56:54.305Z",
+      "finishedAt": "2026-12-30T17:56:54.466Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/release-evidence-tests.log",
-      "logSha256": "ddedc99f9614d5c7aaadeef5f2c2ae3fc4ae5d52c9b4f1fb2522dd18ef1879c3"
+      "logSha256": "697b2a0a0e09b6d71727d5c9461f93ad6be68226e12529007bd494d9d1d9585f"
+    },
+    {
+      "name": "integrated-release-sequence",
+      "command": [
+        "npm",
+        "run",
+        "verify:integrated-release"
+      ],
+      "startedAt": "2026-12-30T17:56:54.466Z",
+      "finishedAt": "2026-12-30T17:56:57.574Z",
+      "exitCode": 0,
+      "evidence": "docs/verification/checks/integrated-release-sequence.log",
+      "logSha256": "f0cf40b0351f79f0db3190c82a1159e9817d8df03473db6dad91bd4007899ba7"
     },
     {
       "name": "traceability",
@@ -3645,8 +3826,8 @@
         "run",
         "docs:check"
       ],
-      "startedAt": "2026-12-29T03:54:16.193Z",
-      "finishedAt": "2026-12-29T03:54:16.316Z",
+      "startedAt": "2026-12-30T17:56:57.575Z",
+      "finishedAt": "2026-12-30T17:56:57.703Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/traceability.log",
       "logSha256": "8416b4edd126e338a0b24df4b4dc21a70b1d66636038ac50e9375829e88815f7"
@@ -3658,8 +3839,8 @@
         "run",
         "docs:test"
       ],
-      "startedAt": "2026-12-29T03:54:16.317Z",
-      "finishedAt": "2026-12-29T03:54:16.594Z",
+      "startedAt": "2026-12-30T17:56:57.703Z",
+      "finishedAt": "2026-12-30T17:56:57.971Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/traceability-tests.log",
       "logSha256": "b27f629a50988d859484ded1beb9efc12f02065de73fec1077298a067557c350"
@@ -3671,8 +3852,8 @@
         "run",
         "historical:templates:check"
       ],
-      "startedAt": "2026-12-29T03:54:16.594Z",
-      "finishedAt": "2026-12-29T03:54:16.695Z",
+      "startedAt": "2026-12-30T17:56:57.971Z",
+      "finishedAt": "2026-12-30T17:56:58.074Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/historical-import-templates.log",
       "logSha256": "ae5680eb34fcba13723270391e4afc99ec97beac85d2e1596e4df8d1a934e603"
@@ -3684,8 +3865,8 @@
         "run",
         "historical:templates:test"
       ],
-      "startedAt": "2026-12-29T03:54:16.696Z",
-      "finishedAt": "2026-12-29T03:54:16.807Z",
+      "startedAt": "2026-12-30T17:56:58.075Z",
+      "finishedAt": "2026-12-30T17:56:58.188Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/historical-import-template-tests.log",
       "logSha256": "a607a1b0cc0ed67f0ecc848a460b7eb6c72e26bb37ee5cf838ab28ae91b129f8"
@@ -3697,11 +3878,11 @@
         "run",
         "historical:stage:test"
       ],
-      "startedAt": "2026-12-29T03:54:16.807Z",
-      "finishedAt": "2026-12-29T03:54:17.104Z",
+      "startedAt": "2026-12-30T17:56:58.189Z",
+      "finishedAt": "2026-12-30T17:56:58.484Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/historical-import-staging-tests.log",
-      "logSha256": "e34cb30a662c7604bb2d8c444f0ad4ed11e47d64dcda1fb9aa1f3835f0614784"
+      "logSha256": "43b75e8e600511449b5ad5dfadf91b19bf344f7b4a239983b9faa8016147bf40"
     },
     {
       "name": "evidence-backup-package-tests",
@@ -3710,11 +3891,11 @@
         "run",
         "evidence:backup:test"
       ],
-      "startedAt": "2026-12-29T03:54:17.104Z",
-      "finishedAt": "2026-12-29T03:54:17.532Z",
+      "startedAt": "2026-12-30T17:56:58.484Z",
+      "finishedAt": "2026-12-30T17:56:58.910Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/evidence-backup-package-tests.log",
-      "logSha256": "52547a9f723da1ca9b35dae8e7f56e22c569cd2296e32f9a41e16b5de5ad84b1"
+      "logSha256": "7ddf3cad8bb78822efd7dca86be819b7ca2713d89633cfd6206016e73a755a5e"
     },
     {
       "name": "generate-web-assets",
@@ -3725,8 +3906,8 @@
         "--workspace",
         "@vmms/web"
       ],
-      "startedAt": "2026-12-29T03:54:17.532Z",
-      "finishedAt": "2026-12-29T03:54:17.712Z",
+      "startedAt": "2026-12-30T17:56:58.910Z",
+      "finishedAt": "2026-12-30T17:56:59.083Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/generate-web-assets.log",
       "logSha256": "df58808c380dbbef96e7c059a90b9e805602293ce1a8b1fb2ac280de589c5a6f"
@@ -3738,8 +3919,8 @@
         "run",
         "typecheck"
       ],
-      "startedAt": "2026-12-29T03:54:17.713Z",
-      "finishedAt": "2026-12-29T03:54:21.025Z",
+      "startedAt": "2026-12-30T17:56:59.083Z",
+      "finishedAt": "2026-12-30T17:57:02.511Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/typecheck.log",
       "logSha256": "574ab341d8cc4b099f1c1b850a5c613912d4aa9eb2cb360f94778c0476672c99"
@@ -3751,8 +3932,8 @@
         "run",
         "lint"
       ],
-      "startedAt": "2026-12-29T03:54:21.025Z",
-      "finishedAt": "2026-12-29T03:54:23.700Z",
+      "startedAt": "2026-12-30T17:57:02.511Z",
+      "finishedAt": "2026-12-30T17:57:05.351Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/lint.log",
       "logSha256": "09545322b9ca14749adec5261797248be7c643a9fdeaa4cc4bd60509ae221dbd"
@@ -3764,11 +3945,24 @@
         "run",
         "build"
       ],
-      "startedAt": "2026-12-29T03:54:23.700Z",
-      "finishedAt": "2026-12-29T03:54:26.579Z",
+      "startedAt": "2026-12-30T17:57:05.351Z",
+      "finishedAt": "2026-12-30T17:57:08.260Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/build.log",
-      "logSha256": "912410d44c93065ae3aa5968b7d1ac37b92f8ff95cec483f0a42effb0f2f084a"
+      "logSha256": "c66de174dd0f6eb256a445369233ffb43fa4c73d49e861308df4386c3d0836c3"
+    },
+    {
+      "name": "cloudflare-report-pdf",
+      "command": [
+        "npm",
+        "run",
+        "verify:cloudflare-report-pdf"
+      ],
+      "startedAt": "2026-12-30T17:57:08.260Z",
+      "finishedAt": "2026-12-30T17:57:09.375Z",
+      "exitCode": 0,
+      "evidence": "docs/verification/checks/cloudflare-report-pdf.log",
+      "logSha256": "226e92e08d57837b028d7a5868f803777296682156b407172afe8f593d66d90c"
     },
     {
       "name": "cloudflare-real-api-proxy",
@@ -3777,11 +3971,11 @@
         "run",
         "verify:cloudflare-real-api-proxy"
       ],
-      "startedAt": "2026-12-29T03:54:26.579Z",
-      "finishedAt": "2026-12-29T03:54:34.032Z",
+      "startedAt": "2026-12-30T17:57:09.375Z",
+      "finishedAt": "2026-12-30T17:57:17.480Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/cloudflare-real-api-proxy.log",
-      "logSha256": "5aadd451ba54df35a6f7652ed3717eb735c9523f56f15e518577c659996caaee"
+      "logSha256": "9f3fd4fe2340d0103128f0845002e266bd96faa0c89657a6ad0043a38935b2ac"
     },
     {
       "name": "responsive-sign-in-images",
@@ -3790,8 +3984,8 @@
         "run",
         "verify:responsive"
       ],
-      "startedAt": "2026-12-29T03:54:34.033Z",
-      "finishedAt": "2026-12-29T03:54:43.618Z",
+      "startedAt": "2026-12-30T17:57:17.481Z",
+      "finishedAt": "2026-12-30T17:57:27.120Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/responsive-sign-in-images.log",
       "logSha256": "0b35bf9db7dd5a3b7c15657f0652601bb3783229dcb05ef9f9979b9e97c26b4b"
@@ -3802,11 +3996,11 @@
         "npm",
         "test"
       ],
-      "startedAt": "2026-12-29T03:54:43.618Z",
-      "finishedAt": "2026-12-29T03:55:17.788Z",
+      "startedAt": "2026-12-30T17:57:27.121Z",
+      "finishedAt": "2026-12-30T17:58:13.540Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/api-integration.log",
-      "logSha256": "3a3abbcaa11a2b12efa99aaf7a6b3d6316882455e5bdab3bfb178f5301d1e7e9"
+      "logSha256": "f9c2bd5caa528eac7ea7ef660fde5b5bbb590ad5acc53e57d3c9f4fe80e0033d"
     },
     {
       "name": "finance-postgres",
@@ -3815,11 +4009,11 @@
         "run",
         "verify:finance-postgres"
       ],
-      "startedAt": "2026-12-29T03:55:17.788Z",
-      "finishedAt": "2026-12-29T03:55:20.321Z",
+      "startedAt": "2026-12-30T17:58:13.540Z",
+      "finishedAt": "2026-12-30T17:58:19.774Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/finance-postgres.log",
-      "logSha256": "0c2582e1b50fbb81ba4f2d32cdf583d565a1d2bc3cdee1974ffeff0b111d7eff"
+      "logSha256": "65e5be04754b39623e9e99a2694ecb2171f6d8ec6b9700a025661b8d8c5d0542"
     },
     {
       "name": "direct-pricing-postgres",
@@ -3828,11 +4022,11 @@
         "run",
         "verify:direct-pricing-postgres"
       ],
-      "startedAt": "2026-12-29T03:55:20.322Z",
-      "finishedAt": "2026-12-29T03:55:22.085Z",
+      "startedAt": "2026-12-30T17:58:19.774Z",
+      "finishedAt": "2026-12-30T17:58:21.912Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/direct-pricing-postgres.log",
-      "logSha256": "5222f21135a5fc0c9ff548674124b43b0a6597d677365bc6bb12c976edc16144"
+      "logSha256": "8d6f6bb9039b9ede714198d5fd57461de0b713afa7a5ee3d1a7ab1276dd7e365"
     },
     {
       "name": "cloudflare-evidence-worker-integration",
@@ -3841,11 +4035,11 @@
         "run",
         "verify:cloudflare-evidence-worker-integration"
       ],
-      "startedAt": "2026-12-29T03:55:22.086Z",
-      "finishedAt": "2026-12-29T03:55:28.768Z",
+      "startedAt": "2026-12-30T17:58:21.912Z",
+      "finishedAt": "2026-12-30T17:58:30.040Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/cloudflare-evidence-worker-integration.log",
-      "logSha256": "aab4378473ad30d67fa84c79accedf906aa93cfd50411b55acb6a6a60f71c23f"
+      "logSha256": "65667d6353c5d7ab3145e014d28488554f8b91e452c81d95a8197317ebb8e105"
     },
     {
       "name": "cloudflare-evidence-worker-build",
@@ -3854,8 +4048,8 @@
         "run",
         "verify:cloudflare-evidence-worker"
       ],
-      "startedAt": "2026-12-29T03:55:28.768Z",
-      "finishedAt": "2026-12-29T03:55:29.307Z",
+      "startedAt": "2026-12-30T17:58:30.040Z",
+      "finishedAt": "2026-12-30T17:58:30.651Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/cloudflare-evidence-worker-build.log",
       "logSha256": "3d95440ab5dc884a3d4e92d974255475ada44a502fbc76ea95290bd0d7b7ed24"
@@ -3867,8 +4061,8 @@
         "run",
         "verify:cloudflare-evidence-scanner"
       ],
-      "startedAt": "2026-12-29T03:55:29.307Z",
-      "finishedAt": "2026-12-29T03:55:38.322Z",
+      "startedAt": "2026-12-30T17:58:30.651Z",
+      "finishedAt": "2026-12-30T17:58:41.996Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/cloudflare-evidence-scanner.log",
       "logSha256": "d7f7930898ac8e5ac0b7be4dddbc8a2079d8d04e13b07e48cdf5cd125ef41a6d"
@@ -3880,8 +4074,8 @@
         "run",
         "verify:cloudflare-evidence-store"
       ],
-      "startedAt": "2026-12-29T03:55:38.322Z",
-      "finishedAt": "2026-12-29T03:55:38.685Z",
+      "startedAt": "2026-12-30T17:58:41.997Z",
+      "finishedAt": "2026-12-30T17:58:42.421Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/cloudflare-evidence-store.log",
       "logSha256": "7a31018d27840032977690ab1858bd74de8a4c6d38024745fa4da40bde3468ba"
@@ -3893,11 +4087,11 @@
         "run",
         "verify:evidence-browser-real"
       ],
-      "startedAt": "2026-12-29T03:55:38.685Z",
-      "finishedAt": "2026-12-29T03:55:59.810Z",
+      "startedAt": "2026-12-30T17:58:42.421Z",
+      "finishedAt": "2026-12-30T17:59:03.379Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/evidence-browser-real-services.log",
-      "logSha256": "b29f08802fb5fc5d875795aeea59050aca59d6bbafa999524d2b9250c99292b7"
+      "logSha256": "8d29bb3b2d6a7f7168a940498b6e7fc6621355f1106aeed0be9883b8c5f4b91f"
     },
     {
       "name": "technician-assigned-tasks-browser",
@@ -3906,11 +4100,11 @@
         "run",
         "verify:my-assigned-tasks-browser"
       ],
-      "startedAt": "2026-12-29T03:55:59.810Z",
-      "finishedAt": "2026-12-29T03:56:09.821Z",
+      "startedAt": "2026-12-30T17:59:03.379Z",
+      "finishedAt": "2026-12-30T17:59:12.756Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/technician-assigned-tasks-browser.log",
-      "logSha256": "b3ad733c979793b4aaa03ed89b18b0c1646ec6fdca63df1dca1b12f8469503df"
+      "logSha256": "68c04dcaace20e3122ad83adfdb052c006841f51dc0910882bb43d5fbbba49c4"
     },
     {
       "name": "queue-pagination-browser",
@@ -3919,11 +4113,11 @@
         "run",
         "verify:queue-pagination-browser"
       ],
-      "startedAt": "2026-12-29T03:56:09.821Z",
-      "finishedAt": "2026-12-29T03:56:22.068Z",
+      "startedAt": "2026-12-30T17:59:12.756Z",
+      "finishedAt": "2026-12-30T17:59:31.085Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/queue-pagination-browser.log",
-      "logSha256": "358c7eeec9b1f8dbdcc812bf1bd99a979d5b7e9bdac6058878f94738840448ec"
+      "logSha256": "3f7ad2530009c5355017412ae18e57e5d1933da7d60f5e02dbf700a1eeddcb96"
     },
     {
       "name": "role-workspaces-browser",
@@ -3932,11 +4126,11 @@
         "run",
         "verify:role-workspaces"
       ],
-      "startedAt": "2026-12-29T03:56:22.068Z",
-      "finishedAt": "2026-12-29T03:59:04.272Z",
+      "startedAt": "2026-12-30T17:59:31.085Z",
+      "finishedAt": "2026-12-30T18:00:19.022Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/role-workspaces-browser.log",
-      "logSha256": "05fc65a4f09ae60ecb435fa31c5b09d2a6f7ca0d729d6de410b9325c9957148d"
+      "logSha256": "3659649759ef52acced058feac76052f817bf9dd477b9076a0887dd153eb7e84"
     },
     {
       "name": "service-requests-browser",
@@ -3945,11 +4139,11 @@
         "run",
         "verify:service-requests-browser"
       ],
-      "startedAt": "2026-12-29T03:59:04.272Z",
-      "finishedAt": "2026-12-29T03:59:11.271Z",
+      "startedAt": "2026-12-30T18:00:19.022Z",
+      "finishedAt": "2026-12-30T18:00:32.593Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/service-requests-browser.log",
-      "logSha256": "47d6c555a79d248855bff7bfa340a9f00b7922bf35a62a81c5e0d62a1a962f4a"
+      "logSha256": "9f1af646fdd5f539c636134950408827432ff9f14a902f6e138b8993b2dfd0e6"
     },
     {
       "name": "g2-progression-browser",
@@ -3958,8 +4152,8 @@
         "run",
         "verify:g2-progression"
       ],
-      "startedAt": "2026-12-29T03:59:11.271Z",
-      "finishedAt": "2026-12-29T03:59:31.272Z",
+      "startedAt": "2026-12-30T18:00:32.594Z",
+      "finishedAt": "2026-12-30T18:00:51.545Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/g2-progression-browser.log",
       "logSha256": "630e8c79bb603ce2ab2e1d3611ea46b79f65e153c51a612ecb41e212a02f850e"
@@ -3971,11 +4165,24 @@
         "run",
         "verify:hv-responsibilities"
       ],
-      "startedAt": "2026-12-29T03:59:31.272Z",
-      "finishedAt": "2026-12-29T03:59:33.783Z",
+      "startedAt": "2026-12-30T18:00:51.545Z",
+      "finishedAt": "2026-12-30T18:00:54.939Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/hv-responsibilities-browser.log",
       "logSha256": "6d2151b666d4d3bb439c5dcb65e39710724de78af3459ab603a8ba254ad949c3"
+    },
+    {
+      "name": "hv-permit-browser",
+      "command": [
+        "npm",
+        "run",
+        "verify:hv-permit-browser"
+      ],
+      "startedAt": "2026-12-30T18:00:54.939Z",
+      "finishedAt": "2026-12-30T18:00:58.873Z",
+      "exitCode": 0,
+      "evidence": "docs/verification/checks/hv-permit-browser.log",
+      "logSha256": "b1d1d7d0e8f6bae51e925151a8662940bcb88702c601706b93cedb6b6766d40e"
     }
   ]
 }
