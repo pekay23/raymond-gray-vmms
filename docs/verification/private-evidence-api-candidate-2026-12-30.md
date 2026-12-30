@@ -30,6 +30,12 @@ download authorization checks remain in the API. The candidate retains the
   establish a hosted scanner connection, a physical-device browser journey or
   an end-to-end work-order attachment in the deployed environment.
   CI run 52652844364 passed on that revision.
+- The extended synthetic Workerd journey at `e97214a` also created a
+  work-order-targeted intent, denied attachment while pending, scanned and
+  attached the file, verified idempotent replay and stale-version denial, and
+  downloaded the exact linked bytes. Foreign-site access was denied.
+  [Workerd CI run 52660851938](https://github.com/pekay23/raymond-gray-vmms/actions/runs/52660851938)
+  passed against disposable PostgreSQL and synthetic storage/scanning.
 
 - `npm run cloudflare:evidence-review:build --workspace @vmms/web` builds the
   separate review UI. It does not activate the production web Worker.
