@@ -1,0 +1,5 @@
+
+> raymond-gray-vmms@0.1.0 verify:g5-handover-browser
+> node --import tsx scripts/g5-browser-proof.mjs --run
+
+PASS G5 browser: unpaid blocker, settled handover, duplicate prevention, mobile width and restricted advisor view

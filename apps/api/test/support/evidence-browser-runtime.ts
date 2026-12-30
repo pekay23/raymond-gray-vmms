@@ -372,6 +372,48 @@ export async function startEvidenceBrowserRuntime(options: {
         const {seedG2Browser}=await import('./seed-g2-browser.js');
         return seedG2Browser(dbOwner,organisationId,siteId,actors,Boolean(options.includeQualityInspector));
       },
+      async seedG5ForTest() {
+        assert(options.includeAllRoles, 'G5 browser proof requires the synthetic role catalogue.');
+        const {seedG2Browser}=await import('./seed-g2-browser.js');
+        const technical=await seedG2Browser(dbOwner,organisationId,siteId,actors);
+        const records=await seedBillingExamples(dbOwner,runtime,organisationId,siteId,Object.values(actors));
+        // Historical decisions exist only in this disposable browser fixture.
+        const grant=async(actorId:string,capability:string)=>{
+          const row=await dbOwner.query(`SELECT id FROM staff_authority_grants WHERE organisation_id=$1
+            AND site_id=$2 AND staff_user_id=$3 AND capability=$4 ORDER BY grant_revision DESC LIMIT 1`,
+            [organisationId,siteId,actorId,capability]);
+          assert(row.rows[0], 'Synthetic grant is required.');
+          return row.rows[0].id as string;
+        };
+        const completionGrant=await grant(actors.supervisor.id,'work-order.complete-technical');
+        const releaseGrant=await grant(actors.teamLead.id,'work-order.release-technical');
+        const inspectionGrant=await grant(actors.creator.id,'work-order.inspect-post-release');
+        for(const record of records) {
+          const completion=randomUUID(),release=randomUUID();
+          const version=Number((await dbOwner.query('SELECT version FROM work_orders WHERE id=$1',[record.order])).rows[0].version);
+          await dbOwner.query(`INSERT INTO vehicle_technical_completion_decisions
+            (id,organisation_id,site_id,work_order_id,policy_id,work_order_version,signed_by,sign_grant_id,sign_grant_revision,reason,qualification_snapshot)
+            VALUES($1,$2,$3,$4,$5,$6,$7,$8,1,'Synthetic historical completion','[]')`,
+            [completion,organisationId,siteId,record.order,technical.policy,version,actors.supervisor.id,completionGrant]);
+          await dbOwner.query(`INSERT INTO vehicle_technical_release_decisions
+            (id,organisation_id,site_id,work_order_id,completion_id,policy_id,work_order_version,released_by,release_grant_id,release_grant_revision,reason,collection_zone_reference)
+            VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,1,'Synthetic historical release','Synthetic collection zone')`,
+            [release,organisationId,siteId,record.order,completion,technical.policy,version,actors.teamLead.id,releaseGrant]);
+          const evidence=randomUUID();
+          await dbOwner.query(`INSERT INTO evidence_records
+            (id,organisation_id,site_id,scan_state,sha256,media_type,size_bytes,created_by,purpose_kind,target_id,display_name)
+            VALUES($1,$2,$3,'accepted',$4,'application/pdf',100,$5,'work-order',$6,'Synthetic inspection')`,
+            [evidence,organisationId,siteId,'c'.repeat(64),actors.creator.id,record.order]);
+          await dbOwner.query(`INSERT INTO vehicle_post_release_inspections
+            (id,organisation_id,site_id,work_order_id,release_id,policy_id,instruction_revision_id,work_order_version,outcome,
+             evidence_id,actor_id,grant_id,grant_revision,reason)
+            VALUES($1,$2,$3,$4,$5,$6,(SELECT instruction_revision_id FROM vehicle_technical_policy_packages WHERE id=$6),
+              $7,'passed',$8,$9,$10,1,'Synthetic historical inspection')`,
+            [randomUUID(),organisationId,siteId,record.order,release,technical.policy,version,evidence,actors.creator.id,inspectionGrant]);
+          await dbOwner.query("UPDATE work_orders SET service_kind='repair-maintenance',version=version+1 WHERE id=$1",[record.order]);
+        }
+        return {settled:records[0]!.order,unsettled:records[1]!.order};
+      },
       async seedHvPermitForTest() {
         const {seedHvPermit}=await import('./seed-hv-permit.js');
         return seedHvPermit(dbOwner,organisationId,siteId,actors);

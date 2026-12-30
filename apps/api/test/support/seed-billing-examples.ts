@@ -43,6 +43,7 @@ export async function seedBillingExamples(admin:Pool,runtime:Database,org:string
    registrationReference:'TEST ONLY',currency:'GHS',precision:2,taxPolicyReference:'Synthetic tax reference',
    terms:'Synthetic terms',senderReference:null}});
  await decideVehicleDocument(runtime,scope(approver),randomUUID(),profile.id,{approved:true,reason:'Synthetic independent review'});
+ const records:{order:string;invoice:string}[]=[];
  for(let index=0;index<2;index++) {
   const customer=randomUUID(),vehicle=randomUUID(),visit=randomUUID(),order=randomUUID(),payer=randomUUID();
   await admin.query('INSERT INTO public.customers(id,organisation_id,name,phone,email) VALUES($1,$2,$3,$4,$5)',
@@ -55,14 +56,15 @@ export async function seedBillingExamples(admin:Pool,runtime:Database,org:string
   await admin.query('INSERT INTO public.visits(id,organisation_id,site_id,vehicle_id) VALUES($1,$2,$3,$4)',[visit,org,site,vehicle]);
   await admin.query("INSERT INTO public.aggregate_roots(id,organisation_id,site_id,aggregate_type) VALUES($1,$2,$3,'work-order')",[order,org,site]);
   await admin.query(`INSERT INTO public.work_orders(id,organisation_id,site_id,visit_id,customer_id,vehicle_id,
-   reference,odometer_km,client_party_id,client_code_snapshot,client_booking_sequence,powertrain_class,warranty_status_at_booking)
-   VALUES($1,$2,$3,$4,$5,$6,$7,100,$8,'FINTEST',1,'ICE','unknown')`,
+   reference,odometer_km,client_party_id,client_code_snapshot,client_booking_sequence,powertrain_class,warranty_status_at_booking,service_kind)
+   VALUES($1,$2,$3,$4,$5,$6,$7,100,$8,'FINTEST',1,'ICE','unknown','routine-maintenance')`,
    [order,org,site,visit,customer,vehicle,'SYN-FIN-'+order.slice(0,8),payer]);
   const evidence=randomUUID(),payerEvidence=randomUUID();
   for(const [e,hash] of [[evidence,'a'],[payerEvidence,'b']]) await admin.query(`INSERT INTO public.evidence_records
-   (id,organisation_id,site_id,scan_state,sha256,media_type,size_bytes,created_by)
-   VALUES($1,$2,$3,'accepted',$4,'application/pdf',100,$5)`,[e,org,site,hash!.repeat(64),billing]);
+   (id,organisation_id,site_id,scan_state,sha256,media_type,size_bytes,created_by,purpose_kind,target_id)
+   VALUES($1,$2,$3,'accepted',$4,'application/pdf',100,$5,$6,$7)`,[e,org,site,hash!.repeat(64),billing,e===evidence?'work-order':'vehicle-owner-approval',order]);
   const proposalId=randomUUID(),sourceId=randomUUID(),invoiceId=randomUUID(),issuedRevisionId=randomUUID();
+  records.push({order,invoice:issuedRevisionId});
   const amount=index===0?'30000':'75000';
   await proposeVehicleBillingSource(runtime,scope(billing),randomUUID(),{proposalId,workOrderId:order,
    kind:'approved-labour',sourceRecordId:randomUUID(),currency:'GHS',amountMinor:amount,
@@ -93,4 +95,5 @@ export async function seedBillingExamples(admin:Pool,runtime:Database,org:string
    await decideVehicleDocument(runtime,scope(approver),randomUUID(),receiptDoc.id,{approved:true,reason:'Synthetic receipt document review'});
   }
  }
+ return records;
 }
