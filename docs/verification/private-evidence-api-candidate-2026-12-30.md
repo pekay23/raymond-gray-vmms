@@ -28,10 +28,14 @@ download authorization checks remain in the API. The candidate retains the
   Require that proof against disposable PostgreSQL and private synthetic
   storage before requesting an activation release.
 
+- `npm run cloudflare:evidence-review:build --workspace @vmms/web` builds the
+  separate review UI. It does not activate the production web Worker.
+
 ## Remaining gates
 
-The browser production build still disables evidence. Review a separately
-configured web release, scanner hosting and private connectivity, scoped worker
+The production browser build still disables evidence. A separate review-only
+Vite build enables its controls and writes under dist/evidence-review. Review
+scanner hosting and private connectivity, scoped worker
 identity, media policy, retention and residency, recovery and monitoring.
 Prove actual private scanner failure, isolated restore and scoped downloads.
 Obtain exact resource and release authorization before provisioning or enabling

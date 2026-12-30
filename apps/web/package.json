@@ -14,6 +14,7 @@
     "build": "vite build",
     "cloudflare:dev": "vite --config vite.cloudflare.config.ts --host 127.0.0.1",
     "cloudflare:build": "bun run assets:generate && vite build --config vite.cloudflare.config.ts",
+    "cloudflare:evidence-review:build": "vite build --config vite.evidence-review.config.ts",
     "cloudflare:preview": "vite preview --config vite.cloudflare.config.ts --host 127.0.0.1",
     "typecheck": "tsc --noEmit"
   },
