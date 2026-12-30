@@ -55,7 +55,10 @@ export async function verifyEvidenceJourney({ mf, cookie, site, foreignSite, edg
   const base = 'https://vmms-production-api.internal';
   const ingress = { 'x-vmms-edge-to-api': edge, 'x-vmms-verified-client-ip': '192.0.2.10' };
   const session = await api.fetch(base + '/api/v1/session', { headers: { ...ingress, cookie } });
-  assert.equal(session.status, 200);
+  if (session.status !== 200) {
+    const result = await session.clone().json().catch(() => null);
+    throw new Error('Synthetic evidence session preflight: ' + session.status + ' ' + (result?.error?.code ?? 'unknown'));
+  }
   const csrfCookie = session.headers.getSetCookie().find(x => x.startsWith('vmms_csrf='))?.split(';')[0];
   assert.ok(csrfCookie, 'Synthetic session must provide a CSRF cookie.');
   const headers = { ...ingress, cookie: cookie + '; ' + csrfCookie, origin: 'https://vmms.raymond-gray.org',
