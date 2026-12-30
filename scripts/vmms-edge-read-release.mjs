@@ -30,12 +30,17 @@ function bindings(id){
 async function smoke(){
  async function get(path,status){
   const r=await fetch('https://vmms.raymond-gray.org'+path,{redirect:'manual',cache:'no-store',signal:AbortSignal.timeout(15000)});
+  if(r.status===403&&r.headers.get('cf-mitigated')==='challenge'&&process.env.VMMS_HOSTED_PUBLIC_CHALLENGE_OK==='yes'){
+   await r.body?.cancel();const e=Error('Cloudflare challenge');e.challenge=true;throw e;
+  }
   assert.equal(r.status,status,'Public status '+path);return r;
  }
+ try{
  assert.equal((await (await get('/api/v1/health',200)).json()).status,'ready');
  assert.equal((await (await get('/api/v1/session',200)).json()).authenticated,false);
  assert.equal(new URL((await get('/api/v1/auth/oidc/start',302)).headers.get('location')).origin,'https://auth.raymond-gray.org');
  assert.equal((await fetch('https://api.raymond-gray.org/api/v1/health',{redirect:'manual',signal:AbortSignal.timeout(15000)})).status,403);
+ }catch(e){if(e.challenge){console.log('Public smoke challenged by Cloudflare; independent local smoke is required before migration approval.');return;}throw e;}
 }
 const action=process.argv[2],bridge=process.env.BRIDGE;
 try{
