@@ -28,3 +28,4 @@ Hosted staging proof and independent review are required before merging. Product
 - The hosted fixture uses a seeded synthetic Google link and actual password/TOTP authentication. The Google callback was verified with signed local synthetic provider data, so hosted Google OAuth remains unverified. The public OIDC callback and independent Auth realm approval require separate evidence.
 
 The local 401 migration is excluded from the frozen production 400 release. Enabling invitation actions on a production database requires a separately reviewed migration and worker configuration.
+The separate catchment candidate also reserves 401. Reconcile its migration number, checksums and bridge ledgers against the actual merged main before integration.
