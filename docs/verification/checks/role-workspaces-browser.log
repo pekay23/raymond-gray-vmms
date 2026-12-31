@@ -2,7 +2,7 @@
 > raymond-gray-vmms@0.1.0 verify:role-workspaces
 > node --import tsx scripts/role-workspace-browser-proof.mjs --run
 
-1:22:19 AM [vite] (client) Re-optimizing dependencies because vite config has changed
+1:43:33 AM [vite] (client) Re-optimizing dependencies because vite config has changed
 CHECKED head-service-centre 17
 CHECKED ev-team-lead 9
 CHECKED head-service-centre 17
