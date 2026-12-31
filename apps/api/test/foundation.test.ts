@@ -6035,7 +6035,26 @@ test('parts inventory preserves quarantine, independent release, serial uniquene
  assert.equal(race.filter(x=>x.status==='fulfilled').length,1);
  const winner=race.find(x=>x.status==='fulfilled');assert(winner?.status==='fulfilled');
  const reservationId=winner.value.id;
- await moveParts(runtime,scope,randomUUID(),{...base,kind:'issue',quantity:'3',reservationId});
+ const issued=await moveParts(runtime,scope,randomUUID(),{...base,kind:'issue',quantity:'3',reservationId});
+ const {proposeVehicleBillingSource}=await import('../src/vehicle-billing-commands.js');
+ await admin.query(`INSERT INTO staff_authority_grants(id,organisation_id,site_id,staff_user_id,capability,
+  grant_revision,granted_by,basis_reference,valid_from)
+  VALUES($1,$2,$3,$4,'finance.source.propose',1,$4,'Synthetic source fixture',now()-interval '1 minute')`,
+  [randomUUID(),orgA,siteA,actorA]);
+ const evidenceId=randomUUID(),payerApprovalEvidenceId=randomUUID();
+ for(const id of [evidenceId,payerApprovalEvidenceId]) await admin.query(`INSERT INTO evidence_records
+  (id,organisation_id,site_id,scan_state,sha256,media_type,size_bytes,created_by,purpose_kind,target_id,display_name)
+  VALUES($1,$2,$3,'accepted',$4,'application/pdf',100,$5,'work-order',$6,'Synthetic source')`,
+  [id,orgA,siteA,'d'.repeat(64),actorA,orderA.id]);
+ const charge={proposalId:randomUUID(),workOrderId:orderA.id,kind:'issued-part',sourceRecordId:issued.id,
+  currency:'GHS',amountMinor:'100',evidenceId,payerApprovalEvidenceId,reason:'Synthetic issue review'};
+ await assert.rejects(()=>proposeVehicleBillingSource(runtime,scope,randomUUID(),{...charge,sourceRecordId:reservationId}),
+  (e:unknown)=>e instanceof Error && 'code' in e && e.code==='ISSUED_PART_REQUIRED');
+ // The second order belongs to another site, so the work-order boundary denies first.
+ await assert.rejects(()=>proposeVehicleBillingSource(runtime,scope,randomUUID(),{...charge,workOrderId:orderB.id}),
+  (e:unknown)=>e instanceof Error && 'code' in e && e.code==='WORK_ORDER_NOT_FOUND');
+ await proposeVehicleBillingSource(runtime,scope,randomUUID(),charge);
+
  await moveParts(runtime,scope,randomUUID(),{...base,kind:'return',quantity:'2',reservationId});
  await moveParts(runtime,scope,randomUUID(),{...base,kind:'unreserve',quantity:'1',reservationId});
  await reject(()=>moveParts(runtime,scope,randomUUID(),{...base,kind:'return',quantity:'2',reservationId}),409);

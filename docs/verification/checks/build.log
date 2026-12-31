@@ -12,44 +12,44 @@
 @vmms/web build: ✓ 2301 modules transformed.
 @vmms/web build: rendering chunks...
 @vmms/web build: computing gzip size...
-@vmms/web build: dist/index.html                                               0.91 kB │ gzip:   0.44 kB
+@vmms/web build: dist/index.html                                               0.91 kB │ gzip:   0.43 kB
 @vmms/web build: dist/assets/index-C0LAL7et.css                               67.06 kB │ gzip:  12.65 kB
-@vmms/web build: dist/assets/arrow-down-CfPrxJ0q.js                            0.19 kB │ gzip:   0.17 kB
-@vmms/web build: dist/assets/search-umVDwibu.js                                0.20 kB │ gzip:   0.18 kB
-@vmms/web build: dist/assets/send-BXkNnsdc.js                                  0.32 kB │ gzip:   0.24 kB
-@vmms/web build: dist/assets/save-CqiawYnO.js                                  0.35 kB │ gzip:   0.24 kB
-@vmms/web build: dist/assets/file-plus-corner-DAt4FpjK.js                      0.40 kB │ gzip:   0.27 kB
-@vmms/web build: dist/assets/shield-exclamation-point-UAYSC-h4.js              0.42 kB │ gzip:   0.30 kB
-@vmms/web build: dist/assets/hv-evidence-readiness-A-ZsYCED.js                 0.59 kB │ gzip:   0.38 kB
-@vmms/web build: dist/assets/head-activity-BXPRap7e.js                         7.01 kB │ gzip:   2.13 kB
-@vmms/web build: dist/assets/quality-inspection-report-Ce1GNo-6.js             7.90 kB │ gzip:   2.35 kB
-@vmms/web build: dist/assets/hv-responsibilities-BoEaZ56o.js                  10.56 kB │ gzip:   2.92 kB
-@vmms/web build: dist/assets/print-head-overview-jVYA_-_k.js                  11.89 kB │ gzip:   2.79 kB
-@vmms/web build: dist/assets/print-task-progress-report-DjVFzCR_.js           12.79 kB │ gzip:   3.43 kB
-@vmms/web build: dist/assets/print-maintenance-checklist-report-D3ug8gGN.js   14.34 kB │ gzip:   3.69 kB
-@vmms/web build: dist/assets/head-overview-DpW9U-9o.js                        16.13 kB │ gzip:   3.56 kB
-@vmms/web build: dist/assets/service-history-hxXFyvYT.js                      16.19 kB │ gzip:   3.62 kB
-@vmms/web build: dist/assets/reception-BZpS1oWP.js                            16.84 kB │ gzip:   4.40 kB
-@vmms/web build: dist/assets/messages-DH_5mWF7.js                             18.39 kB │ gzip:   4.75 kB
-@vmms/web build: dist/assets/workforce-BtfQxkCx.js                            19.26 kB │ gzip:   4.80 kB
-@vmms/web build: dist/assets/staff-accounts-DiXZnNBe.js                       24.89 kB │ gzip:   5.69 kB
-@vmms/web build: dist/assets/finance-setup-BvtHo8HP.js                        25.17 kB │ gzip:   5.61 kB
-@vmms/web build: dist/assets/sales-deliveries-BqfKkICY.js                     27.59 kB │ gzip:   6.28 kB
-@vmms/web build: dist/assets/print-work-order-g2XTLF9V.js                     29.11 kB │ gzip:   6.46 kB
-@vmms/web build: dist/assets/documents-xSg8oNdv.js                            29.35 kB │ gzip:   6.28 kB
-@vmms/web build: dist/assets/today-DccmG2Y7.js                                42.56 kB │ gzip:   8.01 kB
-@vmms/web build: dist/assets/parts-requests-DYDRMJxZ.js                       60.00 kB │ gzip:  12.83 kB
-@vmms/web build: dist/assets/service-requests-DzjuD7ax.js                     64.16 kB │ gzip:  12.76 kB
-@vmms/web build: dist/assets/intake-Tlyrrxqe.js                               68.12 kB │ gzip:  14.61 kB
-@vmms/web build: dist/assets/vehicle-learning-TUNaMMNA.js                     68.91 kB │ gzip:  14.81 kB
-@vmms/web build: dist/assets/my-assigned-tasks-B3W6gQb8.js                    77.47 kB │ gzip:  15.93 kB
-@vmms/web build: dist/assets/work-order-LXHql4CE.js                          289.63 kB │ gzip:  55.10 kB
-@vmms/web build: dist/assets/index-B0bA5Xgt.js                               992.01 kB │ gzip: 273.28 kB
+@vmms/web build: dist/assets/arrow-down-CLyA_xEl.js                            0.19 kB │ gzip:   0.17 kB
+@vmms/web build: dist/assets/search-DXnVfyEy.js                                0.20 kB │ gzip:   0.18 kB
+@vmms/web build: dist/assets/send-DjTfdBzE.js                                  0.32 kB │ gzip:   0.24 kB
+@vmms/web build: dist/assets/save-cF6JXaws.js                                  0.35 kB │ gzip:   0.24 kB
+@vmms/web build: dist/assets/file-plus-corner-B4O1EXKd.js                      0.40 kB │ gzip:   0.27 kB
+@vmms/web build: dist/assets/shield-exclamation-point-uj2Tf0Eg.js              0.42 kB │ gzip:   0.30 kB
+@vmms/web build: dist/assets/hv-evidence-readiness-CWH9Q5m_.js                 0.59 kB │ gzip:   0.38 kB
+@vmms/web build: dist/assets/head-activity-BKddxNUy.js                         7.01 kB │ gzip:   2.13 kB
+@vmms/web build: dist/assets/quality-inspection-report-CH41RSuc.js             7.90 kB │ gzip:   2.35 kB
+@vmms/web build: dist/assets/hv-responsibilities-fM44_iGf.js                  10.56 kB │ gzip:   2.91 kB
+@vmms/web build: dist/assets/print-head-overview-CKyDYxRP.js                  11.88 kB │ gzip:   2.79 kB
+@vmms/web build: dist/assets/print-task-progress-report-B4afEkBC.js           12.78 kB │ gzip:   3.44 kB
+@vmms/web build: dist/assets/print-maintenance-checklist-report-BNSMjm-o.js   14.33 kB │ gzip:   3.69 kB
+@vmms/web build: dist/assets/head-overview-Cbug0R2T.js                        16.13 kB │ gzip:   3.55 kB
+@vmms/web build: dist/assets/service-history-CPIXcng8.js                      16.18 kB │ gzip:   3.62 kB
+@vmms/web build: dist/assets/reception-C12x5Rob.js                            16.84 kB │ gzip:   4.40 kB
+@vmms/web build: dist/assets/messages-7n3EbRsm.js                             18.38 kB │ gzip:   4.76 kB
+@vmms/web build: dist/assets/workforce-BqH-7stu.js                            19.26 kB │ gzip:   4.80 kB
+@vmms/web build: dist/assets/staff-accounts-B9GXcQ2I.js                       24.88 kB │ gzip:   5.69 kB
+@vmms/web build: dist/assets/finance-setup-B_F7N35F.js                        25.17 kB │ gzip:   5.61 kB
+@vmms/web build: dist/assets/sales-deliveries-DJjIKHUj.js                     27.59 kB │ gzip:   6.28 kB
+@vmms/web build: dist/assets/print-work-order-CipaF8Jy.js                     29.10 kB │ gzip:   6.46 kB
+@vmms/web build: dist/assets/documents-B19jRixx.js                            29.34 kB │ gzip:   6.29 kB
+@vmms/web build: dist/assets/today-0_DlejOG.js                                42.54 kB │ gzip:   8.01 kB
+@vmms/web build: dist/assets/parts-requests-CNYAsBcg.js                       59.98 kB │ gzip:  12.83 kB
+@vmms/web build: dist/assets/service-requests-GFThnTk-.js                     64.14 kB │ gzip:  12.76 kB
+@vmms/web build: dist/assets/intake-BWHiYa-V.js                               68.11 kB │ gzip:  14.61 kB
+@vmms/web build: dist/assets/vehicle-learning-DoJfgs8j.js                     68.89 kB │ gzip:  14.81 kB
+@vmms/web build: dist/assets/my-assigned-tasks-ChYZKUme.js                    77.45 kB │ gzip:  15.93 kB
+@vmms/web build: dist/assets/work-order-CuEiHerK.js                          289.57 kB │ gzip:  55.09 kB
+@vmms/web build: dist/assets/index-CQs6CMzz.js                               991.89 kB │ gzip: 273.26 kB
 @vmms/web build:
 @vmms/web build: [plugin builtin:vite-reporter]
 @vmms/web build: (!) Some chunks are larger than 500 kB after minification. Consider:
 @vmms/web build: - Using dynamic import() to code-split the application
 @vmms/web build: - Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
 @vmms/web build: - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
-@vmms/web build: ✓ built in 536ms
+@vmms/web build: ✓ built in 245ms
 @vmms/web build: Exited with code 0
