@@ -87,7 +87,9 @@ export class OidcClient implements OidcProvider {
       nonce: input.nonce,
       code_challenge: challenge,
       code_challenge_method: 'S256',
-      ...(this.config.OIDC_REQUIRE_MFA_ASSURANCE ? { acr_values: mfaAssuranceClass, max_age:'300' } : {}),
+      // An existing shared SSO session may have no fresh MFA assurance.
+      // Request reauthentication so the provider can perform its MFA step.
+      ...(this.config.OIDC_REQUIRE_MFA_ASSURANCE ? { acr_values: mfaAssuranceClass, max_age:'300', prompt:'login' } : {}),
     });
   }
 

@@ -65,7 +65,11 @@ async function setToken(code: string, options: {
   assert.equal(authorizationUrl.searchParams.get('state'), parameters.state);
   assert.equal(authorizationUrl.searchParams.get('nonce'), parameters.nonce);
   assert.ok(authorizationUrl.searchParams.get('scope')?.split(' ').includes('openid'));
-  if (options.strictMfa) { assert.equal(authorizationUrl.searchParams.get('acr_values'), 'urn:raymond-gray:auth:mfa'); assert.equal(authorizationUrl.searchParams.get('max_age'),'300'); }
+  if (options.strictMfa) {
+    assert.equal(authorizationUrl.searchParams.get('acr_values'), 'urn:raymond-gray:auth:mfa');
+    assert.equal(authorizationUrl.searchParams.get('max_age'),'300');
+    assert.equal(authorizationUrl.searchParams.get('prompt'),'login');
+  } else assert.equal(authorizationUrl.searchParams.get('prompt'),null);
   challengesByCode.set(code, challenge);
   const issuedAt = Math.floor(Date.now() / 1000);
   tokensByCode.set(code, signedToken({
