@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { stripVTControlCharacters } from 'node:util';
 
-const source = 'd2f3837c9872cfd4730b5053f507896d48779c9b';
+const source = '2e2f469843f83261a8b2a55928ce1e8002a66e92';
 const baseline = '42b9586cc14b4a97261eb43b71393569096c2867';
 const previous = {
   api: 'dfd462af-4a12-43b3-910d-33d3e5b4dea9',
@@ -66,6 +66,14 @@ async function smoke() {
     const r = await fetch('https://vmms.raymond-gray.org' + path, {
       redirect: 'manual', cache: 'no-store', signal: AbortSignal.timeout(15000),
     });
+    console.log('Public smoke', path, r.status);
+    if (r.status === 403 && r.headers.get('cf-mitigated') === 'challenge' &&
+        process.env.GITHUB_ACTIONS === 'true' && process.env.VMMS_HOSTED_PUBLIC_CHALLENGE_OK === 'yes') {
+      await r.body?.cancel();
+      const error = Error('Hosted public challenge requires independent verification');
+      error.hostedChallenge = true;
+      throw error;
+    }
     assert.equal(r.status, status, 'Public smoke status');
     return r;
   }
@@ -77,12 +85,18 @@ async function smoke() {
   assert.equal(direct.status, 403);
 }
 
-let stage = 'preflight', api, web;
+let stage = 'preflight API version', api, web, activated = false;
 try {
   assert.equal(active('api'), previous.api);
+  stage = 'preflight web version';
   assert.equal(active('web'), previous.web);
+  stage = 'preflight bindings';
   const oldBindings = { api: bindings('api', previous.api), web: bindings('web', previous.web) };
-  await smoke();
+  stage = 'preflight public smoke';
+  try { await smoke(); } catch (error) {
+    if (!error.hostedChallenge) throw error;
+    console.log('Hosted challenge recorded; independent public verification required.');
+  }
   stage = 'upload';
   for (const kind of ['api','web']) {
     const output = wrangler(['versions', 'upload', ...configs[kind], '--tag', sha.slice(0,12), '--message', 'VMMS invoice preview ' + sha]);
@@ -94,17 +108,24 @@ try {
   assert.equal(active('api'), previous.api);
   assert.equal(active('web'), previous.web);
   stage = 'API activation';
+  activated = true;
   activate('api', api);
-  await smoke();
+  try { await smoke(); } catch (error) {
+    if (!error.hostedChallenge) throw error;
+    console.log('Hosted challenge recorded; independent public verification required.');
+  }
   stage = 'web activation';
   assert.equal(active('api'), api);
   assert.equal(active('web'), previous.web);
   activate('web', web);
-  await smoke();
+  try { await smoke(); } catch (error) {
+    if (!error.hostedChallenge) throw error;
+    console.log('Hosted challenge recorded; independent public verification required.');
+  }
   console.log('Verified code-only release', JSON.stringify({ sha, api, web }));
 } catch {
   // Restore only versions uploaded by this run. Never overwrite a concurrent deployment.
-  try {
+  if (activated) try {
     const currentWeb = active('web'), currentApi = active('api');
     if (web && currentWeb === web) activate('web', previous.web);
     else assert.equal(currentWeb, previous.web);

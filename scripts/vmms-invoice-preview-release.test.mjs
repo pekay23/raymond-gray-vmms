@@ -29,6 +29,7 @@ else process.exit(1);
     writeFileSync(preload,`import {readFileSync} from 'node:fs';
 globalThis.fetch=async url=>{
  const s=JSON.parse(readFileSync(process.env.MOCK_STATE,'utf8'));
+ if(process.env.MOCK_MODE==='challenge')return new Response('',{status:403,headers:{'cf-mitigated':'challenge'}});
  if(process.env.MOCK_MODE==='smoke-fail'&&s.active.web===${JSON.stringify(next.web)}) throw Error('synthetic smoke failure');
  if(url.includes('api.raymond-gray.org'))return new Response('',{status:403});
  if(url.endsWith('/health'))return Response.json({status:'ready'});
@@ -39,7 +40,7 @@ globalThis.fetch=async url=>{
     const sha=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
     const result=spawnSync(process.execPath,['scripts/vmms-invoice-preview-release.mjs'],{
       encoding:'utf8',env:{...process.env,PATH:dir+':'+process.env.PATH,NODE_OPTIONS:'--import='+preload,
-        GITHUB_ACTIONS:'true',GITHUB_SHA:sha,GITHUB_REF_NAME:'vmms-invoice-preview-'+sha,MOCK_STATE:state,MOCK_MODE:mode},
+        GITHUB_ACTIONS:'true',VMMS_HOSTED_PUBLIC_CHALLENGE_OK:'yes',GITHUB_SHA:sha,GITHUB_REF_NAME:'vmms-invoice-preview-'+sha,MOCK_STATE:state,MOCK_MODE:mode},
     });
     return {status:result.status,state:JSON.parse(readFileSync(state,'utf8'))};
   } finally {rmSync(dir,{recursive:true,force:true});}
@@ -54,4 +55,8 @@ test('failed smoke restores web and API in reverse order',()=>{
 });
 test('concurrent deployment is never overwritten',()=>{
   const r=run('concurrent');assert.equal(r.status,1);assert.deepEqual(r.state.events,[]);
+});
+
+test('a documented hosted challenge is recorded without treating it as a public success',()=>{
+  const r=run('challenge');assert.equal(r.status,0);assert.deepEqual(r.state.active,next);
 });

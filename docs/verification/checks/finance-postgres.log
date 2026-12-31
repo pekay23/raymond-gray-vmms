@@ -6,37 +6,37 @@ TAP version 13
 # Subtest: returning vehicle shows only scoped jobs without a recorded handover
 ok 1 - returning vehicle shows only scoped jobs without a recorded handover
   ---
-  duration_ms: 1044.614709
+  duration_ms: 1041.518417
   type: 'test'
   ...
 # Subtest: HV nominations are scoped, versioned and do not grant technical authority
 ok 2 - HV nominations are scoped, versioned and do not grant technical authority
   ---
-  duration_ms: 48.616333
+  duration_ms: 47.337875
   type: 'test'
   ...
 # Subtest: approved source through checked invoice, allocation and receipt
 ok 3 - approved source through checked invoice, allocation and receipt
   ---
-  duration_ms: 772.27825
+  duration_ms: 799.593833
   type: 'test'
   ...
 # Subtest: tariff attendance uses the current payer scope and approved rate with independent review
 ok 4 - tariff attendance uses the current payer scope and approved rate with independent review
   ---
-  duration_ms: 109.238
+  duration_ms: 105.39725
   type: 'test'
   ...
 # Subtest: G3 rejects stale version and absent technical policy without a decision
 ok 5 - G3 rejects stale version and absent technical policy without a decision
   ---
-  duration_ms: 1039.47325
+  duration_ms: 1028.346542
   type: 'test'
   ...
 # Subtest: independent payroll review reconciles verified handovers, statements and liabilities
 ok 6 - independent payroll review reconciles verified handovers, statements and liabilities
   ---
-  duration_ms: 1583.811708
+  duration_ms: 1644.488167
   type: 'test'
   ...
 1..6
@@ -47,5 +47,5 @@ ok 6 - independent payroll review reconciles verified handovers, statements and 
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 5126.114416
+# duration_ms 5193.593917
 PASS restricted local PostgreSQL billing, closeout and payroll proofs without skips.
