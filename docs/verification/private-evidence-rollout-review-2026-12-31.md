@@ -75,10 +75,14 @@ candidate dry-run builds, policy denial and authenticated API lifecycle tests.
 The proof also starts the exact Wrangler API and storage bundles in local
 Workerd. It checks disabled and incomplete configuration, verified-ingress
 denial, and quarantine write, duplicate denial and deletion through the bundled
-storage entry point. The authenticated API lifecycle is tested separately in
-Node against disposable PostgreSQL. A complete authenticated lifecycle through
-the bundled API and restricted database in Workerd remains a separate hosted
-or local integration gate.
+storage entry point. The full local Workerd proof additionally runs the bundled
+API, storage gateway and scheduled scan worker against a fresh disposable
+PostgreSQL container and shared R2 emulation. It verifies an authenticated
+synthetic session, upload, pending and cross-site denial, clean byte-matched
+download, infected rejection and CSRF denial. Run
+`npm run verify:cloudflare-evidence-full-api` from the repository root.
+The scanner binding in this combined test is synthetic. The separate
+`verify:cloudflare-evidence-scanner` gate exercises real local ClamAV.
 The local proof does not establish hosted binding isolation or operational
 approval. No production scanner, storage, identity, schedule or access policy
 was changed. Hosted acceptance and explicit activation remain open.
