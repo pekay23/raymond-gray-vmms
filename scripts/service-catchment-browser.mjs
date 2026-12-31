@@ -1,0 +1,49 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
+const require=createRequire(new URL('../apps/web/package.json',import.meta.url));
+const {chromium}=require('playwright');
+const root=new URL('../apps/web/',import.meta.url);
+const server=spawn(new URL('node_modules/.bin/vite',root).pathname,['--host','127.0.0.1','--port','5197','--strictPort'],{cwd:root.pathname,stdio:'pipe'});
+const origin='http://127.0.0.1:5197';
+const site='00000000-0000-4000-8000-000000000001',id='00000000-0000-4000-8000-000000000002';
+let browser;
+try{
+ for(let i=0;i<100;i++){try{if((await fetch(origin)).ok)break;}catch{} await new Promise(r=>setTimeout(r,100));}
+ browser=await chromium.launch({headless:true,...(process.env.VMMS_BROWSER_EXECUTABLE?{executablePath:process.env.VMMS_BROWSER_EXECUTABLE}:{})});
+ const page=await browser.newPage({viewport:{width:390,height:844}});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const item={id,version:1,requestKind:'repair-maintenance',vehicleSource:'unknown',shippingReference:null,concern:'Synthetic breakdown',
+  reportedContact:null,reportedContactName:'Synthetic breakdown',reportedContactPhone:null,reportedContactRelationship:'unknown',reportedVehicle:null,
+  reportedClient:null,nextAction:null,callbackDueAt:null,assignedTo:null,assignedToName:null,assigneeActive:null};
+ await page.route('**/api/v1/**',async route=>{
+  const path=new URL(route.request().url()).pathname;
+  let data;
+  if(path==='/api/v1/owner/session')data={authenticated:false};
+  else if(path==='/api/v1/session')data={authenticated:true,user:{id,displayName:'Synthetic staff'},sites:[{id:site,name:'Synthetic site',code:'TEST',timeZone:'Africa/Accra',canWrite:true,roleCodes:['service-advisor']}]};
+  else if(path.endsWith('/service-requests'))data={items:[item],page:1,totalPages:1,totalCount:1};
+  else if(path.endsWith('/service-requests/'+id))data={...item,status:'open',sourceChannel:'test',workOrderId:null};
+  else if(path.endsWith('/contacts'))data={items:[],page:1,totalPages:1};
+  else if(path.endsWith('/status-history'))data={items:[],page:1,totalPages:1};
+  else if(path.endsWith('/service-catchment/policies'))data={items:[]};
+  else if(path.endsWith('/service-catchment/requests/'+id))data={request:{id,case_id:null,version:null,state:null},quotes:[],progress:[],reviews:[],actuals:[]};
+  else data={items:[],page:1,totalPages:1,totalCount:0};
+  await route.fulfill({json:data});
+ });
+ await page.goto(origin+'/sites/'+site+'/requests');
+ await page.getByRole('button',{name:'Synthetic breakdown'}).click({timeout:5000});
+ await page.getByRole('button',{name:'Service area and recovery'}).click();
+ await page.getByText('No quotation recorded').waitFor();
+ await page.getByText('Location review',{exact:true}).click();
+ await page.getByLabel('Latitude',{exact:true}).fill('0');
+ await page.getByLabel('Longitude',{exact:true}).fill('0');
+ await page.getByRole('img',{name:'Local coordinate map centred on selected pin'}).waitFor();
+ await page.getByText('Catchment and tariff policies',{exact:true}).click();
+ await page.getByText('No policies have been proposed.').waitFor();
+ await page.getByLabel('Reference latitude').fill('0');
+ await page.getByLabel('Reference longitude').fill('0');
+ await page.getByRole('img',{name:'Proposed reference point and 40 kilometre catchment schematic'}).waitFor();
+ assert.deepEqual(errors,[]);
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
+ console.log('Mobile staff recovery review, pin map and zone preview passed with synthetic API responses.');
+}finally{await browser?.close();server.kill();}
