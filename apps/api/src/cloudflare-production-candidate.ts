@@ -8,7 +8,7 @@ import {verifyBackchannelLogout} from './oidc-logout.js';
 import {productionConfig,type ProductionIdentityEnv} from './cloudflare-production-config.js';
 import {evidencePathBlocked} from './cloudflare-ingress.js';
 import type {EvidenceServices} from './evidence.js';
-import {evProductionLedger as reviewedProductionLedger} from './reviewed-production-ledger.js';
+import {edgeReadProductionLedger as reviewedProductionLedger} from './reviewed-production-ledger.js';
 type Env=ProductionIdentityEnv&{HYPERDRIVE:{connectionString:string};AUTH_PRODUCTION:{fetch(request:Request):Promise<Response>};VMMS_EDGE_TOKEN:string};
 const internal='https://vmms-production-api.internal';
 const issuerOrigin='https://auth.raymond-gray.org';
@@ -48,9 +48,19 @@ export default{
       NOT EXISTS(SELECT 1 FROM pg_auth_members WHERE member=(SELECT oid FROM pg_roles WHERE rolname=current_user)) AS no_role_memberships,
       has_table_privilege(current_user,'public.schema_migrations','SELECT') AND
       NOT has_table_privilege(current_user,'public.schema_migrations','INSERT,UPDATE,DELETE,TRUNCATE') AS ledger_read_only,
-      (SELECT count(*) FROM public.schema_migrations) IN (${reviewedProductionLedger.length},${reviewedProductionLedger.length-1},${reviewedProductionLedger.length+1}) AS migrated,
-      (SELECT array_agg(name::text ORDER BY name COLLATE "C") FROM public.schema_migrations) IN ($1::text[],$2::text[],$3::text[]) AS exact_ledger,
-      EXISTS(SELECT 1 FROM public.schema_migrations WHERE name='397_runtime_migration_ledger_readonly.sql') AS exact_latest,
+      (SELECT count(*) FROM public.schema_migrations) IN (${reviewedProductionLedger.length},${reviewedProductionLedger.length-1}) AS migrated,
+      (SELECT array_agg(name::text ORDER BY name COLLATE "C") FROM public.schema_migrations) IN ($1::text[],$2::text[]) AS exact_ledger,
+      EXISTS(SELECT 1 FROM public.schema_migrations WHERE name='399_hv_permit_workflow.sql') AS exact_latest,
+      CASE WHEN EXISTS(SELECT 1 FROM public.schema_migrations WHERE name='400_edge_personal_partner_hr_read.sql')
+        THEN (SELECT count(*)=10 AND bool_and(has_table_privilege(current_user,c.oid,'SELECT')
+          AND c.relrowsecurity AND c.relforcerowsecurity)
+          FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+          WHERE n.nspname='public' AND c.relname IN ('vehicle_employee_profiles',
+          'remuneration_statement_revisions','partner_claims','partner_claim_agreements',
+          'partner_claim_managers','technician_reservations','vehicle_hr_requests',
+          'vehicle_hr_decisions','vehicle_attendance_events','vehicle_hr_documents'))
+          AND has_function_privilege(current_user,'public.payroll_calculation_access()','EXECUTE')
+        ELSE true END AS edge_read_boundary,
       EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='work_orders'
         AND column_name='soh_percent' AND data_type='integer' AND is_nullable='YES') AS battery_column,
       has_column_privilege(current_user,'public.vehicles','registration','UPDATE') AND
@@ -73,12 +83,13 @@ export default{
       NOT has_any_column_privilege(current_user,'public.staff_identity_owner_actions','SELECT,INSERT,UPDATE,REFERENCES') AND
       NOT has_any_column_privilege(current_user,'public.staff_verified_enrollments','SELECT,INSERT,UPDATE,REFERENCES') AND
       NOT has_any_column_privilege(current_user,'public.staff_enrollment_observations','SELECT,INSERT,UPDATE,REFERENCES') AS identity_boundaries,
-      (SELECT count(*)=4 AND bool_and(c.relrowsecurity AND c.relforcerowsecurity
+      (SELECT count(*)=5 AND bool_and(c.relrowsecurity AND c.relforcerowsecurity
         AND has_table_privilege(current_user,c.oid,'SELECT') AND has_table_privilege(current_user,c.oid,'INSERT')
         AND NOT has_table_privilege(current_user,c.oid,'UPDATE,DELETE,TRUNCATE'))
        FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
        WHERE n.nspname='public' AND c.relname IN ('work_order_technical_scope_reviews','work_order_g2_decisions',
-         'vehicle_post_release_inspections','hv_responsibility_assignments')) AS decision_boundaries,
+         'vehicle_post_release_inspections','hv_responsibility_assignments','hv_permit_history'))
+       AND has_function_privilege(current_user,'public.lock_hv_permit_grant(text,uuid,uuid,integer)','EXECUTE') AS decision_boundaries,
       (SELECT count(*)=4 AND bool_and(c.relrowsecurity AND c.relforcerowsecurity)
        FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
        WHERE n.nspname='public' AND c.relname IN ('work_orders','service_requests','staff_role_placements','vehicle_services_booking_links')) AS scoped_rls_forced,
@@ -91,17 +102,8 @@ export default{
           AND c.relrowsecurity AND c.relforcerowsecurity
           AND has_table_privilege(current_user,c.oid,'SELECT') AND has_table_privilege(current_user,c.oid,'INSERT')
           AND NOT has_table_privilege(current_user,c.oid,'UPDATE,DELETE,TRUNCATE'))
-        ELSE to_regclass('public.ev_report_share_revocations') IS NULL END AS revocation_boundary,
-      CASE WHEN EXISTS(SELECT 1 FROM public.schema_migrations WHERE name='399_hv_permit_workflow.sql')
-       THEN EXISTS(SELECT 1 FROM pg_class c WHERE c.oid=to_regclass('public.hv_permit_history')
-        AND c.relrowsecurity AND c.relforcerowsecurity
-        AND has_table_privilege(current_user,c.oid,'SELECT') AND has_table_privilege(current_user,c.oid,'INSERT')
-        AND NOT has_table_privilege(current_user,c.oid,'UPDATE,DELETE,TRUNCATE'))
-        AND EXISTS(SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
-         WHERE n.nspname='public' AND p.proname='lock_hv_permit_grant'
-         AND has_function_privilege(current_user,p.oid,'EXECUTE'))
-       ELSE to_regclass('public.hv_permit_history') IS NULL END AS hv_bridge_boundary`,
-      [reviewedProductionLedger,reviewedProductionLedger.slice(0,reviewedProductionLedger.indexOf('398_ev_report_share_revocations.sql')),[...reviewedProductionLedger,'399_hv_permit_workflow.sql']]);
+        ELSE to_regclass('public.ev_report_share_revocations') IS NULL END AS revocation_boundary`,
+      [reviewedProductionLedger,reviewedProductionLedger.slice(0,-1)]);
     if(Object.values(checked.rows[0]??{}).length!==21||Object.values(checked.rows[0]).some(x=>x!==true))throw Error('Production ACL/schema gate failed.');
     await c.query('ROLLBACK');
    }catch(e){await c.query('ROLLBACK').catch(()=>undefined);throw e;}finally{c.release();}
@@ -128,7 +130,7 @@ export default{
    const oidc=new OidcClient(config,async(input,options)=>{const {body,...rest}=options;return issuerFetch(input,{...rest,...(body!==undefined?{body}:{})});});
    app=Fastify({...fastifyServerOptions(config),trustProxy:false,logger:false,routerOptions:{compile:false}});
    app.addHook('onResponse',async(req,reply)=>{
-    if(req.routeOptions.url==='/api/v1/auth/oidc/callback')console.log('VMMS OIDC callback status',reply.statusCode,req.id);
+    if(req.routeOptions.url==='/api/v1/auth/oidc/callback') console.log('VMMS OIDC callback status',reply.statusCode,req.id);
    });
    app.addHook('onError',async(req,_reply,error)=>{const detail=error as {code?:unknown};const code=typeof detail.code==='string'&&/^[A-Z0-9_]{1,40}$/.test(detail.code)?detail.code:'none';console.warn('VMMS API failure',req.id,req.routeOptions.url??'unmatched',code);});
    await createApp(config,pool,oidc,disabledEvidence,(token,c)=>verifyBackchannelLogout(token,c,issuerFetch),undefined,app);
