@@ -8,6 +8,7 @@ export const staffUiProof={
  database:'raymond_gray_vmms_employee_stage',role:'vmms_staff_ui_proof_worker',
  client:'rg-vmms-ui-proof-oidc-v1',realm:'rg-vmms-ui-proof',
  reader:'rg-vmms-ui-proof-membership-read-v1',
+ invitationEmail:'vmms-ui-proof-switch-20261231@example.test',
  site:'c02b4b5b-8b6f-4a31-8c09-1c81a9b90012',
  switchUser:'c02b4b5b-8b6f-4a31-8c09-1c81a9b90013',
  subjects:['rg-vmms-ui-proof-admin-20261231','rg-vmms-ui-proof-switch-20261231'],
@@ -15,7 +16,9 @@ export const staffUiProof={
 export type StaffUiProofEnv={
  STAFF_UI_PROOF_ENABLED?:string;STAFF_UI_PROOF_FROM?:string;STAFF_UI_PROOF_UNTIL?:string;
  SESSION_SECRET?:string;OIDC_CLIENT_SECRET?:string;REALM_CLIENT_SECRET?:string;AUTH_STAGING_ACCESS_TOKEN?:string;
+ VMMS_EMPLOYEE_STAGE_CLIENT_SECRET?:string;
  EMPLOYEE_STAGE_DB?:{connectionString:string};
+ EMPLOYEE_WORKER_DB?:{connectionString:string};
  AUTH_STAGE?:{fetch(request:Request):Promise<Response>};
  ASSETS?:{fetch(request:Request):Promise<Response>};
 };

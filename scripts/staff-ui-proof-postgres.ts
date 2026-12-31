@@ -3,8 +3,11 @@ import {randomUUID,createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
 import type {Pool} from 'pg';
-import {readRoleSwitch,switchStaffRole,readSiteOrganogram} from '../apps/api/src/workforce.js';
+import {readRoleSwitch,switchStaffRole,readSiteOrganogram,assignExistingRole} from '../apps/api/src/workforce.js';
 import {staffUiProof as f} from '../apps/api/src/staff-ui-proof-config.js';
+import {changeStaffUiFixture,fixtureOrg as org,fixtureAdmin as admin} from './staff-ui-proof-fixture.js';
+import {requestStaffAccountProvisioning} from '../apps/api/src/staff-account-admin.js';
+import {processStaffUiProofInvitations} from '../apps/api/src/staff-ui-proof-invitations.js';
 
 const hash=(v:string)=>createHash('sha256').update(v).digest('hex');
 /** Called only from the disposable full-ledger fixture. Never accepts hosted URLs. */
@@ -14,26 +17,14 @@ export async function proveStaffUiDatabase(owner:Pool,base:string) {
  const pg=createRequire(new URL('../apps/api/package.json',import.meta.url))('pg') as typeof import('pg');
  await owner.query('CREATE ROLE vmms_staff_ui_proof_worker LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOINHERIT NOBYPASSRLS');
  await owner.query(await readFile(new URL('./sql/staff-ui-proof-restricted-grants.sql',import.meta.url),'utf8'));
+ await owner.query(await readFile(new URL('./sql/staff-ui-proof-queue-guard.sql',import.meta.url),'utf8'));
  const runtimeUrl=new URL(base);runtimeUrl.username=f.role;
  const runtime=new pg.Pool({connectionString:runtimeUrl.toString()});
- const org='c02b4b5b-8b6f-4a31-8c09-1c81a9b90011',admin='c02b4b5b-8b6f-4a31-8c09-1c81a9b90014';
- const adminPlacement=randomUUID(),headPlacement=randomUUID();
  const scope={organisationId:org,siteId:f.site,actorId:admin};
  try {
-  await owner.query('INSERT INTO organisations(id,name) VALUES($1,$2)',[org,'Synthetic UI proof']);
-  await owner.query('INSERT INTO sites(id,organisation_id,code,name) VALUES($1,$2,$3,$4)',[f.site,org,'SYNTHETIC-UI','Synthetic UI proof']);
-  for(const [id,name,subject] of [[admin,'synthetic-ui-admin',f.subjects[0]],[f.switchUser,'synthetic-ui-switch',f.subjects[1]]]) {
-   await owner.query('INSERT INTO staff_users(id,username,display_name,password_hash) VALUES($1,$2,$2,$3)',[id,name,'disabled-synthetic']);
-   await owner.query('INSERT INTO memberships(user_id,site_id,can_write) VALUES($1,$2,true)',[id,f.site]);
-   await owner.query('INSERT INTO staff_identities(issuer,subject,staff_user_id) VALUES($1,$2,$3)',[f.issuer,subject,id]);
-  }
-  // Explicit independent fixture placements, with no financial or technical grants.
-  for(const [id,user,role] of [[adminPlacement,admin,'system-administrator'],
-    [randomUUID(),admin,'head-service-centre'],[headPlacement,f.switchUser,'head-service-centre']]) {
-   await owner.query("INSERT INTO aggregate_roots(id,organisation_id,site_id,aggregate_type) VALUES($1,$2,$3,'staff-role-placement')",[id,org,f.site]);
-   await owner.query('INSERT INTO staff_role_placements(id,organisation_id,site_id,staff_user_id,role_code,created_by,updated_by) VALUES($1,$2,$3,$4,$5,$6,$6)',
-     [id,org,f.site,user,role,admin]);
-  }
+  await changeStaffUiFixture(owner,'seed');
+  await assignExistingRole(runtime,scope,randomUUID(),{staffUserId:f.switchUser,roleCode:'head-service-centre',
+    reportsToPlacementId:null,expectedVersion:0,reason:'Synthetic independent Head appointment'});
   const acl=(await runtime.query(`SELECT
    NOT has_column_privilege(current_user,'public.staff_users','password_hash','SELECT') no_password,
    NOT has_table_privilege(current_user,'public.schema_migrations','INSERT,UPDATE,DELETE') ledger_readonly,
@@ -60,6 +51,34 @@ export async function proveStaffUiDatabase(owner:Pool,base:string) {
   assert.equal(organogram.staff.length,2);
   const audit=(await owner.query("SELECT count(*)::int n FROM domain_events WHERE site_id=$1 AND event_type='workforce.test-role-switched'",[f.site])).rows[0];
   assert.equal(audit.n,2);
-  console.log('PASS synthetic UI restricted SQL, independent role switch both directions, session invalidation, self-denial and audit');
+  // Exercise the actual durable request and worker using a strictly synthetic Auth transport.
+  const request=await requestStaffAccountProvisioning(runtime,scope,randomUUID(),{
+   email:f.invitationEmail,displayName:'Synthetic UI Head',siteAccess:'write-enabled',
+   requestedRole:'head-service-centre',reason:'Synthetic staging invitation proof'});
+  const workerUrl=new URL(base);workerUrl.username='vmms_employee_stage_worker';
+  const now=Date.now(),secret='synthetic-secret-'.repeat(4);
+  const env={STAFF_UI_PROOF_ENABLED:'synthetic-only',STAFF_UI_PROOF_FROM:new Date(now-1000).toISOString(),
+   STAFF_UI_PROOF_UNTIL:new Date(now+60000).toISOString(),SESSION_SECRET:secret,OIDC_CLIENT_SECRET:secret,
+   REALM_CLIENT_SECRET:secret,AUTH_STAGING_ACCESS_TOKEN:secret,VMMS_EMPLOYEE_STAGE_CLIENT_SECRET:secret,
+   EMPLOYEE_STAGE_DB:{connectionString:runtimeUrl.toString()},EMPLOYEE_WORKER_DB:{connectionString:workerUrl.toString()},
+   AUTH_STAGE:{async fetch(){return new Response();}},ASSETS:{async fetch(){return new Response();}}};
+  let issued=false;
+  const authFetch:typeof fetch=async(input,init)=>{
+   const r=input instanceof Request?input:new Request(input,init),url=new URL(r.url);
+   if(url.pathname.endsWith('/oauth2/token'))return Response.json({access_token:secret,token_type:'Bearer',expires_in:300});
+   assert.equal(url.origin,new URL(f.issuer).origin);
+   if(r.method==='POST'){
+    const body=await r.json() as {operationId:string;email:string};
+    assert.equal(body.operationId,request.id);assert.equal(body.email,f.invitationEmail);issued=true;
+   }
+   return Response.json({operationId:request.id,state:'invitation_sent',expiresAt:new Date(now+60000).toISOString(),resendCount:0});
+  };
+  await processStaffUiProofInvitations(env,authFetch);
+  assert.equal(issued,true);
+  assert.equal((await owner.query('SELECT state,remote_state FROM staff_account_provisioning_requests WHERE id=$1',[request.id])).rows[0]?.state,'invitation-issued');
+  await assert.rejects(owner.query('SELECT public.staff_ui_proof_queue_guard()'));
+  await changeStaffUiFixture(owner,'retire');
+  assert.equal((await owner.query('SELECT 1 FROM staff_users WHERE id=ANY($1::uuid[]) AND active',[[admin,f.switchUser]])).rowCount,0);
+  console.log('PASS synthetic UI restricted SQL, independent role switch both directions, session invalidation, self-denial, audit and guarded invitation processing');
  }finally{await runtime.end();}
 }

@@ -6,12 +6,32 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      ui_operation:
+        description: Isolated synthetic UI operation
+        type: choice
+        options: [verify, bootstrap, enable, disable, retire]
+        default: verify
+      confirm_sha:
+        description: Exact reviewed commit for staging mutations
+        type: string
+        required: false
+      auth_ready:
+        description: Confirm Auth has enabled the exact synthetic pilot and verified bindings
+        type: boolean
+        default: false
+      auth_retired:
+        description: Confirm Auth has retired its pilot grants and bindings
+        type: boolean
+        default: false
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   verify:
+    if: github.event_name != 'workflow_dispatch' || inputs.ui_operation == 'verify'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     services:
@@ -60,6 +80,7 @@ jobs:
       - run: npm run verify:release-evidence
 
   current-ledger-workerd:
+    if: github.event_name != 'workflow_dispatch' || inputs.ui_operation == 'verify'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
@@ -94,6 +115,7 @@ jobs:
           node scripts/vmms-current-ledger-workerd-proof.mjs
 
   staff-ui-proof:
+    if: github.event_name != 'workflow_dispatch' || inputs.ui_operation == 'verify'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
@@ -107,7 +129,8 @@ jobs:
         run: |
           bun run --filter @vmms/api typecheck
           bunx tsx --test apps/api/test/staff-ui-proof-config.test.ts
-          bunx eslint apps/api/src/cloudflare-staff-ui-proof.ts apps/api/src/staff-ui-proof-config.ts apps/api/test/staff-ui-proof-config.test.ts scripts/staff-ui-proof-postgres.ts
+          bunx eslint apps/api/src/cloudflare-staff-ui-proof.ts apps/api/src/staff-ui-proof-config.ts apps/api/src/staff-ui-proof-invitations.ts apps/api/test/staff-ui-proof-config.test.ts scripts/staff-ui-proof-postgres.ts scripts/staff-ui-proof-fixture.ts scripts/staff-ui-proof-fixture-run.ts
+          for script in scripts/staff-ui-proof-*.mjs; do node --check "$script"; done
       - name: Verify restricted staff UI grants and transitions on disposable PostgreSQL
         run: |
           npm install --prefix "$RUNNER_TEMP/ui-proof-pg" --no-audit --no-fund --save-exact @embedded-postgres/linux-x64@17.12.0-beta.19
@@ -120,3 +143,64 @@ jobs:
         run: |
           bun run --filter @vmms/web build
           bunx wrangler deploy --dry-run --config apps/api/wrangler.staff-ui-proof.example.jsonc --outdir "$RUNNER_TEMP/staff-ui-proof-bundle"
+
+  ui-control:
+    if: github.event_name == 'workflow_dispatch' && inputs.ui_operation != 'verify' && github.ref == 'refs/heads/codex/staff-ui-stage-bridge' && github.actor == 'pekay23'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    concurrency:
+      group: vmms-ui-proof-control
+      cancel-in-progress: false
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+      GH_TOKEN: ${{ github.token }}
+      VMMS_UI_PROOF_APPROVED: isolated-synthetic-only
+      VMMS_UI_PROOF_CONFIRM_SHA: ${{ inputs.confirm_sha }}
+      VMMS_UI_PROOF_OPERATION: ${{ inputs.ui_operation }}
+      VMMS_UI_PROOF_AUTH_RETIRED: ${{ inputs.auth_retired }}
+      VMMS_UI_PROOF_AUTH_READY: ${{ inputs.auth_ready }}
+      VMMS_UI_PROOF_CONFIG_FILE: /tmp/vmms-ui-proof-wrangler.json
+      WRANGLER_SEND_METRICS: 'false'
+      WRANGLER_HIDE_BANNER: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Require exact reviewed SHA and successful full verification
+        run: |
+          test "$VMMS_UI_PROOF_CONFIRM_SHA" = "$GITHUB_SHA"
+          if [ "$VMMS_UI_PROOF_OPERATION" != retire ] && [ "$VMMS_UI_PROOF_OPERATION" != disable ]; then
+            gh run list --workflow vmms-current-verification.yml --branch codex/staff-ui-stage-bridge --limit 100 --json headSha,status,conclusion,event |
+              jq -e --arg sha "$GITHUB_SHA" 'any(.[]; .headSha==$sha and .status=="completed" and .conclusion=="success" and .event=="workflow_dispatch")' >/dev/null
+          fi
+      - name: Build the reviewed static UI
+        if: inputs.ui_operation == 'bootstrap' || inputs.ui_operation == 'enable' || inputs.ui_operation == 'disable'
+        run: bun run --filter @vmms/web build
+      - name: Prepare isolated database and Hyperdrive
+        if: inputs.ui_operation == 'bootstrap'
+        run: node scripts/staff-ui-proof-bootstrap.mjs
+      - name: Deploy the new Worker disabled
+        if: inputs.ui_operation == 'bootstrap'
+        run: |
+          bunx wrangler deploy --config "$VMMS_UI_PROOF_CONFIG_FILE"
+          node scripts/staff-ui-proof-session-secret.mjs
+      - name: Enable bounded synthetic proof
+        if: inputs.ui_operation == 'enable'
+        run: node scripts/staff-ui-proof-enable.mjs
+      - name: Deploy bounded synthetic staging configuration
+        if: inputs.ui_operation == 'enable'
+        run: |
+          bunx wrangler deploy --config "$VMMS_UI_PROOF_CONFIG_FILE"
+      - name: Prepare and deploy disabled staging configuration
+        if: inputs.ui_operation == 'disable'
+        run: |
+          node scripts/staff-ui-proof-disable.mjs
+          bunx wrangler deploy --config "$VMMS_UI_PROOF_CONFIG_FILE"
+      - name: Retire the isolated bridge
+        if: inputs.ui_operation == 'retire'
+        run: node scripts/staff-ui-proof-retire.mjs

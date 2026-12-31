@@ -8,28 +8,44 @@ import {localMigrationLedger} from './local-migration-ledger.js';
 import {migrationChecksums} from './migration-checksums.js';
 import type {EvidenceServices} from './evidence.js';
 import {staffUiProof,staffUiProofConfig,staffUiProofPath,syntheticOidcProvider,type StaffUiProofEnv} from './staff-ui-proof-config.js';
+import {processStaffUiProofInvitations} from './staff-ui-proof-invitations.js';
 
 const disabledEvidence:EvidenceServices={store:null,scanner:null,maxUploadBytes:10*1024*1024,allowedMediaTypes:new Set(),async close(){}};
 const fail=(status=503)=>Response.json({error:{code:'SYNTHETIC_UI_PROOF_UNAVAILABLE',message:'The isolated staging service is unavailable.'}},
  {status,headers:{'Cache-Control':'no-store'}});
+function authFetchFor(env:StaffUiProofEnv):typeof fetch {
+ return async(input,init)=>{
+  const incoming=input instanceof Request?input:new Request(input,init);
+  const url=new URL(incoming.url);
+  if(url.origin!==new URL(staffUiProof.issuer).origin||
+     !(url.pathname.startsWith('/api/auth/')||url.pathname==='/internal/v1/realm-memberships/check'
+      ||/^\/internal\/v1\/vmms\/invitations(?:\/[0-9a-f-]{36}(?:\/(?:resend|cancel))?)?$/.test(url.pathname))
+     ||url.username||url.password)throw Error('Unapproved Auth destination.');
+  const headers=new Headers(incoming.headers);
+  headers.set('x-rg-staging-token',env.AUTH_STAGING_ACCESS_TOKEN!);
+  const response=await env.AUTH_STAGE!.fetch(new Request(incoming,{headers,redirect:'manual'}));
+  if(response.status>=300&&response.status<400)throw Error('Unexpected Auth redirect.');
+  return response;
+ };
+}
 export default {
+ async scheduled(_event:unknown,env:StaffUiProofEnv):Promise<void>{
+  // The same expiry and binding checks apply to scheduled invocations.
+  staffUiProofConfig(env);
+  await processStaffUiProofInvitations(env,authFetchFor(env));
+ },
  async fetch(request:Request,env:StaffUiProofEnv):Promise<Response>{
   let config;try{config=staffUiProofConfig(env);}catch{return fail(404);}
   const path=staffUiProofPath(request);
   if(path==='deny')return fail(404);
   if(path==='asset')return env.ASSETS!.fetch(request);
-  const authFetch:typeof fetch=async(input,init)=>{
-   const incoming=input instanceof Request?input:new Request(input,init);
-   const url=new URL(incoming.url);
-   if(url.origin!==new URL(staffUiProof.issuer).origin||
-      !(url.pathname.startsWith('/api/auth/')||url.pathname==='/internal/v1/realm-memberships/check')||
-      url.username||url.password)throw Error('Unapproved Auth destination.');
-   const headers=new Headers(incoming.headers);
-   headers.set('x-rg-staging-token',env.AUTH_STAGING_ACCESS_TOKEN!);
-   const response=await env.AUTH_STAGE!.fetch(new Request(incoming,{headers,redirect:'manual'}));
-   if(response.status>=300&&response.status<400)throw Error('Unexpected Auth redirect.');
-   return response;
-  };
+  if(request.method==='POST'&&new URL(request.url).pathname.endsWith('/staff/account-provisioning-requests')){
+   try{
+    const body=await request.clone().json() as {email?:unknown;requestedRole?:unknown};
+    if(body.email!==staffUiProof.invitationEmail||body.requestedRole!=='head-service-centre')return fail(403);
+   }catch{return fail(400);}
+  }
+  const authFetch=authFetchFor(env);
   const pool=makePool(config.DATABASE_URL);
   let app:ReturnType<typeof Fastify>|undefined;
   try{
