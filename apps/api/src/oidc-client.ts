@@ -82,7 +82,7 @@ export class OidcClient implements OidcProvider {
     return buildAuthorizationUrl(client, {
       redirect_uri: this.config.OIDC_CALLBACK_URL,
       response_type: 'code',
-      scope: 'openid profile email',
+      scope: this.config.staffUiProofOnly?'openid':'openid profile email',
       state: input.state,
       nonce: input.nonce,
       code_challenge: challenge,

@@ -30,6 +30,7 @@ export async function proveStaffUiDatabase(owner:Pool,base:string) {
   // Explicit independent fixture placements, with no financial or technical grants.
   for(const [id,user,role] of [[adminPlacement,admin,'system-administrator'],
     [randomUUID(),admin,'head-service-centre'],[headPlacement,f.switchUser,'head-service-centre']]) {
+   await owner.query("INSERT INTO aggregate_roots(id,organisation_id,site_id,aggregate_type) VALUES($1,$2,$3,'staff-role-placement')",[id,org,f.site]);
    await owner.query('INSERT INTO staff_role_placements(id,organisation_id,site_id,staff_user_id,role_code,created_by,updated_by) VALUES($1,$2,$3,$4,$5,$6,$6)',
      [id,org,f.site,user,role,admin]);
   }
