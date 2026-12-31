@@ -1,0 +1,8 @@
+{
+  "name": "vmms-employee-local-test-fixture-never-deploy",
+  "main": "../../scripts/fixtures/employee-stage-workerd.ts",
+  "compatibility_date": "2026-12-23",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false
+}

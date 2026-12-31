@@ -1,0 +1,9 @@
+{
+  "name": "raymond-gray-vmms-employee-stage-local",
+  "main": "src/cloudflare-employee-stage-worker.ts",
+  "compatibility_date": "2026-12-23",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": {"VMMS_EMPLOYEE_STAGE_ENABLED": "disabled"}
+}
