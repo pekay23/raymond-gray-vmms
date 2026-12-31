@@ -19101,6 +19101,8 @@
         "P03-ROLE-COVERAGE",
         "BUILD-CATCHMENT-001",
         "CHECK-CATCHMENT-001",
+        "BUILD-STAFF-ROLE-SWITCH-001",
+        "CHECK-STAFF-ROLE-SWITCH-001",
         "AGREE-CATCHMENT-001"
       ],
       "requirementIds": [
@@ -19882,7 +19884,9 @@
           "P03-ROLE-COVERAGE",
           "AGREE-CATCHMENT-001",
           "BUILD-CATCHMENT-001",
-          "CHECK-CATCHMENT-001"
+          "CHECK-CATCHMENT-001",
+          "BUILD-STAFF-ROLE-SWITCH-001",
+          "CHECK-STAFF-ROLE-SWITCH-001"
         ],
         "requiredRequirementIds": [
           "AT-01",
@@ -31463,24 +31467,89 @@
         "Management and Vehicle Services decisions pending"
       ],
       "testReferences": []
+    },
+    {
+      "phase": "1-foundation",
+      "requirementIds": [
+        "USER-023"
+      ],
+      "sourceRefs": [
+        "user-shared-identity-2026-11-08"
+      ],
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "kind": "task",
+      "parentId": "E17",
+      "blockedBy": [],
+      "id": "BUILD-STAFF-ROLE-SWITCH-001",
+      "title": "Implement isolated staff role switching and scoped reauthentication",
+      "workType": "implementation",
+      "dependencies": [],
+      "status": "implemented",
+      "acceptance": [
+        "Require independent administrator approval and fresh MFA for the designated staging account.",
+        "Invalidate affected site access and retain immutable audit without granting technical or financial authority."
+      ],
+      "evidence": [
+        "docs/verification/staff-role-switch-acceptance.md"
+      ],
+      "testReferences": [
+        "apps/api/test/foundation.test.ts"
+      ]
+    },
+    {
+      "phase": "1-foundation",
+      "requirementIds": [
+        "USER-023"
+      ],
+      "sourceRefs": [
+        "user-shared-identity-2026-11-08"
+      ],
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "kind": "task",
+      "parentId": "E17",
+      "blockedBy": [],
+      "id": "CHECK-STAFF-ROLE-SWITCH-001",
+      "title": "Verify role switching and controlled acceptance",
+      "workType": "verification",
+      "dependencies": [
+        "BUILD-STAFF-ROLE-SWITCH-001"
+      ],
+      "status": "in-progress",
+      "acceptance": [
+        "Verify concurrent sessions, denied self elevation, scoped downgrade and replay.",
+        "Review isolated hosted proof and separately approved production acceptance."
+      ],
+      "evidence": [
+        "docs/verification/staff-role-switch-acceptance.md"
+      ],
+      "testReferences": [
+        "apps/api/test/foundation.test.ts",
+        "scripts/staff-role-switch-browser.mjs"
+      ]
     }
   ],
   "counts": {
-    "tasks": 782,
+    "tasks": 784,
     "epics": 23,
     "byStatus": {
       "blocked": 1,
       "configuration-required": 19,
       "deferred": 12,
-      "implemented": 16,
-      "in-progress": 143,
+      "implemented": 17,
+      "in-progress": 144,
       "not-applicable": 1,
       "planned": 456,
       "verified": 134
     },
     "byPhase": {
       "0-discovery": 20,
-      "1-foundation": 138,
+      "1-foundation": 140,
       "2-core-workflow": 113,
       "3-safety-qa": 151,
       "4-commercial": 131,

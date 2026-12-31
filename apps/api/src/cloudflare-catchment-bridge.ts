@@ -50,7 +50,7 @@ export default{
       has_table_privilege(current_user,'public.schema_migrations','SELECT') AND
       NOT has_table_privilege(current_user,'public.schema_migrations','INSERT,UPDATE,DELETE,TRUNCATE') AS ledger_read_only,
       (SELECT count(*) FROM public.schema_migrations) BETWEEN ${reviewedProductionLedger.length} AND ${localMigrationLedger.length} AS migrated,
-      (SELECT array_agg(name::text ORDER BY name COLLATE "C") FROM public.schema_migrations) IN ($1::text[],$2::text[],$3::text[],$4::text[]) AS exact_ledger,
+      (SELECT array_agg(name::text ORDER BY name COLLATE "C") FROM public.schema_migrations) IN ($1::text[],$2::text[],$3::text[],$4::text[],$5::text[]) AS exact_ledger,
       EXISTS(SELECT 1 FROM public.schema_migrations WHERE name='400_edge_personal_partner_hr_read.sql') AS exact_latest,
       CASE WHEN EXISTS(SELECT 1 FROM public.schema_migrations WHERE name='400_edge_personal_partner_hr_read.sql')
         THEN (SELECT count(*)=10 AND bool_and(has_table_privilege(current_user,c.oid,'SELECT')
@@ -104,7 +104,7 @@ export default{
           AND has_table_privilege(current_user,c.oid,'SELECT') AND has_table_privilege(current_user,c.oid,'INSERT')
           AND NOT has_table_privilege(current_user,c.oid,'UPDATE,DELETE,TRUNCATE'))
         ELSE to_regclass('public.ev_report_share_revocations') IS NULL END AS revocation_boundary`,
-      [reviewedProductionLedger,localMigrationLedger.slice(0,-2),localMigrationLedger.slice(0,-1),localMigrationLedger]);
+      [reviewedProductionLedger,...['402_scoped_staff_realm_revocation.sql','403_service_catchment_recovery.sql','404_staff_role_access_reauthentication.sql'].map(name=>localMigrationLedger.slice(0,localMigrationLedger.indexOf(name as typeof localMigrationLedger[number]))),localMigrationLedger]);
     if(Object.values(checked.rows[0]??{}).length!==21||Object.values(checked.rows[0]).some(x=>x!==true))throw Error('Production ACL/schema gate failed.');
     await c.query('ROLLBACK');
    }catch(e){await c.query('ROLLBACK').catch(()=>undefined);throw e;}finally{c.release();}

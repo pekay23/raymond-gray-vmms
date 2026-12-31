@@ -51,7 +51,7 @@ export default{
       NOT has_table_privilege(current_user,'public.schema_migrations','INSERT,UPDATE,DELETE,TRUNCATE') AS ledger_read_only,
       (SELECT count(*) FROM public.schema_migrations) = ${reviewedProductionLedger.length} AS migrated,
       (SELECT array_agg(name::text ORDER BY name COLLATE "C") FROM public.schema_migrations) = $1::text[] AS exact_ledger,
-      EXISTS(SELECT 1 FROM public.schema_migrations WHERE name='403_service_catchment_recovery.sql') AS exact_latest,
+      EXISTS(SELECT 1 FROM public.schema_migrations WHERE name='404_staff_role_access_reauthentication.sql') AS exact_latest,
       CASE WHEN EXISTS(SELECT 1 FROM public.schema_migrations WHERE name='400_edge_personal_partner_hr_read.sql')
         THEN (SELECT count(*)=10 AND bool_and(has_table_privilege(current_user,c.oid,'SELECT')
           AND c.relrowsecurity AND c.relforcerowsecurity)

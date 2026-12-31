@@ -86,7 +86,7 @@ import { g2DecisionInput, readG2Decisions, recordG2Decision } from './g2-dispatc
 import {readG2ReviewQueue} from './g2-review-queue.js';
 import { readTechnicalScopeReview, recordTechnicalScopeReview, technicalScopeReviewInput } from './g2-technical-scope-review.js';
 import { payerScopeResponseInputSchema, recordPayerScopeResponse } from './work-order-scope-responses.js';
-import { assignExistingRole, endRolePlacement, readHeadOverview, readHeadSiteActivity, readSiteOrganogram } from './workforce.js';
+import { assignExistingRole, endRolePlacement, readHeadOverview, readHeadSiteActivity, readSiteOrganogram, readRoleSwitch, switchStaffRole, roleSwitchInput } from './workforce.js';
 import { changeStaffSiteAccess, listStaffSiteAccess, readStaffAccountAudit } from './staff-site-access.js';
 import { requestStaffInvitationAction,activateStaffAccount, listStaffAccountProvisioningRequests, requestStaffAccountProvisioning, staffAccountProvisioningRequestInputSchema } from './staff-account-admin.js';
 import { readMyPartnerTasks } from './partner-tasks.js';
@@ -1467,7 +1467,8 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
   app.get('/api/v1/sites/:siteId/staff/organogram',async request=>{
     const {siteId}=z.object({siteId:uuid}).parse(request.params);
     const {page,pageSize}=z.object({page:z.coerce.number().int().min(1).max(10000).default(1),pageSize:z.coerce.number().int().min(1).max(50).default(50)}).parse(request.query);
-    return readSiteOrganogram(pool,await authorisedScope(pool,request,siteId),request.id,page,pageSize);
+    const result=await readSiteOrganogram(pool,await authorisedScope(pool,request,siteId),request.id,page,pageSize);
+    return {...result,roleSwitchAvailable:config.VMMS_STAFF_ROLE_SWITCH_ENABLED==='true'&&config.VMMS_STAFF_ROLE_SWITCH_SITE_ID===siteId};
   });
   app.get('/api/v1/sites/:siteId/workforce/overview',async request=>{
     const {siteId}=z.object({siteId:uuid}).parse(request.params);
@@ -1477,6 +1478,26 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
     const {siteId}=z.object({siteId:uuid}).parse(request.params);
     const query=z.object({cursor:z.string().max(512).optional(),pageSize:z.coerce.number().int().min(1).max(50).default(25)}).strict().parse(request.query);
     return readHeadSiteActivity(pool,await authorisedScope(pool,request,siteId),request.id,query.cursor,query.pageSize);
+  });
+  function roleSwitchTarget(siteId:string) {
+    if(config.VMMS_STAFF_ROLE_SWITCH_ENABLED!=='true'||config.VMMS_DEPLOYMENT_STAGE==='production'
+      ||config.VMMS_STAFF_ROLE_SWITCH_SITE_ID!==siteId||!config.VMMS_STAFF_ROLE_SWITCH_TEST_USER_ID)
+      throw new ApiError(404,'NOT_FOUND','Role switching is unavailable.');
+    return config.VMMS_STAFF_ROLE_SWITCH_TEST_USER_ID;
+  }
+  app.get('/api/v1/sites/:siteId/staff/test-role-switch',async (request,reply)=>{
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    const target=roleSwitchTarget(siteId);
+    reply.header('Cache-Control','no-store');
+    return readRoleSwitch(pool,await authorisedScope(pool,request,siteId),target);
+  });
+  app.post('/api/v1/sites/:siteId/staff/test-role-switch',async request=>{
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    const target=roleSwitchTarget(siteId);
+    requireCsrf(request,config);
+    await requireRecentStaffMfa(pool,request,config);
+    return switchStaffRole(pool,await authorisedScope(pool,request,siteId,true),
+      uuid.parse(request.headers['idempotency-key']),target,roleSwitchInput.parse(request.body));
   });
   app.post('/api/v1/sites/:siteId/staff/role-placements',async request=>{
     requireCsrf(request,config);

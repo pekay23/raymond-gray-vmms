@@ -25,4 +25,5 @@ export const localMigrationLedger = [
   '401_staff_invitation_actions.sql',
   '402_scoped_staff_realm_revocation.sql',
   '403_service_catchment_recovery.sql',
+  '404_staff_role_access_reauthentication.sql',
 ] as const;

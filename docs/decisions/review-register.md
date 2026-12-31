@@ -111,3 +111,7 @@ remain separately controlled.
 ### Service Catchment and Recovery activation
 
 Management must approve the exact boundary, reference, measurement and operating terms. Finance must approve rates, premiums, entitlements, taxes and rounding. Technical management must approve safety and equipment criteria. Vehicle Services must agree the extended capture and quote schemas, identity and consent, private invoice and zone routes, and hosted tests. No activation is authorised. See [the integration handoff](../integrations/service-catchment-recovery.md).
+
+### Staff role switching and production acceptance
+
+The owner requested a separate test account with independent role approval and concurrent sessions. The isolated candidate keeps role switching disabled in production. Hosted verification and exact production acceptance approvals remain open. See [the acceptance proposal](../verification/staff-role-switch-acceptance.md).

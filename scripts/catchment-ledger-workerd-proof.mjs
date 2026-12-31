@@ -30,11 +30,11 @@ try{
  }
  const grants=(await owner.query(grantQuery)).rows;
  for(const row of grants){assert.equal(row.is_grantable,false);assert.ok(!['TRUNCATE','CREATE'].includes(row.privilege_type));await owner.query(row.statement);}
- const last=names.at(-1);assert.equal(last,'403_service_catchment_recovery.sql');
+ const last=names.at(-1);assert.equal(last,'404_staff_role_access_reauthentication.sql');
  const c=await owner.connect();try{
   await c.query('BEGIN');await c.query(sql.get(last));await c.query('INSERT INTO schema_migrations(name) VALUES($1)',[last]);await c.query('ROLLBACK');
  }finally{c.release();}
- assert.equal((await owner.query("SELECT to_regclass('public.catchment_v2_requests') AS t")).rows[0].t,null);
+ assert.equal((await owner.query("SELECT to_regprocedure('public.invalidate_staff_site_role_access(uuid)') AS t")).rows[0].t,null);
  assert.equal((await owner.query('SELECT count(*)::int n FROM schema_migrations')).rows[0].n,names.length-1);
  // Apply the same reviewed migration after proving rollback.
  assert.throws(()=>assertMigrationChecksum(last,sql.get(last)+'\n-- changed',migrationChecksums));

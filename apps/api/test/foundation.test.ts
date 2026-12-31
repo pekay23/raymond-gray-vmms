@@ -2599,6 +2599,9 @@ test('an in-flight Operator account request rechecks the role after workforce se
 });
 
 test('Head can assign existing site roles through an audited idempotent command',async()=>{
+  const roleTestTarget=randomUUID();
+  await admin.query(`INSERT INTO staff_users(id,username,display_name,password_hash) SELECT $1,'test-role-target','Synthetic Role Target',password_hash FROM staff_users WHERE id=$2`,[roleTestTarget,actorA]);
+  await admin.query('INSERT INTO memberships(user_id,site_id,can_write) VALUES($1,$2,true)',[roleTestTarget,siteA]);
   const roleMutationLedger=async()=> (await admin.query(`SELECT
     (SELECT count(*)::int FROM staff_role_placements WHERE organisation_id=$1 AND site_id=$2) AS placements,
     (SELECT count(*)::int FROM staff_role_placement_history WHERE organisation_id=$1 AND site_id=$2) AS history,
@@ -2620,11 +2623,11 @@ test('Head can assign existing site roles through an audited idempotent command'
   const authorityBefore=await admin.query('SELECT count(*)::int AS count FROM staff_authority_grants WHERE organisation_id=$1 AND site_id=$2 AND staff_user_id=$3',[orgA,siteA,actorA]);
 
   const commandId=randomUUID();
-  const body={staffUserId:actorA,roleCode:'service-advisor',reportsToPlacementId:null,expectedVersion:0,reason:'Synthetic test role assignment.'};
+  const body={staffUserId:roleTestTarget,roleCode:'service-advisor',reportsToPlacementId:null,expectedVersion:0,reason:'Synthetic test role assignment.'};
   const beforeAssignment=await roleMutationLedger();
   const assigned=await app.inject({method:'POST',url:`/api/v1/sites/${siteA}/staff/role-placements`,headers:headers(jarA,commandId),payload:body});
   assert.equal(assigned.statusCode,200,assigned.body);
-  assert.equal(assigned.json().staffUserId,actorA);
+  assert.equal(assigned.json().staffUserId,roleTestTarget);
   assert.equal(assigned.json().role.code,'service-advisor');
   assert.equal(assigned.json().revision,1);
   const afterAssignment=await roleMutationLedger();
@@ -2713,8 +2716,8 @@ test('Head can assign existing site roles through an audited idempotent command'
   await assertNoCommandReceipt(inactiveMembershipCommandId);
   const combined=await app.inject({method:'POST',url:`/api/v1/sites/${siteA}/staff/role-placements`,headers:headers(jarA),payload:{...body,roleCode:'parts-inventory',expectedVersion:0,reason:'Synthetic combined role test.'}});
   assert.equal(combined.statusCode,200,combined.body);
-  const combinedCount=await admin.query(`SELECT count(*)::int AS count FROM staff_role_placements WHERE organisation_id=$1 AND site_id=$2 AND staff_user_id=$3 AND state='active'`,[orgA,siteA,actorA]);
-  assert.equal(combinedCount.rows[0]?.count,3);
+  const combinedCount=await admin.query(`SELECT count(*)::int AS count FROM staff_role_placements WHERE organisation_id=$1 AND site_id=$2 AND staff_user_id=$3 AND state='active'`,[orgA,siteA,roleTestTarget]);
+  assert.equal(combinedCount.rows[0]?.count,2);
   const secondPage=await app.inject({url:`/api/v1/sites/${siteA}/staff/organogram?page=2&pageSize=1`,headers:headers(jarA)});
   assert.equal(secondPage.statusCode,200,secondPage.body);
   assert.equal(secondPage.json().page,2);
@@ -2723,7 +2726,7 @@ test('Head can assign existing site roles through an audited idempotent command'
   assert.equal(secondPage.json().placements.length,1);
   const refreshed=await app.inject({url:`/api/v1/sites/${siteA}/staff/organogram?page=1&pageSize=50`,headers:headers(jarA)});
   assert.equal(refreshed.statusCode,200,refreshed.body);
-  const refreshedActor=refreshed.json().staff.find((person:{id:string})=>person.id===actorA);
+  const refreshedActor=refreshed.json().staff.find((person:{id:string})=>person.id===roleTestTarget);
   assert.ok(refreshedActor?.rolePlacements.some((placement:{roleCode:string})=>placement.roleCode==='service-advisor'));
 
   const stale=await app.inject({method:'POST',url:`/api/v1/sites/${siteA}/staff/role-placements`,headers:headers(jarA),payload:body});
@@ -2753,7 +2756,7 @@ test('Head can assign existing site roles through an audited idempotent command'
   assert.equal(concurrencyRole.statusCode,200,concurrencyRole.body);
   const concurrentUpdates=await Promise.all([
     app.inject({method:'POST',url:`/api/v1/sites/${siteA}/staff/role-placements`,headers:headers(jarA),payload:{
-      staffUserId:actorA,roleCode:'service-advisor',reportsToPlacementId:concurrencyRole.json().id,expectedVersion:assigned.json().revision,reason:'Synthetic first side of concurrent reporting cycle test.'
+      staffUserId:roleTestTarget,roleCode:'service-advisor',reportsToPlacementId:concurrencyRole.json().id,expectedVersion:assigned.json().revision,reason:'Synthetic first side of concurrent reporting cycle test.'
     }}),
     app.inject({method:'POST',url:`/api/v1/sites/${siteA}/staff/role-placements`,headers:headers(jarA),payload:{
       staffUserId:workforceConcurrencyUser,roleCode:'technician-engineer-trainee',reportsToPlacementId:assigned.json().id,expectedVersion:concurrencyRole.json().revision,reason:'Synthetic second side of concurrent reporting cycle test.'
@@ -2763,7 +2766,7 @@ test('Head can assign existing site roles through an audited idempotent command'
   assert.equal(concurrentUpdates.find(response=>response.statusCode===409)?.json().error.code,'REPORTING_CYCLE');
   const advisorState=await admin.query('SELECT revision FROM staff_role_placements WHERE id=$1',[assigned.json().id]);
   const resetAdvisor=await app.inject({method:'POST',url:`/api/v1/sites/${siteA}/staff/role-placements`,headers:headers(jarA),payload:{
-    staffUserId:actorA,roleCode:'service-advisor',reportsToPlacementId:null,expectedVersion:Number(advisorState.rows[0].revision),reason:'Restore synthetic test hierarchy after concurrency check.'
+    staffUserId:roleTestTarget,roleCode:'service-advisor',reportsToPlacementId:null,expectedVersion:Number(advisorState.rows[0].revision),reason:'Restore synthetic test hierarchy after concurrency check.'
   }});
   assert.equal(resetAdvisor.statusCode,200,resetAdvisor.body);
   const concurrencyRoleState=await admin.query('SELECT revision FROM staff_role_placements WHERE id=$1',[concurrencyRole.json().id]);
@@ -5639,7 +5642,15 @@ test('P03 management placement and site access enforce current roles, versions a
   const place=async(jar:Record<string,string>,staffUserId:string,roleCode:string)=>app.inject({
     method:'POST',url:rolePath,headers:headers(jar),payload:{staffUserId,roleCode,expectedVersion:0,reason:'Synthetic P03 placement.'},
   });
-  const adminPlacement=await place(jarA,manager,'system-administrator');
+  const independentAdmin=randomUUID(),independentPlacement=randomUUID();
+  await admin.query(`INSERT INTO staff_users(id,username,display_name,password_hash) SELECT $1,'test-independent-admin','Synthetic Independent Admin',password_hash FROM staff_users WHERE id=$2`,[independentAdmin,actorA]);
+  await admin.query('INSERT INTO memberships(user_id,site_id,can_write) VALUES($1,$2,true)',[independentAdmin,siteA]);
+  await admin.query(`INSERT INTO aggregate_roots(id,organisation_id,site_id,aggregate_type) VALUES($1,$2,$3,'staff-role-placement')`,[independentPlacement,orgA,siteA]);
+  await admin.query(`INSERT INTO staff_role_placements(id,organisation_id,site_id,staff_user_id,role_code,created_by,updated_by) VALUES($1,$2,$3,$4,'system-administrator',$4,$4)`,[independentPlacement,orgA,siteA,independentAdmin]);
+  const independentJar=await signIn('test-independent-admin');
+  const deniedAdminPlacement=await place(jarA,manager,'system-administrator');
+  assert.equal(deniedAdminPlacement.statusCode,403,deniedAdminPlacement.body);
+  const adminPlacement=await place(independentJar,manager,'system-administrator');
   assert.equal(adminPlacement.statusCode,200,adminPlacement.body);
   const adminJar=await signIn('test-p03-admin');
   const accountPath=`/api/v1/sites/${siteA}/staff/account-provisioning-requests`;
@@ -5668,23 +5679,23 @@ test('P03 management placement and site access enforce current roles, versions a
   const session=async(jar:Record<string,string>)=>app.inject({url:'/api/v1/session',headers:headers(jar)});
   const path=`/api/v1/sites/${siteA}/staff/site-access/${replacement}`;
   const command=randomUUID();
-  const body={expectedVersion:1,active:false,canWrite:true,reason:'Synthetic suspension.'};
+  const body={expectedVersion:2,active:false,canWrite:true,reason:'Synthetic suspension.'};
   const change=async(key:ReturnType<typeof randomUUID>,payload:typeof body)=>app.inject({method:'POST',url:path,headers:headers(operatorJar,key),payload});
   const suspended=await change(command,body);
   assert.equal(suspended.statusCode,200,suspended.body);
-  assert.equal(suspended.json().revision,2);
+  assert.equal(suspended.json().revision,3);
   const replay=await change(command,body);
   assert.equal(replay.statusCode,200,replay.body);
   assert.deepEqual(replay.json(),suspended.json());
   const stale=await change(randomUUID(),body);
   assert.equal(stale.statusCode,409,stale.body);
   assert.equal((await session(targetJar)).json().authenticated,false);
-  const restored=await change(randomUUID(),{...body,expectedVersion:2,active:true,reason:'Synthetic restore.'});
+  const restored=await change(randomUUID(),{...body,expectedVersion:3,active:true,reason:'Synthetic restore.'});
   assert.equal(restored.statusCode,200,restored.body);
   assert.equal((await session(targetJar)).json().authenticated,false,'Old sessions must not regain access.');
   const fresh=await signIn('test-p03-head');
   assert.equal((await session(fresh)).json().authenticated,true);
-  const forbidden=await app.inject({method:'POST',url:path,headers:headers(jarA),payload:{...body,expectedVersion:3}});
+  const forbidden=await app.inject({method:'POST',url:path,headers:headers(jarA),payload:{...body,expectedVersion:4}});
   assert.equal(forbidden.statusCode,403,forbidden.body);
   const foreign=await app.inject({url:`/api/v1/sites/${siteB}/staff/site-access`,headers:headers(operatorJar)});
   assert.equal(foreign.statusCode,403,foreign.body);
@@ -6161,4 +6172,55 @@ test('parts inventory preserves quarantine, independent release, serial uniquene
  assert(replacement.id!==serial.id);
  await reject(()=>receiveParts(runtime,scope,randomUUID(),{...serialBody,replacesId:serial.id}),409);
  await assert.rejects(()=>scoped(runtime,scope,c=>c.query('DELETE FROM parts_stock_movements WHERE receipt_id=$1',[receipt.id])));
+});
+
+test('isolated role switching requires an independent administrator and invalidates only target site access',async()=>{
+  const target=randomUUID(),placement=randomUUID();
+  await admin.query(`INSERT INTO staff_users(id,username,display_name,password_hash) SELECT $1,'test-switch-target','Synthetic Switch Target',password_hash FROM staff_users WHERE id=$2`,[target,actorA]);
+  await admin.query('INSERT INTO memberships(user_id,site_id,can_write) VALUES($1,$2,true),($1,$3,true)',[target,siteA,siteA2]);
+  await admin.query(`INSERT INTO aggregate_roots(id,organisation_id,site_id,aggregate_type) VALUES($1,$2,$3,'staff-role-placement')`,[placement,orgA,siteA]);
+  await admin.query(`INSERT INTO staff_role_placements(id,organisation_id,site_id,staff_user_id,role_code,created_by,updated_by) VALUES($1,$2,$3,$4,'head-service-centre',$5,$5)`,[placement,orgA,siteA,target,actorA]);
+  const path=`/api/v1/sites/${siteA}/staff/test-role-switch`;
+  assert.equal((await app.inject({url:path,headers:headers(jarA)})).statusCode,404);
+  const independent=randomUUID(),ip=randomUUID();
+  await admin.query(`INSERT INTO staff_users(id,username,display_name,password_hash) SELECT $1,'test-switch-admin','Synthetic Switch Admin',password_hash FROM staff_users WHERE id=$2`,[independent,actorA]);
+  await admin.query('INSERT INTO memberships(user_id,site_id,can_write) VALUES($1,$2,true)',[independent,siteA]);
+  await admin.query(`INSERT INTO aggregate_roots(id,organisation_id,site_id,aggregate_type) VALUES($1,$2,$3,'staff-role-placement')`,[ip,orgA,siteA]);
+  await admin.query(`INSERT INTO staff_role_placements(id,organisation_id,site_id,staff_user_id,role_code,created_by,updated_by) VALUES($1,$2,$3,$4,'system-administrator',$4,$4)`,[ip,orgA,siteA,independent]);
+  const managerJar=await signIn('test-switch-admin'),targetJar=await signIn('test-switch-target');
+  Object.assign(config,{VMMS_STAFF_ROLE_SWITCH_ENABLED:'true',VMMS_STAFF_ROLE_SWITCH_SITE_ID:siteA,VMMS_STAFF_ROLE_SWITCH_TEST_USER_ID:target});
+  try {
+    const post=(jar:Record<string,string>,key:ReturnType<typeof randomUUID>,body:unknown)=>app.inject({method:'POST',url:path,headers:headers(jar,key),payload:body as Record<string,unknown>});
+    const body={expectedPlacementId:placement,expectedVersion:1,toRole:'system-administrator',reason:'Synthetic independent role approval.'};
+    assert.equal((await post(jarA,randomUUID(),body)).statusCode,403);
+    assert.equal((await app.inject({method:'POST',url:path,headers:{cookie:headers(managerJar).cookie,origin},payload:body})).statusCode,403);
+    const key=randomUUID(),switched=await post(managerJar,key,body);
+    assert.equal(switched.statusCode,200,switched.body);
+    assert.equal(switched.json().roleCode,'system-administrator');
+    const replay=await post(managerJar,key,body);
+    assert.equal(replay.statusCode,200,replay.body);assert.deepEqual(replay.json(),switched.json());
+    assert.equal((await post(managerJar,key,{...body,reason:'Changed'})).statusCode,409);
+    assert.equal((await post(managerJar,randomUUID(),body)).statusCode,409);
+    const access=(jar:Record<string,string>,site:string)=>app.inject({url:`/api/v1/sites/${site}/workspace-access`,headers:headers(jar)});
+    assert.equal((await access(targetJar,siteA)).statusCode,403);
+    assert.equal((await access(targetJar,siteA2)).statusCode,200);
+    assert.equal((await access(managerJar,siteA)).statusCode,200);
+    const fresh=await signIn('test-switch-target');
+    assert.equal((await access(fresh,siteA)).statusCode,200);
+    const result=switched.json();
+    const back=await post(managerJar,randomUUID(),{expectedPlacementId:result.placementId,expectedVersion:result.revision,toRole:'head-service-centre',reason:'Synthetic independent downgrade.'});
+    assert.equal(back.statusCode,200,back.body);
+    assert.equal((await access(fresh,siteA)).statusCode,403);
+    assert.equal((await access(managerJar,siteA)).statusCode,200);
+    const events=await admin.query("SELECT count(*)::int n FROM domain_events WHERE organisation_id=$1 AND site_id=$2 AND event_type='workforce.test-role-switched' AND actor_id=$3",[orgA,siteA,independent]);
+    assert.equal(events.rows[0]?.n,2);
+    const grants=await admin.query('SELECT count(*)::int n FROM staff_authority_grants WHERE staff_user_id=$1',[target]);
+    assert.equal(grants.rows[0]?.n,0);
+    config.VMMS_STAFF_ROLE_SWITCH_TEST_USER_ID=independent;
+    assert.equal((await app.inject({url:path,headers:headers(managerJar)})).statusCode,403);
+  } finally {
+    delete config.VMMS_STAFF_ROLE_SWITCH_ENABLED;
+    delete config.VMMS_STAFF_ROLE_SWITCH_SITE_ID;
+    delete config.VMMS_STAFF_ROLE_SWITCH_TEST_USER_ID;
+  }
 });

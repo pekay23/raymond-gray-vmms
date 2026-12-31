@@ -63,6 +63,9 @@ const configSchema = z.object({
   VMMS_TRANSFER_REVIEW_KEY_ID: z.string().min(1).max(80).optional(),
   VMMS_TRANSFER_REVIEW_HMAC_SECRET: z.string().min(32).optional(),
   VMMS_TRANSFER_REVIEW_SITE_ID: z.uuid().optional(),
+  VMMS_STAFF_ROLE_SWITCH_ENABLED: z.enum(['true','false']).optional(),
+  VMMS_STAFF_ROLE_SWITCH_TEST_USER_ID: z.uuid().optional(),
+  VMMS_STAFF_ROLE_SWITCH_SITE_ID: z.uuid().optional(),
   STAFF_MESSAGES_ENABLED: z.enum(['true','false']).default('false').transform(value=>value==='true'),
 });
 
@@ -79,6 +82,7 @@ export function readConfig(): Config {
     }
   }
   const deploymentStage=parsed.VMMS_DEPLOYMENT_STAGE??(parsed.NODE_ENV==='test'?'development':parsed.NODE_ENV);
+  if (parsed.VMMS_STAFF_ROLE_SWITCH_ENABLED==='true' && (deploymentStage!=='staging' && parsed.NODE_ENV!=='test' || process.env.VERCEL_ENV==='production' || !parsed.VMMS_STAFF_ROLE_SWITCH_TEST_USER_ID || !parsed.VMMS_STAFF_ROLE_SWITCH_SITE_ID)) throw new Error('Role switching requires an explicitly configured isolated staging account and site.');
   if (process.env.VERCEL_ENV === 'production' && deploymentStage !== 'production') {
     throw new Error('The Vercel production deployment requires the production VMMS stage.');
   }

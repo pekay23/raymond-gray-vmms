@@ -198,4 +198,5 @@ export const migrationChecksums: Readonly<Record<string,string>> = {
   "401_staff_invitation_actions.sql": '5a8dc6376a945dc7aa399eeeea4b989a6011da5b26949893e9ce29e32af44812',
   '402_scoped_staff_realm_revocation.sql': '2b12274e9928de31e0dca789365893c07b17fd88048589ca72bdf6227e702d35',
   '403_service_catchment_recovery.sql': '3c145e2430b6b706435b7b4ae46b6045ba8fa4e387651968060455ca91318277',
+  '404_staff_role_access_reauthentication.sql': 'd39c0f99b8af51b6fd7ae8f8381a32e001d0f5628d15840180cd2f48ad14db8d',
 };
