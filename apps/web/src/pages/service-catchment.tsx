@@ -57,7 +57,7 @@ export function CatchmentRequest({requestId}:{requestId:string}){
 }
 function DirectRequestReview({base,requestId}:{base:string;requestId:string}){
  const {site}=useStaff(),online=useOnline(),cache=useQueryClient();
- const schema=z.object({revision:z.number().int(),reviewed:z.boolean(),consents:z.array(z.object({decision:z.enum(['accept','callback']),quote_id:z.uuid(),reference:z.string()})),submission:z.object({
+ const schema=z.object({revision:z.number().int(),reviewed:z.boolean(),consents:z.array(z.object({decision:z.enum(['accept','callback']),quote_id:z.uuid().nullable(),reference:z.string()})),submission:z.object({
   service:z.string(),condition:z.string(),pickup:z.object({address:z.string(),point:z.object({lat:z.number(),lng:z.number()}).nullable()}),
   destination:z.object({address:z.string()}).nullable(),destinationAgreement:z.boolean()
  })});
@@ -78,7 +78,7 @@ function DirectRequestReview({base,requestId}:{base:string;requestId:string}){
  <p>{d.submission.service} · {d.submission.condition}</p><p>Pickup {d.submission.pickup.address}</p>
  <p>Destination {d.submission.destination?.address??'Not provided'}</p>
  <p>{d.reviewed?'Staff review recorded':'Verify the account, locations and requested service before quoting.'}</p>
- {d.consents.map(c=><p key={c.reference} className="break-all">Customer {c.decision} intent · quote {c.quote_id} · reference {c.reference}. Verify payer evidence before dispatch.</p>)}
+ {d.consents.map(c=><p key={c.reference} className="break-all">Customer {c.decision} intent · quote {c.quote_id??'none'} · reference {c.reference}. Verify payer evidence before dispatch.</p>)}
  {!d.reviewed&&site.canWrite&&<form className="space-y-3" onSubmit={e=>{e.preventDefault();save.mutate();}}>
  <label>Accepted review evidence ID<input required value={evidence} onChange={e=>setEvidence(e.target.value)}/></label>
  <label>Review reason<input required value={reason} onChange={e=>setReason(e.target.value)}/></label>
@@ -120,15 +120,17 @@ function CatchmentCommand({base,requestId,caseId,version,online,onSaved,pickup,d
      if(!verified)throw new Error('Verification required');
      const point=(p:Pin)=>p.lat!==''&&p.lng!==''?{lat:Number(p.lat),lng:Number(p.lng)}:null;
      const location=(address:string,p:Pin)=>({address,point:point(p),source:'manual',capturedAt:capturedAt.current,confidence:'verified',evidence:fields.locationEvidence});
-     value={zoneId:fields.zoneId,tariffId:fields.tariffId,kind:fields.kind,recoveryRequestId:fields.kind==='recovery'?(fields.recoveryRequestId||null):null,payerPartyId:fields.payerPartyId,
+     value={zoneId:fields.zoneId,tariffId:fields.tariffId,kind:fields.kind,recoveryRequestId:fields.kind==='recovery'?(fields.recoveryRequestId||null):null,payerKind:fields.payerKind,payerPartyId:fields.payerPartyId,
        customerAccountId:fields.accountId||null,membershipId:fields.membershipId||null,destinationAgreed:verified,
        pickup:location(fields.pickupAddress??'',pickup),destination:fields.destinationAddress?location(fields.destinationAddress,destination):null,
        pickupRoadEstimateId:fields.pickupRoad||null,destinationRoadEstimateId:fields.destinationRoad||null,
        vehicleClass:fields.vehicleClass,equipmentClass:fields.equipmentClass,legs:JSON.parse(body),holiday:fields.holiday==='yes'?true:fields.holiday==='no'?false:null,
        extras:(fields.extras??'').split(',').map(x=>x.trim()).filter(Boolean),evidenceId:fields.evidenceId,reason:fields.reason};
+   }else if(action==='insurer-payer'){
+     value={accessId:fields.accessId,reason:fields.reason};
    }else{
      value={evidenceId:fields.evidenceId,reason:fields.reason};
-     if(['payer-approval','safety-review','actuals'].includes(action))value.quoteId=fields.quoteId;
+     if(['payer-approval','insurer-approval','safety-review','actuals'].includes(action))value.quoteId=fields.quoteId;
      if(action==='safety-review')Object.assign(value,{operatorId:fields.operatorId,qualificationId:fields.qualificationId,equipmentReference:fields.equipmentReference});
      if(action==='dispatch')value={reviewId:fields.reviewId,availabilityEvidenceId:fields.availabilityEvidenceId,reason:fields.reason};
      if(action==='progress')value.kind=fields.progressKind;
@@ -136,19 +138,21 @@ function CatchmentCommand({base,requestId,caseId,version,online,onSaved,pickup,d
      if(action==='actuals-approval'||action==='complete')value.actualId=fields.actualId;
    }
    if(action==='quotes'){value.requestId=requestId;value.expectedVersion=version;}
-   else if(action!=='location-reviews') value.expectedVersion=version;
-   const path=action==='quotes'||action==='location-reviews'?base+'/'+action:base+'/cases/'+caseId+'/'+action;
+   else if(action!=='location-reviews'&&action!=='insurer-payer') value.expectedVersion=version;
+   const path=action==='insurer-payer'?base+'/requests/'+requestId+'/insurer-payer':action==='quotes'||action==='location-reviews'?base+'/'+action:base+'/cases/'+caseId+'/'+action;
    const text=JSON.stringify({path,value});
    if(!attempt.current||attempt.current.text!==text)attempt.current={text,id:crypto.randomUUID()};
    return request(path,receipt,{method:'POST',body:value,commandId:attempt.current.id});
  },onSuccess:()=>{attempt.current=null;setBody('');setError('');onSaved();},onError:e=>setError(e instanceof ApiError?e.message:'Check the command JSON and connection. Retry unchanged to recover a lost response.')});
  return <details><summary>Record an authorised action</summary><form className="space-y-3" onSubmit={e=>{e.preventDefault();setError('');save.mutate();}}>
  <p>Use verified evidence and approved policy IDs. The server checks your current authority and the case version.</p>
- <label>Action<select value={action} onChange={e=>setAction(e.target.value)}>{['quotes','location-reviews','payer-approval','safety-review','dispatch','progress','actuals','actuals-approval','complete'].map(a=><option key={a} value={a} disabled={!caseId&&a!=='quotes'&&a!=='location-reviews'}>{a.replaceAll('-',' ')}</option>)}</select></label>
+ <label>Action<select value={action} onChange={e=>setAction(e.target.value)}>{['quotes','location-reviews','insurer-payer','payer-approval','insurer-approval','safety-review','dispatch','progress','actuals','actuals-approval','complete'].map(a=><option key={a} value={a} disabled={!caseId&&a!=='quotes'&&a!=='location-reviews'&&a!=='insurer-payer'}>{a.replaceAll('-',' ')}</option>)}</select></label>
+ {action==='insurer-payer'&&field('accessId','Existing authorised insurer access ID')}
  {action==='quotes'?<>
  <label>Service<select required value={fields.kind??''} onChange={e=>setFields(v=>({...v,kind:e.target.value}))}><option value="">Choose service</option>
  {['roadside','home','workplace','mobile-service','mobile-repair','recovery'].map(k=><option key={k} value={k}>{k.replaceAll('-',' ')}</option>)}</select></label>
  {fields.kind==='recovery'&&field('recoveryRequestId','Existing recovery proposal ID')}
+ <label>Payer type<select required value={fields.payerKind??''} onChange={e=>setFields(v=>({...v,payerKind:e.target.value}))}><option value="">Choose payer</option><option value="customer">Customer</option><option value="insurer">Insurer</option></select></label>
  {field('zoneId','Approved zone ID')}{field('tariffId','Approved tariff ID')}{field('payerPartyId','Payer party ID')}
  {field('accountId','Verified customer account ID',false)}{field('membershipId','Membership ID',false)}
  {field('pickupAddress','Pickup address')}{field('destinationAddress','Agreed destination address',false)}
@@ -163,7 +167,7 @@ function CatchmentCommand({base,requestId,caseId,version,online,onSaved,pickup,d
  <label><input type="checkbox" checked={verified} onChange={e=>{setVerified(e.target.checked);capturedAt.current=new Date().toISOString();}}/> I verified the locations, account, route and destination agreement where required.</label>
  </>:action==='location-reviews'?<>{field('zoneId','Approved zone ID, if known',false)}{field('pickupAddress','Reported pickup address')}{field('evidenceId','Accepted evidence ID')}{field('reason','Reason for review')}</>:<>
  <p>{actionHelp[action]}</p>
- {['payer-approval','safety-review','actuals'].includes(action)&&field('quoteId','Current quote ID')}
+ {['payer-approval','insurer-approval','safety-review','actuals'].includes(action)&&field('quoteId','Current quote ID')}
  {action==='safety-review'&&<>{field('operatorId','Operator staff ID')}{field('qualificationId','Current qualification ID')}{field('equipmentReference','Suitable equipment reference')}</>}
  {action==='dispatch'?<>{field('reviewId','Technical review ID')}{field('availabilityEvidenceId','Accepted availability evidence ID')}</>:field('evidenceId','Accepted evidence ID')}
  {action==='progress'&&<label>Progress<select required value={fields.progressKind??''} onChange={e=>setFields(v=>({...v,progressKind:e.target.value}))}><option value="">Choose progress</option>

@@ -17,8 +17,8 @@ export const vehicleServicesCatchmentV2Tracking=z.object({
 }).strict();
 export const vehicleServicesCatchmentV2Approval=z.object({
   contractVersion:z.literal(2),externalRequestId:reference,customerSubject:reference,
-  quoteId:z.uuid(),decision:z.enum(['accept','callback']),consentReference:reference,
-}).strict();
+  quoteId:z.uuid().nullable(),disclosureDigest:z.string().regex(/^[a-f0-9]{64}$/).nullable(),decision:z.enum(['accept','callback']),consentReference:reference,
+}).strict().refine(b=>b.decision==='accept'?!!b.quoteId&&!!b.disclosureDigest:!!b.quoteId===!!b.disclosureDigest,'Quote and disclosure must be supplied together.');
 export const vehicleServicesCatchmentV2Result=z.object({
   contractVersion:z.literal(2),externalRequestId:reference,requestId:z.uuid().nullable(),
   state:z.enum(['manual-review','ineligible','awaiting-quote','awaiting-approval','approved','dispatched','completed']),
@@ -38,7 +38,11 @@ export const vehicleServicesCatchmentV2DetailedResult=vehicleServicesCatchmentV2
  quote:vehicleServicesCatchmentV2Result.shape.quote.unwrap().extend({
   details:z.object({
    tariffVersionId:z.uuid(),payer:z.enum(['customer','insurer']),
-   entitlement:z.object({applied:z.boolean(),creditMinor:z.string().regex(/^\d+$/)}).strict(),
+   entitlement:z.object({applied:z.boolean(),creditMinor:z.string().regex(/^\d+$/),
+    status:z.enum(['not-selected','service-excluded','exhausted','no-credit','applied']),
+    coveredServices:z.array(serviceKindSchema).nullable(),excludedServices:z.array(serviceKindSchema).nullable()}).strict(),
+   disclosure:z.object({version:z.literal(1),digest:z.string().regex(/^[a-f0-9]{64}$/),customerMayAccept:z.boolean(),
+    reason:z.enum(['ready','insurer-approval-required','safety-review-required','expired','state-review-required'])}).strict(),
    legs:z.array(z.object({kind:z.enum(['base-pickup','loaded','return']),metres:z.string().regex(/^\d+$/)}).strict()),
    safety:z.enum(['review-required','reviewed']),
    supplementary:z.boolean(),

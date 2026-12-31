@@ -4,7 +4,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { authorisedScope } from './identity.js';
 import { type Database,uuid } from './db.js';
-import { proposeCatchment,decideCatchment,quoteCatchment,approveCatchment,reviewCatchmentSafety,dispatchCatchment,
+import { bindCatchmentInsurer,proposeCatchment,decideCatchment,quoteCatchment,approveCatchment,reviewCatchmentSafety,dispatchCatchment,
   proposeCatchmentActual,approveCatchmentActual,completeCatchment,grantCatchmentInsurer,revokeCatchmentInsurer,
   submitCatchmentReferral,readCatchmentV2Review,reviewCatchmentV2Revision,readCatchment,recordCatchmentProgress,listCatchmentPolicies,recordCatchmentAccount,recordCatchmentMembership,revokeCatchmentMembership,recordCatchmentLocationReview,approveCatchmentRoute } from './service-catchment.js';
 
@@ -34,7 +34,7 @@ export function registerCatchmentRoutes(app:FastifyInstance,db:Database,config:L
     return reply.header('Cache-Control','no-store').send(await lookupCatchmentLocation(db,await authorisedScope(db,request,siteId,false),provider,request.body));
   });
   const transitions=[
-    ['v2-requests/:id/review',reviewCatchmentV2Revision],['policies/:id/decision',decideCatchment],['cases/:id/insurer-approval',(db:Database,s:import('./db.js').Scope,key:string,id:string,raw:unknown)=>approveCatchment(db,s,key,id,raw,true)],['cases/:id/payer-approval',approveCatchment],
+    ['requests/:id/insurer-payer',bindCatchmentInsurer],['v2-requests/:id/review',reviewCatchmentV2Revision],['policies/:id/decision',decideCatchment],['cases/:id/insurer-approval',(db:Database,s:import('./db.js').Scope,key:string,id:string,raw:unknown)=>approveCatchment(db,s,key,id,raw,true)],['cases/:id/payer-approval',approveCatchment],
     ['cases/:id/safety-review',reviewCatchmentSafety],['cases/:id/dispatch',dispatchCatchment],
     ['accounts/:id/revoke',(db:Database,s:import('./db.js').Scope,key:string,id:string,raw:unknown)=>revokeCatchmentMembership(db,s,key,id,raw,true)],
     ['memberships/:id/revoke',(db:Database,s:import('./db.js').Scope,key:string,id:string,raw:unknown)=>revokeCatchmentMembership(db,s,key,id,raw,false)],

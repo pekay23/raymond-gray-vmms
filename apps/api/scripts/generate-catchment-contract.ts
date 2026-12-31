@@ -8,7 +8,7 @@ const schemas={
  'staff/cases/:id/dispatch':c.dispatch,'staff/cases/:id/progress':c.progressInput,
  'staff/cases/:id/actuals':c.actualInput,'staff/cases/:id/actuals-approval':c.actualDecision,
  'staff/cases/:id/complete':c.actualDecision,'staff/insurer-access':c.accessInput,
- 'staff/referrals':c.referral,'staff/accounts':c.accountInput,'staff/memberships':c.membershipInput,
+ 'staff/referrals':c.referral,'staff/requests/:id/insurer-payer':c.insurerPayerInput,'staff/accounts':c.accountInput,'staff/memberships':c.membershipInput,
  'staff/manual-routes':c.manualRouteInput,'staff/location-reviews':c.locationReviewInput,'staff/revoke':z.object({reason:z.string().trim().min(1).max(1000)}).strict(),
  'staff/locations/geocode':z.object({address:z.string().trim().min(1).max(500)}).strict(),
  'proposed-v2/submission':v.vehicleServicesCatchmentV2Submission,'proposed-v2/tracking':v.vehicleServicesCatchmentV2Tracking,

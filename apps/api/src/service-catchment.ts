@@ -108,7 +108,7 @@ export const quoteInput=z.object({
   requestId:uuid,recoveryRequestId:uuid.nullable(),zoneId:uuid,tariffId:uuid,kind:serviceKindSchema,
   pickup:locationSchema,destination:locationSchema.nullable(),
   pickupRoadEstimateId:uuid.nullable(),destinationRoadEstimateId:uuid.nullable(),
-  customerAccountId:uuid.nullable(),membershipId:uuid.nullable(),destinationAgreed:z.boolean(),payerPartyId:uuid,
+  customerAccountId:uuid.nullable(),membershipId:uuid.nullable(),destinationAgreed:z.boolean(),payerKind:z.enum(['customer','insurer']),payerPartyId:uuid,
   vehicleClass:z.string().min(1),equipmentClass:z.string().min(1),legs:z.array(journeyLegSchema).max(3),
   holiday:z.boolean().nullable(),extras:z.array(z.string().min(1)).max(50),evidenceId:uuid,reason,
   expectedVersion:z.number().int().positive().nullable(),
@@ -120,7 +120,7 @@ export async function quoteCatchment(db:Database,s:Scope,key:string,raw:unknown,
     authorize:async(c,m)=>{writable(m);grant=await authority(c,s,'catchment.quote.prepare');},
     apply:async c=>{
       await evidence(c,s,b.evidenceId);
-      const request=await c.query(`SELECT r.work_order_id,w.vehicle_id FROM service_requests r JOIN work_orders w
+      const request=await c.query(`SELECT r.work_order_id,w.vehicle_id,w.client_party_id FROM service_requests r JOIN work_orders w
         ON w.organisation_id=r.organisation_id AND w.site_id=r.site_id AND w.id=r.work_order_id
         WHERE r.organisation_id=$1 AND r.site_id=$2 AND r.id=$3 FOR UPDATE OF r`,[...scopeArgs(s),b.requestId]);
       if(!request.rowCount)throw new ApiError(409,'LINKED_WORK_REQUIRED','Link the request to its work order first.');
@@ -147,7 +147,7 @@ export async function quoteCatchment(db:Database,s:Scope,key:string,raw:unknown,
       if(v2.rowCount){
         const v=v2.rows[0];
         const reviewed=await c.query('SELECT 1 FROM catchment_v2_revision_reviews WHERE organisation_id=$1 AND site_id=$2 AND request_link_id=$3 AND revision=$4',[...scopeArgs(s),v.id,v.revision]);
-        if(!reviewed.rowCount||b.customerAccountId!==v.account_id||b.payerPartyId!==v.party_id||
+        if(!reviewed.rowCount||b.customerAccountId!==v.account_id||(b.payerKind==='customer'&&b.payerPartyId!==v.party_id)||
           request.rows[0].vehicle_id!==v.vehicle_id||b.kind!==v.payload.service)
           throw new ApiError(409,'CUSTOMER_REQUEST_REVIEW','Review the latest verified customer request and vehicle.');
       }else{
@@ -156,15 +156,22 @@ export async function quoteCatchment(db:Database,s:Scope,key:string,raw:unknown,
       }
       const payer=await c.query('SELECT id FROM parties WHERE organisation_id=$1 AND id=$2',[s.organisationId,b.payerPartyId]);
       if(!payer.rowCount)throw new ApiError(404,'PAYER_NOT_FOUND','Payer unavailable.');
-      const referral=await c.query(`SELECT a.party_id,a.vehicle_id,w.vehicle_id AS order_vehicle FROM catchment_insurer_referrals r
+      const referral=await c.query(`SELECT a.party_id,a.vehicle_id,w.vehicle_id AS order_vehicle,v.access_id AS revoked FROM catchment_insurer_referrals r
         JOIN catchment_insurer_access a ON a.organisation_id=r.organisation_id AND a.site_id=r.site_id AND a.id=r.access_id
+        JOIN evidence_records e ON e.organisation_id=a.organisation_id AND e.site_id=a.site_id AND e.id=a.evidence_id AND e.scan_state='accepted'
+        JOIN memberships m ON m.site_id=a.site_id AND m.user_id=a.actor_id AND m.active
+        JOIN staff_users u ON u.id=a.actor_id AND u.active
+        LEFT JOIN catchment_insurer_revocations v ON v.organisation_id=a.organisation_id AND v.site_id=a.site_id AND v.access_id=a.id
         JOIN work_orders w ON w.organisation_id=r.organisation_id AND w.site_id=r.site_id AND w.id=$4
         WHERE r.organisation_id=$1 AND r.site_id=$2 AND r.request_id=$3`,[...scopeArgs(s),b.requestId,request.rows[0].work_order_id]);
-      if(referral.rowCount&&(referral.rows[0].party_id!==b.payerPartyId||referral.rows[0].vehicle_id!==referral.rows[0].order_vehicle))
+      if((b.payerKind==='insurer'&&(!referral.rowCount||referral.rows[0].revoked||referral.rows[0].party_id!==b.payerPartyId||referral.rows[0].vehicle_id!==referral.rows[0].order_vehicle)) ||
+        (b.payerKind==='customer'&&(!!referral.rowCount||b.payerPartyId!==(v2.rows[0]?.party_id??request.rows[0].client_party_id))))
         throw new ApiError(409,'REFERRAL_MISMATCH','The payer and vehicle must match the insurer referral.');
       const now=new Date();
       const account=b.customerAccountId?await c.query(`SELECT id,accra_based FROM catchment_customer_accounts
-        WHERE organisation_id=$1 AND site_id=$2 AND id=$3 AND vehicle_id=$4 AND NOT EXISTS (SELECT 1 FROM catchment_account_revocations r WHERE r.organisation_id=catchment_customer_accounts.organisation_id AND r.site_id=catchment_customer_accounts.site_id AND r.account_id=catchment_customer_accounts.id)`,[...scopeArgs(s),b.customerAccountId,request.rows[0].vehicle_id]):null;
+        WHERE organisation_id=$1 AND site_id=$2 AND id=$3 AND vehicle_id=$4 AND EXISTS(SELECT 1 FROM evidence_records e WHERE e.organisation_id=catchment_customer_accounts.organisation_id
+        AND e.site_id=catchment_customer_accounts.site_id AND e.id=catchment_customer_accounts.evidence_id AND e.scan_state='accepted')
+        AND NOT EXISTS (SELECT 1 FROM catchment_account_revocations r WHERE r.organisation_id=catchment_customer_accounts.organisation_id AND r.site_id=catchment_customer_accounts.site_id AND r.account_id=catchment_customer_accounts.id)`,[...scopeArgs(s),b.customerAccountId,request.rows[0].vehicle_id]):null;
       if(b.customerAccountId&&!account?.rowCount)throw new ApiError(409,'ACCOUNT_NOT_VERIFIED','Verify the customer account for this vehicle.');
 
       const zone=catchmentPolicySchema.parse(await approvedPolicy(c,s,b.zoneId,'zone',now));
@@ -185,6 +192,7 @@ export async function quoteCatchment(db:Database,s:Scope,key:string,raw:unknown,
       }
 
       const priorCase=await c.query('SELECT id FROM service_catchment_cases WHERE organisation_id=$1 AND site_id=$2 AND request_id=$3',[...scopeArgs(s),b.requestId]);
+      if(b.payerKind==='insurer'&&b.membershipId)throw new ApiError(409,'MEMBERSHIP_PAYER_REVIEW','Insurer membership offsets require separate approved policy.');
       const benefit=await membershipBenefit(c,s,b.membershipId,b.customerAccountId,b.kind,now,tariff.baseMinor,priorCase.rows[0]?.id??null);
 
       const zoneDistance=async (location:typeof b.pickup|null,estimateId:string|null)=>{
@@ -279,6 +287,7 @@ export async function approveCatchment(db:Database,s:Scope,key:string,id:string,
         const access=await c.query(`SELECT 1 FROM service_catchment_cases c JOIN catchment_insurer_referrals r
           ON r.organisation_id=c.organisation_id AND r.site_id=c.site_id AND r.request_id=c.request_id
           JOIN catchment_insurer_access a ON a.organisation_id=r.organisation_id AND a.site_id=r.site_id AND a.id=r.access_id
+          JOIN evidence_records e ON e.organisation_id=a.organisation_id AND e.site_id=a.site_id AND e.id=a.evidence_id AND e.scan_state='accepted'
           LEFT JOIN catchment_insurer_revocations v ON v.organisation_id=a.organisation_id AND v.site_id=a.site_id AND v.access_id=a.id
           WHERE c.organisation_id=$1 AND c.site_id=$2 AND c.id=$3 AND a.actor_id=$4 AND a.party_id=c.payer_party_id AND v.access_id IS NULL`,
           [...scopeArgs(s),id,s.actorId]);
@@ -293,6 +302,7 @@ export async function approveCatchment(db:Database,s:Scope,key:string,id:string,
       if(q.id!==b.quoteId)throw new ApiError(409,'QUOTE_CHANGED','Approve the latest quotation.');
       await evidence(c,s,b.evidenceId);
       const snap=q.snapshot as unknown as {input:z.infer<typeof quoteInput>;benefit:{minor:string};tariff:{baseMinor:string}};
+      if((snap.input.payerKind==='insurer')!==insurer)throw new ApiError(403,'PAYER_AUTHORITY_REQUIRED','Use the matching payer approval route.');
       const benefit=await membershipBenefit(c,s,snap.input.membershipId,snap.input.customerAccountId,snap.input.kind,new Date(),snap.tariff.baseMinor,id);
       if(benefit.minor!==snap.benefit.minor)throw new ApiError(409,'BENEFIT_CHANGED','The remaining entitlement changed. Prepare a new quote.');
       await c.query(`INSERT INTO service_catchment_approvals(id,organisation_id,site_id,quote_id,payer_party_id,evidence_id,actor_id,grant_id,grant_revision)
@@ -354,7 +364,7 @@ export async function reviewCatchmentSafety(db:Database,s:Scope,key:string,id:st
     lockSerializationRoots:async c=>{current=await lockCase(c,s,id);},
     authorize:async(c,m)=>{writable(m);grant=await authority(c,s,'catchment.safety.review');},
     apply:async c=>{
-      if(current.version!==b.expectedVersion||current.state!=='approved')throw new ApiError(409,'STALE_VERSION','Refresh the approved case.');
+      if(current.version!==b.expectedVersion||!['quoted','approved'].includes(current.state))throw new ApiError(409,'STALE_VERSION','Refresh the quoted or approved case.');
       const q=await latestQuote(c,s,id);
       if(q.id!==b.quoteId)throw new ApiError(409,'QUOTE_CHANGED','Review the latest quotation.');
       const orderVersion=await lockOrderAndCheck(c,s,current.work_order_id);
@@ -586,12 +596,13 @@ export async function listCatchmentPolicies(db:Database,s:Scope,requestId:string
   });
 }
 async function membershipBenefit(c:PoolClient,s:Scope,id:string|null,accountId:string|null,kind:string,at:Date,baseMinor:string,caseId:string|null){
-  if(!id)return {minor:'0',reference:null,remaining:null};
+  if(!id)return {minor:'0',reference:null,remaining:null,status:'not-selected' as const,coveredServices:null,excludedServices:null};
   const m=await c.query(`SELECT m.* FROM catchment_memberships m LEFT JOIN catchment_membership_revocations r
     ON r.organisation_id=m.organisation_id AND r.site_id=m.site_id AND r.membership_id=m.id
     LEFT JOIN catchment_account_revocations a ON a.organisation_id=m.organisation_id AND a.site_id=m.site_id AND a.account_id=m.account_id
     WHERE m.organisation_id=$1 AND m.site_id=$2 AND m.id=$3 AND m.account_id=$4 AND r.membership_id IS NULL
-    AND a.account_id IS NULL AND m.effective_from<=$5 AND m.effective_until>$5`,[...scopeArgs(s),id,accountId,at]);
+    AND a.account_id IS NULL AND EXISTS(SELECT 1 FROM evidence_records e WHERE e.organisation_id=m.organisation_id
+    AND e.site_id=m.site_id AND e.id=m.evidence_id AND e.scan_state='accepted') AND m.effective_from<=$5 AND m.effective_until>$5`,[...scopeArgs(s),id,accountId,at]);
   if(!m.rowCount)throw new ApiError(409,'MEMBERSHIP_UNAVAILABLE','Select a current verified membership.');
   const row=m.rows[0];
   const uses=await c.query(`SELECT count(*)::int AS n FROM (
@@ -601,7 +612,11 @@ async function membershipBenefit(c:PoolClient,s:Scope,id:string|null,accountId:s
   const remaining=Math.max(0,Number(row.allowed_uses)-Number(uses.rows[0].n));
   const applies=row.services.includes(kind)&&remaining>0;
   const minor=applies?(BigInt(row.benefit_minor)<BigInt(baseMinor)?String(row.benefit_minor):baseMinor):'0';
-  return {minor,reference:minor==='0'?null:String(row.package_reference),remaining};
+  const services=serviceKindSchema.options;
+  const coveredServices=services.filter(k=>row.services.includes(k));
+  const excludedServices=services.filter(k=>!row.services.includes(k));
+  const status=!row.services.includes(kind)?'service-excluded':remaining===0?'exhausted':minor==='0'?'no-credit':'applied';
+  return {minor,reference:minor==='0'?null:String(row.package_reference),remaining,status,coveredServices,excludedServices};
 }
 export const accountInput=z.object({partyId:uuid,vehicleId:uuid,registeredAddress:z.string().trim().min(1).max(500),
   accraBased:z.boolean(),evidenceId:uuid,reason}).strict();
@@ -745,4 +760,30 @@ export async function readCatchmentV2Review(db:Database,s:Scope,requestId:string
   await recordSensitiveRead(c,s,'catchment-read-prepared',1,readId);
   return {revision:r.rows[0].revision,reviewed:!!r.rows[0].review_id,submission:r.rows[0].payload,consents:consent.rows};
  });
+}
+
+// Bind an existing, independently granted insurer access to a verified request.
+// This does not create access or establish a payer agreement.
+export const insurerPayerInput=z.object({accessId:uuid,reason}).strict();
+export async function bindCatchmentInsurer(db:Database,s:Scope,key:string,id:string,raw:unknown){
+ const b=insurerPayerInput.parse(raw);const bindingId=randomUUID();let grant:Grant;
+ return runStaffCommand(db,{scope:s,commandId:key,operation:'catchment.insurer-payer-bound',targetAggregateId:id,payload:b,responseSchema:result,
+  lockSerializationRoots:c=>lockAdvisoryRoots(c,[root(s),`catchment-request:${s.organisationId}:${s.siteId}:${id}`]),
+  authorize:async(c,m)=>{writable(m);grant=await authority(c,s,'catchment.insurer.manage');},
+  apply:async c=>{
+   const r=await c.query(`SELECT w.vehicle_id FROM service_requests r JOIN work_orders w
+    ON w.organisation_id=r.organisation_id AND w.site_id=r.site_id AND w.id=r.work_order_id
+    WHERE r.organisation_id=$1 AND r.site_id=$2 AND r.id=$3 FOR UPDATE OF r`,[...scopeArgs(s),id]);
+   const a=await c.query(`SELECT a.* FROM catchment_insurer_access a JOIN memberships m ON m.user_id=a.actor_id AND m.site_id=a.site_id
+    JOIN staff_users u ON u.id=a.actor_id JOIN evidence_records e ON e.organisation_id=a.organisation_id AND e.site_id=a.site_id AND e.id=a.evidence_id
+    LEFT JOIN catchment_insurer_revocations v ON v.organisation_id=a.organisation_id AND v.site_id=a.site_id AND v.access_id=a.id
+    WHERE a.organisation_id=$1 AND a.site_id=$2 AND a.id=$3 AND m.active AND u.active AND e.scan_state='accepted' AND v.access_id IS NULL`,
+    [...scopeArgs(s),b.accessId]);
+   if(!r.rowCount||!a.rowCount||r.rows[0].vehicle_id!==a.rows[0].vehicle_id)throw new ApiError(409,'REFERRAL_MISMATCH','Verify the insurer and vehicle.');
+   const existing=await c.query('SELECT 1 FROM service_catchment_cases WHERE organisation_id=$1 AND site_id=$2 AND request_id=$3 UNION ALL SELECT 1 FROM catchment_insurer_referrals WHERE organisation_id=$1 AND site_id=$2 AND request_id=$3',[...scopeArgs(s),id]);
+   if(existing.rowCount)throw new ApiError(409,'PAYER_CHANGED','Payer binding requires review before quotation.');
+   await c.query('INSERT INTO catchment_insurer_referrals(organisation_id,site_id,request_id,access_id) VALUES($1,$2,$3,$4)',[...scopeArgs(s),id,b.accessId]);
+   await c.query("INSERT INTO aggregate_roots(id,organisation_id,site_id,aggregate_type) VALUES($1,$2,$3,'catchment-insurer-payer')",[bindingId,...scopeArgs(s)]);
+   return {aggregateId:bindingId,aggregateType:'catchment-insurer-payer',version:1,previous:{},next:{requestId:id,insurerAccessId:b.accessId,grant},reason:b.reason};
+  },project:async()=>({id:bindingId,version:1})});
 }

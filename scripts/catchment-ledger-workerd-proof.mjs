@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {createHash} from 'node:crypto';
+import {createHash,createHmac,randomUUID} from 'node:crypto';
 import {execFileSync} from 'node:child_process';
 import {readFile,readdir} from 'node:fs/promises';
 import {createRequire} from 'node:module';
@@ -69,5 +69,52 @@ try{
  const denied=await fetchPath('/api/v1/health');assert.equal(denied.status,503);
  await owner.query("DELETE FROM schema_migrations WHERE name='synthetic_drift.sql'");
  assert.equal((await fetchPath('/api/v1/health')).status,200);
- console.log('PASS',names.length,'checksummed migrations, rollback, restricted ACLs, Workerd health/session, drift rejection');
+ // Synthetic identities only, in the disposable database asserted above.
+ const [org,site,actor,party,customer,vehicle,evidence,grant,account,link]=Array.from({length:10},randomUUID);
+ await owner.query('INSERT INTO organisations(id,name) VALUES($1,$2)',[org,'Synthetic']);
+ await owner.query('INSERT INTO sites(id,organisation_id,code,name) VALUES($1,$2,$3,$4)',[site,org,'S','Synthetic']);
+ await owner.query('INSERT INTO staff_users(id,username,display_name,password_hash) VALUES($1,$2,$2,$3)',[actor,'synthetic-'+actor,'synthetic']);
+ await owner.query('INSERT INTO memberships(user_id,site_id,can_write) VALUES($1,$2,true)',[actor,site]);
+ for(const [id,cap] of [[grant,'catchment.membership.manage'],[randomUUID(),'catchment.integration.submit'],[randomUUID(),'catchment.integration.read'],[randomUUID(),'catchment.integration.consent']])
+  await owner.query("INSERT INTO staff_authority_grants(id,organisation_id,site_id,staff_user_id,capability,grant_revision,granted_by,basis_reference,valid_from) VALUES($1,$2,$3,$4,$5,1,$4,'Synthetic',now()-interval '1 day')",[id,org,site,actor,cap]);
+ await owner.query("INSERT INTO parties(id,organisation_id,party_kind,display_name) VALUES($1,$2,'organisation','Synthetic')",[party,org]);
+ await owner.query("INSERT INTO customers(id,organisation_id,name,phone,email) VALUES($1,$2,'Synthetic','000','test@example.invalid')",[customer,org]);
+ await owner.query("INSERT INTO vehicles(id,organisation_id,customer_id,vin,registration,make,model) VALUES($1,$2,$3,'WVWZZZ1JZXW000001','TEST','Test','Test')",[vehicle,org,customer]);
+ await owner.query("INSERT INTO evidence_records(id,organisation_id,site_id,scan_state,sha256,media_type,size_bytes,created_by,purpose_kind,target_id) VALUES($1,$2,$3,'accepted',$4,'application/pdf',100,$5,'work-order',$6)",[evidence,org,site,'a'.repeat(64),actor,vehicle]);
+ await owner.query("INSERT INTO catchment_customer_accounts(id,organisation_id,site_id,party_id,vehicle_id,registered_address,accra_based,evidence_id,verified_by,grant_id,grant_revision) VALUES($1,$2,$3,$4,$5,'Synthetic',true,$6,$7,$8,1)",[account,org,site,party,vehicle,evidence,actor,grant]);
+ await owner.query("INSERT INTO catchment_v2_identity_links(id,organisation_id,site_id,customer_subject,vehicle_reference,account_id,evidence_id) VALUES($1,$2,$3,'synthetic-sub','synthetic-vehicle',$4,$5)",[link,org,site,account,evidence]);
+ const secret='synthetic-workerd-key-'.repeat(3),enabled={...env,CATCHMENT_V2_ENABLED:txt('true'),
+  CATCHMENT_V2_CONTRACT_CONFIRMED:txt('true'),CATCHMENT_V2_EXTENDED_PROJECTION_CONFIRMED:txt('true'),
+  CATCHMENT_V2_ORGANISATION_ID:txt(org),CATCHMENT_V2_SITE_ID:txt(site),CATCHMENT_V2_ACTOR_ID:txt(actor),
+  CATCHMENT_V2_KEYS:txt(JSON.stringify([{id:'synthetic',secret,from:'2020-01-01T00:00:00Z',until:'2099-01-01T00:00:00Z'}]))};
+ await mf.dispose();
+ mf=new Miniflare({host:'127.0.0.1',port:0,workers:[{config:{name:'enabled-fixture',manifest,
+  compatibilityDate:'2026-12-23',compatibilityFlags:['nodejs_compat','enable_nodejs_http_server_modules'],env:enabled}}]});
+ await mf.ready;
+ const live=await mf.getWorker('enabled-fixture');
+ const paths='/api/v1/integrations/vehicle-services/v2/';
+ async function signed(path,body,id=randomUUID(),signedPath=paths+path){
+  const bytes=JSON.stringify(body),timestamp=new Date().toISOString(),digest=createHash('sha256').update(bytes).digest('hex');
+  const signature=createHmac('sha256',secret).update(['POST',signedPath,timestamp,id,digest].join('\n')).digest('hex');
+  return live.fetch('https://vmms-production-api.internal'+paths+path,{method:'POST',headers:{
+   'x-vmms-edge-to-api':token,'x-vmms-verified-client-ip':'192.0.2.10','content-type':'application/json',
+   'x-vehicle-services-key-id':'synthetic','x-vehicle-services-timestamp':timestamp,'x-vehicle-services-delivery-id':id,
+   'x-vehicle-services-body-sha256':digest,'x-vehicle-services-signature':signature},body:bytes});
+ }
+ const external=randomUUID(),delivery=randomUUID(),location={address:'Synthetic',point:{lat:0,lng:0},correctedByCustomer:true,
+  capture:{source:'manual',capturedAt:new Date().toISOString(),accuracyMetres:null}};
+ const submission={contractVersion:2,externalRequestId:external,revision:1,customerSubject:'synthetic-sub',
+  vehicleReference:'synthetic-vehicle',service:'home',pickup:location,destination:null,condition:'Synthetic',destinationAgreement:false};
+ const first=await signed('requests',submission,delivery);assert.equal(first.status,200,await first.clone().text());
+ const response=await first.json();assert.deepEqual(await (await signed('requests',submission,delivery)).json(),response);
+ assert.equal((await signed('requests',{...submission,condition:'changed'},delivery)).status,409);
+ assert.equal((await signed('requests',submission,randomUUID(),paths+'tracking')).status,401);
+ assert.equal((await signed('tracking',{contractVersion:2,externalRequestId:external,customerSubject:'other'})).status,404);
+ const callback={contractVersion:2,externalRequestId:external,customerSubject:'synthetic-sub',quoteId:null,
+  disclosureDigest:null,decision:'callback',consentReference:'synthetic-callback'};
+ const callbackId=randomUUID();const recorded=await signed('approvals',callback,callbackId);assert.equal(recorded.status,200,await recorded.clone().text());
+ assert.equal((await signed('approvals',callback,callbackId)).status,200);
+ await owner.query('UPDATE catchment_v2_identity_links SET revoked_at=now() WHERE id=$1',[link]);
+ assert.equal((await signed('requests',submission,delivery)).status,404);
+ console.log('PASS',names.length,'checksummed migrations, rollback, restricted ACLs, Workerd health/session, disabled and enabled v2, replay, scope, revocation, drift rejection');
 }finally{await mf?.dispose();await runtime?.end();await owner.end();}

@@ -13,7 +13,7 @@ import { proposeVehicleBillingSource,approveVehicleBillingSource } from '../src/
 import { createLocationProvider } from '../src/catchment-location-provider.js';
 import { proposeCatchment,decideCatchment,quoteCatchment,approveCatchment,reviewCatchmentSafety,dispatchCatchment,
   proposeCatchmentActual,approveCatchmentActual,completeCatchment,readCatchment,grantCatchmentInsurer,
-  submitCatchmentReferral,revokeCatchmentInsurer,recordCatchmentAccount,recordCatchmentMembership,revokeCatchmentMembership,approveCatchmentRoute } from '../src/service-catchment.js';
+  bindCatchmentInsurer,submitCatchmentReferral,revokeCatchmentInsurer,recordCatchmentAccount,recordCatchmentMembership,revokeCatchmentMembership,approveCatchmentRoute } from '../src/service-catchment.js';
 
 const ownerUrl=process.env.CATCHMENT_TEST_OWNER_URL,runtimeUrl=process.env.CATCHMENT_TEST_RUNTIME_URL;
 if(!ownerUrl||!runtimeUrl) test('catchment PostgreSQL tests require isolated local fixture URLs',{skip:true},()=>{});
@@ -91,7 +91,7 @@ else {
   await owner.query('INSERT INTO vehicle_incidents(id,organisation_id,site_id,source_request_id) VALUES($1,$2,$3,$4)',[incident,org,site,request]);
   await owner.query("INSERT INTO vehicle_recovery_requests(id,organisation_id,site_id,incident_id,requested_by,reason) VALUES($1,$2,$3,$4,$5,'Synthetic')",[recovery,org,site,incident,maker]);
   const body={requestId:request,recoveryRequestId:recovery,zoneId:z.id,tariffId:t.id,kind:'recovery',pickup:location(1),destination:location(0),
-   pickupRoadEstimateId:null,destinationRoadEstimateId:null,customerAccountId:account.id,membershipId:null,destinationAgreed:true,payerPartyId:party,
+   pickupRoadEstimateId:null,destinationRoadEstimateId:null,customerAccountId:account.id,membershipId:null,destinationAgreed:true,payerKind:'customer',payerPartyId:party,
    vehicleClass:'test',equipmentClass:'test',legs:[{kind:'loaded',from:{lat:1,lng:0},to:{lat:0,lng:0},metres:'2000',source:'approved-manual',evidence:manualRouteId}],
    holiday:false,extras:[],evidenceId:ev,reason:'Synthetic quote',expectedVersion:null};
   const command=key();
@@ -172,12 +172,18 @@ else {
   const ids=[await newRequest(),await newRequest()];
   const payload=(requestId:string)=>({requestId,recoveryRequestId:null,zoneId,tariffId:policy.id,kind:'home',pickup:location(0),destination:null,
    pickupRoadEstimateId:null,destinationRoadEstimateId:null,customerAccountId:accountId,membershipId:membership.id,
-   destinationAgreed:false,payerPartyId:party,vehicleClass:'test',equipmentClass:'test',
+   destinationAgreed:false,payerKind:'customer',payerPartyId:party,vehicleClass:'test',equipmentClass:'test',
    legs:[{kind:'base-pickup',from:{lat:1,lng:0},to:{lat:0,lng:0},metres:'1000',source:'approved-manual',evidence:manualRouteId}],
    holiday:false,extras:[],evidenceId:ev,reason:'Synthetic',expectedVersion:null});
   const cases=await Promise.all(ids.map(id=>quoteCatchment(runtime,scope(),key(),payload(id),provider)));
   const views=await Promise.all(ids.map(id=>readCatchment(runtime,scope(),id,key(),false)));
   const quotes=views.map(v=>v.quotes[0]!.id);
+  const membershipQuote=views[0]!.quotes[0]!;
+  assert.ok('snapshot' in membershipQuote);
+  const benefit=membershipQuote.snapshot.benefit;
+  assert.equal(benefit.status,'applied');
+  assert.ok(benefit.coveredServices.includes('home'));
+  assert.ok(benefit.excludedServices.includes('recovery'));
   await approveCatchment(runtime,scope(approver),key(),cases[0]!.id,{expectedVersion:1,quoteId:quotes[0],evidenceId:ev,reason:'Approved'});
   await assert.rejects(()=>approveCatchment(runtime,scope(approver),key(),cases[1]!.id,{expectedVersion:1,quoteId:quotes[1],evidenceId:ev,reason:'Attempt'}),/entitlement changed/);
   const revised=await quoteCatchment(runtime,scope(),key(),{...payload(ids[1]!),expectedVersion:1},provider);
@@ -252,7 +258,7 @@ else {
   const tariffId=(await owner.query("SELECT id FROM service_catchment_proposals WHERE kind='tariff' AND payload->>'service'='home' ORDER BY revision DESC LIMIT 1")).rows[0].id;
   const quote={requestId:receipt.requestId,recoveryRequestId:null,zoneId,tariffId,kind:'home',pickup:location(0),destination:null,
    pickupRoadEstimateId:null,destinationRoadEstimateId:null,customerAccountId:account,membershipId:null,destinationAgreed:false,
-   payerPartyId:party,vehicleClass:'test',equipmentClass:'test',legs:[{kind:'base-pickup',from:{lat:1,lng:0},to:{lat:0,lng:0},
+   payerKind:'customer',payerPartyId:party,vehicleClass:'test',equipmentClass:'test',legs:[{kind:'base-pickup',from:{lat:1,lng:0},to:{lat:0,lng:0},
    metres:'1000',source:'approved-manual',evidence:manualRouteId}],holiday:false,extras:[],evidenceId:ev,reason:'Synthetic',expectedVersion:null};
   await assert.rejects(()=>quoteCatchment(runtime,scope(),key(),quote,provider),/Review the latest/);
   await reviewCatchmentV2Revision(runtime,scope(),key(),receipt.requestId,{revision:1,evidenceId:ev,reason:'Verified synthetic request'});
@@ -260,6 +266,71 @@ else {
   const tracked=await send(paths.tracking,{contractVersion:2,externalRequestId:external,customerSubject:'subject-a'});
   assert.equal(tracked.statusCode,200,tracked.body);const q=tracked.json().quote;
   assert.equal(q.details.tariffVersionId,tariffId);assert.equal(q.details.legs[0].metres,'2000');
+  assert.equal(q.details.payer,'customer');
+  assert.equal(q.details.entitlement.status,'not-selected');
+  assert.equal(q.details.entitlement.excludedServices,null);
+  assert.equal(q.details.disclosure.reason,'safety-review-required');
+  const decision={contractVersion:2,externalRequestId:external,customerSubject:'subject-a',quoteId:q.id,
+    disclosureDigest:q.details.disclosure.digest,decision:'accept',consentReference:'synthetic-accept'};
+  assert.equal((await send(paths.approval,decision)).statusCode,409);
+  await reviewCatchmentSafety(runtime,scope(approver),key(),caseRecord.id,{expectedVersion:1,quoteId:q.id,
+    operatorId:operator,qualificationId:qualification,equipmentReference:'Synthetic equipment',evidenceId:ev,reason:'Synthetic review'});
+  const ready=(await send(paths.tracking,{contractVersion:2,externalRequestId:external,customerSubject:'subject-a'})).json().quote;
+  assert.equal(ready.details.disclosure.customerMayAccept,true);
+  const accepted={...decision,disclosureDigest:ready.details.disclosure.digest};
+  let replayGateway:(()=>Promise<Response>)|undefined;
+  if(process.env.VMMS_VEHICLE_SERVICES_CANDIDATE&&process.env.VMMS_VS_EXTENDED==='true'){
+   const gateway=await import(process.env.VMMS_VEHICLE_SERVICES_CANDIDATE+'/src/lib/catchment/v2-gateway.ts');
+   const fetcher=async(url:URL|string|Request,init?:RequestInit)=>{
+    const r=await app.inject({method:'POST',url:new URL(String(url)).pathname,
+     headers:Object.fromEntries(new Headers(init?.headers).entries()),payload:String(init?.body)});
+    return new Response(r.body,{status:r.statusCode,headers:{'content-type':'application/json'}});
+   };
+   const deps={env:{VMMS_CATCHMENT_V2_ENABLED:'true',VMMS_CATCHMENT_V2_CONTRACT_CONFIRMED:'true',
+    VMMS_ORIGIN:'https://vmms.example.test',VEHICLE_SERVICES_ORIGIN:'https://services.example.test',
+    VMMS_V2_KEY_ID:'test-key',VMMS_V2_HMAC_SECRET:secret},ready:true,quoteAcceptanceReady:true,fetcher,
+    identity:{async resolve(){return {subject:'subject-a',vehicleReferences:['vehicle-a']};},
+     async recordConsent(_l:unknown,d:{deliveryId:string}){return 'synthetic-gateway-'+d.deliveryId;}}};
+   const payload={externalRequestId:external,deliveryId:key(),quoteId:q.id,
+    disclosureDigest:ready.details.disclosure.digest,decision:'accept',consent:true};
+   replayGateway=()=>gateway.handleV2(new Request('https://services.example.test/api/catchment-v2/approval',{
+    method:'POST',headers:{origin:deps.env.VEHICLE_SERVICES_ORIGIN,'content-type':'application/json'},body:JSON.stringify(payload)
+   }),'approval',deps);
+   assert.equal((await replayGateway()).status,200);
+  }
+
+  const acceptId=key(),acceptedResponse=await send(paths.approval,accepted,acceptId);
+  assert.equal(acceptedResponse.statusCode,200,acceptedResponse.body);
+  assert.equal((await send(paths.approval,{...accepted,customerSubject:'other'})).statusCode,404);
+  assert.equal((await send(paths.approval,accepted)).statusCode,409);
+  assert.equal((await send(paths.approval,{...accepted,disclosureDigest:'f'.repeat(64)})).statusCode,409);
+  // An explicit insurer access must be bound to this request and vehicle.
+  const insurerParty=key(),insurerExternal=key();
+  await owner.query("INSERT INTO parties(id,organisation_id,party_kind,display_name) VALUES($1,$2,'organisation','Synthetic insurer')",[insurerParty,org]);
+  await owner.query("INSERT INTO staff_authority_grants(id,organisation_id,site_id,staff_user_id,capability,grant_revision,granted_by,basis_reference,valid_from) VALUES($1,$2,$3,$4,'catchment.insurer.approve',1,$4,'Synthetic',now()-interval '1 day')",[key(),org,site,outsider]);
+  const insurerReceipt=await send(paths.submission,{...body,externalRequestId:insurerExternal});
+  assert.equal(insurerReceipt.statusCode,200,insurerReceipt.body);
+  const insurerRequest=insurerReceipt.json().requestId;
+  await owner.query("UPDATE service_requests SET work_order_id=$1,status='converted' WHERE id=$2",[order,insurerRequest]);
+  await reviewCatchmentV2Revision(runtime,scope(),key(),insurerRequest,{revision:1,evidenceId:ev,reason:'Synthetic review'});
+  const insurerAccess=await grantCatchmentInsurer(runtime,scope(),key(),{actorId:outsider,partyId:insurerParty,vehicleId:vehicle,evidenceId:ev,reason:'Synthetic access'});
+  const insurerQuote={...quote,requestId:insurerRequest,payerKind:'insurer',payerPartyId:insurerParty};
+  await assert.rejects(()=>quoteCatchment(runtime,scope(),key(),insurerQuote,provider),/payer and vehicle/);
+  await bindCatchmentInsurer(runtime,scope(),key(),insurerRequest,{accessId:insurerAccess.id,reason:'Synthetic payer referral'});
+  await assert.rejects(()=>quoteCatchment(runtime,scope(),key(),{...insurerQuote,payerKind:'customer'},provider),/verified customer request/);
+  const insurerCase=await quoteCatchment(runtime,scope(),key(),insurerQuote,provider);
+  const insurerTrack=(await send(paths.tracking,{contractVersion:2,externalRequestId:insurerExternal,customerSubject:'subject-a'})).json().quote;
+  assert.equal(insurerTrack.details.payer,'insurer');
+  assert.equal(insurerTrack.details.disclosure.reason,'insurer-approval-required');
+  assert.equal((await send(paths.approval,{...accepted,externalRequestId:insurerExternal,quoteId:insurerTrack.id,
+    disclosureDigest:insurerTrack.details.disclosure.digest,consentReference:'insurer-accept'})).statusCode,409);
+  await assert.rejects(()=>approveCatchment(runtime,scope(approver),key(),insurerCase.id,{expectedVersion:1,
+    quoteId:insurerTrack.id,evidenceId:ev,reason:'Wrong payer'}),/matching payer/);
+  await revokeCatchmentInsurer(runtime,scope(),key(),insurerAccess.id,{reason:'Synthetic revocation'});
+  await assert.rejects(()=>approveCatchment(runtime,scope(outsider),key(),insurerCase.id,{expectedVersion:1,
+    quoteId:insurerTrack.id,evidenceId:ev,reason:'Revoked'},true));
+  await assert.rejects(()=>readCatchment(runtime,scope(outsider),insurerRequest,key(),true));
+
   if(process.env.VMMS_VEHICLE_SERVICES_CANDIDATE){
    // Exercise the actual isolated Vehicle Services gateway against Fastify.
    const gateway=await import(process.env.VMMS_VEHICLE_SERVICES_CANDIDATE+'/src/lib/catchment/v2-gateway.ts');
@@ -272,7 +343,7 @@ else {
     VMMS_ORIGIN:'https://vmms.example.test',VEHICLE_SERVICES_ORIGIN:'https://services.example.test',
     VMMS_V2_KEY_ID:'test-key',VMMS_V2_HMAC_SECRET:secret};
    const deps={env,ready:true,fetcher,identity:{async resolve(){return {subject:'subject-a',vehicleReferences:['vehicle-a']};},
-    async recordConsent(){return 'synthetic-gateway-consent';}}};
+    async recordConsent(_link:unknown,d:{deliveryId:string}){return 'synthetic-gateway-'+d.deliveryId;}}};
    const browser=(value:unknown)=>new Request('https://services.example.test/api/catchment-v2/tracking',{
     method:'POST',headers:{origin:env.VEHICLE_SERVICES_ORIGIN,'content-type':'application/json'},body:JSON.stringify(value)});
    const mismatched=await gateway.handleV2(browser({externalRequestId:external,deliveryId:key()}),'tracking',deps);
@@ -282,15 +353,15 @@ else {
      vehicleReference:'vehicle-a',service:'home',pickup:body.pickup,destination:null,condition:'Synthetic',
      destinationAgreement:false}),'submission',deps);
     assert.equal(newSubmission.status,200);
-    const callback=await gateway.handleV2(browser({externalRequestId:external,deliveryId:key(),quoteId:q.id,
+    const callback=await gateway.handleV2(browser({externalRequestId:external,deliveryId:key(),quoteId:null,disclosureDigest:null,
      decision:'callback',consent:true}),'approval',deps);
     assert.equal(callback.status,200);
-    const accept=await gateway.handleV2(browser({externalRequestId:external,deliveryId:key(),quoteId:q.id,
+    const accept=await gateway.handleV2(browser({externalRequestId:external,deliveryId:key(),quoteId:q.id,disclosureDigest:q.details.disclosure.digest,
      decision:'accept',consent:true}),'approval',deps);
     assert.equal(accept.status,409);
    }else assert.equal(mismatched.status,502,'Existing strict VS projection must reject the unconfirmed extension');
   }
-  const consent={contractVersion:2,externalRequestId:external,customerSubject:'subject-a',quoteId:q.id,decision:'callback',consentReference:'synthetic-consent'};
+  const consent={contractVersion:2,externalRequestId:external,customerSubject:'subject-a',quoteId:null,disclosureDigest:null,decision:'callback',consentReference:'synthetic-consent'};
   const consentId=key();assert.equal((await send(paths.approval,consent,consentId)).statusCode,200);
   assert.equal((await send(paths.approval,consent,consentId)).statusCode,200);
   const staffView=await readCatchmentV2Review(runtime,scope(),receipt.requestId,key());
@@ -299,8 +370,11 @@ else {
   assert.equal((await send(paths.submission,{...body,revision:2})).statusCode,200);
   const after=await send(paths.tracking,{contractVersion:2,externalRequestId:external,customerSubject:'subject-a'});
   assert.equal(after.json().state,'manual-review');assert.equal(after.json().quote,null);
+  assert.deepEqual((await send(paths.approval,accepted,acceptId)).json(),acceptedResponse.json());
+  if(replayGateway)assert.equal((await replayGateway()).status,200);
+  assert.equal((await send(paths.approval,accepted)).statusCode,409);
   await assert.rejects(()=>approveCatchment(runtime,scope(approver),key(),caseRecord.id,
-   {expectedVersion:1,quoteId:q.id,evidenceId:ev,reason:'Stale'}),/latest customer revision/);
+   {expectedVersion:1,quoteId:q.id,evidenceId:ev,reason:'Stale'}),/Refresh the quotation/);
   await owner.query('UPDATE catchment_v2_identity_links SET revoked_at=now() WHERE id=$1',[link]);
   assert.equal((await send(paths.submission,body,delivery)).statusCode,404);
   await app.close();

@@ -1,4 +1,4 @@
-import {randomUUID} from 'node:crypto';
+import {createHash,randomUUID} from 'node:crypto';
 import type {FastifyInstance,FastifyRequest} from 'fastify';
 import {z} from 'zod';
 import type {Config} from './config.js';
@@ -91,15 +91,47 @@ async function projection(c:import('pg').PoolClient,s:Scope,link:Record<string,a
  const snap=row.snapshot,classification=snap.decision.classification;
  const reviewed=await c.query(`SELECT 1 FROM service_catchment_safety_reviews v JOIN service_catchment_cases c
  ON c.organisation_id=v.organisation_id AND c.site_id=v.site_id AND c.id=v.case_id
- WHERE v.organisation_id=$1 AND v.site_id=$2 AND v.quote_id=$3 AND c.request_id=$4 LIMIT 1`,[...scopeArgs(s),row.id,link.request_id]);
+ JOIN work_orders w ON w.organisation_id=c.organisation_id AND w.site_id=c.site_id AND w.id=c.work_order_id
+ JOIN evidence_records e ON e.organisation_id=v.organisation_id AND e.site_id=v.site_id AND e.id=v.evidence_id AND e.scan_state='accepted'
+ JOIN staff_qualifications q ON q.organisation_id=v.organisation_id AND q.site_id=v.site_id AND q.id=v.qualification_id
+ JOIN memberships m ON m.site_id=q.site_id AND m.user_id=q.staff_user_id AND m.active
+ JOIN staff_users u ON u.id=q.staff_user_id AND u.active
+ WHERE v.organisation_id=$1 AND v.site_id=$2 AND v.quote_id=$3 AND c.request_id=$4 AND v.work_order_version=w.version
+ AND q.state='accepted' AND q.valid_from<=clock_timestamp() AND (q.valid_until IS NULL OR q.valid_until>clock_timestamp())
+ AND q.powertrain_classes @> ARRAY[w.powertrain_class]::text[] AND q.restrictions='[]'::jsonb
+ AND NOT EXISTS(SELECT 1 FROM staff_qualifications n WHERE n.organisation_id=q.organisation_id AND n.site_id=q.site_id
+  AND n.staff_user_id=q.staff_user_id AND n.qualification_code=q.qualification_code AND n.qualification_revision>q.qualification_revision)
+ AND NOT EXISTS(SELECT 1 FROM holds h JOIN work_orders hw ON hw.organisation_id=h.organisation_id AND hw.site_id=h.site_id AND hw.id=h.work_order_id
+  LEFT JOIN work_order_hold_resolutions hr ON hr.organisation_id=h.organisation_id AND hr.site_id=h.site_id AND hr.work_order_id=h.work_order_id AND hr.hold_id=h.id
+  WHERE h.organisation_id=w.organisation_id AND h.site_id=w.site_id AND hw.vehicle_id=w.vehicle_id AND h.severity='stop' AND hr.id IS NULL)
+ AND w.powertrain_class IS NOT NULL
+ AND (w.powertrain_class NOT IN ('EV','HYB') OR EXISTS(
+  SELECT 1 FROM ev_assessment_cases a JOIN work_orders ew ON ew.organisation_id=a.organisation_id AND ew.site_id=a.site_id AND ew.id=a.work_order_id
+  JOIN ev_assessment_revisions er ON er.organisation_id=a.organisation_id AND er.site_id=a.site_id AND er.case_id=a.id AND er.state='issued'
+  WHERE a.organisation_id=w.organisation_id AND a.site_id=w.site_id AND ew.vehicle_id=w.vehicle_id
+  AND er.content->>'safetyHoldOpen'='false' AND er.revision=(SELECT max(n.revision) FROM ev_assessment_revisions n
+   WHERE n.organisation_id=a.organisation_id AND n.site_id=a.site_id AND n.case_id=a.id AND n.state='issued')))
+ LIMIT 1`,[...scopeArgs(s),row.id,link.request_id]);
+ const payer=snap.input.payerKind;
+ const benefit=snap.benefit;
+ if(!['customer','insurer'].includes(payer)||!benefit.status)return detailedResult.parse({contractVersion:2,externalRequestId:link.external_id,requestId:link.request_id,state:'manual-review',eligibility:'manual-review',quote:null});
+ const entitlement={applied:BigInt(benefit.minor)>0n,creditMinor:benefit.minor,status:benefit.status,
+  coveredServices:benefit.coveredServices,excludedServices:benefit.excludedServices};
+ const legs=snap.input.legs.map((l:{kind:string;metres:string})=>({kind:l.kind,metres:l.metres}));
+ const safety=reviewed.rowCount?'reviewed':'review-required';
+ const reason=Date.parse(snap.price.validUntil)<=Date.now()?'expired':state!=='awaiting-approval'?'state-review-required':
+  payer==='insurer'?'insurer-approval-required':!reviewed.rowCount?'safety-review-required':'ready';
+ // Hash an explicitly ordered disclosure, independent of JSONB object key ordering.
+ const digest=createHash('sha256').update(JSON.stringify([1,row.id,row.revision,snap.input.tariffId,payer,
+  entitlement.status,entitlement.creditMinor,entitlement.coveredServices,entitlement.excludedServices,
+  legs.map((l:{kind:string;metres:string})=>[l.kind,l.metres]),safety,snap.price.lines.map((l:{code:string;amountMinor:string})=>[l.code,l.amountMinor]),
+  snap.price.totalMinor,snap.price.validUntil])).digest('hex');
  return detailedResult.parse({contractVersion:2,externalRequestId:link.external_id,requestId:link.request_id,state,
   eligibility:classification==='local'||classification==='inbound-exception'?classification:'manual-review',
   quote:{id:row.id,revision:row.revision,currency:'GHS',lines:snap.price.lines,
    totalMinor:snap.price.totalMinor,validUntil:snap.price.validUntil,details:{
-    tariffVersionId:snap.input.tariffId,payer:'customer',
-    entitlement:{applied:BigInt(snap.benefit.minor)>0n,creditMinor:snap.benefit.minor},
-    legs:snap.input.legs.map((l:{kind:string;metres:string})=>({kind:l.kind,metres:l.metres})),
-    safety:reviewed.rowCount?'reviewed':'review-required',supplementary:row.revision>1,
+    tariffVersionId:snap.input.tariffId,payer,entitlement,legs,safety,
+    disclosure:{version:1,digest,customerMayAccept:reason==='ready',reason},supplementary:row.revision>1,
    }}});
 
 }
@@ -146,13 +178,14 @@ async function mutate(db:Database,s:Scope,action:'submission'|'approval',deliver
     }
    }else{
     const b=approval.parse(input);link=await owned(c,s,b.externalRequestId,b.customerSubject);
-    const q=await c.query(`SELECT q.id,q.snapshot,c.payer_party_id FROM service_catchment_quotes q JOIN service_catchment_cases c
-      ON c.organisation_id=q.organisation_id AND c.site_id=q.site_id AND c.id=q.case_id
-      WHERE q.organisation_id=$1 AND q.site_id=$2 AND c.request_id=$3 ORDER BY q.revision DESC LIMIT 1`,[...scopeArgs(s),link.request_id]);
-    if(!q.rowCount||q.rows[0].id!==b.quoteId||q.rows[0].payer_party_id!==link.party_id||
-      Date.parse(q.rows[0].snapshot.price.validUntil)<=Date.now())throw new ApiError(409,'QUOTE_CONFLICT','A current customer quote is required.');
-    const current=await projection(c,s,link);
-    if(current.state!=='awaiting-approval'||current.quote?.id!==b.quoteId)throw new ApiError(409,'REVISION_REVIEW','A revised request needs staff review.');
+    await lockAdvisoryRoots(c,[`catchment:${s.organisationId}:${s.siteId}`,`catchment-request:${s.organisationId}:${s.siteId}:${link.request_id}`]);
+    if(b.quoteId){
+     const current=await projection(c,s,link);
+     if(current.quote?.id!==b.quoteId||current.quote.details.disclosure.digest!==b.disclosureDigest)
+      throw new ApiError(409,'QUOTE_CONFLICT','Refresh the current disclosure.');
+     if(b.decision==='accept'&&!current.quote.details.disclosure.customerMayAccept)
+      throw new ApiError(409,'QUOTE_REVIEW','This quote requires staff or insurer review.');
+    }
     const consent=await c.query(`SELECT 1 FROM catchment_v2_deliveries WHERE organisation_id=$1 AND site_id=$2
      AND action='approval' AND payload->>'consentReference'=$3`,[...scopeArgs(s),b.consentReference]);
     if(consent.rowCount)throw new ApiError(409,'CONSENT_CONFLICT','Consent reference has already been recorded.');

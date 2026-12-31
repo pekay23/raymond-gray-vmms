@@ -696,6 +696,13 @@
       "destinationAgreed": {
         "type": "boolean"
       },
+      "payerKind": {
+        "type": "string",
+        "enum": [
+          "customer",
+          "insurer"
+        ]
+      },
       "payerPartyId": {
         "type": "string",
         "format": "uuid",
@@ -841,6 +848,7 @@
       "customerAccountId",
       "membershipId",
       "destinationAgreed",
+      "payerKind",
       "payerPartyId",
       "vehicleClass",
       "equipmentClass",
@@ -1292,6 +1300,27 @@
       "accessId",
       "concern",
       "kind"
+    ],
+    "additionalProperties": false
+  },
+  "staff/requests/:id/insurer-payer": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {
+      "accessId": {
+        "type": "string",
+        "format": "uuid",
+        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+      },
+      "reason": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1000
+      }
+    },
+    "required": [
+      "accessId",
+      "reason"
     ],
     "additionalProperties": false
   },
@@ -2282,11 +2311,99 @@
                       "creditMinor": {
                         "type": "string",
                         "pattern": "^\\d+$"
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "not-selected",
+                          "service-excluded",
+                          "exhausted",
+                          "no-credit",
+                          "applied"
+                        ]
+                      },
+                      "coveredServices": {
+                        "anyOf": [
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "roadside",
+                                "home",
+                                "workplace",
+                                "mobile-service",
+                                "mobile-repair",
+                                "recovery"
+                              ]
+                            }
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "excludedServices": {
+                        "anyOf": [
+                          {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "enum": [
+                                "roadside",
+                                "home",
+                                "workplace",
+                                "mobile-service",
+                                "mobile-repair",
+                                "recovery"
+                              ]
+                            }
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
                       }
                     },
                     "required": [
                       "applied",
-                      "creditMinor"
+                      "creditMinor",
+                      "status",
+                      "coveredServices",
+                      "excludedServices"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "disclosure": {
+                    "type": "object",
+                    "properties": {
+                      "version": {
+                        "type": "number",
+                        "const": 1
+                      },
+                      "digest": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$"
+                      },
+                      "customerMayAccept": {
+                        "type": "boolean"
+                      },
+                      "reason": {
+                        "type": "string",
+                        "enum": [
+                          "ready",
+                          "insurer-approval-required",
+                          "safety-review-required",
+                          "expired",
+                          "state-review-required"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "version",
+                      "digest",
+                      "customerMayAccept",
+                      "reason"
                     ],
                     "additionalProperties": false
                   },
@@ -2330,6 +2447,7 @@
                   "tariffVersionId",
                   "payer",
                   "entitlement",
+                  "disclosure",
                   "legs",
                   "safety",
                   "supplementary"
@@ -2595,9 +2713,27 @@
         "maxLength": 160
       },
       "quoteId": {
-        "type": "string",
-        "format": "uuid",
-        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        "anyOf": [
+          {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "disclosureDigest": {
+        "anyOf": [
+          {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          {
+            "type": "null"
+          }
+        ]
       },
       "decision": {
         "type": "string",
@@ -2617,6 +2753,7 @@
       "externalRequestId",
       "customerSubject",
       "quoteId",
+      "disclosureDigest",
       "decision",
       "consentReference"
     ],

@@ -31,6 +31,7 @@ All paths below are relative to `/api/v1/sites/:siteId/service-catchment`. Staff
 | POST /cases/:id/actuals-approval | catchment.payer.record |
 | POST /insurer-access, /insurer-access/:id/revoke | catchment.insurer.manage |
 | POST /referrals | catchment.insurer.submit |
+| POST /requests/:id/insurer-payer | catchment.insurer.manage and existing active insurer access for the same vehicle |
 | GET /requests/:id | catchment.read |
 | GET /insurer-requests/:id | catchment.insurer.read and current account/vehicle binding |
 
@@ -56,10 +57,21 @@ Management must approve the exact reference point, 40 km boundary, measurement m
 
 Tariffs define approved GHS rates, billable legs, premium rules, payer scope, membership benefits, tax and rounding. Supersession retains historical snapshots. Quote and actual changes require independent approval. Dispatch checks current qualifications, equipment, availability, EV assessment and open holds. Completed approved actuals enter existing Finance source approval and invoice checks. Insurer referrals are explicitly account/vehicle scoped. Regional partner tables are informational and marketplace dispatch is disabled.
 
-## Vehicle Services review
+## Vehicle Services contract review
 
-The proposed contract-only worktree is `/Users/pekay/Projects/raymond-gray-vehicle-services-catchment-contract-review`. It is based on `4fbf4fae4d2bcef9e73bd0b5b41026d9ceccb662`. Its changes add capture metadata and the detailed result schema, with matching schema fixtures and gateway tests. The original Vehicle Services candidate remains untouched. The customer journey must pass through the captured source, timestamp and accuracy from its location component. The contract-only worktree has no customer UI or production identity implementation. The original candidate's strict schema rejects the extended result. Both teams must review and agree the extension, consent semantics, zone and invoice routes, and error handling.
+The proposed aligned review worktree is `/Users/pekay/Projects/raymond-gray-vehicle-services-disclosure-review`, based on Vehicle Services `fe43641`. The owner worktree and v1 are unchanged. Both sides use the same contract source and matching JSON Schema snapshots. The review remains subject to Vehicle Services owner acceptance.
 
+The staff quote command requires `payerKind` of `customer` or `insurer`. Customer payer identity must match the verified account or linked work order client. Insurer payer identity requires a separately authorised, active access for the same vehicle and an explicit request binding. Binding does not grant access or establish a payer agreement. Insurer membership offsets remain blocked pending an approved policy. Staff use the matching customer or insurer approval command. Revoked access prevents insurer approval.
+
+The detailed result now includes `entitlement.status`, `coveredServices` and `excludedServices`. Null lists mean no membership was selected. Selected membership terms and exclusions come from verified records. The disclosure contains version 1, a SHA-256 digest, `customerMayAccept` and a reason. The digest binds the quote, revision, tariff, payer, item lines, legs, entitlement and safety review. A current reviewed customer quote is required for acceptance. Safety review checks current order, holds, qualifications and EV assessment. Acceptance records intent only. Staff independently verify payer evidence before operational approval and dispatch. A supplementary quote needs a new disclosure and decision.
+
+The approval request now accepts a nullable quote ID and disclosure digest together. Acceptance requires both. Callback may omit both. An exact retry returns the original durable receipt after current identity and grant checks, even when the quote has changed. A fresh delivery with a stale disclosure is rejected. Vehicle Services forwards the original signed decision without a mutable tracking precheck and retains the pending delivery for retry. The production identity and acceptance seams remain closed.
+
+### Customer OIDC contract required
+
+The proposed dedicated confidential web client is for Vehicle Services customers only. Register nothing until the product owner and Auth approve the exact origin and callbacks. Proposed production origin is `https://vehicleservices.raymond-gray.org`. Proposed sign-in callback is `/api/auth/customer/oidc/callback` and logout callback is `/api/auth/customer/oidc/logout/callback` on that origin. These routes require implementation before registration. Allocate a distinct client ID and secret for each environment. Use the exact issuer `https://auth.raymond-gray.org/api/auth`, authorization code with PKCE S256, random single-use state and nonce, server-side code exchange and signed ID token validation for issuer, audience, time and nonce. Request `openid` and only additional approved profile scopes. Map the stable issuer/subject to an explicitly verified local customer and vehicle link. Use an opaque secure HttpOnly server-side session, defined expiry and revocation, CSRF protection and exact logout redirect. Reject unlinked or revoked accounts. Staff sessions, email matching and provider tokens cannot establish customer access.
+
+The Auth owner must confirm the client ID, audience, exact redirects, scopes, session lifetime, revocation and logout behavior, secret custody and rotation, technical contact and review date. Hosted negative tests must cover wrong issuer/audience, nonce/state replay, PKCE mismatch, revoked links and session termination. No client, credentials or live links were created.
 ## Release prerequisites
 
 Obtain management boundary and operating decisions, Finance tariff/tax/rounding and payer terms, authorised staff and technical grants, audited identity provisioning, provider/privacy approval and hosted cross-app tests. Confirm the Vehicle Services identity and durable consent implementations. Review migration ownership, backups, checksums, actual deployed ledger and restricted role grants. The 401 migration is transactional. Roll back an uncommitted migration with the transaction; after writes, disable new submission and retain all records. Do not drop accepted data. Existing production migration and Worker entry points deliberately do not activate this candidate.
