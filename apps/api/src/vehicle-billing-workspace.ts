@@ -18,6 +18,18 @@ export async function readVehicleBillingWorkspace(db:Database, scope:Scope) {
    if(grant.rows[0]?.snapshot) actions.push(capability);
   }
   if(!actions.length) throw new ApiError(403,'BILLING_GRANT_REQUIRED','Current billing authority is required.');
+  let tariffRates:Record<string,unknown>[]=[];
+  if(actions.includes('finance.source.propose')) {
+   const rateGrant=await client.query('SELECT public.lock_vehicle_rate_grant($1) AS g',['finance.rate-card.read']);
+   if(rateGrant.rows[0]?.g) {
+    actions.push('finance.rate-card.read');
+    const rates=await client.query(`SELECT id,service_code AS service,currency_code AS currency,
+      effective_from AS "effectiveFrom",effective_until AS "effectiveUntil",attendance_minor::text AS "attendanceMinor"
+      FROM public.service_rate_card_versions WHERE organisation_id=$1 AND site_id=$2 AND state='approved'
+      ORDER BY effective_from DESC,id LIMIT 100`,[scope.organisationId,scope.siteId]);
+    tariffRates=rates.rows;
+   }
+  }
   const invoices=await client.query(`SELECT DISTINCT ON(invoice_id) invoice_id AS "invoiceId",id AS "revisionId",
    revision,state,work_order_id AS "workOrderId",payer_party_id AS "payerId",currency_code AS currency,
    total_minor::text AS "amountMinor",number_text AS number
@@ -46,7 +58,7 @@ export async function readVehicleBillingWorkspace(db:Database, scope:Scope) {
    FROM public.finance_verified_external_payments WHERE organisation_id=$1 AND site_id=$2
    ORDER BY paid_at DESC LIMIT 100`,[scope.organisationId,scope.siteId]);
   await recordSensitiveRead(client,scope,'vehicle-billing-workspace-read-prepared',invoices.rowCount??0,randomUUID());
-  return {actions,invoices:invoices.rows,proposals:proposals.rows,sources:sources.rows,allocations:allocations.rows,payments:payments.rows};
+  return {actions,tariffRates,invoices:invoices.rows,proposals:proposals.rows,sources:sources.rows,allocations:allocations.rows,payments:payments.rows};
  });
 }
 
@@ -107,7 +119,32 @@ export async function readVehicleBillingRecord(db:Database,scope:Scope,kind:Bill
     [scope.organisationId,scope.siteId,r.work_order_id]);
    if(order.rows[0]?.reference) fields.push({label:'Work order',value:order.rows[0].reference});
   }
+  let tariffProposalId:string|null=kind==='proposal'?id:null;
+  if(kind==='charge') {
+   const approval=await client.query(`SELECT aggregate_id FROM public.domain_events
+    WHERE organisation_id=$1 AND site_id=$2 AND aggregate_type='vehicle-billing-source-proposal'
+     AND event_type='finance.source.approved' AND new_state->>'sourceId'=$3`,[scope.organisationId,scope.siteId,id]);
+   tariffProposalId=approval.rows[0]?.aggregate_id??null;
+  }
+  if(tariffProposalId) {
+   const event=await client.query(`SELECT new_state FROM public.domain_events WHERE organisation_id=$1 AND site_id=$2
+    AND aggregate_id=$3 AND aggregate_type='vehicle-billing-source-proposal'
+    AND event_type='finance.tariff-attendance.proposed' AND aggregate_version=1`,
+    [scope.organisationId,scope.siteId,tariffProposalId]);
+   const snapshot=event.rows[0]?.new_state?.tariffSnapshot;
+   if(snapshot) {
+    const currency=String(snapshot.price.currency),minor=BigInt(snapshot.price.attendanceMinor);
+    const digits=new Intl.NumberFormat('en-GH',{style:'currency',currency}).resolvedOptions().maximumFractionDigits??2;
+    const scale=10n**BigInt(digits);
+    const amount=currency+' '+(minor/scale).toString()+(digits?'.'+(minor%scale).toString().padStart(digits,'0'):'');
+    fields.push({label:'Tariff service',value:String(snapshot.price.service)},
+     {label:'Rate version',value:String(snapshot.price.versionId)},
+     {label:'Payer response recorded at',value:String(snapshot.price.authorisedAt)},
+     {label:'Attendance fee',value:amount});
+   }
+  }
   const related:{kind:BillingRecordKind;id:string;label:string}[]=[];
+  if(kind==='charge'&&tariffProposalId)related.push({kind:'proposal',id:tariffProposalId,label:'Charge proposal'});
   if(kind==='allocation') {
    related.push({kind:'invoice',id:r.invoice_revision_id,label:'Issued invoice'},{kind:'payment',id:r.payment_id,label:'Verified payment'});
   }

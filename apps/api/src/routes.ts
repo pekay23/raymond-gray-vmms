@@ -43,7 +43,7 @@ import { consumeAttempt } from './attempt-limiter.js';
 import { deliveryHeadersSchema, platformBookingSchema, verifyBookingDelivery } from './platform-booking-envelope.js';
 import { createVehicleTechnicalPolicyDraft, approveVehicleTechnicalPolicy, withdrawVehicleTechnicalPolicy, readVehicleTechnicalPolicies, draftPolicySchema } from './vehicle-technical-policy.js';
 import {readHvResponsibilities,assignHvResponsibility} from './hv-responsibilities.js';
-import { approveVehicleBillingPolicy, proposeVehicleBillingSource, approveVehicleBillingSource, checkVehicleInvoice, issueVehicleInvoice, allocateVehicleInvoicePayment, issueVehicleReceipt } from './vehicle-billing-commands.js';
+import { approveVehicleBillingPolicy, proposeVehicleBillingSource, proposeVehicleTariffAttendance, approveVehicleBillingSource, checkVehicleInvoice, issueVehicleInvoice, allocateVehicleInvoicePayment, issueVehicleReceipt } from './vehicle-billing-commands.js';
 import { proposeRefundPolicy,approveRefundPolicy,closeVehicleFinancePeriod,proposeVehicleRefund,approveVehicleRefund,verifyVehicleRefund,readVehicleRefunds } from './vehicle-refunds.js';
 import { requestVehicleHr,recordVehicleAttendance,reviewAttendanceLocation,decideVehicleHr,recordVehicleHrDocument,readVehicleHr,readVehicleHrDocuments,readWorkspaceAccess } from './vehicle-hr.js';
 import { requestVehicleLedger,decideVehicleLedger,readVehicleLedger,reportVehicleLedger,vehicleLedgerCsv } from './vehicle-management-ledger.js';
@@ -583,6 +583,10 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
   app.post('/api/v1/sites/:siteId/vehicle-billing/policies',async(request,reply)=>{
     const {siteId}=z.object({siteId:uuid}).parse(request.params);
     return reply.code(201).send(await approveVehicleBillingPolicy(pool,await authorisedScope(pool,request,siteId,true),uuid.parse(request.headers['idempotency-key']),request.body));
+  });
+  app.post('/api/v1/sites/:siteId/vehicle-billing/tariff-attendance-proposals',async(request,reply)=>{
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    return reply.code(201).send(await proposeVehicleTariffAttendance(pool,await authorisedScope(pool,request,siteId,true),uuid.parse(request.headers['idempotency-key']),request.body));
   });
   app.post('/api/v1/sites/:siteId/vehicle-billing/source-proposals',async(request,reply)=>{
     const {siteId}=z.object({siteId:uuid}).parse(request.params);

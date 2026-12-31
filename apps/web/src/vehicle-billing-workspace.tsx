@@ -7,6 +7,7 @@ import { ReportBrand } from './report-brand';
 import { z } from 'zod';
 import { ApiError,request,sitePath } from './api';
 import { formatCurrencyMinorUnits,parseCurrencyAmountToMinorUnits } from './formatting';
+import { recordedMoney } from './record-presentation';
 import { CommandForm,type Field } from './vehicle-admin-workflows';
 import { Empty,Failure,Loading,PageHeading } from './ui';
 import { useStaff } from './workspace';
@@ -14,6 +15,7 @@ import { useStaff } from './workspace';
 const id=z.string().uuid();
 const schema=z.object({
  actions:z.array(z.string()),
+ tariffRates:z.array(z.object({id,service:z.string(),currency:z.string(),effectiveFrom:z.string(),effectiveUntil:z.string().nullable(),attendanceMinor:z.string()})).optional(),
  invoices:z.array(z.object({invoiceId:id,revisionId:id,revision:z.number(),version:z.number().optional(),state:z.string(),workOrderId:id,
   payerId:id,currency:z.string(),amountMinor:z.string(),number:z.string().nullable()})),
  proposals:z.array(z.object({id,workOrderId:id,kind:z.string(),currency:z.string(),amountMinor:z.string(),proposedBy:id})),
@@ -51,6 +53,7 @@ export function VehicleBillingWorkspace() {
  const modes=[
   ...(can('finance.policy.approve')?[['policy','Approve billing policy']]:[]),
   ...(can('finance.source.propose')?[['source','Propose charge']]:[]),
+  ...(can('finance.source.propose')&&can('finance.rate-card.read')?[['tariff','Propose tariff attendance charge']]:[]),
   ...(can('finance.source.approve')?[['approve','Approve charge']]:[]),
   ...(can('invoice.check')?[['check','Check invoice']]:[]),
   ...(can('invoice.issue')?[['issue','Issue invoice']]:[]),
@@ -72,6 +75,10 @@ export function VehicleBillingWorkspace() {
   source:[field('workOrderId','Work order ID'),field('kind','Charge type','select',choices(kinds)),
    field('sourceRecordId','Source record ID'),currencyField(),field('amountMinor','Amount in selected currency'),
    field('evidenceId','Accepted charge evidence ID'),field('payerApprovalEvidenceId','Separate payer approval evidence ID'),reason],
+  tariff:[field('workOrderId','Work order ID'),field('scopeRevisionId','Current payer-approved scope revision ID'),
+   field('rateVersionId','Approved attendance tariff','select',(data.data?.tariffRates??[]).map(r=>
+    [r.id,r.service.replaceAll('-',' ')+' · '+recordedMoney(r.attendanceMinor,r.currency)+' · '+r.effectiveFrom] as const)),
+   field('evidenceId','Accepted charge evidence ID'),field('payerApprovalEvidenceId','Separate payer approval evidence ID'),reason],
   approve:[field('proposalId','Charge proposal ID'),field('approvalReference','Approval reference')],
   check:[field('workOrderId','Work order ID'),field('payerPartyId','Paying party ID'),field('policyId','Effective billing policy ID'),
    field('sourceIds','Approved source IDs, separated by commas'),reason],
@@ -84,7 +91,7 @@ export function VehicleBillingWorkspace() {
   receipt:[field('invoiceId','Invoice ID'),field('issuedRevisionId','Issued revision ID'),field('allocationId','Allocation ID'),
    field('expectedVersion','Current invoice version'),reason],
  };
- const paths:Record<string,string>={policy:'/policies',source:'/source-proposals',approve:'/source-approvals',check:'/invoice-checks',
+ const paths:Record<string,string>={policy:'/policies',source:'/source-proposals',tariff:'/tariff-attendance-proposals',approve:'/source-approvals',check:'/invoice-checks',
   issue:'/invoice-issues',verify:sitePath(site.id)+'/finance/verified-external-payments',allocate:'/payment-allocations',receipt:'/receipts'};
  function build(d:FormData,key:string) {
   const v=(k:string)=>value(d,k);
@@ -97,6 +104,8 @@ export function VehicleBillingWorkspace() {
     approvalReference:v('approvalReference')};
    case 'source':return {proposalId:key,workOrderId:v('workOrderId'),kind:v('kind'),sourceRecordId:v('sourceRecordId'),
     currency:v('currency'),amountMinor:parseCurrencyAmountToMinorUnits(v('amountMinor'),v('currency')),evidenceId:v('evidenceId'),payerApprovalEvidenceId:v('payerApprovalEvidenceId'),reason:v('reason')};
+   case 'tariff':return {proposalId:key,workOrderId:v('workOrderId'),scopeRevisionId:v('scopeRevisionId'),
+    rateVersionId:v('rateVersionId'),evidenceId:v('evidenceId'),payerApprovalEvidenceId:v('payerApprovalEvidenceId'),reason:v('reason')};
    case 'approve':return {proposalId:v('proposalId'),approvedSourceId:secondary,approvalReference:v('approvalReference')};
    case 'check':return {invoiceId:key,checkedRevisionId:secondary,workOrderId:v('workOrderId'),payerPartyId:v('payerPartyId'),
     policyId:v('policyId'),sourceIds:v('sourceIds').split(',').map(s=>s.trim()).filter(Boolean),reason:v('reason')};
@@ -121,7 +130,9 @@ export function VehicleBillingWorkspace() {
     <p className="text-sm">Use approved evidence and policy references. Recording a payment does not move money.</p>
    </section>}
    {mode&&fields[mode]&&<CommandForm key={mode} title="Complete financial action" path={mode==='verify'?paths[mode]!:base+paths[mode]}
-    fields={fields[mode]!} build={build} onSaved={()=>setMode('')} submitLabel="Submit financial action"/>}
+    fields={fields[mode]!} build={build} onSaved={()=>setMode('')} submitLabel="Submit financial action">
+    {mode==='tariff'&&<p className="text-sm text-zinc-600">The approved attendance fee must match the current payer-approved estimate. Additional labour and diagnostic charges require their separate evidence-reviewed proposals.</p>}
+   </CommandForm>}
 
    <section className="panel mt-4 space-y-2 p-5"><h2 className="section-title">Invoices</h2>
     {invoices.length?invoices.map(r=><BillingRow key={r.invoiceId} siteId={site.id} kind="invoice" recordId={r.revisionId}
