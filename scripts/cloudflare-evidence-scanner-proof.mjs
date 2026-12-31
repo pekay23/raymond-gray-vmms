@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
+import { once } from 'node:events';
 import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import { ClamAvScanner } from '../apps/api/src/evidence.ts';
 import { BoundClamAvScanner } from '../apps/api/src/cloudflare-evidence-scanner.ts';
 import { privateClamAvHandler } from '../apps/api/src/private-clamav-handler.ts';
+import { createPrivateClamAvServer } from '../apps/api/src/private-clamav-server.ts';
 import { startLocalClamAv } from './vmms-local-clamav.mjs';
 
 const stream = bytes => new Response(bytes).body;
@@ -30,6 +32,36 @@ try {
   assert.equal((await invalid.scan(stream(clean))).kind, 'unavailable');
   const slow = new BoundClamAvScanner({ fetch: () => new Promise(() => {}) }, 20);
   assert.equal((await slow.scan(stream(clean))).kind, 'unavailable');
+  const callerToken = randomBytes(48).toString('base64url');
+  const options = { scanner: new ClamAvScanner('127.0.0.1', scanner.port, 60_000),
+    callerToken, maxBytes: 1024, maxConcurrent: 2 };
+  assert.throws(() => createPrivateClamAvServer({ ...options, callerToken: 'short' }));
+  const server = createPrivateClamAvServer(options);
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  try {
+    const address = server.address();
+    assert.ok(address && typeof address === 'object');
+    const endpoint = 'http://127.0.0.1:' + address.port + '/v1/scan';
+    const headers = { 'content-type': 'application/octet-stream', authorization: 'Bearer ' + callerToken };
+    assert.equal((await fetch(endpoint, { method: 'POST', body: clean })).status, 401);
+    assert.equal((await fetch(endpoint, { method: 'POST', headers: { ...headers, authorization: 'Bearer invalid' }, body: clean })).status, 401);
+    assert.equal((await fetch(endpoint, { method: 'POST', headers, body: Buffer.alloc(1025) })).status, 413);
+    const privateClient = new BoundClamAvScanner({ async fetch(request) {
+      return fetch(endpoint, { method: 'POST', headers, body: request.body, duplex: 'half' });
+    } });
+    const cleanVerdict = await privateClient.scan(stream(clean));
+    const infectedVerdict = await privateClient.scan(stream(infected));
+    assert.equal(cleanVerdict.kind, 'clean');
+    assert.equal(cleanVerdict.sha256, digest(clean));
+    assert.equal(infectedVerdict.kind, 'infected');
+    assert.equal(infectedVerdict.sha256, digest(infected));
+    assert.equal((await privateClient.scan(stream(Buffer.alloc(1025, 65)))).kind, 'unavailable');
+    console.log('PASS private loopback scanner authentication, bounded streaming and real ClamAV verdicts.');
+  } finally {
+    server.closeAllConnections();
+    await new Promise(resolve => server.close(resolve));
+  }
   console.log('PASS real ClamAV private handler, clean/infected byte hashes, size limit, malformed verdict and timeout.');
 } finally { await scanner.close(); }
 

@@ -1,0 +1,8 @@
+{
+  "name": "raymond-gray-vmms-private-scanner-gateway-review",
+  "main": "src/cloudflare-private-scanner-gateway.ts",
+  "compatibility_date": "2026-12-23",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false
+}

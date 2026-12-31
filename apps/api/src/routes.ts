@@ -135,10 +135,22 @@ function keepDeferredModuleClosed(config: Config, module: PilotModule) {
   requirePilotModule(module, config.NODE_ENV);
 }
 
-export async function createApp(config:Config,pool:Database=makePool(config.DATABASE_URL),providedOidcProvider?:OidcProvider,providedEvidenceServices?:EvidenceServices,providedLogoutVerifier?:(token:string,config:Config)=>Promise<VerifiedLogout>,testCredentialPool?:Database,providedFastify?:FastifyInstance) {
+export type EvidenceCandidatePolicy={reference:string;maxUploadBytes:number;allowedMediaTypes:ReadonlySet<string>};
+export async function createApp(config:Config,pool:Database=makePool(config.DATABASE_URL),providedOidcProvider?:OidcProvider,providedEvidenceServices?:EvidenceServices,providedLogoutVerifier?:(token:string,config:Config)=>Promise<VerifiedLogout>,testCredentialPool?:Database,providedFastify?:FastifyInstance,evidenceCandidatePolicy?:EvidenceCandidatePolicy) {
   const productionEvidenceDisabled = config.NODE_ENV === 'production' || config.VMMS_DEPLOYMENT_STAGE === 'production';
   if (productionEvidenceDisabled && (providedEvidenceServices?.store || providedEvidenceServices?.scanner)) {
-    throw new Error('Production evidence services must remain disabled until a reviewed release.');
+    if (!evidenceCandidatePolicy || !providedEvidenceServices?.store || !providedEvidenceServices.scanner ||
+      !evidenceCandidatePolicy.reference.trim() || evidenceCandidatePolicy.reference.length>160 ||
+      !Number.isInteger(evidenceCandidatePolicy.maxUploadBytes) || evidenceCandidatePolicy.maxUploadBytes<1024 ||
+      evidenceCandidatePolicy.maxUploadBytes>10*1024*1024 ||
+      providedEvidenceServices.maxUploadBytes!==evidenceCandidatePolicy.maxUploadBytes ||
+      !evidenceCandidatePolicy.allowedMediaTypes.size ||
+      providedEvidenceServices.allowedMediaTypes.size!==evidenceCandidatePolicy.allowedMediaTypes.size ||
+      [...evidenceCandidatePolicy.allowedMediaTypes].some(type=>type.split('/').length!==2 ||
+       type.split('/').some(part=>! /^[a-z0-9][a-z0-9.+-]*$/.test(part)) ||
+       !providedEvidenceServices.allowedMediaTypes.has(type))) {
+      throw new Error('Production evidence services must remain disabled until a reviewed release.');
+    }
   }
   const role=await pool.query('SELECT rolname,rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user');
   const runtime=z.object({rolname:z.string(),rolsuper:z.boolean(),rolbypassrls:z.boolean()}).parse(role.rows[0]);
