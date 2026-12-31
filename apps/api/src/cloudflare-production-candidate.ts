@@ -127,7 +127,9 @@ export default{
    };
    const oidc=new OidcClient(config,async(input,options)=>{const {body,...rest}=options;return issuerFetch(input,{...rest,...(body!==undefined?{body}:{})});});
    app=Fastify({...fastifyServerOptions(config),trustProxy:false,logger:false,routerOptions:{compile:false}});
-   app.addHook('onResponse',async(req,reply)=>{console.log('VMMS API',req.method,req.routeOptions.url??'unmatched',reply.statusCode,req.id);});
+   app.addHook('onResponse',async(req,reply)=>{
+    if(req.routeOptions.url==='/api/v1/auth/oidc/callback')console.log('VMMS OIDC callback status',reply.statusCode,req.id);
+   });
    app.addHook('onError',async(req,_reply,error)=>{const detail=error as {code?:unknown};const code=typeof detail.code==='string'&&/^[A-Z0-9_]{1,40}$/.test(detail.code)?detail.code:'none';console.warn('VMMS API failure',req.id,req.routeOptions.url??'unmatched',code);});
    await createApp(config,pool,oidc,disabledEvidence,(token,c)=>verifyBackchannelLogout(token,c,issuerFetch),undefined,app);
    await app.ready();
