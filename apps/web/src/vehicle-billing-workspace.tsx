@@ -24,7 +24,7 @@ const schema=z.object({
  payments:z.array(z.object({id,payerId:id,amountMinor:z.string(),currency:z.string(),method:z.string(),paidAt:z.string()})).optional(),
  allocations:z.array(z.object({id,paymentId:id,invoiceId:id,revisionId:id,amountMinor:z.string(),
   currency:z.string(),receiptId:id.nullable(),receiptNumber:z.string().nullable()})).optional(),
- sources:z.array(z.object({id,workOrderId:id,kind:z.string(),currency:z.string(),amountMinor:z.string()})),
+ sources:z.array(z.object({id,workOrderId:id,workOrderReference:z.string().optional(),kind:z.string(),currency:z.string(),amountMinor:z.string()})),
 });
 function useBilling(siteId:string) {
  return useQuery({queryKey:['vehicle-billing-workspace',siteId],
@@ -140,6 +140,13 @@ export function VehicleBillingWorkspace() {
     {mode==='tariff'&&<p className="text-sm text-zinc-600">{!data.data.tariffScopes?.length?'No current payer-approved scopes with estimates are available. ':''}The approved attendance fee must match the current payer-approved estimate. Additional labour and diagnostic charges require their separate evidence-reviewed proposals.</p>}
    </CommandForm>}
 
+   {['finance.report.read','finance.invoice.read','invoice.check'].every(can)&&sources.length>0&&
+    <section className="panel mt-4 space-y-2 p-5"><h2 className="section-title">Invoice previews</h2>
+     <p className="text-sm">Review approved charges before checking an invoice. Previews cannot be issued.</p>
+     {Array.from(new Map(sources.map(s=>[s.workOrderId,s.workOrderReference??s.workOrderId.slice(0,8)]))).map(([orderId,reference])=><Link key={orderId}
+      className="flex items-center gap-2 font-semibold text-emerald-800 underline"
+      to={'/sites/'+site.id+'/vehicle-billing/preview/'+orderId}>Preview charges · {reference}<ArrowRight className="size-4"/></Link>)}
+    </section>}
    <section className="panel mt-4 space-y-2 p-5"><h2 className="section-title">Invoices</h2>
     {invoices.length?invoices.map(r=><BillingRow key={r.invoiceId} siteId={site.id} kind="invoice" recordId={r.revisionId}
       title={r.number??'Checked invoice'} status={r.state} amount={formatCurrencyMinorUnits(r.amountMinor,r.currency)} icon="document"/>):

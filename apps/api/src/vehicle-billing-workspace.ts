@@ -57,10 +57,11 @@ export async function readVehicleBillingWorkspace(db:Database, scope:Scope) {
    currency_code AS currency,amount_minor::text AS "amountMinor",proposed_by AS "proposedBy"
    FROM public.vehicle_billing_source_proposals WHERE organisation_id=$1 AND site_id=$2
    ORDER BY created_at DESC LIMIT 100`,[scope.organisationId,scope.siteId]);
-  const sources=await client.query(`SELECT id,work_order_id AS "workOrderId",source_kind AS kind,
-   currency_code AS currency,amount_minor::text AS "amountMinor"
-   FROM public.vehicle_billing_approved_sources WHERE organisation_id=$1 AND site_id=$2
-   ORDER BY created_at DESC LIMIT 100`,[scope.organisationId,scope.siteId]);
+  const sources=await client.query(`SELECT s.id,s.work_order_id AS "workOrderId",w.reference AS "workOrderReference",s.source_kind AS kind,
+   s.currency_code AS currency,s.amount_minor::text AS "amountMinor"
+   FROM public.vehicle_billing_approved_sources s JOIN public.work_orders w
+    ON w.organisation_id=s.organisation_id AND w.site_id=s.site_id AND w.id=s.work_order_id
+   WHERE s.organisation_id=$1 AND s.site_id=$2 ORDER BY s.created_at DESC LIMIT 100`,[scope.organisationId,scope.siteId]);
   const allocations=await client.query(`SELECT a.id,a.payment_id AS "paymentId",i.invoice_id AS "invoiceId",
    a.invoice_revision_id AS "revisionId",a.amount_minor::text AS "amountMinor",a.currency_code AS currency,
    r.id AS "receiptId",r.receipt_number AS "receiptNumber"

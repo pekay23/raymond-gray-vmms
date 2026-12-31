@@ -1,3 +1,4 @@
+import { readVehicleInvoicePreview } from './vehicle-invoice-preview.js';
 import {recordHvPolicy,readHvPolicies} from './hv-permit-policy.js';
 import {readHvPermits} from './hv-permit-records.js';
 import {recordG2HvPermit} from './g2-dispatch.js';
@@ -563,6 +564,10 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
   app.get('/api/v1/sites/:siteId/vehicle-billing/workspace',async request=>{
     const {siteId}=z.object({siteId:uuid}).parse(request.params);
     return readVehicleBillingWorkspace(pool,await authorisedScope(pool,request,siteId,false));
+  });
+  app.get('/api/v1/sites/:siteId/vehicle-billing/invoice-preview/:orderId',async request=>{
+    const {siteId,orderId}=z.object({siteId:uuid,orderId:uuid}).parse(request.params);
+    return readVehicleInvoicePreview(pool,await authorisedScope(pool,request,siteId,false),orderId);
   });
   app.get('/api/v1/sites/:siteId/vehicle-billing/work-orders/:orderId',async request=>{
     const {siteId,orderId}=z.object({siteId:uuid,orderId:uuid}).parse(request.params);

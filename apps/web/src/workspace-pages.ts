@@ -4,6 +4,7 @@ import { matchPath } from "react-router-dom";
 export const workspacePages = [
   ["attendance-clock", "Clock in and out", "Record and review your attendance.", "Personal access"],
   ["vehicle-billing", "Billing workspace", "Review permitted billing records and actions.", "Restricted finance"],
+  ["vehicle-billing/preview/:orderId", "Invoice preview", "Review approved charges without issuing an invoice.", "Restricted finance"],
   ["vehicle-billing/:kind/:recordId", "Billing record", "Review the selected billing record.", "Restricted finance"],
   ["vehicle-payer-statements", "Payer statements", "Review permitted payer balances and transactions.", "Restricted finance"],
   ["today", "Today", "Review work and follow-ups for your role.", "Internal staff"],

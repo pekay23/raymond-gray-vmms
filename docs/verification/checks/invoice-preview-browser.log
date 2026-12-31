@@ -1,0 +1,5 @@
+
+> raymond-gray-vmms@0.1.0 verify:invoice-preview-browser
+> node --import tsx scripts/invoice-preview-browser.mjs --run
+
+PASS synthetic invoice preview: scoped grants, linked-charge blocker, mobile and print, technician denial

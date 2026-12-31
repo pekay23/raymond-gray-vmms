@@ -9,6 +9,7 @@ import { approveVehicleBillingPolicy,proposeVehicleBillingSource,proposeVehicleT
 import { recordVerifiedExternalPayment } from '../src/external-payment.js';
 import { proposeRefundPolicy,approveRefundPolicy,proposeVehicleRefund,approveVehicleRefund,verifyVehicleRefund,
  closeVehicleFinancePeriod,readVehicleRefunds } from '../src/vehicle-refunds.js';
+import { readVehicleInvoicePreview } from '../src/vehicle-invoice-preview.js';
 import { readVehicleBillingWorkspace,readVehicleBillingRecord,readWorkOrderBilling,listVehicleStatementPayers,readVehiclePayerStatement } from '../src/vehicle-billing-workspace.js';
 import { readVehicleFinanceReport,readVehicleReceivablesDetail } from '../src/vehicle-finance-report.js';
 import { requestVehicleHr,decideVehicleHr,recordVehicleAttendance,reviewAttendanceLocation,readVehicleHr,
@@ -188,12 +189,35 @@ test('approved source through checked invoice, allocation and receipt',async()=>
  await assert.rejects(()=>approveVehicleBillingSource(runtime,scope(approver),randomUUID(),{
   proposalId,approvedSourceId:randomUUID(),approvalReference:'Duplicate approval attempt',
  }),/already has an approved charge/);
+ // Preview requires all three current grants, including invoice.check for link visibility.
+ await assert.rejects(()=>readVehicleInvoicePreview(runtime,scope(checker),order),/grants are required/);
+ for(const cap of ['finance.report.read','finance.invoice.read']) {
+  await admin.query(`INSERT INTO staff_authority_grants
+   (id,organisation_id,site_id,staff_user_id,capability,grant_revision,granted_by,basis_reference,valid_from)
+   VALUES($1,$2,$3,$4,$5,1,$4,'Synthetic preview fixture',now()-interval '1 hour')`,
+   [randomUUID(),org,site,checker,cap]);
+ }
+ const preview=await readVehicleInvoicePreview(runtime,scope(checker),order);
+ assert.equal(preview.issuable,false);
+ assert.equal(preview.subtotalMinor,'30000');
+ assert.equal(preview.snapshot.lines[0]?.id,approvedSourceId);
+ assert.equal(preview.snapshot.payerId,payer);
+ assert.deepEqual(preview.blockers,[]);
+ assert.equal((await readVehicleInvoicePreview(runtime,scope(checker),order)).snapshotHash,preview.snapshotHash);
+ await assert.rejects(()=>readVehicleInvoicePreview(runtime,scope(checker),randomUUID()),/not available/);
+ const beforePreview=await admin.query('SELECT count(*)::int AS n FROM vehicle_invoice_revisions WHERE work_order_id=$1',[order]);
+ assert.equal(beforePreview.rows[0].n,0);
  const invoiceId=randomUUID(),checkedRevisionId=randomUUID(),issuedRevisionId=randomUUID();
  const checked=await checkVehicleInvoice(runtime,scope(checker),randomUUID(),{
   invoiceId,checkedRevisionId,workOrderId:order,payerPartyId:payer,policyId,
   sourceIds:[approvedSourceId],reason:'Checked source and payer',
  });
  assert.equal(checked.totalMinor,'30000');
+ const linkedPreview=await readVehicleInvoicePreview(runtime,scope(checker),order);
+ assert.equal(linkedPreview.subtotalMinor,null);
+ assert.equal(linkedPreview.snapshot.lines[0]?.linked,true);
+ assert.notEqual(linkedPreview.snapshotHash,preview.snapshotHash);
+
  await assert.rejects(()=>issueVehicleInvoice(runtime,scope(issuer),randomUUID(),{
   invoiceId,issuedRevisionId,expectedRevision:1,reason:'Premature issue',
  }),error=>error instanceof Error && 'code' in error && error.code==='POST_RELEASE_INSPECTION_REQUIRED');

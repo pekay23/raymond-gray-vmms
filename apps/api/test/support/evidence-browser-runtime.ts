@@ -418,6 +418,17 @@ export async function startEvidenceBrowserRuntime(options: {
         const {seedHvPermit}=await import('./seed-hv-permit.js');
         return seedHvPermit(dbOwner,organisationId,siteId,actors);
       },
+      async seedInvoicePreviewForTest() {
+        assert(options.includeAllRoles, 'Synthetic role catalogue required.');
+        const records=await seedBillingExamples(dbOwner,runtime,organisationId,siteId,Object.values(actors));
+        const approver=Object.values(actors).find(actor=>actor.username==='browser-role-finance-approver');
+        assert(approver);
+        await dbOwner.query(`INSERT INTO staff_authority_grants
+          (id,organisation_id,site_id,staff_user_id,capability,grant_revision,granted_by,basis_reference,valid_from)
+          VALUES($1,$2,$3,$4,'invoice.check',1,$4,'Synthetic preview fixture',now()-interval '1 hour')`,
+          [randomUUID(),organisationId,siteId,approver.id]);
+        return {orderId:records[0]!.order,actor:approver};
+      },
       async seedBillingExamplesForTest() {
         await seedBillingExamples(dbOwner,runtime,organisationId,siteId,Object.values(actors));
       },
