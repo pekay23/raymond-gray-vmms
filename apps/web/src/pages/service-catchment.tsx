@@ -1,9 +1,10 @@
-import { useRef,useState } from 'react';
+import { useEffect,useRef,useState } from 'react';
 import { useMutation,useQuery,useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { ApiError,request,sitePath } from '../api';
 import { Button,Failure,FormError,Loading,useOnline } from '../ui';
 import { useStaff } from '../workspace';
+import { OperatingHoursEditor,TariffEditor,type Hours } from './catchment-policy-editors';
 
 const receipt=z.object({id:z.uuid(),version:z.number().int()});
 const policyList=z.object({items:z.array(z.object({id:z.uuid(),kind:z.enum(['zone','tariff']),payload:z.unknown(),approved:z.boolean().nullable(),reason:z.string().nullable()}))});
@@ -185,23 +186,42 @@ export function CatchmentPolicies(){
  const list=useQuery({queryKey:['catchment-policies',site.id],queryFn:()=>request(base+'/policies',policyList),enabled:online&&open,retry:false});
  const [body,setBody]=useState(''),[decision,setDecision]=useState(''),[error,setError]=useState(''),[kind,setKind]=useState<'zone'|'tariff'>('zone');
  const [supersedes,setSupersedes]=useState('');
+ const [initial,setInitial]=useState<Record<string,unknown>|undefined>(),[editorKey,setEditorKey]=useState(0);
+ const [draftInitial,setDraftInitial]=useState<Record<string,unknown>|undefined>(),[draftState,setDraftState]=useState<Record<string,unknown>>({});
+ const [decisionApproved,setDecisionApproved]=useState(''),[decisionEvidence,setDecisionEvidence]=useState(''),[decisionReason,setDecisionReason]=useState('');
  const attempt=useRef<{text:string;id:string}|null>(null);
+ const draftSave=useMutation({mutationFn:()=>{
+   const value={kind,editorState:draftState,replaces:supersedes||null,reason:'Save incomplete policy configuration for review'};
+   const text=JSON.stringify(value);
+   if(!attempt.current||attempt.current.text!==text)attempt.current={text,id:crypto.randomUUID()};
+   return request(base+'/policy-drafts',receipt,{method:'POST',body:value,commandId:attempt.current.id});
+ },onSuccess:()=>{attempt.current=null;void cache.invalidateQueries({queryKey:['catchment-policies',site.id]});}});
  const save=useMutation({mutationFn:()=>{
    const path=decision?base+'/policies/'+decision+'/decision':base+'/policies';
-   const parsed=JSON.parse(body) as Record<string,unknown>;
+   const parsed=decision?{approved:decisionApproved==='yes',evidenceId:decisionEvidence,reason:decisionReason}:JSON.parse(body) as Record<string,unknown>;
    const value=!decision&&supersedes?{...parsed,supersedesId:supersedes.trim()}:parsed, text=JSON.stringify({path,value});
    if(!attempt.current||attempt.current.text!==text)attempt.current={text,id:crypto.randomUUID()};
    return request(path,receipt,{method:'POST',body:value,commandId:attempt.current.id});
- },onSuccess:()=>{attempt.current=null;setBody('');setDecision('');setSupersedes('');setError('');void cache.invalidateQueries({queryKey:['catchment-policies',site.id]});},onError:()=>setError('Check the details and retry unchanged if the response was lost.')});
+ },onSuccess:()=>{attempt.current=null;setBody('');setDecision('');setSupersedes('');setInitial(undefined);setDraftInitial(undefined);setEditorKey(k=>k+1);setDecisionApproved('');setDecisionEvidence('');setDecisionReason('');setError('');void cache.invalidateQueries({queryKey:['catchment-policies',site.id]});},onError:()=>setError('Check the details and retry unchanged if the response was lost.')});
  return <details className="panel mt-4 p-4" onToggle={e=>setOpen(e.currentTarget.open)}><summary>Catchment and tariff policies</summary>
  {open&&<>
- {list.isPending?<Loading label="Loading policies"/>:list.isError?<Failure error={list.error} retry={()=>void list.refetch()}/>:list.data.items.length===0?<p>No policies have been proposed.</p>:list.data.items.map(p=><article key={p.id} className="py-2"><p className="break-all">{p.kind} · {p.id} · {p.approved===null?'Awaiting decision':p.approved?'Approved':'Declined'}</p><details><summary>Policy details</summary><pre className="overflow-auto">{JSON.stringify(p.payload,null,2)}</pre></details></article>)}
- {site.canWrite&&<form className="space-y-3" onSubmit={e=>{e.preventDefault();save.mutate();}}><label>Decision for proposal ID, leave blank to propose<input value={decision} onChange={e=>{setDecision(e.target.value);setBody('');}}/></label>
- {!decision&&<label>Policy type<select value={kind} onChange={e=>{setKind(e.target.value as typeof kind);setBody('');}}><option value="zone">Catchment zone</option><option value="tariff">Tariff</option></select></label>}
+ {list.isPending?<Loading label="Loading policies"/>:list.isError?<Failure error={list.error} retry={()=>void list.refetch()}/>:list.data.items.length===0?<p>No policies have been proposed.</p>:list.data.items.map(p=><article key={p.id} className="py-2"><p className="break-all">{p.kind} · {p.id} · {(p.payload as {draft?:boolean})?.draft?'Draft':p.approved===null?'Awaiting decision':p.approved?'Approved':'Declined'}</p><details><summary>Policy details</summary><pre className="overflow-auto">{JSON.stringify(p.payload,null,2)}</pre></details>
+ {site.canWrite&&(p.payload as {draft?:boolean})?.draft&&<button type="button" onClick={()=>{
+  const d=p.payload as {editorState:Record<string,unknown>;replaces:string|null};setDecision('');setKind(p.kind);setInitial(undefined);
+  setDraftInitial(d.editorState);setSupersedes(d.replaces??'');setBody('');setEditorKey(k=>k+1);
+ }}>Resume draft</button>}
+ {site.canWrite&&p.approved&&<button type="button" onClick={()=>{setDecision('');setKind(p.kind);setInitial(p.payload as Record<string,unknown>);setDraftInitial(undefined);setSupersedes(p.id);setBody('');setEditorKey(k=>k+1);}}>Create revision</button>}</article>)}
+ {site.canWrite&&<form className="space-y-3" onSubmit={e=>{e.preventDefault();save.mutate();}}><label>Decision for proposal ID, leave blank to propose<input value={decision} onChange={e=>{setDecision(e.target.value);setBody('');setInitial(undefined);setDraftInitial(undefined);setEditorKey(k=>k+1);}}/></label>
+ {!decision&&<label>Policy type<select value={kind} onChange={e=>{setKind(e.target.value as typeof kind);setBody('');setInitial(undefined);setDraftInitial(undefined);setSupersedes('');setEditorKey(k=>k+1);}}><option value="zone">Catchment zone</option><option value="tariff">Tariff</option></select></label>}
  {!decision&&<label>Replaces approved proposal ID (optional)<input value={supersedes} onChange={e=>setSupersedes(e.target.value)}/></label>}
- {!decision&&kind==='zone'?<ZoneEditor onChange={setBody}/>:<label>{decision?'Decision JSON':'Tariff proposal JSON'}<textarea required rows={8} value={body} onChange={e=>setBody(e.target.value)}/></label>}
- {!decision&&kind==='tariff'&&<p>Enter the approved tariff proposal structure from the service catchment schema. Include the reason and effective period.</p>}
- {error&&<p role="alert">{error}</p>}<FormError error={save.error}/><Button disabled={!online||save.isPending}>Save policy action</Button></form>}</>}</details>;
+ {!decision?(kind==='zone'?<ZoneEditor key={editorKey} initial={initial} draft={draftInitial} onChange={setBody} onDraft={setDraftState}/>:<TariffEditor key={editorKey} {...(initial?{initial}:{})} {...(draftInitial?{draft:draftInitial}:{})} onChange={setBody} onDraft={setDraftState}/>):<>
+ <label>Decision<select required value={decisionApproved} onChange={e=>setDecisionApproved(e.target.value)}><option value="">Choose</option><option value="yes">Approve</option><option value="no">Decline</option></select></label>
+ <label>Accepted evidence ID<input required value={decisionEvidence} onChange={e=>setDecisionEvidence(e.target.value)}/></label>
+ <label>Reason<input required value={decisionReason} onChange={e=>setDecisionReason(e.target.value)}/></label>
+ </>}
+ {!decision&&<><button type="button" disabled={!online||draftSave.isPending} onClick={()=>draftSave.mutate()}>Save incomplete draft</button>
+ {draftSave.isSuccess&&<p role="status">Draft saved. Resume it from the policy list.</p>}<FormError error={draftSave.error}/></>}
+ {error&&<p role="alert">{error}</p>}<FormError error={save.error}/><Button disabled={!online||save.isPending||(!decision&&!body)}>Save policy action</Button></form>}</>}</details>;
 }
 export function CatchmentInsurer(){
  const {site}=useStaff(),online=useOnline(),base=sitePath(site.id)+'/service-catchment';
@@ -245,36 +265,40 @@ export function CatchmentInsurer(){
  <FormError error={approval.error}/><Button disabled={!online||approval.isPending}>Record insurer approval</Button></form>}
  <p>{tracking.data.progress.map(p=>p.kind).join(', ')}</p></>)}</details>;
 }
-function ZoneEditor({onChange}:{onChange:(body:string)=>void}){
- const [values,setValues]=useState<Record<string,string>>({});
- const [vertices,setVertices]=useState('');
- const update=(name:string,value:string)=>{
-   const next={...values,[name]:value};setValues(next);
-   emit(next,vertices);
- };
- function emit(v:Record<string,string>,polygon:string){
+function ZoneEditor({onChange,initial,draft,onDraft}:{onChange:(body:string)=>void;initial:Record<string,unknown>|undefined;draft:Record<string,unknown>|undefined;onDraft:(v:Record<string,unknown>)=>void}){
+ const ref=initial?.reference as {lat:number;lng:number}|undefined;
+ const [values,setValues]=useState<Record<string,string>>(()=>draft?.values as Record<string,string>??({lat:String(ref?.lat??''),lng:String(ref?.lng??''),
+  method:String(initial?.method??''),boundary:String(initial?.boundary??''),tolerance:String(initial?.boundaryToleranceMetres??''),
+  from:String(initial?.effectiveFrom??''),until:String(initial?.effectiveUntil??''),terms:String(initial?.operatingTerms??''),reason:''}));
+ const [vertices,setVertices]=useState(()=>draft?.vertices as string??(initial?.polygon?JSON.stringify(initial.polygon,null,2):''));
+ const [hours,setHours]=useState<Hours>(()=>draft?.hours as Hours??(initial?.operatingHours as Hours|undefined)??{timeZone:'Africa/Accra',weekly:[],exceptions:[]});
+ useEffect(()=>{onDraft({values,vertices,hours});},[values,vertices,hours,onDraft]);
+ const update=(name:string,value:string)=>setValues(old=>({...old,[name]:value}));
+ useEffect(()=>{
   try{
-   const reference={lat:Number(v.lat),lng:Number(v.lng)};
-   if(!v.lat||!v.lng||!v.method||!v.boundary||!v.tolerance||!v.from||!v.terms||!v.reason){onChange('');return;}
-   const points=polygon.trim()?JSON.parse(polygon):null;
+   const v=values,reference={lat:Number(v.lat),lng:Number(v.lng)};
+   if(!v.lat||!v.lng||!v.method||!v.boundary||!v.tolerance||!v.from||!v.terms||!v.reason||!hours.weekly.length||
+    hours.weekly.some(w=>w.startMinute<0||w.endMinute<=w.startMinute)||hours.exceptions.some(e=>!e.date||e.intervals.some(w=>w.startMinute<0||w.endMinute<=w.startMinute))){onChange('');return;}
+   const points=vertices.trim()?JSON.parse(vertices):null;
    onChange(JSON.stringify({kind:'zone',payload:{reference,method:v.method,boundary:v.boundary,radiusMetres:40000,
-    polygon:points,boundaryToleranceMetres:Number(v.tolerance),effectiveFrom:v.from,effectiveUntil:v.until||null,operatingTerms:v.terms},reason:v.reason}));
+    polygon:points,boundaryToleranceMetres:Number(v.tolerance),effectiveFrom:v.from,effectiveUntil:v.until||null,operatingTerms:v.terms,operatingHours:hours},reason:v.reason}));
   }catch{onChange('');}
- }
+ },[values,vertices,hours,onChange]);
  const field=(name:string,label:string,type='text',required=true)=><label>{label}<input required={required} type={type}
   step={type==='number'?'any':undefined} value={values[name]??''} onChange={e=>update(name,e.target.value)}/></label>;
- return <fieldset className="space-y-3"><legend className="font-semibold">Proposed boundary</legend>
- <p>Enter the management-proposed reference point. Approval is a separate action.</p>
+ return <fieldset className="space-y-3"><legend className="font-semibold">Proposed catchment and operating policy</legend>
+ <p>Local service is limited to the approved boundary. Verified Accra-based customers may request inbound recovery to an agreed destination inside it, subject to safety, availability and an approved tariff. Uncertain locations require review. No dispatch outside approved hours.</p>
  {field('lat','Reference latitude','number')}{field('lng','Reference longitude','number')}
- <PinMap point={{lat:values.lat??'',lng:values.lng??''}} onChange={p=>{const next={...values,...p};setValues(next);emit(next,vertices);}}/>
+ <PinMap point={{lat:values.lat??'',lng:values.lng??''}} onChange={p=>setValues(old=>({...old,...p}))}/>
  <BoundaryPreview lat={values.lat??''} lng={values.lng??''} polygon={vertices}/>
  <label>Measurement method<select required value={values.method??''} onChange={e=>update('method',e.target.value)}><option value="">Choose method</option><option value="radial">Radial distance</option><option value="road">Road distance</option></select></label>
  <label>Boundary treatment<select required value={values.boundary??''} onChange={e=>update('boundary',e.target.value)}><option value="">Choose treatment</option><option value="review">Manual review</option><option value="inclusive">Include exact boundary</option><option value="exclusive">Exclude exact boundary</option></select></label>
  {field('tolerance','Review tolerance in metres','number')}
- <label>Boundary polygon coordinates, if applicable<textarea value={vertices} onChange={e=>{setVertices(e.target.value);emit(values,e.target.value);}}/></label>
- <p>Enter an array of latitude and longitude points. The boundary is limited to the 40 km launch catchment.</p>
+ <label>Boundary polygon coordinates, if applicable<textarea value={vertices} onChange={e=>setVertices(e.target.value)}/></label>
+ <p>Enter latitude and longitude points. The boundary is limited to the 40 km launch catchment.</p>
+ <OperatingHoursEditor value={hours} onChange={setHours}/>
  {field('from','Effective from, ISO date and time with offset')}{field('until','Effective until, if agreed','text',false)}
- {field('terms','Approved operating terms reference')}{field('reason','Proposal reason')}
+ {field('terms','Operating terms reference')}{field('reason','Proposal reason')}
  </fieldset>;
 }
 export function CatchmentAdministration(){

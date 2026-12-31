@@ -4,7 +4,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { authorisedScope } from './identity.js';
 import { type Database,uuid } from './db.js';
-import { bindCatchmentInsurer,proposeCatchment,decideCatchment,quoteCatchment,approveCatchment,reviewCatchmentSafety,dispatchCatchment,
+import { bindCatchmentInsurer,saveCatchmentDraft,proposeCatchment,decideCatchment,quoteCatchment,approveCatchment,reviewCatchmentSafety,dispatchCatchment,
   proposeCatchmentActual,approveCatchmentActual,completeCatchment,grantCatchmentInsurer,revokeCatchmentInsurer,
   submitCatchmentReferral,readCatchmentV2Review,reviewCatchmentV2Revision,readCatchment,recordCatchmentProgress,listCatchmentPolicies,recordCatchmentAccount,recordCatchmentMembership,revokeCatchmentMembership,recordCatchmentLocationReview,approveCatchmentRoute } from './service-catchment.js';
 
@@ -21,7 +21,7 @@ export function registerCatchmentRoutes(app:FastifyInstance,db:Database,config:L
     return reply.header('Cache-Control','no-store').send(await listCatchmentPolicies(db,await authorisedScope(db,request,siteId,false),request.id));
   });
   const commands=[
-    ['policies',proposeCatchment],['quotes',(db:Database,s:import('./db.js').Scope,key:string,raw:unknown)=>quoteCatchment(db,s,key,raw,provider)],['insurer-access',grantCatchmentInsurer],
+    ['policies',proposeCatchment],['policy-drafts',saveCatchmentDraft],['quotes',(db:Database,s:import('./db.js').Scope,key:string,raw:unknown)=>quoteCatchment(db,s,key,raw,provider)],['insurer-access',grantCatchmentInsurer],
     ['referrals',submitCatchmentReferral],['manual-routes',approveCatchmentRoute],['location-reviews',recordCatchmentLocationReview],['accounts',recordCatchmentAccount],['memberships',recordCatchmentMembership],
   ] as const;
   for(const [path,command] of commands) app.post(`${base}/${path}`,async(request,reply)=>{

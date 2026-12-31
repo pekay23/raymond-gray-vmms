@@ -7,7 +7,7 @@ import { lockAdvisoryRoots,runStaffCommand } from './commands.js';
 import { ApiError } from './errors.js';
 import { requireActiveReadMembership,recordSensitiveRead } from './sensitive-read-audit.js';
 import { catchmentPolicySchema,tariffSchema,locationSchema,journeyLegSchema,serviceKindSchema,
-  classifyLocation,eligibility,calculateQuote } from './service-catchment-policy.js';
+  classifyLocation,eligibility,calculateQuote,isCatchmentOperatingOpen } from './service-catchment-policy.js';
 
 const reason=z.string().trim().min(1).max(1000);
 const result=z.object({id:uuid,version:z.number().int().positive()});
@@ -28,6 +28,24 @@ export const proposal=z.discriminatedUnion('kind',[
   z.object({kind:z.literal('zone'),payload:catchmentPolicySchema,supersedesId:uuid.nullable().optional(),reason}).strict(),
   z.object({kind:z.literal('tariff'),payload:tariffSchema,supersedesId:uuid.nullable().optional(),reason}).strict()
 ]);
+// Drafts share the versioned proposal ledger but can never be approved or used for dispatch.
+export const draftProposal=z.object({kind:z.enum(['zone','tariff']),editorState:z.record(z.string().max(80),z.json()),
+  replaces:uuid.nullable(),reason}).strict().refine(v=>JSON.stringify(v.editorState).length<=32000,'Draft is too large.');
+export async function saveCatchmentDraft(db:Database,s:Scope,key:string,raw:unknown){
+  const body=draftProposal.parse(raw);let grant:Grant;const id=randomUUID();
+  return runStaffCommand(db,{scope:s,commandId:key,operation:'catchment.policy-drafted',targetAggregateId:'new',
+    payload:body,responseSchema:result,lockSerializationRoots:c=>lockAdvisoryRoots(c,[root(s)]),
+    authorize:async(c,m)=>{writable(m);grant=await authority(c,s,'catchment.policy.prepare');},
+    apply:async c=>{
+      if(body.replaces)await approvedPolicy(c,s,body.replaces,body.kind,new Date());
+      await c.query("INSERT INTO aggregate_roots(id,organisation_id,site_id,aggregate_type) VALUES($1,$2,$3,'catchment-policy')",[id,...scopeArgs(s)]);
+      const rev=await c.query('SELECT coalesce(max(revision),0)::int+1 AS n FROM service_catchment_proposals WHERE organisation_id=$1 AND site_id=$2 AND kind=$3',[...scopeArgs(s),body.kind]);
+      const payload={draft:true,editorState:body.editorState,replaces:body.replaces};
+      await c.query(`INSERT INTO service_catchment_proposals(id,organisation_id,site_id,kind,revision,payload,proposed_by,grant_id,grant_revision)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`,[id,...scopeArgs(s),body.kind,rev.rows[0].n,JSON.stringify(payload),s.actorId,grant.id,grant.grant_revision]);
+      return {aggregateId:id,aggregateType:'catchment-policy',version:1,previous:{},next:{id,version:1,...body,grant},reason:body.reason};
+    },project:async()=>({id,version:1})});
+}
 export async function proposeCatchment(db:Database,s:Scope,key:string,raw:unknown){
   const body=proposal.parse(raw);let grant:Grant;const id=randomUUID();
   return runStaffCommand(db,{scope:s,commandId:key,operation:'catchment.policy-proposed',targetAggregateId:'new',
@@ -54,8 +72,11 @@ export async function decideCatchment(db:Database,s:Scope,key:string,id:string,r
       const prior=await c.query('SELECT 1 FROM service_catchment_decisions WHERE organisation_id=$1 AND site_id=$2 AND proposal_id=$3',[...scopeArgs(s),id]);
       if(prior.rowCount)throw new ApiError(409,'ALREADY_DECIDED','Policy has already been decided.');
       await evidence(c,s,body.evidenceId);
+      if(p.rows[0].payload.draft===true)throw new ApiError(409,'DRAFT_ONLY','Create a complete proposal before requesting approval.');
       if(body.approved){
         const pld=p.rows[0].kind==='zone'?catchmentPolicySchema.parse(p.rows[0].payload):tariffSchema.parse(p.rows[0].payload);
+        if(p.rows[0].kind==='zone'&&!('operatingHours' in pld&&pld.operatingHours))
+          throw new ApiError(409,'OPERATING_HOURS_REQUIRED','Specify operating hours before approving the catchment.');
         const others=await c.query(`SELECT p.id,p.payload,p.supersedes_id FROM service_catchment_proposals p JOIN service_catchment_decisions d
           ON d.organisation_id=p.organisation_id AND d.site_id=p.site_id AND d.proposal_id=p.id
           WHERE p.organisation_id=$1 AND p.site_id=$2 AND p.kind=$3 AND d.approved`,[...scopeArgs(s),p.rows[0].kind]);
@@ -273,7 +294,7 @@ async function latestQuote(c:PoolClient,s:Scope,id:string){
   if(binding.rowCount&&(binding.rows[0].revoked_at||binding.rows[0].revoked||
    !binding.rows[0].bound_revision||binding.rows[0].bound_revision!==binding.rows[0].revision))
    throw new ApiError(409,'REVISION_REVIEW','Review and quote the latest customer revision.');
-  const q=r.rows[0] as {id:string;snapshot:{price:{validUntil:string}}};
+  const q=r.rows[0] as {id:string;snapshot:{price:{validUntil:string};input:{zoneId:string}}};
   if(Date.parse(q.snapshot.price.validUntil)<=Date.now())throw new ApiError(409,'QUOTE_EXPIRED','Prepare a new quotation.');
   return q;
 }
@@ -385,6 +406,9 @@ export async function dispatchCatchment(db:Database,s:Scope,key:string,id:string
     apply:async c=>{
       if(current.version!==b.expectedVersion||current.state!=='approved')throw new ApiError(409,'STALE_VERSION','Refresh the approved case.');
       const q=await latestQuote(c,s,id);
+      const checkedAt=new Date();
+      const zone=catchmentPolicySchema.parse(await approvedPolicy(c,s,q.snapshot.input.zoneId,'zone',checkedAt));
+      if(!isCatchmentOperatingOpen(zone.operatingHours,checkedAt))throw new ApiError(409,'OUTSIDE_OPERATING_HOURS','Dispatch is outside approved operating hours. Escalate for review.');
       const review=await c.query(`SELECT * FROM service_catchment_safety_reviews WHERE organisation_id=$1 AND site_id=$2
         AND id=$3 AND case_id=$4 AND quote_id=$5`,[...scopeArgs(s),b.reviewId,id,q.id]);
       if(!review.rowCount)throw new ApiError(409,'SAFETY_REVIEW_REQUIRED','An applicable technical suitability review is required.');
@@ -402,7 +426,7 @@ export async function dispatchCatchment(db:Database,s:Scope,key:string,id:string
         if(!linked.rowCount)throw new ApiError(409,'RECOVERY_CHANGED','The recovery proposal changed.');
       }
       await c.query("UPDATE service_catchment_cases SET state='dispatched',version=version+1 WHERE organisation_id=$1 AND site_id=$2 AND id=$3",[...scopeArgs(s),id]);
-      return {aggregateId:id,aggregateType:'catchment-case',version:current.version+1,previous:{state:'approved'},next:{state:'dispatched',reviewId:b.reviewId,quoteId:q.id,grant},reason:b.reason};
+      return {aggregateId:id,aggregateType:'catchment-case',version:current.version+1,previous:{state:'approved'},next:{state:'dispatched',reviewId:b.reviewId,quoteId:q.id,operatingPolicyId:q.snapshot.input.zoneId,checkedAt:checkedAt.toISOString(),grant},reason:b.reason};
     },project:async(_c,m)=>({id,version:m.version})});
 }
 export const accessInput=z.object({actorId:uuid,partyId:uuid,vehicleId:uuid,evidenceId:uuid,reason}).strict();

@@ -11,7 +11,7 @@ import type {Config} from '../src/config.js';
 import { makePool,scoped } from '../src/db.js';
 import { proposeVehicleBillingSource,approveVehicleBillingSource } from '../src/vehicle-billing-commands.js';
 import { createLocationProvider } from '../src/catchment-location-provider.js';
-import { proposeCatchment,decideCatchment,quoteCatchment,approveCatchment,reviewCatchmentSafety,dispatchCatchment,
+import { saveCatchmentDraft,proposeCatchment,decideCatchment,quoteCatchment,approveCatchment,reviewCatchmentSafety,dispatchCatchment,
   proposeCatchmentActual,approveCatchmentActual,completeCatchment,readCatchment,grantCatchmentInsurer,
   bindCatchmentInsurer,submitCatchmentReferral,revokeCatchmentInsurer,recordCatchmentAccount,recordCatchmentMembership,revokeCatchmentMembership,approveCatchmentRoute } from '../src/service-catchment.js';
 
@@ -33,7 +33,7 @@ else {
  const key=randomUUID;
  const now=new Date(),start=new Date(now.getTime()-86400000).toISOString();
  const zone={reference:{lat:0,lng:0},method:'radial',boundary:'review',radiusMetres:40000,polygon:null,
-  boundaryToleranceMetres:20,effectiveFrom:start,effectiveUntil:null,operatingTerms:'Synthetic'};
+  boundaryToleranceMetres:20,effectiveFrom:start,effectiveUntil:null,operatingTerms:'Synthetic',operatingHours:{timeZone:'Africa/Accra',weekly:Array.from({length:7},(_,day)=>({day,startMinute:0,endMinute:1440})),exceptions:[]}};
  const tariff={currency:'GHS',service:'recovery',vehicleClass:'test',equipmentClass:'test',payerAccountId:null,
   effectiveFrom:start,effectiveUntil:null,validMinutes:60,baseMinor:'10000',perKmMinor:'1000',legs:['loaded'],
   inboundPremium:{kind:'fixed',value:'500'},timePremiums:[],timeZone:'Africa/Accra',premiumBasis:'base-and-mileage',
@@ -79,6 +79,11 @@ else {
  });
  after(async()=>{await runtime.end();await owner.end();try{await admin.query('DROP DATABASE IF EXISTS '+name);}finally{await admin.end();}});
  test('approved policies, scoped quote, independent approval, safety hold and reconciled completion',async()=>{
+  const draft=await saveCatchmentDraft(runtime,scope(),key(),{kind:'zone',editorState:{values:{lat:''}},replaces:null,reason:'Incomplete synthetic draft'});
+  await assert.rejects(()=>decideCatchment(runtime,scope(approver),key(),draft.id,{approved:true,evidenceId:ev,reason:'Cannot approve draft'}),/complete proposal/);
+  const noHours={...zone,operatingHours:undefined};
+  const incomplete=await proposeCatchment(runtime,scope(),key(),{kind:'zone',payload:noHours,reason:'Missing schedule'});
+  await assert.rejects(()=>decideCatchment(runtime,scope(approver),key(),incomplete.id,{approved:true,evidenceId:ev,reason:'Missing schedule'}),/operating hours/);
   const z=await proposeCatchment(runtime,scope(),key(),{kind:'zone',payload:zone,reason:'Synthetic'});
   const t=await proposeCatchment(runtime,scope(),key(),{kind:'tariff',payload:tariff,reason:'Synthetic'});
   await assert.rejects(()=>decideCatchment(runtime,scope(),key(),z.id,{approved:true,evidenceId:ev,reason:'Self'}));
@@ -156,7 +161,7 @@ else {
 
  });
  test('home package entitlement is separate from geography and cannot be consumed twice',async()=>{
-  const zoneId=(await owner.query("SELECT id FROM service_catchment_proposals WHERE kind='zone'")).rows[0].id as string;
+  const zoneId=(await owner.query("SELECT p.id FROM service_catchment_proposals p JOIN service_catchment_decisions d ON d.proposal_id=p.id WHERE p.kind='zone' AND d.approved")).rows[0].id as string;
   const accountId=(await owner.query('SELECT id FROM catchment_customer_accounts LIMIT 1')).rows[0].id as string;
   const membership=await recordCatchmentMembership(runtime,scope(),key(),{accountId,packageReference:'Synthetic package',
    services:['home'],benefitMinor:'3000',allowedUses:1,effectiveFrom:start,effectiveUntil:new Date(Date.now()+86400000).toISOString(),
@@ -254,7 +259,7 @@ else {
    {contractVersion:2,externalRequestId:external,customerSubject:'subject-a',invoiceId:key()});
   assert.equal(privateInvoice.statusCode,404);
   await owner.query("UPDATE service_requests SET work_order_id=$1,status='converted' WHERE id=$2",[order,receipt.requestId]);
-  const zoneId=(await owner.query("SELECT id FROM service_catchment_proposals WHERE kind='zone' LIMIT 1")).rows[0].id;
+  const zoneId=(await owner.query("SELECT p.id FROM service_catchment_proposals p JOIN service_catchment_decisions d ON d.proposal_id=p.id WHERE p.kind='zone' AND d.approved LIMIT 1")).rows[0].id;
   const tariffId=(await owner.query("SELECT id FROM service_catchment_proposals WHERE kind='tariff' AND payload->>'service'='home' ORDER BY revision DESC LIMIT 1")).rows[0].id;
   const quote={requestId:receipt.requestId,recoveryRequestId:null,zoneId,tariffId,kind:'home',pickup:location(0),destination:null,
    pickupRoadEstimateId:null,destinationRoadEstimateId:null,customerAccountId:account,membershipId:null,destinationAgreed:false,

@@ -8,12 +8,40 @@ export const locationSchema = z.object({
   source:z.enum(['geocoder','customer-pin','manual']), capturedAt:z.iso.datetime({offset:true}),
   confidence:z.enum(['verified','uncertain']), evidence:z.string().trim().min(1).max(500).nullable(),
 }).strict();
+const intervalSchema=z.object({startMinute:z.number().int().min(0).max(1439),endMinute:z.number().int().min(1).max(1440)}).strict();
+function disjoint(intervals:{startMinute:number;endMinute:number}[]){
+  const ordered=[...intervals].sort((a,b)=>a.startMinute-b.startMinute);
+  return ordered.every((v,i)=>v.endMinute>v.startMinute&&(!i||ordered[i-1]!.endMinute<=v.startMinute));
+}
+export const operatingHoursSchema=z.object({
+  timeZone:z.string().min(1).max(80),
+  weekly:z.array(intervalSchema.extend({day:z.number().int().min(0).max(6)})).min(1).max(70),
+  exceptions:z.array(z.object({date:z.iso.date(),intervals:z.array(intervalSchema).max(10)}).strict()).max(366)
+}).strict().superRefine((h,c)=>{
+  try { new Intl.DateTimeFormat('en',{timeZone:h.timeZone}); } catch { c.addIssue({code:'custom',message:'Invalid time zone.'}); }
+  if(Array.from({length:7},(_,day)=>day).some(day=>!disjoint(h.weekly.filter(v=>v.day===day)))||
+    h.exceptions.some(e=>!disjoint(e.intervals))||new Set(h.exceptions.map(e=>e.date)).size!==h.exceptions.length)
+    c.addIssue({code:'custom',message:'Operating intervals must be valid and non-overlapping.'});
+});
+export type OperatingHours=z.infer<typeof operatingHoursSchema>;
+/** Missing schedules fail closed. Exceptions replace the entire local date. */
+export function isCatchmentOperatingOpen(hours:OperatingHours|undefined,at:Date):boolean{
+  if(!hours||!Number.isFinite(at.getTime()))return false;
+  const parts=new Intl.DateTimeFormat('en-GB',{timeZone:hours.timeZone,weekday:'short',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(at);
+  const part=(type:string)=>parts.find(p=>p.type===type)?.value??'';
+  const date=part('year')+'-'+part('month')+'-'+part('day');
+  const day=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].indexOf(part('weekday'));
+  const minute=Number(part('hour'))*60+Number(part('minute'));
+  const intervals=hours.exceptions.find(e=>e.date===date)?.intervals??hours.weekly.filter(v=>v.day===day);
+  return intervals.some(v=>minute>=v.startMinute&&minute<v.endMinute);
+}
 export const catchmentPolicySchema = z.object({
   reference:pointSchema, method:z.enum(['radial','road']), boundary:z.enum(['inclusive','exclusive','review']),
   radiusMetres:z.literal(40000), polygon:z.array(pointSchema).min(3).nullable(),
   boundaryToleranceMetres:z.number().int().nonnegative(),
   effectiveFrom:z.iso.datetime({offset:true}), effectiveUntil:z.iso.datetime({offset:true}).nullable(),
   operatingTerms:z.string().trim().min(1).max(1000),
+  operatingHours:operatingHoursSchema.optional(),
 }).strict().refine(p=>!p.effectiveUntil||Date.parse(p.effectiveUntil)>Date.parse(p.effectiveFrom),'Invalid effective period.')
   .refine(p=>!p.polygon||validPolygon(p.reference,p.polygon),'Use a simple, non-degenerate boundary within the reference radius.');
 export type CatchmentPolicy = z.infer<typeof catchmentPolicySchema>;

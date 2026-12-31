@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { catchmentPolicySchema,tariffSchema,classifyLocation,eligibility,calculateQuote,type CatchmentPolicy,type Tariff,type Location,type JourneyLeg } from '../src/service-catchment-policy.js';
+import { catchmentPolicySchema,operatingHoursSchema,isCatchmentOperatingOpen,tariffSchema,classifyLocation,eligibility,calculateQuote,type CatchmentPolicy,type Tariff,type Location,type JourneyLeg } from '../src/service-catchment-policy.js';
 import { createLocationProvider } from '../src/catchment-location-provider.js';
 
 // Synthetic coordinates and amounts are test data only.
@@ -57,4 +57,19 @@ test('location provider unavailable or ambiguous enters review; route comes from
  const p=createLocationProvider({CATCHMENT_LOCATION_ORIGIN:'https://example.invalid',CATCHMENT_LOCATION_TOKEN:'synthetic'},transport);
  assert.equal((await p.geocode('Synthetic')).reviewRequired,true);
  assert.equal((await p.route({lat:0,lng:0},{lat:1,lng:0})).metres,1234);
+});
+
+test('operating windows use local dates, exclusive ends and explicit closures',()=>{
+ const hours=operatingHoursSchema.parse({timeZone:'Africa/Accra',weekly:[{day:1,startMinute:540,endMinute:1020}],exceptions:[
+  {date:'2026-12-28',intervals:[]},{date:'2027-01-04',intervals:[{startMinute:600,endMinute:660}]}]});
+ const open=(s:string)=>isCatchmentOperatingOpen(hours,new Date(s));
+ assert.equal(open('2026-12-21T09:00:00Z'),true);
+ assert.equal(open('2026-12-21T17:00:00Z'),false);
+ assert.equal(open('2026-12-28T12:00:00Z'),false);
+ assert.equal(open('2027-01-04T09:30:00Z'),false);
+ assert.equal(open('2027-01-04T10:00:00Z'),true);
+ assert.equal(isCatchmentOperatingOpen(undefined,new Date()),false);
+ assert.equal(operatingHoursSchema.safeParse({...hours,weekly:[...hours.weekly,{day:1,startMinute:900,endMinute:1100}]}).success,false);
+ assert.equal(operatingHoursSchema.safeParse({...hours,timeZone:'Not/AZone'}).success,false);
+ assert.equal(operatingHoursSchema.safeParse({...hours,exceptions:[...hours.exceptions,hours.exceptions[0]]}).success,false);
 });
