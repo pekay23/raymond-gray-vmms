@@ -65,8 +65,8 @@ export class StaffRealmGuard {
 }
 
 const guards=new WeakMap<Database,StaffRealmGuard>();
-export function registerStaffRealmGuard(pool:Database,config:Config) {
-  if(config.VMMS_AUTH_REALM_REQUIRED)guards.set(pool,new StaffRealmGuard(config));
+export function registerStaffRealmGuard(pool:Database,config:Config,fetcher?:Fetch) {
+  if(config.VMMS_AUTH_REALM_REQUIRED)guards.set(pool,new StaffRealmGuard(config,fetcher));
 }
 export function staffRealmGuard(pool:Database) {return guards.get(pool);}
 export async function checkStaffRealmSession(pool:Database,tokenHash:string,guard:StaffRealmGuard) {

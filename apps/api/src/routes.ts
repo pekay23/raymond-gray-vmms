@@ -139,7 +139,7 @@ function keepDeferredModuleClosed(config: Config, module: PilotModule) {
   requirePilotModule(module, config.NODE_ENV);
 }
 
-export async function createApp(config:Config,pool:Database=makePool(config.DATABASE_URL),providedOidcProvider?:OidcProvider,providedEvidenceServices?:EvidenceServices,providedLogoutVerifier?:(token:string,config:Config)=>Promise<VerifiedLogout>,testCredentialPool?:Database,providedFastify?:FastifyInstance) {
+export async function createApp(config:Config,pool:Database=makePool(config.DATABASE_URL),providedOidcProvider?:OidcProvider,providedEvidenceServices?:EvidenceServices,providedLogoutVerifier?:(token:string,config:Config)=>Promise<VerifiedLogout>,testCredentialPool?:Database,providedFastify?:FastifyInstance,realmFetch?:typeof fetch) {
   const productionEvidenceDisabled = config.NODE_ENV === 'production' || config.VMMS_DEPLOYMENT_STAGE === 'production';
   if (productionEvidenceDisabled && (providedEvidenceServices?.store || providedEvidenceServices?.scanner)) {
     throw new Error('Production evidence services must remain disabled until a reviewed release.');
@@ -150,7 +150,7 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
   if (runtime.rolsuper||runtime.rolbypassrls||z.object({count:z.number()}).parse(owns.rows[0]).count>0) {
     throw new Error('The API must connect using a non-owner role without superuser or BYPASSRLS privileges.');
   }
-  registerStaffRealmGuard(pool,config);
+  registerStaffRealmGuard(pool,config,realmFetch);
   const app=providedFastify??Fastify(fastifyServerOptions(config));
   registerEvAssessmentRoutes(app,pool);
   app.addContentTypeParser('application/octet-stream',(_request,payload,done)=>done(null,payload));
@@ -488,6 +488,11 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
     const {siteId}=z.object({siteId:uuid}).parse(request.params);
     reply.header('Cache-Control','no-store');
     const scope=await authorisedScope(pool,request,siteId,false);
+    if(config.staffUiProofOnly) {
+      // The isolated staff proof exposes only its explicitly allowed workflows.
+      // Other workspace destinations remain closed, including all grant-based actions.
+      return {manageHr:false,financeOverview:false,navigation:{}};
+    }
     const transferConfigured=Boolean((config.VMMS_TRANSFER_REVIEW_ORIGIN??config.PLATFORM_TRANSFER_REVIEW_ORIGIN)
       &&(config.VMMS_TRANSFER_REVIEW_KEY_ID??config.PLATFORM_TRANSFER_REVIEW_KEY_ID)
       &&(config.VMMS_TRANSFER_REVIEW_HMAC_SECRET??config.PLATFORM_TRANSFER_REVIEW_HMAC_SECRET)

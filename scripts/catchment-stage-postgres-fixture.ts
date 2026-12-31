@@ -1,3 +1,4 @@
+import {proveStaffUiDatabase} from './staff-ui-proof-postgres.js';
 import assert from 'node:assert/strict';
 import {createHash,createHmac,randomUUID} from 'node:crypto';
 import {readFile,readdir,mkdtemp,writeFile,rm} from 'node:fs/promises';
@@ -108,5 +109,6 @@ try{
   NOT has_table_privilege('vmms_employee_stage_worker','public.schema_migrations','INSERT,UPDATE,DELETE') AS ledger_readonly`)).rows[0];
  assert.ok(Object.values(acl).every(Boolean));
  await mf?.dispose();
+ await proveStaffUiDatabase(owner,base+'/raymond_gray_vmms_employee_stage');
  console.log('PASS restricted staging PostgreSQL'+(worker?' and Workerd':'')+': full checksummed ledger, exact ACLs, signed requests, replay/conflict, path/subject denial, unapproved zone, revocation');
 }finally{await owner.end();}

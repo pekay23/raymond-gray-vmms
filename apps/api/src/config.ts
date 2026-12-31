@@ -69,7 +69,7 @@ const configSchema = z.object({
   STAFF_MESSAGES_ENABLED: z.enum(['true','false']).default('false').transform(value=>value==='true'),
 });
 
-export type Config = Omit<z.infer<typeof configSchema>,'VMMS_AUTH_REALM_REQUIRED'> & { VMMS_AUTH_REALM_REQUIRED?: boolean; cloudflareVerifiedIngress?: true };
+export type Config = Omit<z.infer<typeof configSchema>,'VMMS_AUTH_REALM_REQUIRED'> & { VMMS_AUTH_REALM_REQUIRED?: boolean; cloudflareVerifiedIngress?: true; staffUiProofOnly?: true };
 
 export function readConfig(): Config {
   const parsed = configSchema.parse(process.env);

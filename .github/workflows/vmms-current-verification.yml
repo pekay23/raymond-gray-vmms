@@ -92,3 +92,31 @@ jobs:
           export VMMS_INCIDENT_MINIFLARE_PACKAGE="$RUNNER_TEMP/vmms-ledger-runtime/package.json"
           export VMMS_INCIDENT_FIXTURE_BUNDLE="$RUNNER_TEMP/api-bundle/cloudflare-production-candidate.js"
           node scripts/vmms-current-ledger-workerd-proof.mjs
+
+  staff-ui-proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Check synthetic UI boundary and API types
+        run: |
+          bun run --filter @vmms/api typecheck
+          bunx tsx --test apps/api/test/staff-ui-proof-config.test.ts
+          bunx eslint apps/api/src/cloudflare-staff-ui-proof.ts apps/api/src/staff-ui-proof-config.ts apps/api/test/staff-ui-proof-config.test.ts scripts/staff-ui-proof-postgres.ts
+      - name: Verify restricted staff UI grants and transitions on disposable PostgreSQL
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ui-proof-pg" --no-audit --no-fund --save-exact @embedded-postgres/linux-x64@17.12.0-beta.19
+          export VMMS_PG_BIN="$RUNNER_TEMP/ui-proof-pg/node_modules/@embedded-postgres/linux-x64/native/bin"
+          node scripts/catchment-stage-postgres-proof.mjs
+      - name: Build static UI and dry-run disabled Worker
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+          WRANGLER_HIDE_BANNER: 'true'
+        run: |
+          bun run --filter @vmms/web build
+          bunx wrangler deploy --dry-run --config apps/api/wrangler.staff-ui-proof.example.jsonc --outdir "$RUNNER_TEMP/staff-ui-proof-bundle"
