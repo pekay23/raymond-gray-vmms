@@ -749,3 +749,11 @@ routing passed. The owner confirmed sign-in before the cutover.
 See [the acceptance reconciliation](../verification/production-acceptance-reconciliation-2026-12-29.md)
 for exact scope and remaining staff, device, policy and trust decisions.
 No real staff grants or operational approvals were manufactured.
+
+### Current release and acceptance, 31 December 2026
+
+PRs 40–41 deployed from `42b9586`. The [release record](../verification/current-production-release-2026-12-31.md)
+identifies the verified scope and outstanding acceptance. The
+[private evidence rollout review](../verification/private-evidence-rollout-review-2026-12-31.md)
+records the separate configuration, recovery and approval gates. Production
+evidence remains disabled and actual staff sign-off remains open.
