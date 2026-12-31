@@ -5,6 +5,7 @@ import { lockAdvisoryRoots, lockWorkOrderRoot, runStaffCommand } from './command
 import { type Database, type Scope, uuid } from './db.js';
 import { ApiError } from './errors.js';
 import { lockVehicleFinancePeriod,requireOpenVehicleFinancePeriod } from './vehicle-refunds.js';
+import { calculateServicePriceSnapshot } from './service-pricing.js';
 
 const money=z.string().regex(/^(0|[1-9][0-9]{0,17})$/);
 const text=z.string().trim().min(1).max(500);
@@ -102,6 +103,76 @@ export async function proposeVehicleBillingSource(pool:Database,scope:Scope,comm
   project:async()=>({id:input.proposalId,state:'proposed-source' as const}),
  });
 }
+// An attendance proposal uses the approved tariff and the recorded payer response.
+// The two evidence records and independent Finance approval remain mandatory.
+const tariffSourceInput=z.object({
+ proposalId:uuid,workOrderId:uuid,scopeRevisionId:uuid,rateVersionId:uuid,
+ evidenceId:uuid,payerApprovalEvidenceId:uuid,reason:z.string().trim().min(1).max(1000),
+}).strict().refine(v=>v.evidenceId.toLowerCase()!==v.payerApprovalEvidenceId.toLowerCase(),
+ {message:'Customer approval needs its own accepted evidence record.'});
+
+export async function proposeVehicleTariffAttendance(db:Database,s:Scope,key:string,raw:unknown) {
+ const i=tariffSourceInput.parse(raw);
+ let grantId:string;
+ return runStaffCommand(db,{scope:s,commandId:key,operation:'finance.tariff-attendance.proposed',
+  targetAggregateId:i.proposalId,payload:i,responseSchema:resultSchema,
+  lockSerializationRoots:async c=>{
+   await lockAdvisoryRoots(c,roots(s,i.proposalId));
+   await lockWorkOrderRoot(c,s,i.workOrderId);
+  },
+  authorize:async(c,m)=>{
+   if(!m.canWrite)throw new ApiError(403,'READ_ONLY','Write access required.');
+   grantId=await grant(c,s,'finance.source.propose');
+   const rateGrant=await c.query('SELECT public.lock_vehicle_rate_grant($1) AS g',['finance.rate-card.read']);
+   if(!rateGrant.rows[0]?.g)throw new ApiError(403,'RATE_GRANT_REQUIRED','Current rate-read authority is required.');
+  },
+  apply:async c=>{
+   const response=await c.query(`SELECT r.id,r.created_at,r.scope_digest,p.estimate_minor_units::text,p.estimate_currency FROM public.work_order_scope_payer_responses r
+    JOIN public.work_order_scope_revisions p ON p.organisation_id=r.organisation_id AND p.site_id=r.site_id
+      AND p.work_order_id=r.work_order_id AND p.id=r.scope_revision_id AND p.scope_digest=r.scope_digest
+    JOIN public.work_orders w ON w.organisation_id=r.organisation_id AND w.site_id=r.site_id AND w.id=r.work_order_id
+    WHERE r.organisation_id=$1 AND r.site_id=$2 AND r.work_order_id=$3 AND r.scope_revision_id=$4
+      AND r.decision='approved' AND r.payer_party_id=w.client_party_id
+      AND r.scope_revision_id=(SELECT p.id FROM public.work_order_scope_revisions p
+       WHERE p.organisation_id=r.organisation_id AND p.site_id=r.site_id AND p.work_order_id=r.work_order_id
+       ORDER BY p.revision DESC LIMIT 1)`,[s.organisationId,s.siteId,i.workOrderId,i.scopeRevisionId]);
+   if(!response.rowCount)throw new ApiError(409,'PAYER_SCOPE_REQUIRED','The current scope needs an approved paying-client response.');
+   const rate=await c.query(`SELECT id,service_code,currency_code,effective_from,effective_until,
+     attendance_minor::text, included_minutes,additional_hour_minor::text,diagnostic_minor::text
+    FROM public.service_rate_card_versions WHERE organisation_id=$1 AND site_id=$2 AND id=$3
+      AND state='approved' AND approved_at<=$4 AND effective_from<=$4 AND (effective_until IS NULL OR effective_until>$4)`,
+     [s.organisationId,s.siteId,i.rateVersionId,response.rows[0].created_at]);
+   if(!rate.rowCount)throw new ApiError(409,'EFFECTIVE_RATE_REQUIRED','An approved tariff effective when the payer response was recorded is required.');
+   const r=rate.rows[0];
+   const matching=await c.query(`SELECT count(*)::int AS count FROM public.service_rate_card_versions
+    WHERE organisation_id=$1 AND site_id=$2 AND service_code=$3 AND currency_code=$4 AND state='approved'
+      AND approved_at<=$5 AND effective_from<=$5 AND (effective_until IS NULL OR effective_until>$5)`,
+    [s.organisationId,s.siteId,r.service_code,r.currency_code,response.rows[0].created_at]);
+   if(matching.rows[0]?.count!==1)throw new ApiError(409,'AMBIGUOUS_RATE','Exactly one approved effective tariff is required.');
+   const snapshot=calculateServicePriceSnapshot({rate:{versionId:r.id,service:r.service_code,currency:r.currency_code,
+    state:'approved',effectiveFrom:r.effective_from.toISOString(),effectiveUntil:r.effective_until?.toISOString()??null,
+    attendanceMinor:r.attendance_minor,includedMinutes:r.included_minutes,hourlyMinor:r.additional_hour_minor,
+    diagnosticMinor:r.diagnostic_minor},authorisedAt:response.rows[0].created_at.toISOString(),
+    actualMinutes:0,authorisedAdditionalMinutes:0,diagnosticAuthorised:false,diagnosticRequested:false});
+   if(response.rows[0].estimate_currency!==snapshot.price.currency||response.rows[0].estimate_minor_units!==snapshot.price.totalMinor)
+    throw new ApiError(409,'PAYER_AMOUNT_MISMATCH','The recorded payer-approved estimate must match the attendance tariff.');
+   if(!money.safeParse(snapshot.price.totalMinor).success)throw new ApiError(409,'AMOUNT_LIMIT','The tariff exceeds the supported amount.');
+   await requireEvidence(c,s,i.evidenceId,i.workOrderId);
+   await requireEvidence(c,s,i.payerApprovalEvidenceId,i.workOrderId);
+   await c.query("INSERT INTO public.aggregate_roots(id,organisation_id,site_id,aggregate_type) VALUES($1,$2,$3,'vehicle-billing-source-proposal')",
+    [i.proposalId,s.organisationId,s.siteId]);
+   await c.query(`INSERT INTO public.vehicle_billing_source_proposals
+    (id,organisation_id,site_id,work_order_id,source_kind,source_record_id,currency_code,amount_minor,
+     evidence_id,payer_approval_evidence_id,proposed_by,proposal_grant_id,reason,command_id)
+    VALUES($1,$2,$3,$4,'authorised-attendance',$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+    [i.proposalId,s.organisationId,s.siteId,i.workOrderId,i.scopeRevisionId,snapshot.price.currency,
+     snapshot.price.totalMinor,i.evidenceId,i.payerApprovalEvidenceId,s.actorId,grantId!,i.reason,key]);
+   return {aggregateId:i.proposalId,aggregateType:'vehicle-billing-source-proposal',version:1,previous:{},
+    next:{state:'proposed',kind:'authorised-attendance',scopeRevisionId:i.scopeRevisionId,
+     payerResponseId:response.rows[0].id,scopeDigest:response.rows[0].scope_digest,tariffSnapshot:snapshot},reason:i.reason};
+  },project:async()=>({id:i.proposalId,state:'proposed-source' as const})});
+}
+
 export async function approveVehicleBillingSource(pool:Database,scope:Scope,commandId:string,raw:unknown) {
  const input=approvalInput.parse(raw);
  let grantId:string;
@@ -116,6 +187,19 @@ export async function approveVehicleBillingSource(pool:Database,scope:Scope,comm
      [scope.organisationId,scope.siteId,input.proposalId]);
    const row=found.rows[0];
    if(!row) throw new ApiError(404,'PROPOSAL_NOT_FOUND','The source proposal is not available.');
+   const tariff=await client.query(`SELECT new_state FROM public.domain_events WHERE organisation_id=$1 AND site_id=$2
+     AND aggregate_id=$3 AND aggregate_type='vehicle-billing-source-proposal'
+     AND event_type='finance.tariff-attendance.proposed' AND aggregate_version=1`,
+     [scope.organisationId,scope.siteId,input.proposalId]);
+   if(tariff.rowCount) {
+    await lockWorkOrderRoot(client,scope,row.work_order_id);
+    const snapshot=tariff.rows[0].new_state;
+    const current=await client.query(`SELECT id FROM public.work_order_scope_revisions
+      WHERE organisation_id=$1 AND site_id=$2 AND work_order_id=$3 ORDER BY revision DESC LIMIT 1`,
+      [scope.organisationId,scope.siteId,row.work_order_id]);
+    if(current.rows[0]?.id!==snapshot.scopeRevisionId)
+     throw new ApiError(409,'SCOPE_SUPERSEDED','The payer scope changed. Prepare a new tariff proposal.');
+   }
    if(row.proposed_by===scope.actorId) throw new ApiError(403,'INDEPENDENT_APPROVAL_REQUIRED','A different authorised person must approve this charge.');
    if(row.evidence_id===row.payer_approval_evidence_id)
     throw new ApiError(409,'DISTINCT_EVIDENCE_REQUIRED','Customer approval needs its own accepted evidence record.');

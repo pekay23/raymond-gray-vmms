@@ -4,7 +4,7 @@ import { readFile, readdir } from 'node:fs/promises';
 import { before, after, test } from 'node:test';
 import pg from 'pg';
 import { makePool } from '../src/db.js';
-import { approveVehicleBillingPolicy,proposeVehicleBillingSource,approveVehicleBillingSource,
+import { approveVehicleBillingPolicy,proposeVehicleBillingSource,proposeVehicleTariffAttendance,approveVehicleBillingSource,
   checkVehicleInvoice,issueVehicleInvoice,allocateVehicleInvoicePayment,issueVehicleReceipt } from '../src/vehicle-billing-commands.js';
 import { recordVerifiedExternalPayment } from '../src/external-payment.js';
 import { proposeRefundPolicy,approveRefundPolicy,proposeVehicleRefund,approveVehicleRefund,verifyVehicleRefund,
@@ -538,4 +538,70 @@ test('approved source through checked invoice, allocation and receipt',async()=>
  await assert.rejects(()=>readVehicleHr(runtime,scope(subject)),{code:'SITE_FORBIDDEN'});
 
 });
+test('tariff attendance uses the current payer scope and approved rate with independent review',async()=>{
+ for(const [actor,cap] of [[proposer,'finance.rate-card.prepare'],[approver,'finance.rate-card.approve'],
+  [proposer,'finance.rate-card.read'],[proposer,'finance.source.approve']] as const) {
+  await admin.query(`INSERT INTO staff_authority_grants(id,organisation_id,site_id,staff_user_id,capability,grant_revision,granted_by,basis_reference,valid_from)
+   VALUES($1,$2,$3,$4,$5,1,$4,'Synthetic tariff authority',now()-interval '1 day') ON CONFLICT DO NOTHING`,
+   [randomUUID(),org,site,actor,cap]);
+ }
+ const rate=await proposeVehicleRate(runtime,scope(proposer),randomUUID(),{service:'routine-service',currency:'GHS',
+  effectiveFrom:new Date(Date.now()-3600000).toISOString(),effectiveUntil:null,attendanceMinor:'12345',
+  includedMinutes:60,hourlyMinor:'30000',diagnosticMinor:'60000',approvalSourceReference:'Synthetic tariff'});
+ await decideVehicleRate(runtime,scope(approver),randomUUID(),rate.id,{approved:true,publicVisible:false,reason:'Independent tariff review'});
+ const revision=randomUUID(),response=randomUUID();
+ const placement=(await admin.query('SELECT id FROM staff_role_placements WHERE organisation_id=$1 AND site_id=$2 AND staff_user_id=$3',[org,site,head])).rows[0].id;
+ await admin.query(`INSERT INTO work_order_scope_revisions(id,organisation_id,site_id,work_order_id,revision,
+  requested_kind,rationale,scope_digest,source_work_order_version,prepared_by,authority_decision,estimate_minor_units,estimate_currency)
+  VALUES($1,$2,$3,$4,1,'repair','Synthetic scope',$5,1,$6,'{}',12345,'GHS')`,[revision,org,site,order,'c'.repeat(64),head]);
+ await admin.query(`INSERT INTO work_order_scope_payer_responses(id,organisation_id,site_id,work_order_id,scope_revision_id,
+  payer_party_id,scope_digest,decision,respondent_name,respondent_relationship,authority_basis,identity_check_summary,
+  scope_read_back,response_summary,actor_id,actor_placement_id,authority_snapshot)
+  VALUES($1,$2,$3,$4,$5,$6,$7,'approved','Synthetic payer','payer','Synthetic authority','Synthetic check',true,
+  'Synthetic response',$8,$9,'{}')`,[response,org,site,order,revision,payer,'c'.repeat(64),head,placement]);
+ const input={proposalId:randomUUID(),workOrderId:order,scopeRevisionId:revision,rateVersionId:rate.id,
+  evidenceId:evidence,payerApprovalEvidenceId:payerEvidence,reason:'Synthetic attendance review'};
+ await assert.rejects(()=>proposeVehicleTariffAttendance(runtime,scope(checker),randomUUID(),input));
+ await assert.rejects(()=>proposeVehicleTariffAttendance(runtime,scope(proposer),randomUUID(),{...input,scopeRevisionId:randomUUID()}),
+  {code:'PAYER_SCOPE_REQUIRED'});
+ await assert.rejects(()=>proposeVehicleTariffAttendance(runtime,scope(proposer),randomUUID(),{...input,rateVersionId:randomUUID()}),
+  {code:'EFFECTIVE_RATE_REQUIRED'});
+ const key=randomUUID();
+ const proposed=await proposeVehicleTariffAttendance(runtime,scope(proposer),key,input);
+ assert.deepEqual(await proposeVehicleTariffAttendance(runtime,scope(proposer),key,input),proposed);
+ const detail=await readVehicleBillingRecord(runtime,scope(approver),'proposal',proposed.id);
+ assert.ok(detail.fields.some(f=>f.label==='Attendance fee'&&f.value==='GHS 123.45'));
+ await assert.rejects(()=>approveVehicleBillingSource(runtime,scope(proposer),randomUUID(),{
+  proposalId:proposed.id,approvedSourceId:randomUUID(),approvalReference:'Self approval'}),{code:'INDEPENDENT_APPROVAL_REQUIRED'});
+ const approved=await approveVehicleBillingSource(runtime,scope(approver),randomUUID(),{
+  proposalId:proposed.id,approvedSourceId:randomUUID(),approvalReference:'Independent attendance approval'});
+ const charge=await admin.query('SELECT amount_minor,currency_code FROM vehicle_billing_approved_sources WHERE id=$1',[approved.id]);
+ assert.equal(charge.rows[0].amount_minor,'12345');
+ assert.equal(charge.rows[0].currency_code,'GHS');
+ const chargeDetail=await readVehicleBillingRecord(runtime,scope(approver),'charge',approved.id);
+ assert.ok(chargeDetail.fields.some(f=>f.label==='Attendance fee'&&f.value==='GHS 123.45'));
+ assert.ok(chargeDetail.related.some(r=>r.kind==='proposal'&&r.id===proposed.id));
+ const workspace=await readVehicleBillingWorkspace(runtime,scope(proposer));
+ assert.ok(workspace.tariffRates.some(r=>r.id===rate.id));
+ const event=await admin.query("SELECT new_state FROM domain_events WHERE aggregate_id=$1 AND event_type='finance.tariff-attendance.proposed'",[proposed.id]);
+ assert.equal(event.rows[0].new_state.payerResponseId,response);
+ assert.equal(event.rows[0].new_state.tariffSnapshot.price.versionId,rate.id);
+ const pending=await proposeVehicleTariffAttendance(runtime,scope(proposer),randomUUID(),{...input,proposalId:randomUUID()});
+ const nextRevision=randomUUID();
+ await admin.query(`INSERT INTO work_order_scope_revisions(id,organisation_id,site_id,work_order_id,revision,
+  requested_kind,rationale,scope_digest,source_work_order_version,prepared_by,authority_decision,estimate_minor_units,estimate_currency)
+  VALUES($1,$2,$3,$4,2,'repair','Changed synthetic scope',$5,1,$6,'{}',999,'GHS')`,
+  [nextRevision,org,site,order,'d'.repeat(64),head]);
+ await admin.query(`INSERT INTO work_order_scope_payer_responses(id,organisation_id,site_id,work_order_id,scope_revision_id,
+  payer_party_id,scope_digest,decision,respondent_name,respondent_relationship,authority_basis,identity_check_summary,
+  scope_read_back,response_summary,actor_id,actor_placement_id,authority_snapshot)
+  VALUES($1,$2,$3,$4,$5,$6,$7,'approved','Synthetic payer','payer','Synthetic authority','Synthetic check',true,
+  'Synthetic response',$8,$9,'{}')`,[randomUUID(),org,site,order,nextRevision,payer,'d'.repeat(64),head,placement]);
+ await assert.rejects(()=>approveVehicleBillingSource(runtime,scope(approver),randomUUID(),{
+  proposalId:pending.id,approvedSourceId:randomUUID(),approvalReference:'Stale scope'}),{code:'SCOPE_SUPERSEDED'});
+ await assert.rejects(()=>proposeVehicleTariffAttendance(runtime,scope(proposer),randomUUID(),{
+  ...input,proposalId:randomUUID(),scopeRevisionId:nextRevision}),{code:'PAYER_AMOUNT_MISMATCH'});
+
+});
+
 }
