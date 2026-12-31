@@ -1,0 +1,119 @@
+// Cloudflare code-only release. No database mutation or binding provisioning.
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { stripVTControlCharacters } from 'node:util';
+
+const source = 'd2f3837c9872cfd4730b5053f507896d48779c9b';
+const baseline = '42b9586cc14b4a97261eb43b71393569096c2867';
+const previous = {
+  api: 'dfd462af-4a12-43b3-910d-33d3e5b4dea9',
+  web: '10ca7867-706a-4578-a07b-9d3be2daa88f',
+};
+const configs = {
+  api: ['--config', 'apps/api/wrangler.production.jsonc'],
+  web: ['--config', 'apps/web/wrangler.production.jsonc', '--env='],
+};
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const sha = process.env.GITHUB_SHA ?? '';
+assert.equal(process.env.GITHUB_ACTIONS, 'true');
+assert.match(sha, /^[0-9a-f]{40}$/);
+assert.equal(process.env.GITHUB_REF_NAME, 'vmms-invoice-preview-' + sha);
+const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
+assert.equal(git('rev-parse', 'HEAD'), sha);
+assert.equal(git('merge-base', source, sha), source);
+// The reviewed application and schema must exactly match the verified source.
+assert.equal(git('diff', '--name-only', source, sha, '--', 'apps'), '');
+assert.equal(git('diff', '--name-only', baseline, source, '--', 'apps/api/migrations'), '');
+
+function wrangler(args) {
+  const r = spawnSync('bunx', ['wrangler', ...args], {
+    encoding: 'utf8', maxBuffer: 16 * 1024 * 1024,
+    env: { ...process.env, WRANGLER_SEND_METRICS: 'false' },
+  });
+  if (r.status !== 0) throw Error('Wrangler operation failed');
+  return stripVTControlCharacters(r.stdout);
+}
+function active(kind) {
+  const list = JSON.parse(wrangler(['deployments', 'list', ...configs[kind], '--json']));
+  const latest = list.sort((a,b) => b.created_on.localeCompare(a.created_on))[0];
+  assert.equal(latest.versions.length, 1);
+  assert.equal(latest.versions[0].percentage, 100);
+  return latest.versions[0].version_id;
+}
+function bindings(kind, id) {
+  assert.match(id, uuid);
+  const list = JSON.parse(wrangler(['versions', 'view', id, ...configs[kind], '--json'])).resources.bindings;
+  const byName = new Map(list.map(b => [b.name, b]));
+  assert.equal(byName.get('VMMS_EDGE_TOKEN')?.type, 'secret_text');
+  if (kind === 'api') {
+    for (const n of ['SESSION_SECRET', 'OIDC_CLIENT_SECRET']) assert.equal(byName.get(n)?.type, 'secret_text');
+    assert.equal(byName.get('AUTH_PRODUCTION')?.service, 'raymond-gray-auth');
+    assert.equal(byName.get('HYPERDRIVE')?.id, '7786e1e6bd8f49ffa966902cbe610a4d');
+  } else {
+    assert.equal(byName.get('VMMS_API')?.service, 'raymond-gray-vmms-api');
+    assert.ok(byName.has('ASSETS'));
+  }
+  // Compare binding identities only. Never log binding values.
+  return list.map(b => [b.name, b.type, b.service ?? null, b.id ?? null]).sort((a,b) => a[0].localeCompare(b[0]));
+}
+function activate(kind, id) {
+  assert.match(id, uuid);
+  wrangler(['versions', 'deploy', id + '@100%', ...configs[kind], '--yes', '--message', 'VMMS invoice preview ' + sha]);
+  assert.equal(active(kind), id);
+}
+async function smoke() {
+  async function get(path, status) {
+    const r = await fetch('https://vmms.raymond-gray.org' + path, {
+      redirect: 'manual', cache: 'no-store', signal: AbortSignal.timeout(15000),
+    });
+    assert.equal(r.status, status, 'Public smoke status');
+    return r;
+  }
+  assert.equal((await (await get('/api/v1/health', 200)).json()).status, 'ready');
+  assert.equal((await (await get('/api/v1/session', 200)).json()).authenticated, false);
+  const start = await get('/api/v1/auth/oidc/start', 302);
+  assert.equal(new URL(start.headers.get('location')).origin, 'https://auth.raymond-gray.org');
+  const direct = await fetch('https://api.raymond-gray.org/api/v1/health', { redirect: 'manual', signal: AbortSignal.timeout(15000) });
+  assert.equal(direct.status, 403);
+}
+
+let stage = 'preflight', api, web;
+try {
+  assert.equal(active('api'), previous.api);
+  assert.equal(active('web'), previous.web);
+  const oldBindings = { api: bindings('api', previous.api), web: bindings('web', previous.web) };
+  await smoke();
+  stage = 'upload';
+  for (const kind of ['api','web']) {
+    const output = wrangler(['versions', 'upload', ...configs[kind], '--tag', sha.slice(0,12), '--message', 'VMMS invoice preview ' + sha]);
+    const id = output.match(/(?:Worker Version ID|Version ID):\s*([0-9a-f-]{36})/i)?.[1];
+    assert.ok(id, 'Version ID missing');
+    assert.deepEqual(bindings(kind, id), oldBindings[kind]);
+    if (kind === 'api') api = id; else web = id;
+  }
+  assert.equal(active('api'), previous.api);
+  assert.equal(active('web'), previous.web);
+  stage = 'API activation';
+  activate('api', api);
+  await smoke();
+  stage = 'web activation';
+  assert.equal(active('api'), api);
+  assert.equal(active('web'), previous.web);
+  activate('web', web);
+  await smoke();
+  console.log('Verified code-only release', JSON.stringify({ sha, api, web }));
+} catch {
+  // Restore only versions uploaded by this run. Never overwrite a concurrent deployment.
+  try {
+    const currentWeb = active('web'), currentApi = active('api');
+    if (web && currentWeb === web) activate('web', previous.web);
+    else assert.equal(currentWeb, previous.web);
+    if (api && currentApi === api) activate('api', previous.api);
+    else assert.equal(currentApi, previous.api);
+    await smoke();
+  } catch {
+    console.error('Rollback could not be verified. Inspect active deployment metadata before further action.');
+  }
+  console.error('Release stopped at', stage);
+  process.exitCode = 1;
+}

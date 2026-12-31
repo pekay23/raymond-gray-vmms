@@ -2,18 +2,18 @@
 > raymond-gray-vmms@0.1.0 verify:evidence-browser-real
 > node scripts/evidence-browser-real-services.mjs
 
- Network vmms-evidence-browser-5a235974428d_default Creating
- Network vmms-evidence-browser-5a235974428d_default Created
- Container vmms-evidence-browser-5a235974428d-evidence-s3mock-1 Creating
- Container vmms-evidence-browser-5a235974428d-evidence-clamav-1 Creating
- Container vmms-evidence-browser-5a235974428d-evidence-clamav-1 Created
- Container vmms-evidence-browser-5a235974428d-evidence-s3mock-1 Created
- Container vmms-evidence-browser-5a235974428d-evidence-s3mock-1 Starting
- Container vmms-evidence-browser-5a235974428d-evidence-clamav-1 Starting
- Container vmms-evidence-browser-5a235974428d-evidence-s3mock-1 Started
- Container vmms-evidence-browser-5a235974428d-evidence-clamav-1 Started
-Verified isolated S3Mock bucket vmms-browser-5a235974428d; ClamAV answered on loopback.
-LOCAL: isolated database vmms_evidence_browser_62248_9d2c269dbd; teardown verifies its original OID.
+ Network vmms-evidence-browser-0290da499604_default Creating
+ Network vmms-evidence-browser-0290da499604_default Created
+ Container vmms-evidence-browser-0290da499604-evidence-s3mock-1 Creating
+ Container vmms-evidence-browser-0290da499604-evidence-clamav-1 Creating
+ Container vmms-evidence-browser-0290da499604-evidence-clamav-1 Created
+ Container vmms-evidence-browser-0290da499604-evidence-s3mock-1 Created
+ Container vmms-evidence-browser-0290da499604-evidence-clamav-1 Starting
+ Container vmms-evidence-browser-0290da499604-evidence-s3mock-1 Starting
+ Container vmms-evidence-browser-0290da499604-evidence-clamav-1 Started
+ Container vmms-evidence-browser-0290da499604-evidence-s3mock-1 Started
+Verified isolated S3Mock bucket vmms-browser-0290da499604; ClamAV answered on loopback.
+LOCAL: isolated database vmms_evidence_browser_65948_2534bc3e32; teardown verifies its original OID.
 VERIFIED: Committed response loss recovers after reload without resending bytes; staged evidence and pointer remain creator-only
 VERIFIED: Real scan, explicit attach, idempotent replay, download hash, access audit and normal linked visibility pass
 VERIFIED: Issued-intent interruption requires reselection, rejects mismatch and resumes the same intent through scan and attach
@@ -21,14 +21,14 @@ VERIFIED: Unavailable scan stays private and delayed; staff cannot attach or dow
 VERIFIED: A scheduled clean retry changes the delayed file to accepted without attaching it automatically
 VERIFIED: Rejected scan explains the outcome and remains unavailable, unattached and undownloadable
 VERIFIED: A stale attachment is denied, the page refreshes the work order, and one retry attaches exactly once
- Container vmms-evidence-browser-5a235974428d-evidence-clamav-1 Stopping
- Container vmms-evidence-browser-5a235974428d-evidence-s3mock-1 Stopping
- Container vmms-evidence-browser-5a235974428d-evidence-clamav-1 Stopped
- Container vmms-evidence-browser-5a235974428d-evidence-clamav-1 Removing
- Container vmms-evidence-browser-5a235974428d-evidence-clamav-1 Removed
- Container vmms-evidence-browser-5a235974428d-evidence-s3mock-1 Stopped
- Container vmms-evidence-browser-5a235974428d-evidence-s3mock-1 Removing
- Container vmms-evidence-browser-5a235974428d-evidence-s3mock-1 Removed
- Network vmms-evidence-browser-5a235974428d_default Removing
- Network vmms-evidence-browser-5a235974428d_default Removed
+ Container vmms-evidence-browser-0290da499604-evidence-s3mock-1 Stopping
+ Container vmms-evidence-browser-0290da499604-evidence-clamav-1 Stopping
+ Container vmms-evidence-browser-0290da499604-evidence-clamav-1 Stopped
+ Container vmms-evidence-browser-0290da499604-evidence-clamav-1 Removing
+ Container vmms-evidence-browser-0290da499604-evidence-clamav-1 Removed
+ Container vmms-evidence-browser-0290da499604-evidence-s3mock-1 Stopped
+ Container vmms-evidence-browser-0290da499604-evidence-s3mock-1 Removing
+ Container vmms-evidence-browser-0290da499604-evidence-s3mock-1 Removed
+ Network vmms-evidence-browser-0290da499604_default Removing
+ Network vmms-evidence-browser-0290da499604_default Removed
 Verified the isolated S3Mock and ClamAV containers, network and volumes were removed.
