@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import {receiveSyntheticCatchment,type CatchmentStageEnv} from './cloudflare-catchment-stage.js';
 import {createHmac} from 'node:crypto';
 import {receiveSyntheticStaffRevocation} from './cloudflare-staff-realm-receiver.js';
 import { makePool } from './db.js';
@@ -7,7 +8,7 @@ import { SharedAuthProvisioningClient } from './shared-auth-provisioning-client.
 import { processNextStaffAccountProvisioningRequest,processNextStaffInvitationAction,reconcileNextStaffEnrollment,
   type StaffAccountProvisioningAdapter } from './staff-account-worker.js';
 
-type StageEnv={
+type StageEnv=CatchmentStageEnv & {
   VMMS_REALM_STAGE_ENABLED?:string;
   VMMS_REALM_STAGE_UNTIL?:string;
   VMMS_REALM_STAGE_CLIENT_SECRET?:string;
@@ -151,7 +152,11 @@ const employeeStageWorker:{
   fetch:(request:Request,env:StageEnv)=>Promise<Response>;
   scheduled:(event:unknown,env:StageEnv)=>Promise<void>;
 }={
-  async fetch(request,env){return receiveSyntheticStaffRevocation(request,env);},
+  async fetch(request,env){
+    if(new URL(request.url).pathname.startsWith('/api/v1/integrations/vehicle-services/v2/'))
+      return receiveSyntheticCatchment(request,env);
+    return receiveSyntheticStaffRevocation(request,env);
+  },
   async scheduled(_event:unknown,env:StageEnv){
     // An explicitly bounded pilot cannot continue after its review window.
     const until=Date.parse(env.VMMS_EMPLOYEE_STAGE_UNTIL??'');

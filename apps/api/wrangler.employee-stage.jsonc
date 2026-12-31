@@ -3,7 +3,7 @@
   "account_id": "b92155512e8604bae644ef0e55f94749",
   "main": "src/cloudflare-employee-stage-entry.ts",
   "compatibility_date": "2026-12-23",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": ["nodejs_compat", "enable_nodejs_http_server_modules"],
   "workers_dev": false,
   "preview_urls": false,
   "triggers": {"crons":[]},
@@ -12,6 +12,7 @@
   "vars": {
     "VMMS_EMPLOYEE_STAGE_ENABLED": "disabled",
     "VMMS_REALM_STAGE_ENABLED": "disabled",
+    "VMMS_CATCHMENT_STAGE_ENABLED": "disabled",
     "VMMS_EMPLOYEE_STAGE_CLIENT_ID": "rg-vmms-employee-pilot-v1"
   }
 }
