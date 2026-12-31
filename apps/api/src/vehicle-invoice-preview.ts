@@ -34,6 +34,23 @@ export async function readVehicleInvoicePreview(db: Database, scope: Scope, work
     if (!sources.rowCount) blockers.push('No approved charge records are available.');
     if (policies.rowCount !== 1) blockers.push('A single effective Finance policy is required.');
     if (sources.rows.some(row => row.linked)) blockers.push('One or more charges are already linked to an invoice.');
+    const issuedIds = sources.rows.filter(row => row.source_kind === 'issued-part')
+      .map(row => row.source_record_id as string);
+    if (issuedIds.length) {
+      // Match the billing command's reservation balance rule. This read is a
+      // snapshot only; billing commands recheck under the receipt lock.
+      const outstanding = await client.query(`SELECT m.id FROM public.parts_stock_movements m
+        WHERE m.organisation_id=$1 AND m.site_id=$2 AND m.work_order_id=$3
+          AND m.id=ANY($4::uuid[]) AND m.kind='issue'
+          AND (SELECT coalesce(sum(CASE WHEN b.kind='issue' THEN b.quantity
+            WHEN b.kind='return' THEN -b.quantity ELSE 0 END),0)
+            FROM public.parts_stock_movements b
+            WHERE b.organisation_id=m.organisation_id AND b.site_id=m.site_id
+              AND b.receipt_id=m.receipt_id AND b.reservation_id=m.reservation_id
+              AND b.kind IN ('issue','return')) > 0`, [...args, issuedIds]);
+      if (outstanding.rowCount !== new Set(issuedIds).size)
+        blockers.push('One or more issued-part charges no longer have outstanding stock.');
+    }
     const currency = policies.rowCount === 1 ? policies.rows[0].currency_code as string : null;
     if (currency && sources.rows.some(row => row.currency_code !== currency)) blockers.push('Charge currencies differ from the Finance policy.');
     const lines = sources.rows.map(row => ({

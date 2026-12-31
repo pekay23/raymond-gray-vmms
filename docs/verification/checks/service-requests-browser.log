@@ -2,7 +2,7 @@
 > raymond-gray-vmms@0.1.0 verify:service-requests-browser
 > node --import tsx scripts/service-requests-real-browser.mjs --run
 
-LOCAL: disposable database vmms_evidence_browser_6163_9a5aa83692
-9:36:20 AM [vite] (client) Re-optimizing dependencies because vite config has changed
+LOCAL: disposable database vmms_evidence_browser_11141_56f39dff0b
+10:03:35 AM [vite] (client) Re-optimizing dependencies because vite config has changed
 PASS: Today loaded the overdue callback from real PostgreSQL/API data without exposing contact details and opened its filtered request.
 PASS: real local API/PostgreSQL response-loss retry, contact, close/reopen history, four widths and automated accessibility
