@@ -56,6 +56,22 @@ permissions, retention or production restore.
 | Site acceptance owner | Physical camera and authenticated upload/download acceptance using authorised staff and records |
 | Release owner | Review of exact API ingress and worker candidate, then explicit activation authority |
 
-No production scanner, storage, identity, schedule or access policy was changed
-by this review. The API candidate integration and hosted acceptance remain
-separate implementation and verification gates.
+## Unrouted API review candidate
+
+The separate API entry point reuses the verified ingress and restricted database
+preflight. It requires explicit candidate configuration, a policy reference,
+bounded file size and allowed media types, plus private storage and scanner
+bindings. The deployed entry point supplies no candidate resolver and continues
+to block evidence.
+
+The storage gateway exposes only quarantine write/delete and accepted read.
+The API has no bucket binding and cannot read quarantine or promote objects.
+The gateway and API configuration files contain no routes, bindings, schedules
+or activation values. A policy reference is a configuration input, and its
+authority must be independently established during release review.
+
+Local checks cover the restricted binding with Workerd and R2 emulation,
+candidate dry-run builds, policy denial and authenticated API lifecycle tests.
+The local proof does not establish hosted binding isolation or operational
+approval. No production scanner, storage, identity, schedule or access policy
+was changed. Hosted acceptance and explicit activation remain open.

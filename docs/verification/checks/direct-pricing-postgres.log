@@ -4,7 +4,7 @@
 
 Applied 195 migrations to empty disposable fixture
 Actual registered HTTP routes: config/key/grant/isolation denial, signed concurrent intake, conflict, scoped redacted tracking and separately granted empty pricing passed.
-✔ direct intake migration, grants, isolation and durable retry (610.143208ms)
+✔ direct intake migration, grants, isolation and durable retry (616.17575ms)
 ℹ tests 1
 ℹ suites 0
 ℹ pass 1
@@ -12,4 +12,4 @@ Actual registered HTTP routes: config/key/grant/isolation denial, signed concurr
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 1050.074166
+ℹ duration_ms 1060.540834

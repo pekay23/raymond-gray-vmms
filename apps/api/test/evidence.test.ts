@@ -1,5 +1,6 @@
 import { startEvidenceWorkerProof } from './support/cloudflare-evidence-worker-proof.js';
 import { restrictedEvidenceQueries } from '../src/cloudflare-evidence-worker.js';
+import { BoundEvidenceApiStore, evidenceApiStorageHandler } from '../src/cloudflare-evidence-api-store.js';
 import assert from 'node:assert/strict';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { before, after, test } from 'node:test';
@@ -300,6 +301,26 @@ test('staff evidence upload is quarantined, scanned, verified, and served with a
   assert.equal(anonymous.statusCode, 401);
   const otherSite = await app.inject({ method: 'GET', url: `/api/v1/sites/${randomUUID()}/evidence/${evidenceId}/download`, headers });
   assert.equal(otherSite.statusCode, 403);
+});
+
+test('review candidate runs the authenticated evidence lifecycle through the restricted storage binding', async () => {
+  const storage = new BoundEvidenceApiStore({ fetch: evidenceApiStorageHandler(services.store!) });
+  const policy = { reference: 'Synthetic review policy', maxUploadBytes: services.maxUploadBytes,
+    allowedMediaTypes: services.allowedMediaTypes };
+  const candidate = await createApp({ ...config, NODE_ENV: 'production' }, makePool(testRuntimeUrl.toString()), oidc,
+    { ...services, store: storage }, undefined, dbOwner, undefined, policy);
+  try {
+    const headers = await staffHeaders();
+    const { bytes, evidenceId } = await uploadPdf(headers, 'candidate.pdf', candidate);
+    const pending = await candidate.inject({ method: 'GET', url: `/api/v1/sites/${siteId}/evidence/${evidenceId}/download`, headers });
+    assert.notEqual(pending.statusCode, 200);
+    assert.equal(await processNextEvidenceScanJob(worker, services), true);
+    const download = await candidate.inject({ method: 'GET', url: `/api/v1/sites/${siteId}/evidence/${evidenceId}/download`, headers });
+    assert.equal(download.statusCode, 200, download.body);
+    assert.deepEqual(download.rawPayload, bytes);
+    const denied = await candidate.inject({ method: 'GET', url: `/api/v1/sites/${randomUUID()}/evidence/${evidenceId}/download`, headers });
+    assert.equal(denied.statusCode, 403);
+  } finally { await candidate.close(); }
 });
 
 test('work-order evidence stays private until clean, attaches through a versioned command and resumes idempotently', async () => {

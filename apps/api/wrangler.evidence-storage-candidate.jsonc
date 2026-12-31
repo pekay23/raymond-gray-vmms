@@ -1,0 +1,8 @@
+{
+  "name": "raymond-gray-vmms-evidence-storage-review",
+  "main": "src/cloudflare-evidence-storage-candidate.ts",
+  "compatibility_date": "2026-12-23",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false
+}
