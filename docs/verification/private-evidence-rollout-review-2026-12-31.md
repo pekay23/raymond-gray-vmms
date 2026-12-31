@@ -1,0 +1,61 @@
+# Private evidence rollout review · 31 December 2026
+
+## Current boundary
+
+Production still disables evidence uploads, acceptance and downloads at the
+API ingress and production configuration. The active release does not provision
+storage or a scanner. The separate candidate worker has no public route,
+bindings, schedule or activation flag in its checked-in configuration.
+The owner approved preparation for review, with activation subject to a
+separate review. No production resources or credentials are included here.
+
+The existing [storage design](../architecture/evidence-storage.md) defines the
+quarantine, scan, promotion, access and restore contracts. The local proof uses
+synthetic data, disposable PostgreSQL, Workerd R2 emulation and a private
+synthetic scanner binding. A separate local ClamAV proof covers clean and
+infected bytes. These checks do not establish hosted scanner identity, R2
+permissions, retention or production restore.
+
+## Candidate release sequence
+
+1. The site and security owners approve the permitted file types, size and
+   quotas, retention and legal holds, scanner signature update and outage
+   response, backup destination, recovery objectives, and named operators.
+   Record the approved references and the exact account/resource scope.
+2. Review a separate private Cloudflare configuration. Use a private R2 bucket
+   with no public access or listing, separate API and scan-worker capabilities,
+   a restricted Hyperdrive login that assumes only the existing evidence
+   capability, and a private authenticated scanner service. The API and worker
+   must use separate identities. No credentials belong in source or logs.
+3. Prepare the API ingress change separately. Retain verified frontend ingress,
+   current site and record authorization, CSRF, byte/type limits, immutable
+   quarantine keys, and authenticated download. Do not remove the production
+   block until the exact candidate and policy have passed review.
+4. In an isolated hosted test environment, verify clean, infected, oversized,
+   malformed, timeout and unavailable scans, wrong-site and revoked access,
+   hash mismatch, duplicate/replayed upload and attachment, and scanner retry.
+   Verify exact bytes on download and attribution in the audit record.
+5. Back up both database metadata and object bytes to the approved destination.
+   Restore into an isolated target and reconcile identifiers, versions, sizes
+   and hashes. Verify scanner and worker monitoring and escalation with the
+   named operators.
+6. Review the exact version, bindings, migration compatibility and rollback
+   plan before activation. Keep the previous compatible API version available.
+   If checks fail, disable the evidence entry point and stop the worker while
+   preserving quarantined objects and audit history. Reconcile in-flight
+   claims before resuming. Do not restore over subsequent production writes.
+
+## Outstanding decisions and evidence
+
+| Owner | Required evidence |
+| --- | --- |
+| Storage and security owners | Approved bucket and private access scope, scanner hosting and authenticated binding, separate restricted identities |
+| Records owner | Approved retention, deletion and legal-hold rules, allowed file types and limits |
+| Operations owner | Named scanner/queue monitoring and incident response, backup destination and recovery targets |
+| Recovery owner | Measured hosted restore with database/object reconciliation |
+| Site acceptance owner | Physical camera and authenticated upload/download acceptance using authorised staff and records |
+| Release owner | Review of exact API ingress and worker candidate, then explicit activation authority |
+
+No production scanner, storage, identity, schedule or access policy was changed
+by this review. The API candidate integration and hosted acceptance remain
+separate implementation and verification gates.
