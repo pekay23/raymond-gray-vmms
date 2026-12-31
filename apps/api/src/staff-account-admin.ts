@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash,randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { z } from 'zod';
 import { lockAdvisoryRoots, runStaffCommand } from './commands.js';
@@ -28,6 +28,7 @@ const accountRequestSchema = z.object({
 
 const accountRequestListSchema = z.object({
   requests: z.array(accountRequestSchema.extend({email:z.email(),
+    latestAction:z.object({action:z.enum(['resend','cancel']),state:z.enum(['queued','processing','completed','failed'])}).nullable().optional(),
     remoteState:z.enum(['queued','identity_created','invitation_sent','delivery_uncertain','enrolled','manual_review','expired','failed']).nullable(),
   })),
   page: z.number().int().positive(),
@@ -151,7 +152,9 @@ export async function listStaffAccountProvisioningRequests(
       WHERE organisation_id=$1 AND site_id=$2`,[scope.organisationId,scope.siteId]);
     const totalCount=(count.rows[0] as {total:number}).total;
     const found=await client.query(`SELECT id,email,display_name AS "displayName",site_access AS "siteAccess",
-      requested_role_code AS "requestedRole",remote_state AS "remoteState",state,revision,created_at AS "createdAt"
+      requested_role_code AS "requestedRole",remote_state AS "remoteState",state,revision,created_at AS "createdAt",
+      (SELECT jsonb_build_object('action',a.action,'state',a.state) FROM public.staff_invitation_actions a
+       WHERE a.request_id=staff_account_provisioning_requests.id ORDER BY a.created_at DESC,a.id DESC LIMIT 1) AS "latestAction"
       FROM public.staff_account_provisioning_requests
       WHERE organisation_id=$1 AND site_id=$2
       ORDER BY created_at DESC,id DESC LIMIT $3 OFFSET $4`,
@@ -207,4 +210,29 @@ export async function activateStaffAccount(pool:Database,scope:Scope,commandId:s
     },
     project:async(_client,mutation)=>({id,staffUserId:(mutation.next as {staffUserId:string}).staffUserId,revision:mutation.version}),
   });
+}
+
+/** Queue an explicit Operator action. The worker owns remote delivery and never creates a new action ID on retry. */
+export async function requestStaffInvitationAction(pool:Database,scope:Scope,commandId:string,requestId:string,input:unknown){
+  const id=uuid.parse(requestId);
+  const body=z.object({action:z.enum(['resend','cancel']),expectedVersion:z.number().int().positive(),
+    reason:z.string().trim().min(1).max(500)}).strict().parse(input);
+  const response=z.object({id:uuid,actionId:uuid,revision:z.number().int().positive()}).strict();
+  return runStaffCommand(pool,{scope,commandId,operation:'staff-account.invitation-action-requested',
+    targetAggregateId:id,payload:body,responseSchema:response,
+    lockSerializationRoots:c=>lockAdvisoryRoots(c,[`workforce:${scope.organisationId}:${scope.siteId}`]),
+    authorize:async(c,m)=>{requireWritableMembership(m.canWrite);await requireOperatorRole(c,scope);},
+    apply:async c=>{
+      const actionId=randomUUID();
+      let revision:number;
+      try{revision=z.number().int().positive().parse((await c.query(
+        'SELECT public.enqueue_staff_invitation_action($1,$2,$3,$4) AS revision',
+        [actionId,id,body.expectedVersion,body.action])).rows[0]?.revision);}
+      catch(e){const code=(e as {code?:string}).code;
+        if(code==='40001'||code==='23505')throw new ApiError(409,'INVITATION_CHANGED','Refresh the invitation before taking another action.');
+        if(code==='42501')throw new ApiError(403,'OPERATOR_REQUIRED','Only the Operator can manage invitations.');
+        throw e;}
+      return {aggregateId:id,aggregateType:'staff-account-provisioning',version:revision,
+        previous:{revision:body.expectedVersion},next:{revision,actionId,action:body.action,state:'action-queued'},reason:body.reason};
+    },project:async(_c,m)=>({id,actionId:(m.next as {actionId:string}).actionId,revision:m.version})});
 }

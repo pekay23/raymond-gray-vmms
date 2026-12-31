@@ -41,7 +41,7 @@ export class SharedAuthProvisioningClient implements StaffAccountProvisioningAda
         headers:{authorization:'Bearer '+token,...(input?{'content-type':'application/json','idempotency-key':id}:action?{'idempotency-key':actionId!}:{})},
         ...(input?{body:JSON.stringify(input)}:{})},
     );
-    if(!response.ok) throw new Error('The shared Auth operation could not be read.');
+    if(!response.ok) throw Object.assign(new Error('The shared Auth operation could not be read.'),{status:response.status});
     const status=statusSchema.parse(await response.json());
     if(status.operationId!==id||((status.state==='enrolled')!==Boolean(status.identity))
       ||(status.identity&&status.identity.issuer!==this.options.identityIssuer)) {

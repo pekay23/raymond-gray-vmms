@@ -5735,7 +5735,7 @@ test('P03 staff changes require recent verified MFA when shared Auth assurance i
 });
 
 test('P03 verified shared Auth enrollment requires an Operator approval and preserves identity boundaries',async()=>{
-  const {processNextStaffAccountProvisioningRequest,reconcileNextStaffEnrollment}=await import('../src/staff-account-worker.js');
+  const {processNextStaffAccountProvisioningRequest,processNextStaffInvitationAction,reconcileNextStaffEnrollment}=await import('../src/staff-account-worker.js');
   const {SharedAuthProvisioningClient}=await import('../src/shared-auth-provisioning-client.js');
   const login='vmms_p03_worker_'+randomBytes(6).toString('hex');
   const password='synthetic-p03-worker-only';
@@ -5745,15 +5745,20 @@ test('P03 verified shared Auth enrollment requires an Operator approval and pres
   const worker=makePool(workerUrl.toString());
   const operator=await signIn('test-operator-a');
   const path=`/api/v1/sites/${siteA}/staff/account-provisioning-requests`;
-  let stage:'queued'|'invitation_sent'|'enrolled'='queued';
+  let stage:'queued'|'invitation_sent'|'enrolled'|'cancelled'='queued';
   let operation='';
   const calls:string[]=[];
+  const actionKeys:string[]=[];let loseResendResponse=true;
   const adapter=new SharedAuthProvisioningClient({
     endpoint:'https://synthetic-auth.example.test',identityIssuer:config.OIDC_ISSUER,accessToken:async()=>'synthetic-token',
     fetch:async(input,init)=>{
       const url=new URL(String(input));
       assert.equal(new Headers(init?.headers).get('authorization'),'Bearer synthetic-token');
-      if(init?.method==='POST') {
+      if(url.pathname.endsWith('/resend')||url.pathname.endsWith('/cancel')){
+        actionKeys.push(new Headers(init?.headers).get('idempotency-key')!);
+        if(loseResendResponse){loseResendResponse=false;throw new Error('Synthetic lost response');}
+        if(url.pathname.endsWith('/cancel'))stage='cancelled';
+      } else if(init?.method==='POST') {
         const body=JSON.parse(String(init.body)) as {operationId:string};
         operation=body.operationId;
         assert.equal(new Headers(init.headers).get('idempotency-key'),operation);
@@ -5779,6 +5784,27 @@ test('P03 verified shared Auth enrollment requires an Operator approval and pres
     stage='invitation_sent';
     await admin.query('UPDATE staff_account_provisioning_requests SET retry_at=now() WHERE id=$1',[id]);
     assert.equal(await processNextStaffAccountProvisioningRequest(worker,adapter),true);
+    assert.equal(await reconcileNextStaffEnrollment(worker,adapter),true);
+    const beforeAction=(await admin.query('SELECT revision FROM staff_account_provisioning_requests WHERE id=$1',[id])).rows[0].revision as number;
+    const actionPath=path+'/'+id+'/invitation-action',actionBody={action:'resend',expectedVersion:beforeAction,reason:'Synthetic resend'};
+    const deniedAction=await app.inject({method:'POST',url:actionPath,headers:headers(jarA),payload:actionBody});
+    assert.equal(deniedAction.statusCode,403,deniedAction.body);
+    const noCsrf=await app.inject({method:'POST',url:actionPath,headers:{...headers(operator),'x-csrftoken':'invalid'},payload:actionBody});
+    assert.equal(noCsrf.statusCode,403,noCsrf.body);
+    const actionCommand=randomUUID();
+    const queued=await app.inject({method:'POST',url:actionPath,headers:headers(operator,actionCommand),payload:actionBody});
+    assert.equal(queued.statusCode,200,queued.body);
+    const replayAction=await app.inject({method:'POST',url:actionPath,headers:headers(operator,actionCommand),payload:actionBody});
+    assert.deepEqual(replayAction.json(),queued.json());
+    const duplicate=await app.inject({method:'POST',url:actionPath,headers:headers(operator),payload:actionBody});
+    assert.equal(duplicate.statusCode,409,duplicate.body);
+    await assert.rejects(()=>runtime.query('SELECT public.claim_staff_invitation_action(120)'),/permission denied/i);
+    await assert.rejects(()=>worker.query('SELECT * FROM public.staff_invitation_actions'),/permission denied/i);
+    assert.equal(await processNextStaffInvitationAction(worker,adapter),true);
+    await admin.query('UPDATE staff_invitation_actions SET retry_at=now() WHERE id=$1',[queued.json().actionId]);
+    assert.equal(await processNextStaffInvitationAction(worker,adapter),true);
+    assert.deepEqual(actionKeys,[queued.json().actionId,queued.json().actionId]);
+    assert.equal((await admin.query('SELECT state FROM staff_invitation_actions WHERE id=$1',[queued.json().actionId])).rows[0].state,'completed');
     stage='enrolled';
     assert.equal(await reconcileNextStaffEnrollment(worker,adapter),true);
     const listed=await app.inject({url:path+'?enrollment=1',headers:headers(operator)});
@@ -5806,7 +5832,7 @@ test('P03 verified shared Auth enrollment requires an Operator approval and pres
     assert.equal((await admin.query('SELECT count(*)::int n FROM staff_role_placements WHERE staff_user_id=$1',[staff])).rows[0]?.n,0);
     assert.equal((await admin.query('SELECT count(*)::int n FROM memberships WHERE user_id=$1 AND site_id=$2',[staff,siteA])).rows[0]?.n,1);
     assert.equal((await admin.query('SELECT subject FROM staff_identities WHERE staff_user_id=$1',[staff])).rows[0]?.subject,'synthetic-p03-enrolled');
-    assert.deepEqual(calls,['POST','POST','GET']);
+    assert.deepEqual(calls,['POST','POST','GET','POST','GET']);
     const provider:OidcProvider={...testOidcProvider,async exchangeAuthorizationCode(input){
       return {...await testOidcProvider.exchangeAuthorizationCode(input),subject:'synthetic-p03-enrolled'};
     }};
@@ -5823,6 +5849,23 @@ test('P03 verified shared Auth enrollment requires an Operator approval and pres
       assert.equal(session.json().user.id,staff);
       assert.deepEqual(session.json().sites[0].roleCodes,[]);
     } finally {await secure.close();}
+    stage='invitation_sent';
+    const second=await app.inject({method:'POST',url:path,headers:headers(operator),payload:{
+      email:'cancel-p03@example.test',displayName:'Synthetic Cancel',siteAccess:'read-only',reason:'Synthetic cancellation.'}});
+    assert.equal(second.statusCode,200,second.body);
+    const secondId=second.json().id as string;
+    assert.equal(await processNextStaffAccountProvisioningRequest(worker,adapter),true);
+    assert.equal(await reconcileNextStaffEnrollment(worker,adapter),true);
+    const secondRevision=(await admin.query('SELECT revision FROM staff_account_provisioning_requests WHERE id=$1',[secondId])).rows[0].revision;
+    const cancelled=await app.inject({method:'POST',url:path+'/'+secondId+'/invitation-action',headers:headers(operator),
+      payload:{action:'cancel',expectedVersion:secondRevision,reason:'Synthetic cancel'}});
+    assert.equal(cancelled.statusCode,200,cancelled.body);
+    assert.equal(await processNextStaffInvitationAction(worker,adapter),true);
+    const closed=(await admin.query('SELECT state,remote_state,revision FROM staff_account_provisioning_requests WHERE id=$1',[secondId])).rows[0];
+    assert.equal(closed.state,'failed');assert.equal(closed.remote_state,'failed');
+    const cannotActivate=await app.inject({method:'POST',url:path+'/'+secondId+'/activate',headers:headers(operator),
+      payload:{expectedVersion:closed.revision,reason:'Denied'}});
+    assert.equal(cannotActivate.statusCode,409,cannotActivate.body);
   } finally {
     await worker.end();
     await owner.query(`DROP ROLE "${login}"`);
