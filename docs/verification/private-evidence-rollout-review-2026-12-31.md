@@ -83,6 +83,34 @@ download, infected rejection and CSRF denial. Run
 `npm run verify:cloudflare-evidence-full-api` from the repository root.
 The scanner binding in this combined test is synthetic. The separate
 `verify:cloudflare-evidence-scanner` gate exercises real local ClamAV.
+The combined test now includes the bundled private scanner gateway and checks
+that its ingress receives the configured caller credential. The sidecar
+server is separately tested against real ClamAV with valid and invalid
+credentials, byte limits and clean/infected hashes.
+
+## Scanner hosting boundary
+
+The unbound gateway review configuration has no route or ingress binding.
+It accepts only the private scan path, injects its own caller credential,
+limits request and response bytes, and fails closed on upstream errors.
+The sidecar entry point binds only to loopback and requires explicit
+configuration. It limits concurrent scans and authenticates callers before
+reading their bodies. Neither entry point is enabled in the production release.
+
+The host must provide a separately reviewed private TLS ingress from the
+gateway's `PRIVATE_SCANNER_INGRESS` binding to the loopback sidecar. The
+binding mechanism and host have not been selected or provisioned. The gateway
+and sidecar must receive the same independently managed secret through the
+approved secret store. Do not put it in source or logs. The sidecar requires
+`VMMS_PRIVATE_SCANNER_ENABLED`, `VMMS_PRIVATE_SCANNER_PORT`,
+`VMMS_CLAMAV_PORT`, `VMMS_PRIVATE_SCANNER_TOKEN`,
+`VMMS_PRIVATE_SCANNER_MAX_BYTES` and
+`VMMS_PRIVATE_SCANNER_CONCURRENCY`. Gateway configuration requires
+`PRIVATE_SCANNER_ENABLED`, `PRIVATE_SCANNER_TOKEN`,
+`PRIVATE_SCANNER_MAX_BYTES` and the private ingress binding. Limits must
+match the approved upload policy. Hosted TLS, secret rotation, scanner
+signature updates, monitoring, availability and recovery still require
+owner review and hosted verification.
 The local proof does not establish hosted binding isolation or operational
 approval. No production scanner, storage, identity, schedule or access policy
 was changed. Hosted acceptance and explicit activation remain open.

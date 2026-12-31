@@ -62,7 +62,8 @@ try {
 } finally { await mf.dispose(); }
 
 const bundles = {};
-for (const config of ['wrangler.evidence-api-candidate.jsonc', 'wrangler.evidence-storage-candidate.jsonc']) {
+for (const config of ['wrangler.evidence-api-candidate.jsonc', 'wrangler.evidence-storage-candidate.jsonc',
+  'wrangler.private-scanner-gateway-review.jsonc']) {
   const path = new URL('../apps/api/' + config, import.meta.url);
   const settings = JSON.parse(await readFile(path, 'utf8'));
   assert.equal(settings.workers_dev, false);

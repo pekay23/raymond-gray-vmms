@@ -3,6 +3,7 @@ import test from 'node:test';
 import { Readable } from 'node:stream';
 import { BoundEvidenceApiStore, evidenceApiStorageHandler } from '../src/cloudflare-evidence-api-store.js';
 import { parseEvidenceCandidatePolicy } from '../src/cloudflare-evidence-api-policy.js';
+import scannerGateway from '../src/cloudflare-private-scanner-gateway.js';
 import type { PrivateEvidenceStore } from '../src/evidence.js';
 import { createApp } from '../src/routes.js';
 import type { Database } from '../src/db.js';
@@ -11,6 +12,34 @@ import type { Config } from '../src/config.js';
 const id = '00000000-0000-4000-8000-000000000001';
 const policyEnv = { EVIDENCE_POLICY_REFERENCE: 'Synthetic review only',
   EVIDENCE_MAX_UPLOAD_BYTES: '1024', EVIDENCE_ALLOWED_MEDIA_TYPES: 'application/pdf' };
+
+test('private scanner gateway fails closed and replaces caller credentials', async () => {
+  const token = 'synthetic-token-'.repeat(4);
+  let calls = 0;
+  const env = { PRIVATE_SCANNER_ENABLED: 'true', PRIVATE_SCANNER_TOKEN: token, PRIVATE_SCANNER_MAX_BYTES: '1024',
+    PRIVATE_SCANNER_INGRESS: { async fetch(request: Request) {
+      calls++;
+      assert.equal(request.url, 'https://private-scanner.invalid/v1/scan');
+      assert.equal(request.headers.get('authorization'), 'Bearer ' + token);
+      const bytes = await request.text();
+      return Response.json({ bytes });
+    } } };
+  const input = (url = 'https://vmms-private-scanner.internal/v1/scan', body = 'synthetic') =>
+    new Request(url, { method: 'POST', headers: { 'content-type': 'application/octet-stream',
+      authorization: 'Bearer untrusted' }, body });
+  assert.equal((await scannerGateway.fetch(input(), { ...env, PRIVATE_SCANNER_ENABLED: 'false' })).status, 503);
+  assert.equal((await scannerGateway.fetch(input(), { ...env, PRIVATE_SCANNER_TOKEN: 'short' })).status, 503);
+  assert.equal((await scannerGateway.fetch(input('https://other.invalid/v1/scan'), env)).status, 400);
+  assert.equal(calls, 0);
+  const result = await scannerGateway.fetch(input(), env);
+  assert.deepEqual(await result.json(), { bytes: 'synthetic' });
+  assert.equal(calls, 1);
+  const oversized = await scannerGateway.fetch(input(undefined, 'x'.repeat(1025)), env);
+  assert.equal(oversized.status, 503);
+  const oversizedResponse = await scannerGateway.fetch(input(), { ...env,
+    PRIVATE_SCANNER_INGRESS: { async fetch() { return Response.json('x'.repeat(4097)); } } });
+  assert.equal(oversizedResponse.status, 503);
+});
 
 test('evidence candidate requires an explicit bounded policy', () => {
   const policy = parseEvidenceCandidatePolicy(policyEnv);

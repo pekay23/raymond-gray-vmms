@@ -1,11 +1,11 @@
 {
-  "recordedAt": "2026-12-31T03:13:34.112Z",
+  "recordedAt": "2026-12-31T03:30:51.811Z",
   "platform": "darwin",
   "node": "v26.15.1",
   "scope": "Local development build and real PostgreSQL API integration; no production, provider backup/restore, device or staff UAT claim.",
   "changedDuringChecks": false,
   "changedSourcePaths": [],
-  "candidateFingerprint": "e26ca2d64c309e43a092e1e5fa4b1fe36a34cb9f50dd22e7673cbf85fc5b11c1",
+  "candidateFingerprint": "6c3883deb777fe6424e3c72060df833ddeebc5088a1765d68615b2f0bfd5a5fe",
   "sourceHashes": [
     [
       ".github/workflows/ci.yml",
@@ -877,7 +877,7 @@
     ],
     [
       "apps/api/package.json",
-      "4e5ec07cf41a6dc9f6b779751d78dc390d1256038354bd3841356d760f9f609e"
+      "e9a477bf37ee1f4a00407da61a356e914377f216afa1b59739cfcb46d0a50953"
     ],
     [
       "apps/api/public/index.html",
@@ -978,6 +978,10 @@
     [
       "apps/api/src/cloudflare-node.d.ts",
       "42f0ea1506914f198c3cfc926d382a36407720bfca3d2f4053cc782b15fdc2aa"
+    ],
+    [
+      "apps/api/src/cloudflare-private-scanner-gateway.ts",
+      "dc7bf80fbf5083b957900fbdb6730559c343067c1955012c5e4cbb2f7fc4f564"
     ],
     [
       "apps/api/src/cloudflare-production-candidate.ts",
@@ -1218,6 +1222,14 @@
     [
       "apps/api/src/private-clamav-handler.ts",
       "bcc3d0e2f1e547416849005e5d96f698bed58f043ee726ee2bd5b5868b38a8ef"
+    ],
+    [
+      "apps/api/src/private-clamav-server-main.ts",
+      "e01cbbf2ac130fc7132eb01722cc13eb2b855d97ff7bb0c055f5913be7cb648e"
+    ],
+    [
+      "apps/api/src/private-clamav-server.ts",
+      "7f9a1ba85727d06f446cac74b9779e53ae9cc16e44aeb9b072fccd19a006c3ca"
     ],
     [
       "apps/api/src/quality-inspection-report.ts",
@@ -1561,7 +1573,7 @@
     ],
     [
       "apps/api/test/cloudflare-evidence-api-candidate.test.ts",
-      "e82d3850b53c67ca7fb6bae034ba133d5682f7edf117bb28ec52df2fd4e20060"
+      "68ffb5fd025c52db195da2ce990850fea7b401d614850af9a61bdb78f072311b"
     ],
     [
       "apps/api/test/cloudflare-ingress.test.ts",
@@ -1838,6 +1850,10 @@
     [
       "apps/api/wrangler.hv-candidate.jsonc",
       "305caaf8c9d2d885f712582e3d8ca33a74e3e783a92f29edc9781f161cb3f202"
+    ],
+    [
+      "apps/api/wrangler.private-scanner-gateway-review.jsonc",
+      "1cbed8938fdffa25e84697058e87cece693fa943a3afad1d918f456345ef35eb"
     ],
     [
       "apps/api/wrangler.production.jsonc",
@@ -3349,15 +3365,15 @@
     ],
     [
       "scripts/cloudflare-evidence-api-proof.mjs",
-      "a84a3ef386836d44a7ed3bf5152779a638f1595863a7c6d76fc51f66cdc654f1"
+      "ab55482d031acee339cda929913307928d596248ca6049440ed7f82365a4d636"
     ],
     [
       "scripts/cloudflare-evidence-full-api-proof.mjs",
-      "69f74199df6dffab660f1d4f53fae829d89ee9c53e13de1a14b02f87a968728b"
+      "9a0538716b84e0dd2e0412a58e2a6985a3c6bf0cba4f056a09e7b801c057eef9"
     ],
     [
       "scripts/cloudflare-evidence-scanner-proof.mjs",
-      "78dcd9a19548fa1aa29ff7df25c1d9a54ee332cebcf52ef02199ac8659721cfa"
+      "477e13373c6264fa5bfcfbd6a683e0c10a92334e68120d4ade64d0f547e56d20"
     ],
     [
       "scripts/cloudflare-evidence-store-proof.mjs",
@@ -3852,11 +3868,11 @@
         "run",
         "verify:release-evidence:test"
       ],
-      "startedAt": "2026-12-31T03:09:14.663Z",
-      "finishedAt": "2026-12-31T03:09:14.799Z",
+      "startedAt": "2026-12-31T03:26:37.709Z",
+      "finishedAt": "2026-12-31T03:26:37.844Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/release-evidence-tests.log",
-      "logSha256": "d67f156be6bd5f8c3990eb15af1058ef21c73fbd818e8d15de260b2805bc9f28"
+      "logSha256": "9795454276849779fe4cc4c10b23676a0471a5bdf8bdcb65ab89e63fd18c17f2"
     },
     {
       "name": "integrated-release-sequence",
@@ -3865,11 +3881,11 @@
         "run",
         "verify:integrated-release"
       ],
-      "startedAt": "2026-12-31T03:09:14.799Z",
-      "finishedAt": "2026-12-31T03:09:17.525Z",
+      "startedAt": "2026-12-31T03:26:37.845Z",
+      "finishedAt": "2026-12-31T03:26:40.847Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/integrated-release-sequence.log",
-      "logSha256": "81e147e5fa6aec0555b3fa9bb2c5479c9522f9ab800cda213db149b73e0c553e"
+      "logSha256": "1332fce12a6f39152176148c41e01ef3dfd2aa21522ffa349576cbedd2876ed1"
     },
     {
       "name": "traceability",
@@ -3878,8 +3894,8 @@
         "run",
         "docs:check"
       ],
-      "startedAt": "2026-12-31T03:09:17.526Z",
-      "finishedAt": "2026-12-31T03:09:17.661Z",
+      "startedAt": "2026-12-31T03:26:40.847Z",
+      "finishedAt": "2026-12-31T03:26:40.969Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/traceability.log",
       "logSha256": "8416b4edd126e338a0b24df4b4dc21a70b1d66636038ac50e9375829e88815f7"
@@ -3891,8 +3907,8 @@
         "run",
         "docs:test"
       ],
-      "startedAt": "2026-12-31T03:09:17.662Z",
-      "finishedAt": "2026-12-31T03:09:17.937Z",
+      "startedAt": "2026-12-31T03:26:40.969Z",
+      "finishedAt": "2026-12-31T03:26:41.233Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/traceability-tests.log",
       "logSha256": "b27f629a50988d859484ded1beb9efc12f02065de73fec1077298a067557c350"
@@ -3904,8 +3920,8 @@
         "run",
         "historical:templates:check"
       ],
-      "startedAt": "2026-12-31T03:09:17.937Z",
-      "finishedAt": "2026-12-31T03:09:18.037Z",
+      "startedAt": "2026-12-31T03:26:41.233Z",
+      "finishedAt": "2026-12-31T03:26:41.332Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/historical-import-templates.log",
       "logSha256": "ae5680eb34fcba13723270391e4afc99ec97beac85d2e1596e4df8d1a934e603"
@@ -3917,8 +3933,8 @@
         "run",
         "historical:templates:test"
       ],
-      "startedAt": "2026-12-31T03:09:18.037Z",
-      "finishedAt": "2026-12-31T03:09:18.146Z",
+      "startedAt": "2026-12-31T03:26:41.332Z",
+      "finishedAt": "2026-12-31T03:26:41.440Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/historical-import-template-tests.log",
       "logSha256": "a607a1b0cc0ed67f0ecc848a460b7eb6c72e26bb37ee5cf838ab28ae91b129f8"
@@ -3930,11 +3946,11 @@
         "run",
         "historical:stage:test"
       ],
-      "startedAt": "2026-12-31T03:09:18.146Z",
-      "finishedAt": "2026-12-31T03:09:18.440Z",
+      "startedAt": "2026-12-31T03:26:41.440Z",
+      "finishedAt": "2026-12-31T03:26:41.736Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/historical-import-staging-tests.log",
-      "logSha256": "9e8e8cc8f66625c16708ff26cb93755bf8042bc5bb7fdd3ed21722e5560b608b"
+      "logSha256": "a99e3309e5a58b88b5b32ae38ee9b0d818897b1906ed29e9e94b354a88587c55"
     },
     {
       "name": "evidence-backup-package-tests",
@@ -3943,11 +3959,11 @@
         "run",
         "evidence:backup:test"
       ],
-      "startedAt": "2026-12-31T03:09:18.440Z",
-      "finishedAt": "2026-12-31T03:09:18.868Z",
+      "startedAt": "2026-12-31T03:26:41.737Z",
+      "finishedAt": "2026-12-31T03:26:42.154Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/evidence-backup-package-tests.log",
-      "logSha256": "7ddf3cad8bb78822efd7dca86be819b7ca2713d89633cfd6206016e73a755a5e"
+      "logSha256": "3a8f4bf1d4cc41ec3a80c5a79b23eed1b0a256d631bf17cb9ce35c41975b33bf"
     },
     {
       "name": "generate-web-assets",
@@ -3958,8 +3974,8 @@
         "--workspace",
         "@vmms/web"
       ],
-      "startedAt": "2026-12-31T03:09:18.869Z",
-      "finishedAt": "2026-12-31T03:09:19.039Z",
+      "startedAt": "2026-12-31T03:26:42.154Z",
+      "finishedAt": "2026-12-31T03:26:42.324Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/generate-web-assets.log",
       "logSha256": "df58808c380dbbef96e7c059a90b9e805602293ce1a8b1fb2ac280de589c5a6f"
@@ -3971,8 +3987,8 @@
         "run",
         "typecheck"
       ],
-      "startedAt": "2026-12-31T03:09:19.040Z",
-      "finishedAt": "2026-12-31T03:09:22.482Z",
+      "startedAt": "2026-12-31T03:26:42.324Z",
+      "finishedAt": "2026-12-31T03:26:45.549Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/typecheck.log",
       "logSha256": "574ab341d8cc4b099f1c1b850a5c613912d4aa9eb2cb360f94778c0476672c99"
@@ -3984,8 +4000,8 @@
         "run",
         "lint"
       ],
-      "startedAt": "2026-12-31T03:09:22.482Z",
-      "finishedAt": "2026-12-31T03:09:25.744Z",
+      "startedAt": "2026-12-31T03:26:45.549Z",
+      "finishedAt": "2026-12-31T03:26:48.456Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/lint.log",
       "logSha256": "09545322b9ca14749adec5261797248be7c643a9fdeaa4cc4bd60509ae221dbd"
@@ -3997,11 +4013,11 @@
         "run",
         "build"
       ],
-      "startedAt": "2026-12-31T03:09:25.744Z",
-      "finishedAt": "2026-12-31T03:09:28.913Z",
+      "startedAt": "2026-12-31T03:26:48.456Z",
+      "finishedAt": "2026-12-31T03:26:51.343Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/build.log",
-      "logSha256": "24aa650e42ab2e2894678aa8ae036b422748fa010d5327ae487976eddba2373e"
+      "logSha256": "74f7bdf6d792823ff40bf5d5723460652faaf8dffcce587d73f26a0e6316caf7"
     },
     {
       "name": "cloudflare-report-pdf",
@@ -4010,8 +4026,8 @@
         "run",
         "verify:cloudflare-report-pdf"
       ],
-      "startedAt": "2026-12-31T03:09:28.913Z",
-      "finishedAt": "2026-12-31T03:09:30.344Z",
+      "startedAt": "2026-12-31T03:26:51.344Z",
+      "finishedAt": "2026-12-31T03:26:52.288Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/cloudflare-report-pdf.log",
       "logSha256": "226e92e08d57837b028d7a5868f803777296682156b407172afe8f593d66d90c"
@@ -4023,11 +4039,11 @@
         "run",
         "verify:cloudflare-real-api-proxy"
       ],
-      "startedAt": "2026-12-31T03:09:30.344Z",
-      "finishedAt": "2026-12-31T03:09:38.405Z",
+      "startedAt": "2026-12-31T03:26:52.288Z",
+      "finishedAt": "2026-12-31T03:27:00.177Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/cloudflare-real-api-proxy.log",
-      "logSha256": "565496a7d2ce9be995b795c3918acf5dc8bff18f1569db07537abe6819982d52"
+      "logSha256": "3f323b18e6fc75076f8ffa67b6a7e67ec7bd1651d7c561696676a97f412dbe84"
     },
     {
       "name": "responsive-sign-in-images",
@@ -4036,8 +4052,8 @@
         "run",
         "verify:responsive"
       ],
-      "startedAt": "2026-12-31T03:09:38.406Z",
-      "finishedAt": "2026-12-31T03:09:49.995Z",
+      "startedAt": "2026-12-31T03:27:00.177Z",
+      "finishedAt": "2026-12-31T03:27:11.514Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/responsive-sign-in-images.log",
       "logSha256": "0b35bf9db7dd5a3b7c15657f0652601bb3783229dcb05ef9f9979b9e97c26b4b"
@@ -4048,11 +4064,11 @@
         "npm",
         "test"
       ],
-      "startedAt": "2026-12-31T03:09:49.995Z",
-      "finishedAt": "2026-12-31T03:10:35.580Z",
+      "startedAt": "2026-12-31T03:27:11.515Z",
+      "finishedAt": "2026-12-31T03:27:56.300Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/api-integration.log",
-      "logSha256": "47aab7a12dd20d46452c4da0e55fd18c074ead3ecfd5c1a7eb7005662663627f"
+      "logSha256": "c5ba775c8712249eedf2a6473548053f9be8412b00eb143eab1de3effae82147"
     },
     {
       "name": "finance-postgres",
@@ -4061,11 +4077,11 @@
         "run",
         "verify:finance-postgres"
       ],
-      "startedAt": "2026-12-31T03:10:35.580Z",
-      "finishedAt": "2026-12-31T03:10:40.455Z",
+      "startedAt": "2026-12-31T03:27:56.301Z",
+      "finishedAt": "2026-12-31T03:28:01.139Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/finance-postgres.log",
-      "logSha256": "1d8f4861a9ea62547ba9eb94b85549fbd57c257aca19dd87d50378024cd76501"
+      "logSha256": "226746c7ba157497b122b1b13627232846e4bb936c9ffb3b8b632a0af4d5174a"
     },
     {
       "name": "direct-pricing-postgres",
@@ -4074,11 +4090,11 @@
         "run",
         "verify:direct-pricing-postgres"
       ],
-      "startedAt": "2026-12-31T03:10:40.455Z",
-      "finishedAt": "2026-12-31T03:10:42.314Z",
+      "startedAt": "2026-12-31T03:28:01.140Z",
+      "finishedAt": "2026-12-31T03:28:02.960Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/direct-pricing-postgres.log",
-      "logSha256": "446890e51e71f4ed76d6edcd2e0082295498f319cb3776f0c884a1c44bb5ef43"
+      "logSha256": "5321a453fa638dd9ebe7b36746be5cdc5ea27df7a1c9a6df272ecff10ddc54ee"
     },
     {
       "name": "cloudflare-evidence-worker-integration",
@@ -4087,11 +4103,11 @@
         "run",
         "verify:cloudflare-evidence-worker-integration"
       ],
-      "startedAt": "2026-12-31T03:10:42.314Z",
-      "finishedAt": "2026-12-31T03:10:49.616Z",
+      "startedAt": "2026-12-31T03:28:02.961Z",
+      "finishedAt": "2026-12-31T03:28:10.228Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/cloudflare-evidence-worker-integration.log",
-      "logSha256": "9e2f310a96e3d41e9b02e87ec44e9d0b73bfe90fe973fe587dccbb37074fd9a1"
+      "logSha256": "a284bcc823432c3f5673c4548c0ff536d2e44a27e418dcf3c8fc9e23218f0649"
     },
     {
       "name": "cloudflare-evidence-worker-build",
@@ -4100,8 +4116,8 @@
         "run",
         "verify:cloudflare-evidence-worker"
       ],
-      "startedAt": "2026-12-31T03:10:49.617Z",
-      "finishedAt": "2026-12-31T03:10:50.159Z",
+      "startedAt": "2026-12-31T03:28:10.228Z",
+      "finishedAt": "2026-12-31T03:28:10.763Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/cloudflare-evidence-worker-build.log",
       "logSha256": "3d95440ab5dc884a3d4e92d974255475ada44a502fbc76ea95290bd0d7b7ed24"
@@ -4113,11 +4129,11 @@
         "run",
         "verify:cloudflare-evidence-scanner"
       ],
-      "startedAt": "2026-12-31T03:10:50.159Z",
-      "finishedAt": "2026-12-31T03:10:59.143Z",
+      "startedAt": "2026-12-31T03:28:10.763Z",
+      "finishedAt": "2026-12-31T03:28:19.828Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/cloudflare-evidence-scanner.log",
-      "logSha256": "d7f7930898ac8e5ac0b7be4dddbc8a2079d8d04e13b07e48cdf5cd125ef41a6d"
+      "logSha256": "cf4e8f8b90a38106fbebb5e3efac6ecf50807e088066ac576534055514b8404c"
     },
     {
       "name": "cloudflare-evidence-store",
@@ -4126,8 +4142,8 @@
         "run",
         "verify:cloudflare-evidence-store"
       ],
-      "startedAt": "2026-12-31T03:10:59.143Z",
-      "finishedAt": "2026-12-31T03:10:59.502Z",
+      "startedAt": "2026-12-31T03:28:19.828Z",
+      "finishedAt": "2026-12-31T03:28:20.178Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/cloudflare-evidence-store.log",
       "logSha256": "7a31018d27840032977690ab1858bd74de8a4c6d38024745fa4da40bde3468ba"
@@ -4139,8 +4155,8 @@
         "run",
         "verify:cloudflare-evidence-api"
       ],
-      "startedAt": "2026-12-31T03:10:59.502Z",
-      "finishedAt": "2026-12-31T03:11:01.218Z",
+      "startedAt": "2026-12-31T03:28:20.178Z",
+      "finishedAt": "2026-12-31T03:28:22.187Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/cloudflare-evidence-api.log",
       "logSha256": "1c2a0d2e13b72d1694b2bdd76666a1879af70b6b02f6e09a80111fc3e78e9d59"
@@ -4152,8 +4168,8 @@
         "run",
         "verify:cloudflare-evidence-full-api"
       ],
-      "startedAt": "2026-12-31T03:11:01.218Z",
-      "finishedAt": "2026-12-31T03:11:06.773Z",
+      "startedAt": "2026-12-31T03:28:22.187Z",
+      "finishedAt": "2026-12-31T03:28:28.046Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/cloudflare-evidence-full-api.log",
       "logSha256": "5d06a14ed319e4b4edb98203639e830b6b73780855fdba5a2602d911ffb9cc9c"
@@ -4165,11 +4181,11 @@
         "run",
         "verify:evidence-browser-real"
       ],
-      "startedAt": "2026-12-31T03:11:06.773Z",
-      "finishedAt": "2026-12-31T03:11:28.251Z",
+      "startedAt": "2026-12-31T03:28:28.046Z",
+      "finishedAt": "2026-12-31T03:28:48.150Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/evidence-browser-real-services.log",
-      "logSha256": "e84d50cddc30d79d902dc2623146501a24c99e447d19bedb17991b2103f0a95c"
+      "logSha256": "68850370a6da70fdefff1748878b70f668891df8299b3880268623ff674ce218"
     },
     {
       "name": "technician-assigned-tasks-browser",
@@ -4178,11 +4194,11 @@
         "run",
         "verify:my-assigned-tasks-browser"
       ],
-      "startedAt": "2026-12-31T03:11:28.251Z",
-      "finishedAt": "2026-12-31T03:11:39.136Z",
+      "startedAt": "2026-12-31T03:28:48.150Z",
+      "finishedAt": "2026-12-31T03:28:59.045Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/technician-assigned-tasks-browser.log",
-      "logSha256": "3a5aa41e522d41591237111625b46b890e1ebd024b4ec43c8805c5ed3f3ba7cc"
+      "logSha256": "67addfb2f7b0fba4423db0f262ec1a0165554522e2270c78616ee3dc7169da9e"
     },
     {
       "name": "queue-pagination-browser",
@@ -4191,11 +4207,11 @@
         "run",
         "verify:queue-pagination-browser"
       ],
-      "startedAt": "2026-12-31T03:11:39.136Z",
-      "finishedAt": "2026-12-31T03:11:57.826Z",
+      "startedAt": "2026-12-31T03:28:59.045Z",
+      "finishedAt": "2026-12-31T03:29:17.320Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/queue-pagination-browser.log",
-      "logSha256": "83e66cf2914364c8ae3c6afeaefe1eb40971f8999ac4dbcabfe9e1ee89b5bd15"
+      "logSha256": "a92521bfec76aaf521728811aedfc1d23cd5b3f848862e8107c9b088159d36d4"
     },
     {
       "name": "role-workspaces-browser",
@@ -4204,11 +4220,11 @@
         "run",
         "verify:role-workspaces"
       ],
-      "startedAt": "2026-12-31T03:11:57.826Z",
-      "finishedAt": "2026-12-31T03:12:49.173Z",
+      "startedAt": "2026-12-31T03:29:17.320Z",
+      "finishedAt": "2026-12-31T03:30:07.130Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/role-workspaces-browser.log",
-      "logSha256": "85f74b560e09f1ddf0be91f9507d612839b0795b72deac0f9dd39c0cbb1a5df8"
+      "logSha256": "081e989dbcedddb45c34b3ca6d6407861a683a884046559e4e210a2704f6bea1"
     },
     {
       "name": "service-requests-browser",
@@ -4217,11 +4233,11 @@
         "run",
         "verify:service-requests-browser"
       ],
-      "startedAt": "2026-12-31T03:12:49.173Z",
-      "finishedAt": "2026-12-31T03:13:04.119Z",
+      "startedAt": "2026-12-31T03:30:07.131Z",
+      "finishedAt": "2026-12-31T03:30:22.137Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/service-requests-browser.log",
-      "logSha256": "6eea75e369aa5d730c36b49914d8ec9352ec1a12231f60aa6aa828429678d7e3"
+      "logSha256": "17508e52c921038aad3ef09e4d1346e07c8e738c4c723202ff94d09eebfe934e"
     },
     {
       "name": "g5-handover-browser",
@@ -4230,8 +4246,8 @@
         "run",
         "verify:g5-handover-browser"
       ],
-      "startedAt": "2026-12-31T03:13:04.119Z",
-      "finishedAt": "2026-12-31T03:13:08.205Z",
+      "startedAt": "2026-12-31T03:30:22.137Z",
+      "finishedAt": "2026-12-31T03:30:26.266Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/g5-handover-browser.log",
       "logSha256": "19a3a455d6615c11b08aef9afdff06582351b7e27c3dae84e97fd0e562167987"
@@ -4243,8 +4259,8 @@
         "run",
         "verify:g2-progression"
       ],
-      "startedAt": "2026-12-31T03:13:08.205Z",
-      "finishedAt": "2026-12-31T03:13:27.149Z",
+      "startedAt": "2026-12-31T03:30:26.266Z",
+      "finishedAt": "2026-12-31T03:30:44.965Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/g2-progression-browser.log",
       "logSha256": "630e8c79bb603ce2ab2e1d3611ea46b79f65e153c51a612ecb41e212a02f850e"
@@ -4256,8 +4272,8 @@
         "run",
         "verify:hv-responsibilities"
       ],
-      "startedAt": "2026-12-31T03:13:27.149Z",
-      "finishedAt": "2026-12-31T03:13:30.433Z",
+      "startedAt": "2026-12-31T03:30:44.965Z",
+      "finishedAt": "2026-12-31T03:30:48.210Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/hv-responsibilities-browser.log",
       "logSha256": "6d2151b666d4d3bb439c5dcb65e39710724de78af3459ab603a8ba254ad949c3"
@@ -4269,8 +4285,8 @@
         "run",
         "verify:hv-permit-browser"
       ],
-      "startedAt": "2026-12-31T03:13:30.433Z",
-      "finishedAt": "2026-12-31T03:13:34.034Z",
+      "startedAt": "2026-12-31T03:30:48.210Z",
+      "finishedAt": "2026-12-31T03:30:51.727Z",
       "exitCode": 0,
       "evidence": "docs/verification/checks/hv-permit-browser.log",
       "logSha256": "b1d1d7d0e8f6bae51e925151a8662940bcb88702c601706b93cedb6b6766d40e"

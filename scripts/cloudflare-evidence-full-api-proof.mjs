@@ -133,7 +133,8 @@ try {
     await owner.query('SELECT public.create_staff_session($1,$2,NULL,NULL,NULL,NULL,NULL)', [hash, actor]);
     const secret = 'synthetic-session-secret-'.repeat(4), cookie = 'vmms_session=' + encodeURIComponent(new Signer(secret).sign(token));
     const bundles = {};
-    for (const config of ['wrangler.evidence-api-candidate.jsonc', 'wrangler.evidence-storage-candidate.jsonc', 'wrangler.evidence-candidate.jsonc']) {
+    for (const config of ['wrangler.evidence-api-candidate.jsonc', 'wrangler.evidence-storage-candidate.jsonc',
+        'wrangler.evidence-candidate.jsonc', 'wrangler.private-scanner-gateway-review.jsonc']) {
         const r = spawnSync('./node_modules/.bin/wrangler', ['deploy', '--dry-run', '--config', config, '--outdir', out], { cwd: resolve('apps/api'), env: { ...process.env, WRANGLER_SEND_METRICS: 'false' }, encoding: 'utf8' });
         assert.equal(r.status, 0, r.stderr);
         const main = JSON.parse(await readFile(resolve('apps/api', config), 'utf8')).main.split('/').at(-1).replace(/\.ts$/, '.js');
@@ -151,9 +152,18 @@ try {
             'worker.js': { type: 'esm', contents: `import candidate from './candidate.js';export default {async fetch(r,env){if(new URL(r.url).pathname!=='/__fixture/scan')return new Response(null,{status:404});await candidate.scheduled({},env);return new Response('scanned');}}` },
             'candidate.js': { type: 'esm', contents: bundles['wrangler.evidence-candidate.jsonc'] }
         } };
-    const scanSource = `export default {async fetch(r){const bytes=await r.arrayBuffer();const sha256=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');const infected=new TextDecoder().decode(bytes).includes('synthetic-infected-marker');return Response.json({kind:infected?'infected':'clean',engine:'ClamAV',version:'ClamAV synthetic fixture',sha256,detailCode:infected?'signature-found':'clean',scannedAt:new Date().toISOString()});}}`;
+    const scannerToken = 'synthetic-private-scanner-token-'.repeat(2);
+    const scanSource = `export default {async fetch(r,env){
+      if(r.headers.get('authorization')!=='Bearer '+env.TOKEN || new URL(r.url).pathname!=='/v1/scan')
+        return new Response('{}',{status:401});
+      const bytes=await r.arrayBuffer();
+      const sha256=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
+      const infected=new TextDecoder().decode(bytes).includes('synthetic-infected-marker');
+      return Response.json({kind:infected?'infected':'clean',engine:'ClamAV',version:'ClamAV synthetic fixture',
+        sha256,detailCode:infected?'signature-found':'clean',scannedAt:new Date().toISOString()});
+    }}`;
     const env = { HYPERDRIVE: { type: 'hyperdrive', id: '00000000000000000000000000000000', dev: { remote: false, connectionString: runtimeUrl.href } },
-        AUTH_PRODUCTION: { type: 'worker', worker: 'auth' }, EVIDENCE_STORAGE: { type: 'worker', worker: 'storage' }, EVIDENCE_SCANNER: { type: 'worker', worker: 'scanner' },
+        AUTH_PRODUCTION: { type: 'worker', worker: 'auth' }, EVIDENCE_STORAGE: { type: 'worker', worker: 'storage' }, EVIDENCE_SCANNER: { type: 'worker', worker: 'scanner-gateway' },
         VMMS_EDGE_TOKEN: txt('synthetic-edge-token-'.repeat(4)), SESSION_SECRET: txt(secret), OIDC_CLIENT_SECRET: txt('b'.repeat(64)),
         OIDC_CLIENT_ID: txt('iWhmINEHowvMTCbzcFLfjUPkLgLeDFDr'), OIDC_ISSUER: txt('https://auth.raymond-gray.org/api/auth'),
         WEB_ORIGIN: txt(canonical), OIDC_CALLBACK_URL: txt(canonical + '/api/v1/auth/oidc/callback'),
@@ -166,10 +176,16 @@ try {
             { config: { name: 'api', compatibilityDate: '2026-12-23', compatibilityFlags: ['nodejs_compat'], manifest: manifest(bundles['wrangler.evidence-api-candidate.jsonc']), env } },
             { config: { name: 'storage', compatibilityDate: '2026-12-23', compatibilityFlags: ['nodejs_compat'], manifest: manifest(bundles['wrangler.evidence-storage-candidate.jsonc']), env: { EVIDENCE_STORAGE_CANDIDATE_ENABLED: txt('true'), EVIDENCE_BUCKET: { type: 'r2', name: 'synthetic-full-evidence' } } } },
             { config: { name: 'auth', compatibilityDate: '2026-12-23', manifest: manifest("export default {fetch(){return new Response('not used',{status:503})}}") } },
-            { config: { name: 'scanner', compatibilityDate: '2026-12-23', manifest: manifest(scanSource) } },
+            { config: { name: 'scanner', compatibilityDate: '2026-12-23', manifest: manifest(scanSource),
+                env: { TOKEN: txt(scannerToken) } } },
+            { config: { name: 'scanner-gateway', compatibilityDate: '2026-12-23', compatibilityFlags: ['nodejs_compat'],
+                manifest: manifest(bundles['wrangler.private-scanner-gateway-review.jsonc']), env: {
+                    PRIVATE_SCANNER_ENABLED: txt('true'), PRIVATE_SCANNER_TOKEN: txt(scannerToken),
+                    PRIVATE_SCANNER_MAX_BYTES: txt('1048576'), PRIVATE_SCANNER_INGRESS: { type: 'worker', worker: 'scanner' },
+                } } },
             { config: { name: 'worker', compatibilityDate: '2026-12-23', compatibilityFlags: ['nodejs_compat'], manifest: workerManifest, env: {
                         EVIDENCE_CANDIDATE_ENABLED: txt('true'), HYPERDRIVE: { type: 'hyperdrive', id: '00000000000000000000000000000000', dev: { remote: false, connectionString: workerUrl.href } },
-                        EVIDENCE_BUCKET: { type: 'r2', name: 'synthetic-full-evidence' }, EVIDENCE_SCANNER: { type: 'worker', worker: 'scanner' }
+                        EVIDENCE_BUCKET: { type: 'r2', name: 'synthetic-full-evidence' }, EVIDENCE_SCANNER: { type: 'worker', worker: 'scanner-gateway' }
                     } } },
         ] });
     const api = await mf.getWorker('caller');

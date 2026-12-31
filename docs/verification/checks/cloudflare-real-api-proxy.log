@@ -13,7 +13,7 @@
 @vmms/web cloudflare:build: dist/raymond_gray_vmms_web_local/wrangler.json  1.47 kB │ gzip: 0.73 kB
 @vmms/web cloudflare:build: dist/raymond_gray_vmms_web_local/index.js       5.47 kB │ gzip: 1.76 kB
 @vmms/web cloudflare:build:
-@vmms/web cloudflare:build: ✓ built in 10ms
+@vmms/web cloudflare:build: ✓ built in 9ms
 @vmms/web cloudflare:build: vite v8.3.7 building client environment for production...
 @vmms/web cloudflare:build: transforming...
 @vmms/web cloudflare:build: ✓ 2300 modules transformed.

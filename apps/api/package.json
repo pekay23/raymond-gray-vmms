@@ -12,6 +12,7 @@
     "cloudflare:spike:run": "node --import tsx ../../scripts/cloudflare-api-spike.mjs",
     "test": "tsx --test --test-concurrency=1 test/*.test.ts",
     "evidence:worker": "tsx src/evidence-worker.ts",
+    "scanner:private": "node dist/private-clamav-server-main.js",
     "staff:worker": "tsx src/staff-account-worker-main.ts",
     "db:migrate": "tsx scripts/migrate.ts",
     "dev:seed": "tsx scripts/seed.ts",
