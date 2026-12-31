@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { stripVTControlCharacters } from 'node:util';
 
-const source = '72d189a9f5ce73f88b7a480170d7e3d4e35f7da8';
+const source = '853ea84f2ca1d540fa25f73e1059365603a90cd8';
 const baseline = '42b9586cc14b4a97261eb43b71393569096c2867';
 const previous = {
   api: 'dfd462af-4a12-43b3-910d-33d3e5b4dea9',
@@ -61,6 +61,7 @@ function activate(kind, id) {
   wrangler(['versions', 'deploy', id + '@100%', ...configs[kind], '--yes', '--message', 'VMMS invoice preview ' + sha]);
   assert.equal(active(kind), id);
 }
+let hostedChallenge = false;
 async function smoke() {
   async function get(path, status) {
     const r = await fetch('https://vmms.raymond-gray.org' + path, {
@@ -70,6 +71,7 @@ async function smoke() {
     if (r.status === 403 && r.headers.get('cf-mitigated') === 'challenge' &&
         process.env.GITHUB_ACTIONS === 'true' && process.env.VMMS_HOSTED_PUBLIC_CHALLENGE_OK === 'yes') {
       await r.body?.cancel();
+      hostedChallenge = true;
       const error = Error('Hosted public challenge requires independent verification');
       error.hostedChallenge = true;
       throw error;
@@ -122,7 +124,7 @@ try {
     if (!error.hostedChallenge) throw error;
     console.log('Hosted challenge recorded; independent public verification required.');
   }
-  console.log('Verified code-only release', JSON.stringify({ sha, api, web }));
+  console.log('Activated code-only release', JSON.stringify({ sha, api, web, independentPublicVerificationRequired: hostedChallenge }));
 } catch {
   // Restore only versions uploaded by this run. Never overwrite a concurrent deployment.
   if (activated) try {
