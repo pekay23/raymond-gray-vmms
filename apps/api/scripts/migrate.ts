@@ -3,19 +3,22 @@ import { readFile,readdir } from 'node:fs/promises';
 import { config as loadEnv } from 'dotenv';
 import pg from 'pg';
 import { z } from 'zod';
-import { migrationPlan, assertReviewedManifest, assertMigrationChecksum } from '../src/migration-plan.js';
+import { migrationPlan, assertReviewedManifest, assertMigrationChecksum, assertCatchmentProductionBaseline } from '../src/migration-plan.js';
 import { edgeReadProductionLedger } from '../src/reviewed-production-ledger.js';
 import { localMigrationLedger } from '../src/local-migration-ledger.js';
 import { migrationChecksums } from '../src/migration-checksums.js';
 
 loadEnv({path:fileURLToPath(new URL('../../../.env',import.meta.url)),quiet:true});
 const migrationTarget=process.env.VMMS_MIGRATION_TARGET??'non-production';
+const release=process.env.VMMS_MIGRATION_RELEASE;
+const catchmentRelease=release==='401-service-catchment';
+const productionLedger=catchmentRelease?localMigrationLedger:edgeReadProductionLedger;
 if (process.env.NODE_ENV==='production' && migrationTarget!=='production') throw new Error('Production migration requires VMMS_MIGRATION_TARGET=production after review.');
 if (migrationTarget==='production' && process.env.NODE_ENV!=='production') throw new Error('Production migrations require NODE_ENV=production.');
 if (!['non-production','production'].includes(migrationTarget)) throw new Error('VMMS_MIGRATION_TARGET must be non-production or production.');
 const url=z.url().parse(process.env.MIGRATION_DATABASE_URL);
 if (migrationTarget==='production') {
-  if (process.env.VMMS_MIGRATION_RELEASE!=='400-edge-personal-read') throw new Error('This candidate requires explicit approval for the 400 edge personal-read release.');
+  if (!catchmentRelease && release!=='400-edge-personal-read') throw new Error('An explicitly reviewed migration release is required.');
   const target=new URL(url);
   if (target.hostname.includes('-pooler') || !target.hostname.endsWith('.neon.tech')) throw new Error('Production migrations require a direct Neon connection.');
   if (decodeURIComponent(target.pathname.slice(1))!=='raymond_gray_vmms') throw new Error('Production migrations must target the raymond_gray_vmms database.');
@@ -23,7 +26,7 @@ if (migrationTarget==='production') {
 }
 const directory=new URL('../migrations/',import.meta.url);
 const files=(await readdir(directory)).filter(name=>name.endsWith('.sql')).sort();
-assertReviewedManifest(files,migrationTarget==='production'?edgeReadProductionLedger:localMigrationLedger);
+assertReviewedManifest(files,migrationTarget==='production'?productionLedger:localMigrationLedger);
 const contents=new Map<string,string>();
 for (const name of files) {
   const sql=await readFile(new URL(name,directory),'utf8');
@@ -50,7 +53,11 @@ try {
   const pending=migrationPlan(files,ledger.rows.map(row=>row.name));
   if (migrationTarget==='production') {
     // Never initialize or repair a production database from an unknown baseline.
-    if (ledger.rows.length<edgeReadProductionLedger.length-1 || ledger.rows.length>edgeReadProductionLedger.length || pending.some(name=>name!=='400_edge_personal_partner_hr_read.sql')) throw new Error('Production ledger is not the exact reviewed 399/400 baseline.');
+    if (catchmentRelease) {
+      // The bridge must already be active. Only the exact 400 baseline or an
+      // already applied 401 is accepted; never apply intervening migrations.
+      assertCatchmentProductionBaseline(files,ledger.rows.map(row=>row.name),process.env.VMMS_CATCHMENT_BRIDGE_VERIFIED==='true');
+    } else if (ledger.rows.length<edgeReadProductionLedger.length-1 || ledger.rows.length>edgeReadProductionLedger.length || pending.some(name=>name!=='400_edge_personal_partner_hr_read.sql')) throw new Error('Production ledger is not the exact reviewed 399/400 baseline.');
     const role=await client.query("SELECT rolcanlogin AND NOT(rolsuper OR rolbypassrls OR rolcreatedb OR rolcreaterole OR rolinherit) AS safe FROM pg_roles WHERE rolname='vmms_cf_runtime'");
     if (role.rows[0]?.safe!==true) throw new Error('Provision the restricted vmms_cf_runtime role before production migrations.');
   }

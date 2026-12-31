@@ -64,6 +64,22 @@ try{
  await mf.ready;const worker=await mf.getWorker('fixture-api');
  const fetchPath=path=>worker.fetch('https://vmms-production-api.internal'+path,{headers:{'x-vmms-edge-to-api':token,'x-vmms-verified-client-ip':'192.0.2.10'}});
  for(const path of ['/api/v1/health','/api/v1/session']){const res=await fetchPath(path);assert.equal(res.status,200,await res.text());}
+ if(process.env.VMMS_CATCHMENT_BRIDGE_BUNDLE){
+  const bridgeBundle=await readFile(process.env.VMMS_CATCHMENT_BRIDGE_BUNDLE,'utf8');
+  const bridgeManifest={mainModule:'bridge.js',modulesRoot:process.cwd(),modules:{'bridge.js':{type:'esm',contents:bridgeBundle}}};
+  const bridge=new Miniflare({host:'127.0.0.1',port:0,workers:[{config:{name:'bridge-fixture',manifest:bridgeManifest,
+   compatibilityDate:'2026-12-23',compatibilityFlags:['nodejs_compat','enable_nodejs_http_server_modules'],env}}]});
+  try{
+   await bridge.ready;const bw=await bridge.getWorker('bridge-fixture');
+   const health=()=>bw.fetch('https://vmms-production-api.internal/api/v1/health',{headers:{'x-vmms-edge-to-api':token,'x-vmms-verified-client-ip':'192.0.2.10'}});
+   assert.equal((await health()).status,200);
+   // Ledger-only simulation checks both accepted states and rejects drift.
+   await owner.query('DELETE FROM schema_migrations WHERE name=$1',[last]);
+   try{assert.equal((await health()).status,200);}finally{await owner.query('INSERT INTO schema_migrations(name) VALUES($1)',[last]);}
+   await owner.query("INSERT INTO schema_migrations(name) VALUES('synthetic_drift.sql')");
+   try{assert.equal((await health()).status,503);}finally{await owner.query("DELETE FROM schema_migrations WHERE name='synthetic_drift.sql'");}
+  }finally{await bridge.dispose();}
+ }
  const disabled=await worker.fetch('https://vmms-production-api.internal/api/v1/integrations/vehicle-services/v2/requests',{method:'POST',headers:{'x-vmms-edge-to-api':token,'x-vmms-verified-client-ip':'192.0.2.10','content-type':'application/json'},body:'{}'});assert.equal(disabled.status,404);
  await owner.query("INSERT INTO schema_migrations(name) VALUES('synthetic_drift.sql')");
  const denied=await fetchPath('/api/v1/health');assert.equal(denied.status,503);

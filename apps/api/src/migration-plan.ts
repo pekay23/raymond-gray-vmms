@@ -40,3 +40,16 @@ export function assertMigrationChecksum(name: string, sql: string, checksums: Re
   if (createHash('sha256').update(sql,'utf8').digest('hex') !== checksums[name])
     throw new Error('Migration content differs from the reviewed checksum: '+name);
 }
+
+// A catchment rollout can only follow the fully reviewed 400 ledger.
+export function assertCatchmentProductionBaseline(
+  manifest: readonly string[], applied: readonly string[], bridgeVerified: boolean,
+): void {
+  const last = '401_service_catchment_recovery.sql';
+  const index = manifest.indexOf(last);
+  const pending = migrationPlan(manifest, applied);
+  if (index < 0 || index !== manifest.length - 1 || applied.length < index ||
+      applied.length > index + 1 || pending.some(name => name !== last))
+    throw new Error('Production ledger is not the exact reviewed 400/401 baseline.');
+  if (!bridgeVerified) throw new Error('The catchment bridge must be verified before migration.');
+}
