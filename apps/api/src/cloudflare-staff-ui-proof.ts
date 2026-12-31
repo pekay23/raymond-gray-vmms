@@ -30,9 +30,11 @@ function authFetchFor(env:StaffUiProofEnv):typeof fetch {
 }
 export default {
  async scheduled(_event:unknown,env:StaffUiProofEnv):Promise<void>{
-  // The same expiry and binding checks apply to scheduled invocations.
-  staffUiProofConfig(env);
-  await processStaffUiProofInvitations(env,authFetchFor(env));
+  // Cron removal can propagate later than a deployment. Expired/disabled
+  // invocations must never open a database connection or call Auth.
+  try{staffUiProofConfig(env);}catch{return;}
+  try{await processStaffUiProofInvitations(env,authFetchFor(env));}
+  catch{throw new Error('Isolated synthetic invitation processing failed.');}
  },
  async fetch(request:Request,env:StaffUiProofEnv):Promise<Response>{
   let config;try{config=staffUiProofConfig(env);}catch{return fail(404);}

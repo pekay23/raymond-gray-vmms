@@ -22,9 +22,11 @@ BEGIN
      OR r.site_id<>'c02b4b5b-8b6f-4a31-8c09-1c81a9b90012'
      OR lower(r.email)<>'vmms-ui-proof-switch-20261231@example.test'))
  OR EXISTS(SELECT 1 FROM public.staff_invitation_actions a
+   JOIN public.staff_account_provisioning_requests r ON r.id=a.request_id
    WHERE a.state IN ('queued','processing')
     AND (a.organisation_id<>'c02b4b5b-8b6f-4a31-8c09-1c81a9b90011'
-      OR a.site_id<>'c02b4b5b-8b6f-4a31-8c09-1c81a9b90012'))
+      OR a.site_id<>'c02b4b5b-8b6f-4a31-8c09-1c81a9b90012'
+      OR lower(r.email)<>'vmms-ui-proof-switch-20261231@example.test'))
  THEN RAISE EXCEPTION 'Unexpected staging queue work' USING ERRCODE='42501'; END IF;
 END $body$;
 REVOKE ALL ON FUNCTION public.staff_ui_proof_queue_guard() FROM PUBLIC;

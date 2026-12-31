@@ -48,6 +48,11 @@ export async function changeStaffUiFixture(pool:Pool,operation:'seed'|'retire'){
    assert.equal(site,1);
    assert.equal((await c.query('SELECT 1 FROM memberships WHERE user_id=ANY($1::uuid[]) AND site_id<>$2',[ids,f.site])).rowCount,0);
    assert.equal((await c.query('SELECT 1 FROM staff_authority_grants WHERE staff_user_id=ANY($1::uuid[])',[ids])).rowCount,0);
+   // Retire only this fixture's pending request after the Auth-side cancellation.
+   const pending=(await c.query("SELECT id,email,state FROM staff_account_provisioning_requests WHERE organisation_id=$1 AND site_id=$2",[fixtureOrg,f.site])).rows;
+   assert.ok(pending.every(r=>r.email===f.invitationEmail&&r.state!=='active'));
+   assert.equal((await c.query("SELECT 1 FROM staff_invitation_actions WHERE organisation_id=$1 AND site_id=$2 AND state IN ('queued','processing')",[fixtureOrg,f.site])).rowCount,0);
+   await c.query("UPDATE staff_account_provisioning_requests SET state='failed',remote_state='failed',lease_token=NULL,lease_expires_at=NULL,revision=revision+1,updated_at=clock_timestamp() WHERE organisation_id=$1 AND site_id=$2 AND email=$3 AND state IN ('queued','provisioning','invitation-issued')",[fixtureOrg,f.site,f.invitationEmail]);
    const roles=(await c.query("SELECT id,staff_user_id,role_code,revision,reports_to_placement_id FROM staff_role_placements WHERE organisation_id=$1 AND site_id=$2 AND staff_user_id=ANY($3::uuid[]) AND state='active'",[fixtureOrg,f.site,ids])).rows;
    for(const r of roles){
     assert.ok(['system-administrator','head-service-centre'].includes(r.role_code));
