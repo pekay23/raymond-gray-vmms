@@ -114,3 +114,19 @@ owner review and hosted verification.
 The local proof does not establish hosted binding isolation or operational
 approval. No production scanner, storage, identity, schedule or access policy
 was changed. Hosted acceptance and explicit activation remain open.
+
+## Object recovery review
+
+The recovery adapter copies only catalogued evidence objects into a separate
+backup bucket and restores to a separate isolated bucket. It checks source and
+destination versions, size and SHA-256, refuses overwrites, and rejects altered
+manifests. The snapshot UUID is a recovery-run identifier that the operator
+must link to the actual PostgreSQL snapshot.
+`npm run verify:cloudflare-evidence-backup` exercises these operations with
+separate local R2 bindings, including corruption and duplicate denial.
+
+The adapter has no public entry point or deployed binding. It does not create
+the database snapshot or derive its catalog. The recovery owner must review
+a consistent database/object catalog, the separate bucket identities, backup
+retention and restore isolation. A measured hosted restore and reconciliation
+remain required before activation.

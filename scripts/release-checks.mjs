@@ -22,6 +22,7 @@ export const verificationCommands = [
   ['cloudflare-evidence-scanner', ['run', 'verify:cloudflare-evidence-scanner']],
   ['cloudflare-evidence-store', ['run', 'verify:cloudflare-evidence-store']],
   ['cloudflare-evidence-api', ['run', 'verify:cloudflare-evidence-api']],
+  ['cloudflare-evidence-backup', ['run', 'verify:cloudflare-evidence-backup']],
   ['cloudflare-evidence-full-api', ['run', 'verify:cloudflare-evidence-full-api']],
   ['evidence-browser-real-services', ['run', 'verify:evidence-browser-real']],
   ['technician-assigned-tasks-browser', ['run', 'verify:my-assigned-tasks-browser']],
