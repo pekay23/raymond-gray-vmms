@@ -22,8 +22,10 @@ if (migrationTarget==='production') {
   if (process.env.VMMS_MIGRATION_BRANCH_ID!=='br-ancient-fire-bjnkcr4r') throw new Error('Production migrations must target the reviewed VMMS Production branch.');
 }
 const directory=new URL('../migrations/',import.meta.url);
-const files=(await readdir(directory)).filter(name=>name.endsWith('.sql')).sort();
-assertReviewedManifest(files,migrationTarget==='production'?edgeReadProductionLedger:localMigrationLedger);
+const allFiles=(await readdir(directory)).filter(name=>name.endsWith('.sql')).sort();
+assertReviewedManifest(allFiles,localMigrationLedger);
+const files=migrationTarget==='production'?allFiles.slice(0,edgeReadProductionLedger.length):allFiles;
+if(migrationTarget==='production')assertReviewedManifest(files,edgeReadProductionLedger);
 const contents=new Map<string,string>();
 for (const name of files) {
   const sql=await readFile(new URL(name,directory),'utf8');

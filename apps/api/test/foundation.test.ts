@@ -5816,6 +5816,15 @@ test('P03 verified shared Auth enrollment requires an Operator approval and pres
     const legacyItem=legacy.json().requests.find((item:{id:string})=>item.id===id);
     assert.equal('remoteState' in legacyItem,false);
     assert.equal('requestedRole' in legacyItem,false);
+    // The existing 400 production schema must retain the original read path.
+    await admin.query('ALTER TABLE public.staff_invitation_actions RENAME TO staff_invitation_actions_hidden_test');
+    try{
+      const prior=await app.inject({url:path+'?enrollment=1',headers:headers(operator)});
+      assert.equal(prior.statusCode,200,prior.body);
+      assert.equal('latestAction' in prior.json().requests.find((item:{id:string})=>item.id===id),false);
+    }finally{
+      await admin.query('ALTER TABLE public.staff_invitation_actions_hidden_test RENAME TO staff_invitation_actions');
+    }
     await assert.rejects(runtime.query('SELECT * FROM staff_verified_enrollments'),/permission denied/i);
     await assert.rejects(worker.query('SELECT * FROM staff_verified_enrollments'),/permission denied/i);
     const nonOperator=await app.inject({method:'POST',url:activatePath,headers:headers(jarA),payload:{expectedVersion:request.revision,reason:'Denied.'}});

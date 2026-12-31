@@ -5,6 +5,7 @@ import {migrationPlan,assertReviewedManifest,assertMigrationChecksum,vercelProdu
 import {migrationChecksums} from '../src/migration-checksums.js';
 import {productionLedger} from '../src/cloudflare-production-ledger.js';
 import {localMigrationLedger} from '../src/local-migration-ledger.js';
+import {edgeReadProductionLedger} from '../src/reviewed-production-ledger.js';
 
 test('reviewed manifest matches files and accepts numbering gaps and duplicate prefixes',async()=>{
   const files=(await readdir(new URL('../migrations/',import.meta.url))).filter(x=>x.endsWith('.sql')).sort();
@@ -23,6 +24,12 @@ test('unknown, duplicate, missing and reordered migration inputs fail closed',()
   for(const manifest of [[],['../001_a.sql'],['003_b.sql','001_a.sql'],['001_a.sql','001_a.sql']])
     assert.throws(()=>migrationPlan(manifest,[]));
   assert.throws(()=>assertReviewedManifest(files,['001_a.sql']));
+});
+test('employee pilot migration cannot enter the approved production 400 release',()=>{
+  assert.equal(localMigrationLedger.at(-1),'401_staff_invitation_actions.sql');
+  assert.equal(edgeReadProductionLedger.at(-1),'400_edge_personal_partner_hr_read.sql');
+  assert.deepEqual(edgeReadProductionLedger,localMigrationLedger.slice(0,-1));
+  assert.throws(()=>migrationPlan(edgeReadProductionLedger,localMigrationLedger));
 });
 
 test('Vercel production migrations require the released baseline and a separate principal',()=>{

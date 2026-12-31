@@ -44,22 +44,23 @@ try {
   const scope={organisationId:ids.org,siteId:ids.site,actorId:ids.operator};
   const state=async()=> (await owner.query('SELECT state,remote_state,revision FROM staff_account_provisioning_requests WHERE id=$1',[ids.request])).rows[0];
   if(mode==='status'){console.log(JSON.stringify(await state()));}
-  else if(mode==='second'){
+  else if(mode==='second'||mode==='third'){
    const request=await requestStaffAccountProvisioning(runtime,scope,randomUUID(),{
-    email:'cancel-'+ids.site+'@example.test',displayName:'Synthetic Cancellation',
+    email:(mode==='second'?'cancel-':'resend-')+ids.site+'@example.test',displayName:'Synthetic '+mode,
     siteAccess:'read-only',reason:'Approved synthetic cancellation pilot'});
-   await writeFile(dir+'/second.json',JSON.stringify(request),{mode:0o600,flag:'wx'});
-   console.log('PASS second synthetic request queued');
-  }else if(mode==='second-cancel'||mode==='second-status'){
-   const second=JSON.parse(await readFile(dir+'/second.json','utf8'));
+   await writeFile(dir+'/'+mode+'.json',JSON.stringify(request),{mode:0o600,flag:'wx'});
+   console.log('PASS '+mode+' synthetic request queued');
+  }else if(['second-cancel','second-status','third-resend','third-status','third-cancel'].includes(mode??'')){
+   const which=mode!.split('-')[0]!,action=mode!.split('-')[1]!;
+   const second=JSON.parse(await readFile(dir+'/'+which+'.json','utf8'));
    const row=(await owner.query('SELECT state,remote_state,revision FROM staff_account_provisioning_requests WHERE id=$1',[second.id])).rows[0];
-   if(mode==='second-status')console.log(JSON.stringify(row));
+   if(action==='status')console.log(JSON.stringify(row));
    else{
-    const body={action:'cancel' as const,expectedVersion:row.revision,reason:'Explicit synthetic cancellation'};
-    const key=randomUUID(),action=await requestStaffInvitationAction(runtime,scope,key,second.id,body);
-    assert.deepEqual(await requestStaffInvitationAction(runtime,scope,key,second.id,body),action);
+    const body={action:action as 'cancel'|'resend',expectedVersion:row.revision,reason:'Explicit synthetic '+action};
+    const key=randomUUID(),result=await requestStaffInvitationAction(runtime,scope,key,second.id,body);
+    assert.deepEqual(await requestStaffInvitationAction(runtime,scope,key,second.id,body),result);
     await assert.rejects(()=>requestStaffInvitationAction(runtime,scope,randomUUID(),second.id,body));
-    console.log('PASS synthetic cancellation queued and replay checked');
+    console.log('PASS synthetic '+action+' queued and replay checked');
    }
   }
   else if(mode==='resend'||mode==='cancel'){

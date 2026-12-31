@@ -227,7 +227,7 @@ export function StaffAccounts(){
           {item.remoteState==="delivery_uncertain"&&<p className="mt-2 text-sm text-amber-800">Delivery needs review in shared Auth.</p>}
           {item.remoteState==="manual_review"&&<p className="mt-2 text-sm text-amber-800">Identity conflict needs review.</p>}
           {item.latestAction&&<p role="status">Invitation {item.latestAction.action}: {item.latestAction.state}</p>}
-          {item.state==="invitation-issued"&&["invitation_sent","delivery_uncertain"].includes(item.remoteState??'')&&
+          {item.latestAction!==undefined&&item.state==="invitation-issued"&&["invitation_sent","delivery_uncertain"].includes(item.remoteState??'')&&
             !["queued","processing","failed"].includes(item.latestAction?.state??'')&&site.roleCodes.includes("vmms-operator")&&
             <InvitationActions id={item.id} revision={item.revision} canResend={item.latestAction?.action!=="resend"}/>}
           {item.state==="invitation-issued"&&item.remoteState==="enrolled"&&site.roleCodes.includes("vmms-operator")&&

@@ -47,7 +47,7 @@ export async function runSyntheticEmployeeStage(env:StageEnv){
       FROM pg_roles WHERE rolname=current_user`)).rows[0];
     if(!gate||Object.values(gate).some(x=>x!==true))throw new Error('Synthetic employee database boundary failed.');
     const ledger=(await pool.query('SELECT name FROM public.schema_migrations ORDER BY name COLLATE "C"')).rows.map(r=>r.name as string);
-    const expected=[...localMigrationLedger,'401_staff_invitation_actions.sql'];
+    const expected=localMigrationLedger;
     if(ledger.length!==expected.length||ledger.some((name,i)=>name!==expected[i]))throw new Error('Synthetic migration ledger differs.');
     const accessToken=async()=>{
         const response=await authFetch(new Request(stageIssuer+'/oauth2/token',{method:'POST',redirect:'error',
@@ -150,6 +150,17 @@ export default{
     const until=Date.parse(env.VMMS_EMPLOYEE_STAGE_UNTIL??'');
     const now=Date.now();
     if(env.VMMS_EMPLOYEE_STAGE_ENABLED!=='synthetic-only'||!Number.isFinite(until)||until<=now||until-now>30*60*1000)return;
-    await runSyntheticEmployeeStage(env);
+    console.log('employee-stage scheduled start');
+    try{
+      await runSyntheticEmployeeStage(env);
+      console.log('employee-stage scheduled complete');
+    }catch(error){
+      const message=error instanceof Error?error.message:'';
+      const known=['Synthetic employee database boundary failed.','Synthetic migration ledger differs.',
+        'Synthetic service authentication failed.','Synthetic inbox unavailable.','Synthetic recipient mismatch.'];
+      const reason=known.includes(message)?message:message.startsWith('One-shot synthetic enrollment proof failed at ')?message:'unclassified failure';
+      console.error('employee-stage '+reason);
+      throw new Error('Private synthetic staging execution failed.');
+    }
   }
 };

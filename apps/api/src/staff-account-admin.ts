@@ -151,10 +151,11 @@ export async function listStaffAccountProvisioningRequests(
       FROM public.staff_account_provisioning_requests
       WHERE organisation_id=$1 AND site_id=$2`,[scope.organisationId,scope.siteId]);
     const totalCount=(count.rows[0] as {total:number}).total;
+    const actionsAvailable=(await client.query("SELECT to_regclass('public.staff_invitation_actions') IS NOT NULL AS available")).rows[0]?.available===true;
+    const actionProjection=actionsAvailable?`,(SELECT jsonb_build_object('action',a.action,'state',a.state) FROM public.staff_invitation_actions a
+       WHERE a.request_id=staff_account_provisioning_requests.id ORDER BY a.created_at DESC,a.id DESC LIMIT 1) AS "latestAction"`:'';
     const found=await client.query(`SELECT id,email,display_name AS "displayName",site_access AS "siteAccess",
-      requested_role_code AS "requestedRole",remote_state AS "remoteState",state,revision,created_at AS "createdAt",
-      (SELECT jsonb_build_object('action',a.action,'state',a.state) FROM public.staff_invitation_actions a
-       WHERE a.request_id=staff_account_provisioning_requests.id ORDER BY a.created_at DESC,a.id DESC LIMIT 1) AS "latestAction"
+      requested_role_code AS "requestedRole",remote_state AS "remoteState",state,revision,created_at AS "createdAt"${actionProjection}
       FROM public.staff_account_provisioning_requests
       WHERE organisation_id=$1 AND site_id=$2
       ORDER BY created_at DESC,id DESC LIMIT $3 OFFSET $4`,
@@ -221,7 +222,11 @@ export async function requestStaffInvitationAction(pool:Database,scope:Scope,com
   return runStaffCommand(pool,{scope,commandId,operation:'staff-account.invitation-action-requested',
     targetAggregateId:id,payload:body,responseSchema:response,
     lockSerializationRoots:c=>lockAdvisoryRoots(c,[`workforce:${scope.organisationId}:${scope.siteId}`]),
-    authorize:async(c,m)=>{requireWritableMembership(m.canWrite);await requireOperatorRole(c,scope);},
+    authorize:async(c,m)=>{
+      requireWritableMembership(m.canWrite);await requireOperatorRole(c,scope);
+      const available=(await c.query("SELECT to_regprocedure('public.enqueue_staff_invitation_action(uuid,uuid,integer,text)') IS NOT NULL AS available")).rows[0]?.available;
+      if(!available)throw new ApiError(503,'INVITATION_ACTIONS_UNAVAILABLE','Invitation actions require the reviewed database update.');
+    },
     apply:async c=>{
       const actionId=randomUUID();
       let revision:number;

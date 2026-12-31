@@ -17,3 +17,14 @@ Generate a bounded window with `VMMS_EMPLOYEE_STAGE_WINDOW=approved-synthetic-on
 ## Gates
 
 Hosted staging proof and independent review are required before merging. Production activation needs its own approval and production identity, access, migration and rollback review. Staging approval does not grant production access.
+
+## Evidence
+
+- The isolated staging database applied all 196 migrations through 401. Every file checksum was checked. The worker login has insert-only access to the pilot reservation and restricted queue function execution, with no direct queue reads or inherited worker role.
+- Private Worker version `7e4a9f3e-4755-4189-831c-22f38415f4ba` completed the synthetic password, TOTP and consent claim against the Auth staging adapter. VMMS observed the verified subject. Operator activation and independent System Administrator Head placement passed. No Operator, Finance or safety grant was made to the target.
+- A separate synthetic request completed cancellation. Another completed one resend and cancellation, each with one attempt. Replay, changed payload, cross-site access and premature activation were denied or handled idempotently.
+- Worker version `9d748313-51b7-4adb-92a5-b28e14d70a1e` disabled the gate. The schedule list was empty and both public subdomains and previews were disabled. Auth credential and fixture retirement is coordinated separately.
+- Local PostgreSQL 18 and Workerd passed the service binding and one-shot reservation proof. The TOTP helper matches the RFC 6238 SHA-1 vector. The PostgreSQL 17 production Workerd proof passed against the unchanged 195-file production ledger, including drift rejection. The full API suite passed 297 tests with two skips, and the web suite passed 79 tests. The focused account integration test also passed after the legacy-schema fallback was added.
+- The hosted fixture uses a seeded synthetic Google link and actual password/TOTP authentication. The Google callback was verified with signed local synthetic provider data, so hosted Google OAuth remains unverified. The public OIDC callback and independent Auth realm approval require separate evidence.
+
+The local 401 migration is excluded from the frozen production 400 release. Enabling invitation actions on a production database requires a separately reviewed migration and worker configuration.
