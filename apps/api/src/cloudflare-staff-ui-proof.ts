@@ -8,7 +8,9 @@ import {localMigrationLedger} from './local-migration-ledger.js';
 import {migrationChecksums} from './migration-checksums.js';
 import type {EvidenceServices} from './evidence.js';
 import {staffUiProof,staffUiProofConfig,staffUiProofPath,syntheticOidcProvider,type StaffUiProofEnv} from './staff-ui-proof-config.js';
-import {processStaffUiProofInvitations} from './staff-ui-proof-invitations.js';
+import {cancelStaffUiProofInvitation,processStaffUiProofInvitations} from './staff-ui-proof-invitations.js';
+import {authorisedScope,requireCsrf,requireRecentStaffMfa} from './identity.js';
+import {uuid} from './db.js';
 
 const disabledEvidence:EvidenceServices={store:null,scanner:null,maxUploadBytes:10*1024*1024,allowedMediaTypes:new Set(),async close(){}};
 const fail=(status=503)=>Response.json({error:{code:'SYNTHETIC_UI_PROOF_UNAVAILABLE',message:'The isolated staging service is unavailable.'}},
@@ -72,6 +74,16 @@ export default {
    }));
    app=Fastify({...fastifyServerOptions(config),trustProxy:false,logger:false,routerOptions:{compile:false}});
    await createApp(config,pool,oidc,disabledEvidence,(token,c)=>verifyBackchannelLogout(token,c,authFetch),undefined,app,authFetch);
+   // Private to the bounded synthetic proof. The normal Operator-only
+   // invitation-action endpoint remains unchanged.
+   app.post<{Params:{siteId:string;requestId:string}}>(
+    '/api/v1/sites/:siteId/staff/account-provisioning-requests/:requestId/synthetic-proof-cancel',async request=>{
+     requireCsrf(request,config);
+     await requireRecentStaffMfa(pool,request,config);
+     const siteId=uuid.parse(request.params.siteId),id=uuid.parse(request.params.requestId);
+     const scope=await authorisedScope(pool,request,siteId,true,'operator-account');
+     return cancelStaffUiProofInvitation(pool,scope,id,env,authFetch);
+    });
    await app.ready();
    const headers=new Headers(request.headers);
    // Only Cloudflare's own connection metadata is accepted for rate limiting.

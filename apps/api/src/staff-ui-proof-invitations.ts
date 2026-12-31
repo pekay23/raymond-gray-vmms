@@ -1,16 +1,17 @@
+import {createHash} from 'node:crypto';
+import {scoped,type Scope} from './db.js';
+import {ApiError} from './errors.js';
 import {SharedAuthProvisioningClient} from './shared-auth-provisioning-client.js';
 import {processNextStaffAccountProvisioningRequest,processNextStaffInvitationAction,reconcileNextStaffEnrollment} from './staff-account-worker.js';
 import {makePool,type Database} from './db.js';
 import {staffUiProof,staffUiProofConfig,type StaffUiProofEnv} from './staff-ui-proof-config.js';
 
-/** Scheduled only in the bounded isolated staging Worker. All queue selection
- * stays under the existing worker functions and the owner-installed guard. */
-export async function processStaffUiProofInvitations(env:StaffUiProofEnv,authFetch:typeof fetch) {
- const config=staffUiProofConfig(env);
+function proofClient(env:StaffUiProofEnv,authFetch:typeof fetch) {
+ staffUiProofConfig(env);
  if(!env.EMPLOYEE_WORKER_DB?.connectionString||!env.VMMS_EMPLOYEE_STAGE_CLIENT_SECRET
    ||env.VMMS_EMPLOYEE_STAGE_CLIENT_SECRET.length<32)throw Error('Synthetic processor unavailable.');
  const origin=new URL(staffUiProof.issuer).origin;
- const client=new SharedAuthProvisioningClient({endpoint:origin,identityIssuer:staffUiProof.issuer,fetch:authFetch,
+ return new SharedAuthProvisioningClient({endpoint:origin,identityIssuer:staffUiProof.issuer,fetch:authFetch,
   accessToken:async()=>{
    const r=await authFetch(staffUiProof.issuer+'/oauth2/token',{method:'POST',redirect:'error',
     signal:AbortSignal.timeout(5000),headers:{'content-type':'application/x-www-form-urlencoded'},
@@ -23,9 +24,15 @@ export async function processStaffUiProofInvitations(env:StaffUiProofEnv,authFet
     throw Error('Invalid synthetic service token.');
    return data.access_token;
   }});
+}
+
+/** Scheduled only in the bounded isolated staging Worker. All queue selection
+ * stays under the existing worker functions and the owner-installed guard. */
+export async function processStaffUiProofInvitations(env:StaffUiProofEnv,authFetch:typeof fetch) {
+ const client=proofClient(env,authFetch);
  // The dedicated Hyperdrive login cannot read the queue directly. The guard
  // holds a short, nonblocking lock while the existing functions select work.
- const pool=makePool(env.EMPLOYEE_WORKER_DB.connectionString);
+ const pool=makePool(env.EMPLOYEE_WORKER_DB!.connectionString);
  const c=await pool.connect();
  try{
   await c.query('BEGIN');
@@ -38,6 +45,28 @@ export async function processStaffUiProofInvitations(env:StaffUiProofEnv,authFet
   await c.query('COMMIT');
  }catch(e){await c.query('ROLLBACK').catch(()=>undefined);throw e;}
  finally{c.release();await pool.end();}
- // The config validation is deliberately performed before opening the worker DB.
- void config;
+}
+
+/** One-time staging fixture cleanup, unavailable to any other actor or request.
+ * The caller must have already verified CSRF, fresh MFA and active site access.
+ * This never activates or changes a VMMS membership. Auth retains its audit.
+ */
+export async function cancelStaffUiProofInvitation(pool:Database,scope:Scope,id:string,
+ env:StaffUiProofEnv,authFetch:typeof fetch) {
+ if(scope.siteId!==staffUiProof.site||scope.actorId!==staffUiProof.adminUser)
+  throw new ApiError(403,'PROOF_SCOPE_REQUIRED','This cleanup is limited to the synthetic fixture.');
+ const permitted=await scoped(pool,scope,async c=>(await c.query(`SELECT 1 FROM staff_account_provisioning_requests r
+  JOIN staff_role_placements p ON p.organisation_id=r.organisation_id AND p.site_id=r.site_id
+   AND p.staff_user_id=$3 AND p.role_code='system-administrator' AND p.state='active'
+  WHERE r.organisation_id=$1 AND r.site_id=$2 AND r.id=$4 AND r.requested_by=$3
+   AND r.email=$5 AND r.state='invitation-issued' AND r.remote_state IN ('invitation_sent','delivery_uncertain')`,
+  [scope.organisationId,scope.siteId,scope.actorId,id,staffUiProof.invitationEmail])).rowCount===1);
+ if(!permitted)throw new ApiError(403,'PROOF_SCOPE_REQUIRED','This cleanup is limited to the synthetic fixture.');
+ // Stable action key permits a retry after a lost response without a second action.
+ const bytes=createHash('sha256').update('vmms-ui-proof-cancel\0'+id).digest().subarray(0,16);
+ bytes[6]=(bytes[6]!&15)|80;bytes[8]=(bytes[8]!&63)|128;
+ const h=bytes.toString('hex'),key=[h.slice(0,8),h.slice(8,12),h.slice(12,16),h.slice(16,20),h.slice(20)].join('-');
+ const result=await proofClient(env,authFetch).cancelInvitation(id,key);
+ if(result.state!=='cancelled')throw new ApiError(409,'PROOF_CANCEL_UNAVAILABLE','The synthetic invitation could not be cancelled.');
+ return {id,state:'cancelled'};
 }

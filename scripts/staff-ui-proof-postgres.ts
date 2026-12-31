@@ -7,7 +7,7 @@ import {readRoleSwitch,switchStaffRole,readSiteOrganogram,assignExistingRole} fr
 import {staffUiProof as f} from '../apps/api/src/staff-ui-proof-config.js';
 import {changeStaffUiFixture,fixtureOrg as org,fixtureAdmin as admin} from './staff-ui-proof-fixture.js';
 import {requestStaffAccountProvisioning} from '../apps/api/src/staff-account-admin.js';
-import {processStaffUiProofInvitations} from '../apps/api/src/staff-ui-proof-invitations.js';
+import {cancelStaffUiProofInvitation,processStaffUiProofInvitations} from '../apps/api/src/staff-ui-proof-invitations.js';
 
 const hash=(v:string)=>createHash('sha256').update(v).digest('hex');
 /** Called only from the disposable full-ledger fixture. Never accepts hosted URLs. */
@@ -62,11 +62,16 @@ export async function proveStaffUiDatabase(owner:Pool,base:string) {
    REALM_CLIENT_SECRET:secret,AUTH_STAGING_ACCESS_TOKEN:secret,VMMS_EMPLOYEE_STAGE_CLIENT_SECRET:secret,
    EMPLOYEE_STAGE_DB:{connectionString:runtimeUrl.toString()},EMPLOYEE_WORKER_DB:{connectionString:workerUrl.toString()},
    AUTH_STAGE:{async fetch(){return new Response();}},ASSETS:{async fetch(){return new Response();}}};
-  let issued=false;
+  let issued=false,cancelKey='';
   const authFetch:typeof fetch=async(input,init)=>{
    const r=input instanceof Request?input:new Request(input,init),url=new URL(r.url);
    if(url.pathname.endsWith('/oauth2/token'))return Response.json({access_token:secret,token_type:'Bearer',expires_in:300});
    assert.equal(url.origin,new URL(f.issuer).origin);
+   if(url.pathname.endsWith('/cancel')){
+    const key=r.headers.get('idempotency-key')!;assert.ok(key);
+    if(cancelKey)assert.equal(key,cancelKey);cancelKey=key;
+    return Response.json({operationId:request.id,state:'cancelled',expiresAt:new Date(now+60000).toISOString(),resendCount:0});
+   }
    if(r.method==='POST'){
     const body=await r.json() as {operationId:string;email:string};
     assert.equal(body.operationId,request.id);assert.equal(body.email,f.invitationEmail);issued=true;
@@ -76,6 +81,10 @@ export async function proveStaffUiDatabase(owner:Pool,base:string) {
   await processStaffUiProofInvitations(env,authFetch);
   assert.equal(issued,true);
   assert.equal((await owner.query('SELECT state,remote_state FROM staff_account_provisioning_requests WHERE id=$1',[request.id])).rows[0]?.state,'invitation-issued');
+  await assert.rejects(cancelStaffUiProofInvitation(runtime,{...scope,actorId:f.switchUser},request.id,env,authFetch));
+  await assert.rejects(cancelStaffUiProofInvitation(runtime,scope,randomUUID(),env,authFetch));
+  assert.equal((await cancelStaffUiProofInvitation(runtime,scope,request.id,env,authFetch)).state,'cancelled');
+  await cancelStaffUiProofInvitation(runtime,scope,request.id,env,authFetch);
   await assert.rejects(owner.query('SELECT public.staff_ui_proof_queue_guard()'));
   await changeStaffUiFixture(owner,'retire');
   assert.equal((await owner.query('SELECT 1 FROM staff_users WHERE id=ANY($1::uuid[]) AND active',[[admin,f.switchUser]])).rowCount,0);

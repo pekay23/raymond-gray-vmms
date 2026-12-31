@@ -9,6 +9,7 @@ export const staffUiProof={
  client:'rg-vmms-ui-proof-oidc-v1',realm:'rg-vmms-ui-proof',
  reader:'rg-vmms-ui-proof-membership-read-v1',
  invitationEmail:'vmms-ui-proof-switch-20261231@example.test',
+ adminUser:'c02b4b5b-8b6f-4a31-8c09-1c81a9b90014',
  site:'c02b4b5b-8b6f-4a31-8c09-1c81a9b90012',
  switchUser:'c02b4b5b-8b6f-4a31-8c09-1c81a9b90013',
  subjects:['rg-vmms-ui-proof-admin-20261231','rg-vmms-ui-proof-switch-20261231'],
@@ -74,7 +75,7 @@ export function staffUiProofPath(request:Request):'api'|'asset'|'deny' {
   return ['GET','POST'].includes(request.method)?'api':'deny';
  if(rest==='staff/site-access')return request.method==='GET'?'api':'deny';
  if(rest==='staff/role-placements')return request.method==='POST'?'api':'deny';
- if(/^staff\/(role-placements\/[0-9a-f-]{36}\/end|site-access\/[0-9a-f-]{36}|account-provisioning-requests\/[0-9a-f-]{36}\/(activate|invitation-action))$/.test(rest))
+ if(/^staff\/(role-placements\/[0-9a-f-]{36}\/end|site-access\/[0-9a-f-]{36}|account-provisioning-requests\/[0-9a-f-]{36}\/(activate|invitation-action|synthetic-proof-cancel))$/.test(rest))
   return request.method==='POST'?'api':'deny';
  return 'deny';
 }
