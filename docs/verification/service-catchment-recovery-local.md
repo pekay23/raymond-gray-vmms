@@ -1,6 +1,6 @@
 # Catchment candidate verification
 
-The isolated VMMS worktree is `/Users/pekay/Projects/raymond-gray-vmms-catchment-v2`, based on main `c0bb3c1aa7e77aa5d25c67e62da9bbf99d418dce`. The aligned Vehicle Services disclosure review worktree is recorded in the [integration handoff](../integrations/service-catchment-recovery.md).
+The isolated VMMS worktree is `/Users/pekay/Projects/raymond-gray-vmms-catchment-v2`, based on main `e79240c369054a23d562e5861691ba72bd95826a` after merging the reviewed MFA changes. The catchment work originated at `c0bb3c1`. The aligned Vehicle Services disclosure review worktree is recorded in the [integration handoff](../integrations/service-catchment-recovery.md).
 
 ## Local evidence
 
@@ -19,3 +19,13 @@ The ledger proof requires an empty disposable loopback database named raymond_gr
 ## Remaining gates
 
 The proposed extended contract requires explicit Vehicle Services acceptance and customer journey integration. Trusted identity provisioning and durable consent are not implemented in the Vehicle Services production seam. Management and Finance approvals, safety grants, provider review, hosted privacy and replay checks, and staffed UAT remain pending. No push, deployment, production data change or activation occurred.
+
+
+## Disclosure review handoff
+
+- VMMS branch `codex/vmms-catchment-v2-20261231` merged main at `419e704` after local commit `a2b5b4c`. The migration remains 401 and the ledger contains 196 files.
+- Vehicle Services review branch `codex/catchment-v2-disclosure-review` is locally committed at `f6e78fa` in `/Users/pekay/Projects/raymond-gray-vehicle-services-disclosure-review`. The owner candidate at `fe43641` was untouched.
+- The local Worker proof passed with both feature states, the exact migration ledger and restricted runtime role. Enabled requests used synthetic keys and identities. This does not establish hosted compatibility.
+- The full post-merge VMMS suite passed 304 API tests with 2 skips and 79 web tests. The focused PostgreSQL and policy suite passed 9 tests without skips. The synthetic mobile staff browser check passed, including insurer payer binding.
+- VMMS build and TypeScript passed. Vehicle Services Next build, TypeScript, ten contract tests and synthetic Chrome desktop/mobile journeys passed. An initial Next build with a symlinked dependency tree failed to resolve Next within the worktree. Installing the frozen lockfile locally resolved it.
+- The dedicated customer OIDC client, explicit identity provisioning, durable consent ownership, approved policy and Finance terms, operational grants, provider review and hosted acceptance remain external gates. No deployment, push or production mutation occurred.

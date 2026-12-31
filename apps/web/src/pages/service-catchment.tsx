@@ -98,6 +98,7 @@ function PinMap({point,onChange}:{point:Pin;onChange:(p:Pin)=>void}){
 }
 const actionHelp:Record<string,string>={
  'payer-approval':'Include quoteId, evidenceId and reason.',
+ 'insurer-approval':'Use the authorised insurer identity and its accepted payer evidence.',
  'safety-review':'Include quoteId, operatorId, qualificationId, equipmentReference, evidenceId and reason.',
  dispatch:'Include reviewId, availabilityEvidenceId and reason.',
  progress:'Include kind, evidenceId and reason. Record arrival, recovered and destination in order.',
@@ -147,8 +148,7 @@ function CatchmentCommand({base,requestId,caseId,version,online,onSaved,pickup,d
  return <details><summary>Record an authorised action</summary><form className="space-y-3" onSubmit={e=>{e.preventDefault();setError('');save.mutate();}}>
  <p>Use verified evidence and approved policy IDs. The server checks your current authority and the case version.</p>
  <label>Action<select value={action} onChange={e=>setAction(e.target.value)}>{['quotes','location-reviews','insurer-payer','payer-approval','insurer-approval','safety-review','dispatch','progress','actuals','actuals-approval','complete'].map(a=><option key={a} value={a} disabled={!caseId&&a!=='quotes'&&a!=='location-reviews'&&a!=='insurer-payer'}>{a.replaceAll('-',' ')}</option>)}</select></label>
- {action==='insurer-payer'&&field('accessId','Existing authorised insurer access ID')}
- {action==='quotes'?<>
+ {action==='insurer-payer'?<>{field('accessId','Existing authorised insurer access ID')}{field('reason','Reason')}</>:action==='quotes'?<>
  <label>Service<select required value={fields.kind??''} onChange={e=>setFields(v=>({...v,kind:e.target.value}))}><option value="">Choose service</option>
  {['roadside','home','workplace','mobile-service','mobile-repair','recovery'].map(k=><option key={k} value={k}>{k.replaceAll('-',' ')}</option>)}</select></label>
  {fields.kind==='recovery'&&field('recoveryRequestId','Existing recovery proposal ID')}

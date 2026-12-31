@@ -2,7 +2,7 @@
 
 ## Status
 
-This candidate is based on VMMS main `c0bb3c1aa7e77aa5d25c67e62da9bbf99d418dce`. Migration `401_service_catchment_recovery.sql` follows the actual main ledger through 400. The production Worker and migration release gates remain on their existing reviewed baseline. The separate `cloudflare-catchment-candidate.ts` is a local review entry point. Nothing is deployed or activated.
+This candidate incorporates VMMS main `e79240c369054a23d562e5861691ba72bd95826a` after reviewing its MFA reauthentication changes. The catchment branch began at `c0bb3c1`. Migration `401_service_catchment_recovery.sql` follows the actual main ledger through 400. The production Worker and migration release gates remain on their existing reviewed baseline. The separate `cloudflare-catchment-candidate.ts` is a local review entry point. Nothing is deployed or activated.
 
 VMMS owns operational decisions. Vehicle Services owns the customer journey and calls VMMS directly. Existing Platform and Vehicle Services v1 routes remain unchanged. No policies, grants, identities, rates, boundaries or partner offers are seeded.
 
@@ -39,7 +39,7 @@ The geocode POST is a lookup and does not require an idempotency key. The option
 
 ## Direct Vehicle Services v2
 
-Registered POST paths are `/api/v1/integrations/vehicle-services/v2/requests`, `/tracking`, `/approvals`, `/zone` and `/invoice` under that same v2 prefix. Requests are unavailable by default. The first three preserve the proposed path names. The extended submission and result, plus zone and invoice, require explicit Vehicle Services review. See [the contract source](../../apps/api/src/vehicle-services-catchment-contract.ts) and the `proposed-v2/` entries in the schema export. The original four schemas remain in the export for comparison.
+Registered POST paths are `/api/v1/integrations/vehicle-services/v2/requests`, `/tracking`, `/approvals`, `/zone` and `/invoice` under that same v2 prefix. Requests are unavailable by default. The first three preserve the proposed path names. The extended submission and result, plus zone and invoice, require explicit Vehicle Services review. See [the contract source](../../apps/api/src/vehicle-services-catchment-contract.ts) and the `proposed-v2/` entries in the schema export. The core and extended schemas are included in the export. Runtime refinements require quote and disclosure fields together.
 
 The service signs exact UTF-8 JSON bytes with HMAC-SHA256 over POST, path, ISO timestamp, delivery UUID and SHA-256 body digest, joined by newlines. Headers are `x-vehicle-services-key-id`, `x-vehicle-services-timestamp`, `x-vehicle-services-delivery-id`, `x-vehicle-services-body-sha256` and `x-vehicle-services-signature`. Clock tolerance is five minutes. Dedicated key IDs have inclusive start and exclusive expiry, with up to three overlapping keys. Keys and actors must differ from v1 and Platform. Never put keys in browser code.
 
@@ -49,7 +49,7 @@ An explicitly verified subject and vehicle reference must match a provisioned id
 
 A UUID external request ID is stable across retries. Delivery UUID and exact body digest bind the atomic command receipt, mutation, event and outbox. A conflicting delivery or revision returns 409. A new revision is retained for staff review and invalidates earlier quote bindings for approval and dispatch. Retry the same delivery after a lost response, or use private subject-bound tracking. Do not automatically resubmit after an unknown outcome. Staff review the latest revision before producing a new quote.
 
-Signed approval records consent intent against the current quote and payer. Staff independently verify payer evidence before dispatch. Callback does not authorize dispatch. Vehicle Services currently blocks acceptance. A new consent workflow, evidence verification, expiry and supplementary approval UX require agreement before enabling acceptance. The invoice projection is private, issued-only, payer-bound, and limited to invoices whose sources all belong to the scoped catchment case.
+Signed approval records consent intent against the current quote and payer. Staff independently verify payer evidence before dispatch. Callback does not authorize dispatch. Vehicle Services blocks production acceptance pending confirmation. A new consent workflow, evidence verification, expiry and supplementary approval UX require agreement before enabling acceptance. The invoice projection is private, issued-only, payer-bound, and limited to invoices whose sources all belong to the scoped catchment case.
 
 ## Operations and Finance
 

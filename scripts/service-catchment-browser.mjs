@@ -13,6 +13,7 @@ try{
  browser=await chromium.launch({headless:true,...(process.env.VMMS_BROWSER_EXECUTABLE?{executablePath:process.env.VMMS_BROWSER_EXECUTABLE}:{})});
  const page=await browser.newPage({viewport:{width:390,height:844}});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ let binding;
  const item={id,version:1,requestKind:'repair-maintenance',vehicleSource:'unknown',shippingReference:null,concern:'Synthetic breakdown',
   reportedContact:null,reportedContactName:'Synthetic breakdown',reportedContactPhone:null,reportedContactRelationship:'unknown',reportedVehicle:null,
   reportedClient:null,nextAction:null,callbackDueAt:null,assignedTo:null,assignedToName:null,assigneeActive:null};
@@ -25,6 +26,7 @@ try{
   else if(path.endsWith('/service-requests/'+id))data={...item,status:'open',sourceChannel:'test',workOrderId:null};
   else if(path.endsWith('/contacts'))data={items:[],page:1,totalPages:1};
   else if(path.endsWith('/status-history'))data={items:[],page:1,totalPages:1};
+  else if(path.endsWith('/insurer-payer')){binding=route.request().postDataJSON();data={id,version:1};}
   else if(path.endsWith('/service-catchment/policies'))data={items:[]};
   else if(path.endsWith('/service-catchment/requests/'+id))data={request:{id,case_id:null,version:null,state:null},quotes:[],progress:[],reviews:[],actuals:[]};
   else data={items:[],page:1,totalPages:1,totalCount:0};
@@ -38,6 +40,14 @@ try{
  await page.getByLabel('Latitude',{exact:true}).fill('0');
  await page.getByLabel('Longitude',{exact:true}).fill('0');
  await page.getByRole('img',{name:'Local coordinate map centred on selected pin'}).waitFor();
+ await page.getByText('Record an authorised action',{exact:true}).click();
+ await page.locator('select').filter({has:page.locator('option[value="insurer-payer"]')}).selectOption('insurer-payer');
+ await page.getByLabel('Existing authorised insurer access ID').fill(id);
+ await page.getByLabel('Reason',{exact:true}).fill('Synthetic binding');
+ await page.getByRole('button',{name:'Record action'}).click();
+ await page.waitForFunction(()=>true);
+ for(let i=0;i<50&&!binding;i++)await new Promise(r=>setTimeout(r,100));
+ assert.deepEqual(binding,{accessId:id,reason:'Synthetic binding'});
  await page.getByText('Catchment and tariff policies',{exact:true}).click();
  await page.getByText('No policies have been proposed.').waitFor();
  await page.getByLabel('Reference latitude').fill('0');
