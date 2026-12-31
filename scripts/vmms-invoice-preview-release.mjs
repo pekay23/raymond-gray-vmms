@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { stripVTControlCharacters } from 'node:util';
 
-const source = '853ea84f2ca1d540fa25f73e1059365603a90cd8';
+const source = '3ad15640f28ba80947581bccf95f09e8b07e4aed';
 const baseline = '42b9586cc14b4a97261eb43b71393569096c2867';
 const previous = {
   api: 'dfd462af-4a12-43b3-910d-33d3e5b4dea9',
