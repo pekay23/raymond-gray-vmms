@@ -24,7 +24,7 @@ const inputSchema=z.object({
 }).strict();
 type AccountRequestInput=z.infer<typeof inputSchema>;
 
-function ActivateAccount({id,revision,name}:{id:string;revision:number;name:string}){
+function ActivateAccount({id,revision,name,head}:{id:string;revision:number;name:string;head:boolean}){
   const {site}=useStaff();
   const online=useOnline();
   const client=useQueryClient();
@@ -49,7 +49,7 @@ function ActivateAccount({id,revision,name}:{id:string;revision:number;name:stri
   return <details className="mt-4">
     <summary className="cursor-pointer font-semibold text-sky-800">Review and activate site access</summary>
     <form className="mt-3 space-y-3" onSubmit={event=>{event.preventDefault();activate.mutate();}}>
-      <p className="text-sm text-zinc-700">Confirm the verified enrollment and requested site access for {name}. Work roles remain separate.</p>
+      <p className="text-sm text-zinc-700">Confirm the verified enrollment and requested site access for {name}. {head?"This is a requested Head appointment. Activation grants site access only. Head authority requires a separate authorised role placement.":"Work roles remain separate."}</p>
       <label htmlFor={`activate-reason-${id}`}>Approval reason</label>
       <textarea id={`activate-reason-${id}`} required maxLength={500} value={reason} onChange={event=>setReason(event.target.value)}/>
       <FormError error={activate.error}/>
@@ -203,7 +203,7 @@ export function StaffAccounts(){
           {item.remoteState==="delivery_uncertain"&&<p className="mt-2 text-sm text-amber-800">Delivery needs review in shared Auth.</p>}
           {item.remoteState==="manual_review"&&<p className="mt-2 text-sm text-amber-800">Identity conflict needs review.</p>}
           {item.state==="invitation-issued"&&item.remoteState==="enrolled"&&site.roleCodes.includes("vmms-operator")&&
-            <ActivateAccount id={item.id} revision={item.revision} name={item.displayName}/>}
+            <ActivateAccount id={item.id} revision={item.revision} name={item.displayName} head={item.requestedRole==="head-service-centre"}/>}
         </li>)}
       </ul>}
       {data&&data.totalPages>1&&<nav className="mt-5 flex flex-wrap items-center justify-between gap-3" aria-label="Account request pages">

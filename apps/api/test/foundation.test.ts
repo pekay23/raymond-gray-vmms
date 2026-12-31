@@ -5767,7 +5767,7 @@ test('P03 verified shared Auth enrollment requires an Operator approval and pres
     // Other fixture requests belong to earlier tests and must not be claimed here.
     await admin.query("UPDATE staff_account_provisioning_requests SET retry_at=now()+interval '1 day'");
     const created=await app.inject({method:'POST',url:path,headers:headers(operator),payload:{
-      email:'enrollment-p03@example.test',displayName:'Synthetic Enrolled',siteAccess:'write-enabled',reason:'Synthetic enrollment.',
+      email:'enrollment-p03@example.test',displayName:'Synthetic Enrolled',siteAccess:'write-enabled',requestedRole:'head-service-centre',reason:'Synthetic Head request.',
     }});
     assert.equal(created.statusCode,200,created.body);
     const id=created.json().id as string;
@@ -5785,6 +5785,7 @@ test('P03 verified shared Auth enrollment requires an Operator approval and pres
     assert.equal(listed.statusCode,200,listed.body);
     const request=listed.json().requests.find((item:{id:string})=>item.id===id);
     assert.equal(request.remoteState,'enrolled');
+    assert.equal(request.requestedRole,'head-service-centre');
     const legacy=await app.inject({url:path,headers:headers(operator)});
     const legacyItem=legacy.json().requests.find((item:{id:string})=>item.id===id);
     assert.equal('remoteState' in legacyItem,false);
