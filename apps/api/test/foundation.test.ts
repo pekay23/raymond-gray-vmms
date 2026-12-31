@@ -6054,6 +6054,26 @@ test('parts inventory preserves quarantine, independent release, serial uniquene
  await assert.rejects(()=>proposeVehicleBillingSource(runtime,scope,randomUUID(),{...charge,workOrderId:orderB.id}),
   (e:unknown)=>e instanceof Error && 'code' in e && e.code==='WORK_ORDER_NOT_FOUND');
  await proposeVehicleBillingSource(runtime,scope,randomUUID(),charge);
+ const pendingCharge={...charge,proposalId:randomUUID()};
+ await proposeVehicleBillingSource(runtime,scope,randomUUID(),pendingCharge);
+ await admin.query(`INSERT INTO staff_authority_grants(id,organisation_id,site_id,staff_user_id,capability,
+  grant_revision,granted_by,basis_reference,valid_from)
+  VALUES($1,$2,$3,$4,'finance.source.approve',1,$5,'Synthetic approval fixture',now()-interval '1 minute')`,
+  [randomUUID(),orgA,siteA,inspector,actorA]);
+ await approveVehicleBillingSource(runtime,{...scope,actorId:inspector},randomUUID(),{
+  proposalId:charge.proposalId,approvedSourceId:randomUUID(),approvalReference:'Synthetic approval before return',
+ });
+ for(const cap of ['finance.report.read','finance.invoice.read','invoice.check']) {
+  const revision=await admin.query(`SELECT coalesce(max(grant_revision),0)+1 AS n FROM staff_authority_grants
+   WHERE organisation_id=$1 AND site_id=$2 AND staff_user_id=$3 AND capability=$4`,[orgA,siteA,actorA,cap]);
+  await admin.query(`INSERT INTO staff_authority_grants(id,organisation_id,site_id,staff_user_id,capability,
+   grant_revision,granted_by,basis_reference,valid_from)
+   VALUES($1,$2,$3,$4,$5,$6,$4,'Synthetic preview fixture',now()-interval '1 minute')`,
+   [randomUUID(),orgA,siteA,actorA,cap,revision.rows[0].n]);
+ }
+ const {readVehicleInvoicePreview}=await import('../src/vehicle-invoice-preview.js');
+ const beforeReturn=await readVehicleInvoicePreview(runtime,scope,orderA.id);
+ assert(!beforeReturn.blockers.some(x=>x.includes('outstanding stock')));
 
  await moveParts(runtime,scope,randomUUID(),{...base,kind:'return',quantity:'2',reservationId});
  await moveParts(runtime,scope,randomUUID(),{...base,kind:'unreserve',quantity:'1',reservationId});
@@ -6067,12 +6087,11 @@ test('parts inventory preserves quarantine, independent release, serial uniquene
  await moveParts(runtime,scope,randomUUID(),{...base,kind:'return',quantity:'1',reservationId});
  await assert.rejects(()=>proposeVehicleBillingSource(runtime,scope,randomUUID(),{...charge,proposalId:randomUUID()}),
   (e:unknown)=>e instanceof Error && 'code' in e && e.code==='PARTS_RETURNED');
- await admin.query(`INSERT INTO staff_authority_grants(id,organisation_id,site_id,staff_user_id,capability,
-  grant_revision,granted_by,basis_reference,valid_from)
-  VALUES($1,$2,$3,$4,'finance.source.approve',1,$5,'Synthetic approval fixture',now()-interval '1 minute')`,
-  [randomUUID(),orgA,siteA,inspector,actorA]);
+ const afterReturn=await readVehicleInvoicePreview(runtime,scope,orderA.id);
+ assert.equal(afterReturn.subtotalMinor,null);
+ assert(afterReturn.blockers.some(x=>x.includes('outstanding stock')));
  await assert.rejects(()=>approveVehicleBillingSource(runtime,{...scope,actorId:inspector},randomUUID(),{
-  proposalId:charge.proposalId,approvedSourceId:randomUUID(),approvalReference:'Synthetic returned-stock review',
+  proposalId:pendingCharge.proposalId,approvedSourceId:randomUUID(),approvalReference:'Synthetic returned-stock review',
  }), (e:unknown)=>e instanceof Error && 'code' in e && e.code==='PARTS_RETURNED');
  await moveParts(runtime,scope,randomUUID(),{...base,kind:'reverse-receipt'});
  const reversed=await readInventory(runtime,scope,randomUUID(),1);
