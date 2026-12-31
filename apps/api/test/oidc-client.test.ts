@@ -11,6 +11,8 @@ const clientSecret = 'synthetic-oidc-client-secret-only-for-loopback-tests';
 const callbackUrl = 'http://127.0.0.1:4100/api/v1/auth/oidc/callback';
 const signingKeys = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const signingJwk = signingKeys.publicKey.export({ format: 'jwk' });
+const edSigningKeys = generateKeyPairSync('ed25519');
+const edSigningJwk = edSigningKeys.publicKey.export({format:'jwk'});
 let server: Server;
 let issuer = '';
 let provider: OidcClient;
@@ -110,7 +112,8 @@ async function onRequest(request: IncomingMessage, reply: ServerResponse) {
   }
   if (request.method === 'GET' && address === `${issuerPath}/jwks`) {
     jwksRequests += 1;
-    json(reply, 200, { keys: [{ ...signingJwk, kid: 'vmms-test-key', use: 'sig', alg: 'RS256' }] });
+    json(reply, 200, { keys: [{ ...signingJwk, kid: 'vmms-test-key', use: 'sig', alg: 'RS256' },
+      {...edSigningJwk,kid:'vmms-ed-test-key',use:'sig',alg:'EdDSA'}] });
     return;
   }
   if (request.method === 'POST' && address === `${issuerPath}/token`) {
@@ -312,4 +315,22 @@ test('back-channel logout requires a signed, fresh, targeted logout token', asyn
   await assert.rejects(verifyBackchannelLogout(signedToken({...claims,iat:issuedAt+90,exp:issuedAt+300},signingKeys.privateKey,'logout+jwt'),testConfig));
   await assert.rejects(verifyBackchannelLogout(signedToken(claims,signingKeys.privateKey,'logout+jwt','HS256'),testConfig));
   await assert.rejects(verifyBackchannelLogout(signedToken(claims,generateKeyPairSync('rsa',{modulusLength:2048}).privateKey,'logout+jwt'),testConfig));
+});
+
+test('scoped logout accepts only pinned signed realm claims and stable cutoff',async()=>{
+  const {SignJWT}=await import('jose');
+  const now=Math.floor(Date.now()/1000);
+  const claims={iss:issuer,sub:'synthetic-subject',aud:clientId,iat:now,exp:now+120,jti:'scoped-event',
+    events:{'http://schemas.openid.net/event/backchannel-logout':{}},
+    rg_realm_id:'vmms-realm',rg_membership_version:2,rg_revoked_at:now-30,rg_membership_status:'suspended'};
+  const config={...testConfig,VMMS_AUTH_REALM_REQUIRED:true,VMMS_AUTH_REALM_ID:'vmms-realm'};
+  const signEd=(body:Record<string,unknown>)=>new SignJWT(body).setProtectedHeader({alg:'EdDSA',typ:'logout+jwt',kid:'vmms-ed-test-key'}).sign(edSigningKeys.privateKey);
+  const result=await verifyBackchannelLogout(await signEd(claims),config);
+  assert.deepEqual(result.realmRevocation,{realmId:'vmms-realm',version:2,revokedAt:new Date((now-30)*1000)});
+  for(const change of [{rg_realm_id:'other'},{rg_membership_version:0},{rg_revoked_at:now+1},
+    {rg_membership_status:'active'},{sid:'another-session'},{aud:[clientId,'other']},{exp:now+121},
+    {rg_membership_version:undefined}]) {
+    await assert.rejects(verifyBackchannelLogout(await signEd({...claims,...change}),config));
+  }
+  await assert.rejects(verifyBackchannelLogout(await signEd(claims),testConfig));
 });

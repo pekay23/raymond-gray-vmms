@@ -69,6 +69,7 @@ import { proposeVehicleRecovery } from './vehicle-recovery.js';
 import { recordVerifiedExternalPayment } from './external-payment.js';
 import { recordG5CommercialHandover } from './vehicle-g5-handover.js';
 import { verifyBackchannelLogout, type VerifiedLogout } from './oidc-logout.js';
+import {registerStaffRealmGuard} from './staff-realm.js';
 import { completeRpLogout, rpLogoutCookieName, startRpLogout } from './oidc-rp-logout.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { registerEvAssessmentRoutes } from './ev-assessment-routes.js';
@@ -147,6 +148,7 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
   if (runtime.rolsuper||runtime.rolbypassrls||z.object({count:z.number()}).parse(owns.rows[0]).count>0) {
     throw new Error('The API must connect using a non-owner role without superuser or BYPASSRLS privileges.');
   }
+  registerStaffRealmGuard(pool,config);
   const app=providedFastify??Fastify(fastifyServerOptions(config));
   registerEvAssessmentRoutes(app,pool);
   app.addContentTypeParser('application/octet-stream',(_request,payload,done)=>done(null,payload));
@@ -729,6 +731,13 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
     try { event = await (providedLogoutVerifier ?? verifyBackchannelLogout)(body.data.logout_token, config); }
     catch { return reply.code(400).send({error: {code: 'INVALID_LOGOUT_TOKEN', message: 'The logout request could not be accepted.'}}); }
     const hash = (value: string) => createHash('sha256').update(value).digest('hex');
+    if(event.realmRevocation) {
+      await pool.query('SELECT public.process_scoped_oidc_revocation($1,$2,$3,$4,$5,$6,$7)',[
+        event.issuer,event.clientId,hash(event.subject!),event.realmRevocation.realmId,
+        event.realmRevocation.version,event.realmRevocation.revokedAt,event.jtiHash,
+      ]);
+      return reply.code(200).send();
+    }
     await pool.query('SELECT public.process_oidc_logout($1,$2,$3,$4,$5,$6,$7)', [
       event.issuer, event.clientId, event.subject ? hash(event.subject) : null, event.sessionId ? hash(event.sessionId) : null,
       event.issuedAt, event.jtiHash, event.expiresAt,

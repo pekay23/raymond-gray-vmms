@@ -30,3 +30,39 @@ The local RP-initiated route is `POST /api/v1/auth/oidc/logout`. It requires a s
 Current local API evidence covers signed token validation against synthetic issuer JWKS, malformed form rejection, runtime-role PostgreSQL processing, replay, bounded cleanup, subject-only/session-only/combined targeting, unrelated session preservation, stale login callbacks, and browser sign-out state replay/binding. The standalone browser callback has not yet been exercised with the real local Keycloak client. The local VMMS client registration script now configures an exact post-logout callback, but its latest invocation failed without a safe provider error code; registration and browser behavior remain unverified. Run a loopback provider/browser check proving sign-out and account switching without manually clearing identity-provider cookies. Separately exercise provider-initiated logout and the explicit administrator procedure for account disablement/passkey loss. Use synthetic accounts only. Production HTTPS, callback reachability, actual `TRUSTED_PROXY_CIDRS`, edge configuration, Google federation, physical devices and operational ownership remain separate launch gates.
 
 The protocol follows [OpenID Connect Back-Channel Logout 1.0](https://openid.net/specs/openid-connect-backchannel-1_0.html) and Keycloak's [back-channel logout behavior](https://www.keycloak.org/docs/latest/server_admin/index.html#_oidc_clients). The application owns the provider-to-product session mapping; the identity provider never supplies VMMS business authorization.
+
+## Scoped staff realm revocation
+
+The optional staff realm guard implements VMMS-only revocation. It is disabled
+by default. Shared Auth sessions and other application sessions remain intact.
+A signed back-channel logout for the configured realm carries the public
+subject, exact staff client audience, monotonic membership version and original
+revocation cutoff. The VMMS endpoint is
+`POST /api/v1/auth/oidc/backchannel-logout`. It verifies the issuer JWKS,
+logout token type, signature, audience, freshness and scoped claims before
+recording a version barrier. Retries and older events cannot remove a newer
+session after regrant.
+
+A dedicated client-credentials principal calls
+`POST /internal/v1/realm-memberships/check` on Auth with the exact endpoint
+as audience and the sole scope `realm.membership.read`. The request is
+`{subject}` and the response contains `issuer`, `client_id`, `realm_id`,
+`subject`, `status`, `version` and `revoked_at`. The last cutoff survives
+regrant. A new staff session requires fresh verified MFA after that cutoff.
+Each protected request checks current membership and the bound session version.
+Unavailable or mismatched status fails closed. Only the service token is
+cached, and principal verification is reused within a request.
+
+The optional settings are `VMMS_AUTH_REALM_REQUIRED=true`,
+`VMMS_AUTH_REALM_ID`, `VMMS_AUTH_REALM_CLIENT_ID` and
+`VMMS_AUTH_REALM_CLIENT_SECRET`. The service client must differ from the
+public staff OIDC client. Secrets belong in the protected runtime store.
+`OIDC_REQUIRE_MFA_ASSURANCE=true` is mandatory. Migration 402 adds restricted
+session binding and durable scoped barriers. Production remains on its
+separately reviewed ledger until an authorised release.
+
+Before activation, coordinate the exact public-subject single-client realm,
+registered HTTPS back-channel URI, scoped service client and audience, protected
+credential custody, durable Auth outbox scheduling, and synthetic staging proof.
+Verify revoke, regrant, delayed delivery, outage, other-app session isolation
+and rollback. No automatic realm membership or staff grants are created here.

@@ -26,9 +26,9 @@ test('unknown, duplicate, missing and reordered migration inputs fail closed',()
   assert.throws(()=>assertReviewedManifest(files,['001_a.sql']));
 });
 test('employee pilot migration cannot enter the approved production 400 release',()=>{
-  assert.equal(localMigrationLedger.at(-1),'401_staff_invitation_actions.sql');
+  assert.deepEqual(localMigrationLedger.slice(-2),['401_staff_invitation_actions.sql','402_scoped_staff_realm_revocation.sql']);
   assert.equal(edgeReadProductionLedger.at(-1),'400_edge_personal_partner_hr_read.sql');
-  assert.deepEqual(edgeReadProductionLedger,localMigrationLedger.slice(0,-1));
+  assert.deepEqual(edgeReadProductionLedger,localMigrationLedger.slice(0,-2));
   assert.throws(()=>migrationPlan(edgeReadProductionLedger,localMigrationLedger));
 });
 

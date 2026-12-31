@@ -6,6 +6,7 @@ import type { Config } from './config.js';
 import { scoped, type Database, type Scope } from './db.js';
 import { uuid } from './db.js';
 import { ApiError } from './errors.js';
+import {checkStaffRealmSession,staffRealmGuard} from './staff-realm.js';
 
 function derive(password:string,salt:string):Promise<Buffer> {
   return new Promise((resolve,reject)=>scrypt(password,salt,64,(error,key)=>error?reject(error):resolve(key)));
@@ -59,10 +60,21 @@ export function requireCsrf(request:FastifyRequest,config:Config) {
 
 export type StaffSessionPrincipal={id:string;displayName:string;tokenHash:string};
 
-export async function currentUser(pool:Database,request:FastifyRequest):Promise<StaffSessionPrincipal|undefined> {
+// A request can consult the principal several times. Verify Auth once per request.
+const requestPrincipals=new WeakMap<FastifyRequest,Promise<StaffSessionPrincipal|undefined>>();
+export function currentUser(pool:Database,request:FastifyRequest):Promise<StaffSessionPrincipal|undefined> {
+  if(!staffRealmGuard(pool))return loadCurrentUser(pool,request);
+  let result=requestPrincipals.get(request);
+  if(!result){result=loadCurrentUser(pool,request);requestPrincipals.set(request,result);}
+  return result;
+}
+
+async function loadCurrentUser(pool:Database,request:FastifyRequest):Promise<StaffSessionPrincipal|undefined> {
   const sessionToken=token(request);
   if (!sessionToken) return undefined;
   const tokenHash=digest(sessionToken);
+  const guard=staffRealmGuard(pool);
+  if(guard&&!await checkStaffRealmSession(pool,tokenHash,guard))return undefined;
   const found=await pool.query('SELECT staff_user_id AS id,display_name AS "displayName" FROM public.current_staff_session($1)',[tokenHash]);
   const person=found.rows.length?personSchema.parse(found.rows[0]):undefined;
   return person?{...person,tokenHash}:undefined;
@@ -100,6 +112,12 @@ export async function issueSession(pool:Database,request:FastifyRequest,reply:Fa
   const found=await pool.query('SELECT staff_user_id AS id,display_name AS "displayName" FROM public.active_staff_user($1)',[staffUserId]);
   const user=z.object({id:uuid,displayName:z.string()}).optional().parse(found.rows[0]);
   if (!user) throw new ApiError(403,'ACCOUNT_NOT_APPROVED','Your identity is not approved for VMMS access. Contact your service-centre administrator.');
+  const guard=staffRealmGuard(pool);
+  let realmVersion:number|undefined;
+  if(guard) {
+    if(!oidc||oidc.issuer!==config.OIDC_ISSUER)throw new ApiError(403,'REALM_ACCESS_REQUIRED','Use your approved shared sign-in.');
+    realmVersion=await guard.forLogin(oidc.subject,oidc.mfaAt);
+  }
   const old=token(request);
   const newToken=randomBytes(32).toString('hex');
   const client=await pool.connect();
@@ -119,6 +137,11 @@ export async function issueSession(pool:Database,request:FastifyRequest,reply:Fa
       digest(newToken),user.id,oidcValues?.issuer??null,oidcValues?.clientId??null,
       oidcValues?.subjectHash??null,oidcValues?.sessionHash??null,oidcValues?.issuedAt??null,
     ]);
+    if(realmVersion!==undefined) {
+      const binding=await client.query('SELECT public.bind_staff_session_realm_version($1,$2,$3) AS bound',
+        [digest(newToken),config.VMMS_AUTH_REALM_ID,realmVersion]);
+      if(binding.rows[0]?.bound!==true)throw new ApiError(401,'OIDC_LOGIN_FAILED','Access changed. Sign in again.');
+    }
     if(oidc?.mfaAt && Number.isSafeInteger(oidc.mfaAt) && oidc.mfaAt<=Math.floor(Date.now()/1000)+30
       && oidc.mfaAt>=Math.floor(Date.now()/1000)-300) {
       await client.query('SELECT public.record_staff_session_mfa($1,$2)',[digest(newToken),new Date(oidc.mfaAt*1000)]);

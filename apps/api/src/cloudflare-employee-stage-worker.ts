@@ -47,7 +47,7 @@ export async function runSyntheticEmployeeStage(env:StageEnv){
       FROM pg_roles WHERE rolname=current_user`)).rows[0];
     if(!gate||Object.values(gate).some(x=>x!==true))throw new Error('Synthetic employee database boundary failed.');
     const ledger=(await pool.query('SELECT name FROM public.schema_migrations ORDER BY name COLLATE "C"')).rows.map(r=>r.name as string);
-    const expected=localMigrationLedger;
+    const expected=localMigrationLedger.filter(name=>name<='401_staff_invitation_actions.sql');
     if(ledger.length!==expected.length||ledger.some((name,i)=>name!==expected[i]))throw new Error('Synthetic migration ledger differs.');
     const accessToken=async()=>{
         const response=await authFetch(new Request(stageIssuer+'/oauth2/token',{method:'POST',redirect:'error',

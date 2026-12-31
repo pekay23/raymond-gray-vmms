@@ -196,4 +196,5 @@ export const migrationChecksums: Readonly<Record<string,string>> = {
   '398_ev_report_share_revocations.sql': 'e9e7739e58f2b27a89123e7dad46b30eac7a54a43eaf802a35a2e8558092502a',
   '400_edge_personal_partner_hr_read.sql': '1646b8ff8b4af66645ab7568bb1aeedccb444f12aa66f9cfae409ee3ca1b463b',
   "401_staff_invitation_actions.sql": '5a8dc6376a945dc7aa399eeeea4b989a6011da5b26949893e9ce29e32af44812',
+  '402_scoped_staff_realm_revocation.sql': '2b12274e9928de31e0dca789365893c07b17fd88048589ca72bdf6227e702d35',
 };

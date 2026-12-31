@@ -9,7 +9,7 @@ const c=await pool.connect();
 try{
  const db=(await c.query('SELECT current_database() db,current_user actor')).rows[0];
  assert.deepEqual(db,{db:'raymond_gray_vmms_employee_stage',actor:'vmms_staging_owner'});
- const dir=new URL('../apps/api/migrations/',import.meta.url),files=(await readdir(dir)).filter(x=>x.endsWith('.sql')).sort();
+ const dir=new URL('../apps/api/migrations/',import.meta.url),files=(await readdir(dir)).filter(x=>x.endsWith('.sql')&&x<='401_staff_invitation_actions.sql').sort();
  assert.equal(files.at(-1),'401_staff_invitation_actions.sql');
  const ledger=(await c.query('SELECT name,sha256 FROM public.schema_migrations ORDER BY name COLLATE "C"')).rows;
  assert.equal(ledger.length,files.length);

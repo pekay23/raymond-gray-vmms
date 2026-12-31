@@ -11,7 +11,7 @@ const dir=new URL('../apps/api/migrations/',import.meta.url);
 try{
  const db=(await pool.query("SELECT current_database() db,current_user actor,(SELECT count(*)::int FROM pg_tables WHERE schemaname='public') tables")).rows[0];
  assert.equal(db.db,'raymond_gray_vmms_employee_stage');assert.equal(db.actor,'vmms_staging_owner');assert.equal(db.tables,0);
- const names=(await readdir(dir)).filter(x=>x.endsWith('.sql')).sort();
+ const names=(await readdir(dir)).filter(x=>x.endsWith('.sql')&&x<='401_staff_invitation_actions.sql').sort();
  assert.equal(names.at(-1),'401_staff_invitation_actions.sql');
  await pool.query('CREATE TABLE public.schema_migrations(name text PRIMARY KEY,sha256 text NOT NULL,applied_at timestamptz NOT NULL DEFAULT now())');
  for(const name of names){
