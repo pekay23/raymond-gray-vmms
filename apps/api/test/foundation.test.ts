@@ -6036,7 +6036,7 @@ test('parts inventory preserves quarantine, independent release, serial uniquene
  const winner=race.find(x=>x.status==='fulfilled');assert(winner?.status==='fulfilled');
  const reservationId=winner.value.id;
  const issued=await moveParts(runtime,scope,randomUUID(),{...base,kind:'issue',quantity:'3',reservationId});
- const {proposeVehicleBillingSource}=await import('../src/vehicle-billing-commands.js');
+ const {proposeVehicleBillingSource,approveVehicleBillingSource}=await import('../src/vehicle-billing-commands.js');
  await admin.query(`INSERT INTO staff_authority_grants(id,organisation_id,site_id,staff_user_id,capability,
   grant_revision,granted_by,basis_reference,valid_from)
   VALUES($1,$2,$3,$4,'finance.source.propose',1,$4,'Synthetic source fixture',now()-interval '1 minute')`,
@@ -6065,6 +6065,15 @@ test('parts inventory preserves quarantine, independent release, serial uniquene
  assert.equal(history.items.length,5);
  await reject(()=>moveParts(runtime,scope,randomUUID(),{...base,kind:'reverse-receipt'}),409);
  await moveParts(runtime,scope,randomUUID(),{...base,kind:'return',quantity:'1',reservationId});
+ await assert.rejects(()=>proposeVehicleBillingSource(runtime,scope,randomUUID(),{...charge,proposalId:randomUUID()}),
+  (e:unknown)=>e instanceof Error && 'code' in e && e.code==='PARTS_RETURNED');
+ await admin.query(`INSERT INTO staff_authority_grants(id,organisation_id,site_id,staff_user_id,capability,
+  grant_revision,granted_by,basis_reference,valid_from)
+  VALUES($1,$2,$3,$4,'finance.source.approve',1,$5,'Synthetic approval fixture',now()-interval '1 minute')`,
+  [randomUUID(),orgA,siteA,inspector,actorA]);
+ await assert.rejects(()=>approveVehicleBillingSource(runtime,{...scope,actorId:inspector},randomUUID(),{
+  proposalId:charge.proposalId,approvedSourceId:randomUUID(),approvalReference:'Synthetic returned-stock review',
+ }), (e:unknown)=>e instanceof Error && 'code' in e && e.code==='PARTS_RETURNED');
  await moveParts(runtime,scope,randomUUID(),{...base,kind:'reverse-receipt'});
  const reversed=await readInventory(runtime,scope,randomUUID(),1);
  assert.equal(Number(reversed.items.find(x=>x.id===receipt.id)!.available),0);
