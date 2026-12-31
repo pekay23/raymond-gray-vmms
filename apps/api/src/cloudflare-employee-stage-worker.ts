@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import {createHmac} from 'node:crypto';
 import { makePool } from './db.js';
 import {localMigrationLedger} from './local-migration-ledger.js';
 import { SharedAuthProvisioningClient } from './shared-auth-provisioning-client.js';
@@ -13,6 +14,9 @@ type StageEnv={
   VMMS_EMPLOYEE_STAGE_CLIENT_ID?:string;
   VMMS_EMPLOYEE_STAGE_CLIENT_SECRET?:string;
   AUTH_STAGING_ACCESS_TOKEN?:string;
+  VMMS_EMPLOYEE_STAGE_PROOF_REQUEST?:string;
+  VMMS_EMPLOYEE_STAGE_PROOF_EMAIL?:string;
+  VMMS_EMPLOYEE_STAGE_SYNTHETIC_PASSWORD?:string;
 };
 /** Staging-only worker. No public routes, production bindings or default activation. */
 export const stageAuthOrigin='https://raymond-gray-auth-staging.mazisiparkes.workers.dev';
@@ -45,9 +49,7 @@ export async function runSyntheticEmployeeStage(env:StageEnv){
     const ledger=(await pool.query('SELECT name FROM public.schema_migrations ORDER BY name COLLATE "C"')).rows.map(r=>r.name as string);
     const expected=[...localMigrationLedger,'401_staff_invitation_actions.sql'];
     if(ledger.length!==expected.length||ledger.some((name,i)=>name!==expected[i]))throw new Error('Synthetic migration ledger differs.');
-    const client=new SharedAuthProvisioningClient({endpoint:stageAuthOrigin,identityIssuer:stageIssuer,
-      fetch:async(input,init)=>authFetch(new Request(input,init)),
-      accessToken:async()=>{
+    const accessToken=async()=>{
         const response=await authFetch(new Request(stageIssuer+'/oauth2/token',{method:'POST',redirect:'error',
           headers:{'content-type':'application/x-www-form-urlencoded'},
           body:new URLSearchParams({grant_type:'client_credentials',client_id:clientId,client_secret:secret,
@@ -55,7 +57,9 @@ export async function runSyntheticEmployeeStage(env:StageEnv){
         if(!response.ok)throw new Error('Synthetic service authentication failed.');
         return z.object({access_token:z.string().min(1).max(16384),token_type:z.string()})
           .refine(v=>v.token_type.toLowerCase()==='bearer').parse(await response.json()).access_token;
-      }});
+    };
+    const client=new SharedAuthProvisioningClient({endpoint:stageAuthOrigin,identityIssuer:stageIssuer,
+      fetch:async(input,init)=>authFetch(new Request(input,init)),accessToken});
     const adapter:StaffAccountProvisioningAdapter={
       createInvitation:input=>/^[^\s@]+@[^\s@]+\.test$/i.test(input.email)?client.createInvitation(input):
         Promise.resolve({kind:'permanent-failure',errorCode:'invalid-request'}),
@@ -66,7 +70,78 @@ export async function runSyntheticEmployeeStage(env:StageEnv){
     await processNextStaffAccountProvisioningRequest(pool,adapter);
     await processNextStaffInvitationAction(pool,adapter);
     await reconcileNextStaffEnrollment(pool,adapter);
+    if(env.VMMS_EMPLOYEE_STAGE_PROOF_REQUEST||env.VMMS_EMPLOYEE_STAGE_PROOF_EMAIL||env.VMMS_EMPLOYEE_STAGE_SYNTHETIC_PASSWORD){
+      await proveSyntheticEnrollment(env,pool,authFetch,accessToken);
+      await reconcileNextStaffEnrollment(pool,adapter);
+    }
   }finally{await pool.end();}
+}
+
+// Hosted pilot only. A durable reservation prevents repeated login or claim attempts.
+async function proveSyntheticEnrollment(env:StageEnv,pool:ReturnType<typeof makePool>,
+  authFetch:(request:Request)=>Promise<Response>,accessToken:()=>Promise<string>){
+  const id=z.uuid().parse(env.VMMS_EMPLOYEE_STAGE_PROOF_REQUEST);
+  const email=z.email().regex(/^[^\s@]+@[^\s@]+\.test$/i).parse(env.VMMS_EMPLOYEE_STAGE_PROOF_EMAIL);
+  const password=z.string().min(32).max(256).parse(env.VMMS_EMPLOYEE_STAGE_SYNTHETIC_PASSWORD);
+  const token=await accessToken();
+  const inbox=await authFetch(new Request(stageAuthOrigin+'/internal/v1/vmms/invitations/'+id+'/synthetic-inbox',
+    {headers:{authorization:'Bearer '+token}}));
+  if(inbox.status===404)return;
+  if(!inbox.ok)throw new Error('Synthetic inbox unavailable.');
+  const message=z.object({email:z.email(),token:z.string().min(32).max(256)}).strict().parse(await inbox.json());
+  if(message.email!==email)throw new Error('Synthetic recipient mismatch.');
+  const reserved=await pool.query('INSERT INTO employee_stage_proof.attempts(request_id) VALUES($1) ON CONFLICT DO NOTHING',[id]);
+  if(reserved.rowCount!==1)return;
+  const cookies=new Map<string,string>();
+  const post=async(path:string,body:unknown)=>{
+    const headers=new Headers({'content-type':'application/json',origin:stageAuthOrigin});
+    if(cookies.size)headers.set('cookie',[...cookies].map(([k,v])=>k+'='+v).join('; '));
+    const response=await authFetch(new Request(stageAuthOrigin+path,{method:'POST',headers,body:JSON.stringify(body)}));
+    for(const raw of response.headers.getSetCookie()){
+      const pair=raw.split(';',1)[0]??'',at=pair.indexOf('=');
+      if(at<1)continue;
+      const name=pair.slice(0,at),value=pair.slice(at+1);
+      if(!value||/max-age=0(?:;|$)/i.test(raw))cookies.delete(name);else cookies.set(name,value);
+    }
+    if(!response.ok)throw new Error('Synthetic authentication step rejected.');
+    return response;
+  };
+  let step='initial-sign-in';
+  try{
+    await post('/api/auth/sign-in/email',{email,password});
+    step='totp-enrollment';
+    const enabled=await post('/api/auth/two-factor/enable',{password});
+    const uri=z.object({totpURI:z.string().url()}).passthrough().parse(await enabled.json()).totpURI;
+    const secret=new URL(uri).searchParams.get('secret')??'';
+    const code=syntheticTotp(secret);
+    await post('/api/auth/two-factor/verify-totp',{code});
+    cookies.clear();
+    step='mfa-sign-in';
+    const login=await post('/api/auth/sign-in/email',{email,password});
+    if((await login.json() as {twoFactorRedirect?:boolean}).twoFactorRedirect!==true)throw new Error('MFA challenge required.');
+    await post('/api/auth/two-factor/verify-totp',{code:syntheticTotp(secret)});
+    step='consent-claim';
+    const claim=await post('/employee-invitations/'+id+'/claim',{consent:true,token:message.token});
+    if((await claim.json() as {state?:string}).state!=='enrolled')throw new Error('Synthetic claim not confirmed.');
+    step='sign-out';
+    await post('/api/auth/sign-out',{});
+  }catch{
+    throw new Error('One-shot synthetic enrollment proof failed at '+step+'. Review protected staging evidence before retrying.');
+  }
+}
+
+// RFC 6238 SHA-1, 30-second interval, six digits. Used only with the ephemeral pilot TOTP secret.
+function syntheticTotp(base32:string){
+  if(!/^[A-Z2-7]+=*$/i.test(base32)||base32.length<16)throw new Error('Invalid synthetic TOTP secret.');
+  const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  let bits=0,value=0;const bytes:number[]=[];
+  for(const char of base32.toUpperCase().replace(/=+$/,'')){
+    value=(value<<5)|alphabet.indexOf(char);bits+=5;
+    if(bits>=8){bits-=8;bytes.push((value>>bits)&255);}
+  }
+  const counter=Buffer.alloc(8);counter.writeBigUInt64BE(BigInt(Math.floor(Date.now()/30000)));
+  const digest=createHmac('sha1',Buffer.from(bytes)).update(counter).digest(),offset=digest[digest.length-1]!&15;
+  return ((digest.readUInt32BE(offset)&0x7fffffff)%1000000).toString().padStart(6,'0');
 }
 export default{
   async fetch(){return new Response('Not found',{status:404});},

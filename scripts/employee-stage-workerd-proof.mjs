@@ -29,6 +29,10 @@ try{
  await db.query("CREATE ROLE vmms_employee_stage_worker LOGIN INHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS PASSWORD 'synthetic-stage-only-password'");
  await db.query('GRANT vmms_staff_account_worker TO vmms_employee_stage_worker');
  await db.query('GRANT SELECT ON schema_migrations TO vmms_employee_stage_worker');
+ await db.query('CREATE SCHEMA employee_stage_proof');
+ await db.query('CREATE TABLE employee_stage_proof.attempts(request_id uuid PRIMARY KEY, attempted_at timestamptz NOT NULL DEFAULT now())');
+ await db.query('GRANT USAGE ON SCHEMA employee_stage_proof TO vmms_employee_stage_worker');
+ await db.query('GRANT INSERT ON employee_stage_proof.attempts TO vmms_employee_stage_worker');
  const org=randomUUID(),site=randomUUID(),actor=randomUUID(),request=randomUUID();
  await db.query('INSERT INTO organisations(id,name) VALUES($1,$2)',[org,'Synthetic']);
  await db.query('INSERT INTO sites(id,organisation_id,code,name) VALUES($1,$2,$3,$4)',[site,org,'SYN','Synthetic']);
@@ -40,14 +44,39 @@ try{
  const bundle=await readFile(env.VMMS_EMPLOYEE_STAGE_FIXTURE_BUNDLE,'utf8');
  const manifest={mainModule:'fixture.js',modulesRoot:process.cwd(),modules:{'fixture.js':{type:'esm',contents:bundle}}};
  const txt=value=>({type:'text',value});
- const authCode=`export default {async fetch(req){
+ const authCode=`let claims=0,logins=0;
+ export default {async fetch(req){
   const u=new URL(req.url),issuer='https://raymond-gray-auth-staging.mazisiparkes.workers.dev/api/auth';
+  if(u.pathname==='/fixture-status')return Response.json({claims,logins});
   if(req.headers.get('x-rg-staging-token')!=='synthetic-gate')return new Response('',{status:403});
   if(u.pathname==='/api/auth/oauth2/token'){
    const f=new URLSearchParams(await req.text());
    if(f.get('scope')!=='employee.invitations'||f.get('resource')!=='https://raymond-gray-auth-staging.mazisiparkes.workers.dev/internal/v1/vmms/invitations'||f.get('client_secret')!=='s'.repeat(64))return new Response('',{status:403});
    return Response.json({access_token:'synthetic-token',token_type:'Bearer'});
   }
+  if(u.pathname.endsWith('/synthetic-inbox')){
+   if(req.headers.get('authorization')!=='Bearer synthetic-token')return new Response('',{status:403});
+   return Response.json({email:'head@example.test',token:'t'.repeat(43)});
+  }
+  if(u.pathname==='/api/auth/sign-in/email'){
+   const b=await req.json();if(b.email!=='head@example.test'||b.password!=='p'.repeat(64))return new Response('',{status:403});
+   logins++;return Response.json({twoFactorRedirect:logins>1},{headers:{'set-cookie':logins>1?'session=pending; Secure; HttpOnly':'session=initial; Secure; HttpOnly'}});
+  }
+  if(u.pathname==='/api/auth/two-factor/enable'){
+   if(req.headers.get('cookie')!=='session=initial')return new Response('',{status:403});
+   return Response.json({totpURI:'otpauth://totp/Synthetic?secret=JBSWY3DPEHPK3PXP'});
+  }
+  if(u.pathname==='/api/auth/two-factor/verify-totp'){
+   const b=await req.json(),cookie=req.headers.get('cookie');
+   if(!/^\\d{6}$/.test(b.code)||!['session=initial','session=pending'].includes(cookie))return new Response('',{status:403});
+   return Response.json({ok:true},{headers:{'set-cookie':'session=verified; Secure; HttpOnly'}});
+  }
+  if(u.pathname.startsWith('/employee-invitations/')&&u.pathname.endsWith('/claim')){
+   const b=await req.json();
+   if(req.headers.get('cookie')!=='session=verified'||b.consent!==true||b.token!=='t'.repeat(43))return new Response('',{status:403});
+   claims++;return Response.json({state:'enrolled'});
+  }
+  if(u.pathname==='/api/auth/sign-out')return Response.json({ok:true});
   if(req.headers.get('authorization')!=='Bearer synthetic-token')return new Response('',{status:403});
   const body=req.method==='POST'?await req.json():null;
   if(body&&body.email!=='head@example.test')return new Response('',{status:400});
@@ -61,7 +90,9 @@ try{
     EMPLOYEE_STAGE_DB:{type:'hyperdrive',id:'00000000000000000000000000000000',dev:{remote:false,connectionString:workerUrl.toString()}},
     AUTH_EMPLOYEE_STAGE:{type:'worker',worker:'synthetic-auth'},VMMS_EMPLOYEE_STAGE_ENABLED:txt('synthetic-only'),
     VMMS_EMPLOYEE_STAGE_CLIENT_ID:txt('synthetic-client'),VMMS_EMPLOYEE_STAGE_CLIENT_SECRET:txt('s'.repeat(64)),
-    AUTH_STAGING_ACCESS_TOKEN:txt('synthetic-gate')}}},
+    AUTH_STAGING_ACCESS_TOKEN:txt('synthetic-gate'),
+    VMMS_EMPLOYEE_STAGE_PROOF_REQUEST:txt(request),VMMS_EMPLOYEE_STAGE_PROOF_EMAIL:txt('head@example.test'),
+    VMMS_EMPLOYEE_STAGE_SYNTHETIC_PASSWORD:txt('p'.repeat(64))}}},
   {config:{name:'synthetic-auth',manifest:authManifest,compatibilityDate:'2026-12-23'}},
   {config:{name:'disabled-fixture',manifest,compatibilityDate:'2026-12-23',compatibilityFlags:['nodejs_compat'],
     env:{VMMS_EMPLOYEE_STAGE_ENABLED:txt('disabled')}}}
@@ -74,6 +105,10 @@ try{
  assert.equal((await db.query('SELECT state FROM staff_account_provisioning_requests WHERE id=$1',[request])).rows[0].state,'invitation-issued');
  assert.equal((await db.query('SELECT subject FROM staff_verified_enrollments WHERE request_id=$1',[request])).rows[0].subject,'synthetic-subject');
  assert.equal((await db.query('SELECT count(*)::int n FROM staff_role_placements WHERE staff_user_id=$1',[actor])).rows[0].n,0);
+ assert.equal((await db.query('SELECT count(*)::int n FROM employee_stage_proof.attempts WHERE request_id=$1',[request])).rows[0].n,1);
+ assert.equal((await run()).status,200);
+ const auth=await mf.getWorker('synthetic-auth');
+ assert.deepEqual(await (await auth.fetch('https://local.example/fixture-status')).json(),{claims:1,logins:2});
 
  console.log('PASS local Workerd + disposable PG + synthetic Auth service binding: token, invitation, verified enrollment');
 }finally{await mf?.dispose();await db.end();await owner.end();}
