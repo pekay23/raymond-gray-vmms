@@ -265,6 +265,21 @@ export function CatchmentInsurer(){
  <FormError error={approval.error}/><Button disabled={!online||approval.isPending}>Record insurer approval</Button></form>}
  <p>{tracking.data.progress.map(p=>p.kind).join(', ')}</p></>)}</details>;
 }
+function PolygonEditor({value,onChange}:{value:string;onChange:(v:string)=>void}){
+ let points:{lat:string|number;lng:string|number}[]=[];
+ try {const parsed=JSON.parse(value||'[]') as unknown;if(Array.isArray(parsed))points=parsed as typeof points;}catch{/* Invalid older draft can be cleared below. */}
+ const save=(p:typeof points)=>onChange(p.length?JSON.stringify(p):'');
+ const update=(i:number,key:'lat'|'lng',v:string)=>save(points.map((p,j)=>i===j?{...p,[key]:v}:p));
+ return <fieldset className="space-y-2"><legend>Optional boundary polygon</legend>
+ <p>Add at least three vertices in boundary order. Leave empty to use the distance boundary alone.</p>
+ {points.map((p,i)=><div key={i} className="flex flex-wrap gap-2">
+ <label>Vertex {i+1} latitude<input type="number" step="any" value={p.lat} onChange={e=>update(i,'lat',e.target.value)}/></label>
+ <label>Vertex {i+1} longitude<input type="number" step="any" value={p.lng} onChange={e=>update(i,'lng',e.target.value)}/></label>
+ <button type="button" onClick={()=>save(points.filter((_,j)=>i!==j))}>Remove vertex</button></div>)}
+ <button type="button" onClick={()=>save([...points,{lat:'',lng:''}])}>Add boundary vertex</button>
+ {value&&!points.length&&<button type="button" onClick={()=>onChange('')}>Clear invalid polygon</button>}
+ </fieldset>;
+}
 function ZoneEditor({onChange,initial,draft,onDraft}:{onChange:(body:string)=>void;initial:Record<string,unknown>|undefined;draft:Record<string,unknown>|undefined;onDraft:(v:Record<string,unknown>)=>void}){
  const ref=initial?.reference as {lat:number;lng:number}|undefined;
  const [values,setValues]=useState<Record<string,string>>(()=>draft?.values as Record<string,string>??({lat:String(ref?.lat??''),lng:String(ref?.lng??''),
@@ -279,7 +294,9 @@ function ZoneEditor({onChange,initial,draft,onDraft}:{onChange:(body:string)=>vo
    const v=values,reference={lat:Number(v.lat),lng:Number(v.lng)};
    if(!v.lat||!v.lng||!v.method||!v.boundary||!v.tolerance||!v.from||!v.terms||!v.reason||!hours.weekly.length||
     hours.weekly.some(w=>w.startMinute<0||w.endMinute<=w.startMinute)||hours.exceptions.some(e=>!e.date||e.intervals.some(w=>w.startMinute<0||w.endMinute<=w.startMinute))){onChange('');return;}
-   const points=vertices.trim()?JSON.parse(vertices):null;
+   const rawPoints=vertices.trim()?JSON.parse(vertices) as {lat:string|number;lng:string|number}[]:null;
+   if(rawPoints&&(rawPoints.length<3||rawPoints.some(p=>p.lat===''||p.lng===''))){onChange('');return;}
+   const points=rawPoints?.map(p=>({lat:Number(p.lat),lng:Number(p.lng)}))??null;
    onChange(JSON.stringify({kind:'zone',payload:{reference,method:v.method,boundary:v.boundary,radiusMetres:40000,
     polygon:points,boundaryToleranceMetres:Number(v.tolerance),effectiveFrom:v.from,effectiveUntil:v.until||null,operatingTerms:v.terms,operatingHours:hours},reason:v.reason}));
   }catch{onChange('');}
@@ -294,8 +311,8 @@ function ZoneEditor({onChange,initial,draft,onDraft}:{onChange:(body:string)=>vo
  <label>Measurement method<select required value={values.method??''} onChange={e=>update('method',e.target.value)}><option value="">Choose method</option><option value="radial">Radial distance</option><option value="road">Road distance</option></select></label>
  <label>Boundary treatment<select required value={values.boundary??''} onChange={e=>update('boundary',e.target.value)}><option value="">Choose treatment</option><option value="review">Manual review</option><option value="inclusive">Include exact boundary</option><option value="exclusive">Exclude exact boundary</option></select></label>
  {field('tolerance','Review tolerance in metres','number')}
- <label>Boundary polygon coordinates, if applicable<textarea value={vertices} onChange={e=>setVertices(e.target.value)}/></label>
- <p>Enter latitude and longitude points. The boundary is limited to the 40 km launch catchment.</p>
+ <PolygonEditor value={vertices} onChange={setVertices}/>
+ <p>The boundary is limited to the 40 km launch catchment.</p>
  <OperatingHoursEditor value={hours} onChange={setHours}/>
  {field('from','Effective from, ISO date and time with offset')}{field('until','Effective until, if agreed','text',false)}
  {field('terms','Operating terms reference')}{field('reason','Proposal reason')}
