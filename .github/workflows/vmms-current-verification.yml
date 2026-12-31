@@ -54,6 +54,8 @@ jobs:
           docker pull --platform linux/amd64 adobe/s3mock:5.2.2
           docker pull --platform linux/amd64 clamav/clamav:1.4
       - run: npm run verify:site-navigation-browser
+      - name: Verify private catchment staging on disposable PostgreSQL and Workerd
+        run: node scripts/catchment-stage-postgres-proof.mjs --workerd
       - run: npm run verify
       - run: npm run verify:release-evidence
 
