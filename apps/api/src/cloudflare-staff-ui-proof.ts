@@ -1,5 +1,5 @@
 import {httpServerHandler} from 'cloudflare:node';
-import Fastify from 'fastify';
+import Fastify,{type FastifyRequest} from 'fastify';
 import {createApp,fastifyServerOptions} from './routes.js';
 import {makePool} from './db.js';
 import {OidcClient} from './oidc-client.js';
@@ -76,8 +76,9 @@ export default {
    await createApp(config,pool,oidc,disabledEvidence,(token,c)=>verifyBackchannelLogout(token,c,authFetch),undefined,app,authFetch);
    // Private to the bounded synthetic proof. The normal Operator-only
    // invitation-action endpoint remains unchanged.
-   app.post<{Params:{siteId:string;requestId:string}}>(
-    '/api/v1/sites/:siteId/staff/account-provisioning-requests/:requestId/synthetic-proof-cancel',async request=>{
+   app.post(
+    '/api/v1/sites/:siteId/staff/account-provisioning-requests/:requestId/synthetic-proof-cancel',
+    async (request:FastifyRequest<{Params:{siteId:string;requestId:string}}>)=>{
      requireCsrf(request,config);
      await requireRecentStaffMfa(pool,request,config);
      const siteId=uuid.parse(request.params.siteId),id=uuid.parse(request.params.requestId);
