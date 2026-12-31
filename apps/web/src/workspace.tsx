@@ -12,6 +12,7 @@ import { useScopedWorkspaceAccess } from './scoped-workspace-access';
 import { VehiclePayrollPayablePosting } from './vehicle-payroll-payables';
 import { VehicleHr,VehicleRefunds,VehicleManagementLedger,VehicleFinancialDocuments,VehicleRates } from './vehicle-admin-workflows';
 import { EvAssessment } from './ev-assessment';
+import { VehicleInvoicePreview } from "./vehicle-invoice-preview";
 import { VehicleBillingWorkspace, VehicleBillingRecord } from "./vehicle-billing-workspace";
 import { VehiclePayerStatements } from './vehicle-commercial-summary';
 import { VehicleFinanceReport } from './vehicle-finance-report';
@@ -306,6 +307,7 @@ function StaffWorkspace({ staff }: { staff: StaffSession }) {
         <Route path="financial-documents" element={<VehicleFinancialDocuments />} />
         <Route path="service-rates" element={<VehicleRates />} />
         <Route path="ev-assessments/:caseId" element={<EvAssessmentRoute />} />
+        <Route path="vehicle-billing/preview/:orderId" element={<VehicleInvoicePreview />} />
         <Route path="vehicle-billing/:kind/:recordId" element={<VehicleBillingRecord />} />
         <Route path="vehicle-payer-statements" element={<VehiclePayerStatements />} />
         <Route path="vehicle-billing" element={<VehicleBillingWorkspace />} />
