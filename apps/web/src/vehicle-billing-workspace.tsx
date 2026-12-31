@@ -16,6 +16,8 @@ const id=z.string().uuid();
 const schema=z.object({
  actions:z.array(z.string()),
  tariffRates:z.array(z.object({id,service:z.string(),currency:z.string(),effectiveFrom:z.string(),effectiveUntil:z.string().nullable(),attendanceMinor:z.string()})).optional(),
+ tariffScopes:z.array(z.object({scopeRevisionId:id,workOrderId:id,workOrderReference:z.string(),revision:z.number(),
+  amountMinor:z.string(),currency:z.string()})).optional(),
  invoices:z.array(z.object({invoiceId:id,revisionId:id,revision:z.number(),version:z.number().optional(),state:z.string(),workOrderId:id,
   payerId:id,currency:z.string(),amountMinor:z.string(),number:z.string().nullable()})),
  proposals:z.array(z.object({id,workOrderId:id,kind:z.string(),currency:z.string(),amountMinor:z.string(),proposedBy:id})),
@@ -75,7 +77,8 @@ export function VehicleBillingWorkspace() {
   source:[field('workOrderId','Work order ID'),field('kind','Charge type','select',choices(kinds)),
    field('sourceRecordId','Source record ID'),currencyField(),field('amountMinor','Amount in selected currency'),
    field('evidenceId','Accepted charge evidence ID'),field('payerApprovalEvidenceId','Separate payer approval evidence ID'),reason],
-  tariff:[field('workOrderId','Work order ID'),field('scopeRevisionId','Current payer-approved scope revision ID'),
+  tariff:[field('scopeRevisionId','Current payer-approved scope','select',(data.data?.tariffScopes??[]).map(r=>
+    [r.scopeRevisionId,r.workOrderReference+' · revision '+r.revision+' · '+recordedMoney(r.amountMinor,r.currency)] as const)),
    field('rateVersionId','Approved attendance tariff','select',(data.data?.tariffRates??[]).map(r=>
     [r.id,r.service.replaceAll('-',' ')+' · '+recordedMoney(r.attendanceMinor,r.currency)+' · '+r.effectiveFrom] as const)),
    field('evidenceId','Accepted charge evidence ID'),field('payerApprovalEvidenceId','Separate payer approval evidence ID'),reason],
@@ -104,8 +107,11 @@ export function VehicleBillingWorkspace() {
     approvalReference:v('approvalReference')};
    case 'source':return {proposalId:key,workOrderId:v('workOrderId'),kind:v('kind'),sourceRecordId:v('sourceRecordId'),
     currency:v('currency'),amountMinor:parseCurrencyAmountToMinorUnits(v('amountMinor'),v('currency')),evidenceId:v('evidenceId'),payerApprovalEvidenceId:v('payerApprovalEvidenceId'),reason:v('reason')};
-   case 'tariff':return {proposalId:key,workOrderId:v('workOrderId'),scopeRevisionId:v('scopeRevisionId'),
-    rateVersionId:v('rateVersionId'),evidenceId:v('evidenceId'),payerApprovalEvidenceId:v('payerApprovalEvidenceId'),reason:v('reason')};
+   case 'tariff':{
+    const scope=data.data?.tariffScopes?.find(r=>r.scopeRevisionId===v('scopeRevisionId'));
+    if(!scope)throw new Error('Select a current payer-approved scope.');
+    return {proposalId:key,workOrderId:scope.workOrderId,scopeRevisionId:scope.scopeRevisionId,
+     rateVersionId:v('rateVersionId'),evidenceId:v('evidenceId'),payerApprovalEvidenceId:v('payerApprovalEvidenceId'),reason:v('reason')};}
    case 'approve':return {proposalId:v('proposalId'),approvedSourceId:secondary,approvalReference:v('approvalReference')};
    case 'check':return {invoiceId:key,checkedRevisionId:secondary,workOrderId:v('workOrderId'),payerPartyId:v('payerPartyId'),
     policyId:v('policyId'),sourceIds:v('sourceIds').split(',').map(s=>s.trim()).filter(Boolean),reason:v('reason')};
@@ -130,8 +136,8 @@ export function VehicleBillingWorkspace() {
     <p className="text-sm">Use approved evidence and policy references. Recording a payment does not move money.</p>
    </section>}
    {mode&&fields[mode]&&<CommandForm key={mode} title="Complete financial action" path={mode==='verify'?paths[mode]!:base+paths[mode]}
-    fields={fields[mode]!} build={build} onSaved={()=>setMode('')} submitLabel="Submit financial action">
-    {mode==='tariff'&&<p className="text-sm text-zinc-600">The approved attendance fee must match the current payer-approved estimate. Additional labour and diagnostic charges require their separate evidence-reviewed proposals.</p>}
+    fields={fields[mode]!} build={build} onSaved={()=>setMode('')} submitDisabled={mode==='tariff'&&!(data.data.tariffScopes?.length&&data.data.tariffRates?.length)} submitLabel="Submit financial action">
+    {mode==='tariff'&&<p className="text-sm text-zinc-600">{!data.data.tariffScopes?.length?'No current payer-approved scopes with estimates are available. ':''}The approved attendance fee must match the current payer-approved estimate. Additional labour and diagnostic charges require their separate evidence-reviewed proposals.</p>}
    </CommandForm>}
 
    <section className="panel mt-4 space-y-2 p-5"><h2 className="section-title">Invoices</h2>

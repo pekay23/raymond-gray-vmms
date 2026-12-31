@@ -19,6 +19,7 @@ export async function readVehicleBillingWorkspace(db:Database, scope:Scope) {
   }
   if(!actions.length) throw new ApiError(403,'BILLING_GRANT_REQUIRED','Current billing authority is required.');
   let tariffRates:Record<string,unknown>[]=[];
+  let tariffScopes:Record<string,unknown>[]=[];
   if(actions.includes('finance.source.propose')) {
    const rateGrant=await client.query('SELECT public.lock_vehicle_rate_grant($1) AS g',['finance.rate-card.read']);
    if(rateGrant.rows[0]?.g) {
@@ -28,6 +29,20 @@ export async function readVehicleBillingWorkspace(db:Database, scope:Scope) {
       FROM public.service_rate_card_versions WHERE organisation_id=$1 AND site_id=$2 AND state='approved'
       ORDER BY effective_from DESC,id LIMIT 100`,[scope.organisationId,scope.siteId]);
     tariffRates=rates.rows;
+    const scopes=await client.query(`SELECT DISTINCT ON (p.id) p.id AS "scopeRevisionId",
+      p.work_order_id AS "workOrderId",w.reference AS "workOrderReference",p.revision,
+      p.estimate_minor_units::text AS "amountMinor",p.estimate_currency AS currency
+      FROM public.work_order_scope_payer_responses r
+      JOIN public.work_order_scope_revisions p ON p.organisation_id=r.organisation_id AND p.site_id=r.site_id
+        AND p.work_order_id=r.work_order_id AND p.id=r.scope_revision_id AND p.scope_digest=r.scope_digest
+      JOIN public.work_orders w ON w.organisation_id=p.organisation_id AND w.site_id=p.site_id AND w.id=p.work_order_id
+      WHERE p.organisation_id=$1 AND p.site_id=$2 AND r.decision='approved' AND r.payer_party_id=w.client_party_id
+        AND p.estimate_minor_units IS NOT NULL AND p.estimate_currency IS NOT NULL
+        AND p.id=(SELECT latest.id FROM public.work_order_scope_revisions latest
+          WHERE latest.organisation_id=p.organisation_id AND latest.site_id=p.site_id AND latest.work_order_id=p.work_order_id
+          ORDER BY latest.revision DESC LIMIT 1)
+      ORDER BY p.id,r.created_at DESC LIMIT 100`,[scope.organisationId,scope.siteId]);
+    tariffScopes=scopes.rows;
    }
   }
   const invoices=await client.query(`SELECT DISTINCT ON(invoice_id) invoice_id AS "invoiceId",id AS "revisionId",
@@ -58,7 +73,7 @@ export async function readVehicleBillingWorkspace(db:Database, scope:Scope) {
    FROM public.finance_verified_external_payments WHERE organisation_id=$1 AND site_id=$2
    ORDER BY paid_at DESC LIMIT 100`,[scope.organisationId,scope.siteId]);
   await recordSensitiveRead(client,scope,'vehicle-billing-workspace-read-prepared',invoices.rowCount??0,randomUUID());
-  return {actions,tariffRates,invoices:invoices.rows,proposals:proposals.rows,sources:sources.rows,allocations:allocations.rows,payments:payments.rows};
+  return {actions,tariffRates,tariffScopes,invoices:invoices.rows,proposals:proposals.rows,sources:sources.rows,allocations:allocations.rows,payments:payments.rows};
  });
 }
 
