@@ -107,3 +107,7 @@ reversal and replacement records. See
 The local implementation uses a separately granted Quality Inspector for
 release. Production staff grants, fitment, purchasing and financial policy
 remain separately controlled.
+
+### Service Catchment and Recovery activation
+
+Management must approve the exact boundary, reference, measurement and operating terms. Finance must approve rates, premiums, entitlements, taxes and rounding. Technical management must approve safety and equipment criteria. Vehicle Services must agree the extended capture and quote schemas, identity and consent, private invoice and zone routes, and hosted tests. No activation is authorised. See [the integration handoff](../integrations/service-catchment-recovery.md).

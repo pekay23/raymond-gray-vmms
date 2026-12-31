@@ -1,7 +1,7 @@
 {
   "name": "raymond-gray-vmms-employee-stage",
   "account_id": "b92155512e8604bae644ef0e55f94749",
-  "main": "src/cloudflare-employee-stage-worker.ts",
+  "main": "src/cloudflare-employee-stage-entry.ts",
   "compatibility_date": "2026-12-23",
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": false,
@@ -11,6 +11,7 @@
   "services": [{"binding":"AUTH_EMPLOYEE_STAGE","service":"raymond-gray-auth-staging"}],
   "vars": {
     "VMMS_EMPLOYEE_STAGE_ENABLED": "disabled",
+    "VMMS_REALM_STAGE_ENABLED": "disabled",
     "VMMS_EMPLOYEE_STAGE_CLIENT_ID": "rg-vmms-employee-pilot-v1"
   }
 }

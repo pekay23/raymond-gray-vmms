@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {createHmac} from 'node:crypto';
+import {receiveSyntheticStaffRevocation} from './cloudflare-staff-realm-receiver.js';
 import { makePool } from './db.js';
 import {localMigrationLedger} from './local-migration-ledger.js';
 import { SharedAuthProvisioningClient } from './shared-auth-provisioning-client.js';
@@ -7,6 +8,9 @@ import { processNextStaffAccountProvisioningRequest,processNextStaffInvitationAc
   type StaffAccountProvisioningAdapter } from './staff-account-worker.js';
 
 type StageEnv={
+  VMMS_REALM_STAGE_ENABLED?:string;
+  VMMS_REALM_STAGE_UNTIL?:string;
+  VMMS_REALM_STAGE_CLIENT_SECRET?:string;
   VMMS_EMPLOYEE_STAGE_ENABLED?:string;
   VMMS_EMPLOYEE_STAGE_UNTIL?:string;
   EMPLOYEE_STAGE_DB?:{connectionString:string};
@@ -144,10 +148,10 @@ export function syntheticTotp(base32:string){
   return ((digest.readUInt32BE(offset)&0x7fffffff)%1000000).toString().padStart(6,'0');
 }
 const employeeStageWorker:{
-  fetch:()=>Promise<Response>;
+  fetch:(request:Request,env:StageEnv)=>Promise<Response>;
   scheduled:(event:unknown,env:StageEnv)=>Promise<void>;
 }={
-  async fetch(){return new Response('Not found',{status:404});},
+  async fetch(request,env){return receiveSyntheticStaffRevocation(request,env);},
   async scheduled(_event:unknown,env:StageEnv){
     // An explicitly bounded pilot cannot continue after its review window.
     const until=Date.parse(env.VMMS_EMPLOYEE_STAGE_UNTIL??'');
@@ -163,6 +167,7 @@ const employeeStageWorker:{
         'Synthetic service authentication failed.','Synthetic inbox unavailable.','Synthetic recipient mismatch.'];
       const reason=known.includes(message)?message:message.startsWith('One-shot synthetic enrollment proof failed at ')?message:'unclassified failure';
       console.error('employee-stage '+reason);
+      // eslint-disable-next-line preserve-caught-error -- Provider errors may contain protected values.
       throw new Error('Private synthetic staging execution failed.');
     }
   }

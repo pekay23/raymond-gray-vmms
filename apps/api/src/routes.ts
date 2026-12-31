@@ -62,6 +62,8 @@ import { readPlatformFailedTransfers } from './platform-failed-transfers.js';
 import { readVehicleFinanceReport,readVehicleReceivablesDetail } from './vehicle-finance-report.js';
 import { listPartnerClaims, submitPartnerClaim, reviewPartnerClaim, settlePartnerClaim, approvePartnerAgreement, assignPartnerManager } from './partner-claims.js';
 import { acceptPlatformBooking } from './platform-booking-intake.js';
+import { registerVehicleServicesCatchmentRoutes } from './vehicle-services-catchment-routes.js';
+import { registerCatchmentRoutes } from './service-catchment-routes.js';
 import { registerVehicleServicesBookingRoutes } from './vehicle-services-booking-routes.js';
 import { platformTrackingSchema, readPlatformBookingTracking } from './platform-booking-tracking.js';
 import { listPlatformBookingTransfers } from './platform-booking-transfers.js';
@@ -162,6 +164,8 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
   // Passing a service bundle transfers its lifecycle to this app, just like the pool.
   const evidenceServices=providedEvidenceServices??createEvidenceServices(productionEvidenceDisabled ? { NODE_ENV: 'production' } : process.env);
   registerVehicleServicesBookingRoutes(app,pool,config);
+  registerCatchmentRoutes(app,pool,config);
+  registerVehicleServicesCatchmentRoutes(app,pool,config);
   app.post('/api/v1/integrations/platform/vehicle-bookings',{bodyLimit:16*1024,logLevel:'silent'},async(request,reply)=>{
     const values=[config.PLATFORM_BOOKING_KEY_ID,config.PLATFORM_BOOKING_HMAC_SECRET,
       config.PLATFORM_BOOKING_ORGANISATION_ID,config.PLATFORM_BOOKING_SITE_ID,config.PLATFORM_BOOKING_ACTOR_ID];

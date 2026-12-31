@@ -12,10 +12,11 @@ const tokenSchema=z.object({access_token:z.string().min(1).max(16384),token_type
 const contextSchema=z.object({issuer:z.string(),client_id:z.string(),realm_id:z.string(),subject:z.string(),version:z.coerce.number().int().positive().max(Number.MAX_SAFE_INTEGER)});
 type Status=z.infer<typeof statusSchema>;
 type Fetch=typeof fetch;
+type RealmConfig=Pick<Config,'OIDC_ISSUER'|'OIDC_CLIENT_ID'|'VMMS_AUTH_REALM_ID'|'VMMS_AUTH_REALM_CLIENT_ID'|'VMMS_AUTH_REALM_CLIENT_SECRET'>;
 
 export class StaffRealmGuard {
   private token:{value:string;until:number}|undefined;
-  constructor(private readonly config:Config,private readonly fetcher:Fetch=fetch) {}
+  constructor(private readonly config:RealmConfig,private readonly fetcher:Fetch=fetch) {}
   private async accessToken() {
     if(this.token && this.token.until>Date.now()+5000)return this.token.value;
     const origin=new URL(this.config.OIDC_ISSUER).origin;

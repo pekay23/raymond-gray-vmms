@@ -8,7 +8,7 @@ const server=spawn(new URL('node_modules/.bin/vite',root).pathname,['--host','12
 const id='00000000-0000-4000-8000-000000000001',site='00000000-0000-4000-8000-000000000002';
 let browser,submitted;
 try{
- for(let i=0;i<100;i++){try{if((await fetch(origin)).ok)break;}catch{}await new Promise(r=>setTimeout(r,100));}
+ for(let i=0;i<100;i++){try{if((await fetch(origin)).ok)break;}catch{/* Retry until the local server is ready. */}await new Promise(r=>setTimeout(r,100));}
  browser=await chromium.launch({headless:true,...(process.env.VMMS_BROWSER_EXECUTABLE?{executablePath:process.env.VMMS_BROWSER_EXECUTABLE}:{})});
  const page=await browser.newPage({viewport:{width:390,height:844}});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));

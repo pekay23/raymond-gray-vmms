@@ -19098,7 +19098,10 @@
         "P03-SITE-ACCESS",
         "P03-RECENT-MFA",
         "P03-IDENTITY-CLAIM",
-        "P03-ROLE-COVERAGE"
+        "P03-ROLE-COVERAGE",
+        "BUILD-CATCHMENT-001",
+        "CHECK-CATCHMENT-001",
+        "AGREE-CATCHMENT-001"
       ],
       "requirementIds": [
         "USER-009"
@@ -19876,7 +19879,10 @@
           "P03-SITE-ACCESS",
           "P03-RECENT-MFA",
           "P03-IDENTITY-CLAIM",
-          "P03-ROLE-COVERAGE"
+          "P03-ROLE-COVERAGE",
+          "AGREE-CATCHMENT-001",
+          "BUILD-CATCHMENT-001",
+          "CHECK-CATCHMENT-001"
         ],
         "requiredRequirementIds": [
           "AT-01",
@@ -20138,7 +20144,8 @@
           "USER-045",
           "USER-046",
           "USER-047",
-          "USER-048"
+          "USER-048",
+          "USER-049"
         ],
         "acceptedTerminalStatuses": [
           "verified",
@@ -31322,16 +31329,151 @@
       },
       "blockedBy": [],
       "statusNote": "Integrated candidate and identical main tree passed full verification; production rollout and public smoke passed. Operational acceptance remains separate."
+    },
+    {
+      "phase": "4-commercial",
+      "requirementIds": [
+        "USER-049"
+      ],
+      "sourceRefs": [
+        "user-request-2026-12-31-service-catchment-recovery"
+      ],
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "id": "E-CATCHMENT",
+      "title": "Service catchment and recovery",
+      "kind": "epic",
+      "workType": "coordination",
+      "parentId": null,
+      "dependencies": [],
+      "status": "in-progress",
+      "acceptance": [
+        "Complete local implementation, verification and activation decisions."
+      ],
+      "evidence": [
+        "docs/integrations/service-catchment-recovery.md"
+      ],
+      "blockedBy": [],
+      "rollupPolicy": {
+        "childTaskIds": [
+          "BUILD-CATCHMENT-001",
+          "CHECK-CATCHMENT-001",
+          "AGREE-CATCHMENT-001"
+        ],
+        "requireAllApplicableChildren": true,
+        "notApplicableRequiresOwnerDecision": true
+      },
+      "testReferences": []
+    },
+    {
+      "phase": "4-commercial",
+      "requirementIds": [
+        "USER-049"
+      ],
+      "sourceRefs": [
+        "user-request-2026-12-31-service-catchment-recovery"
+      ],
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "id": "BUILD-CATCHMENT-001",
+      "title": "Implement scoped catchment and recovery workflows",
+      "kind": "task",
+      "workType": "implementation",
+      "parentId": "E-CATCHMENT",
+      "dependencies": [],
+      "status": "implemented",
+      "acceptance": [
+        "Implement candidate migration, commands and staff review interface."
+      ],
+      "evidence": [
+        "docs/integrations/service-catchment-recovery.md"
+      ],
+      "blockedBy": [],
+      "testReferences": []
+    },
+    {
+      "phase": "4-commercial",
+      "requirementIds": [
+        "USER-049"
+      ],
+      "sourceRefs": [
+        "user-request-2026-12-31-service-catchment-recovery"
+      ],
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "id": "CHECK-CATCHMENT-001",
+      "title": "Verify synthetic catchment acceptance scenarios",
+      "kind": "task",
+      "workType": "verification",
+      "parentId": "E-CATCHMENT",
+      "dependencies": [
+        "BUILD-CATCHMENT-001"
+      ],
+      "status": "implemented",
+      "acceptance": [
+        "Exercise policy, entitlement, safety, billing, insurer isolation and replay.",
+        "Complete browser and operational UAT after approved configuration."
+      ],
+      "evidence": [
+        "docs/verification/service-catchment-recovery-local.md"
+      ],
+      "blockedBy": [],
+      "testReferences": [
+        "apps/api/test/service-catchment-policy.test.ts",
+        "apps/api/test/service-catchment-postgres.test.ts",
+        "scripts/catchment-ledger-workerd-proof.mjs",
+        "apps/api/test/service-catchment-postgres.test.ts"
+      ]
+    },
+    {
+      "phase": "4-commercial",
+      "requirementIds": [
+        "USER-049"
+      ],
+      "sourceRefs": [
+        "user-request-2026-12-31-service-catchment-recovery"
+      ],
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "id": "AGREE-CATCHMENT-001",
+      "title": "Agree direct contract and activation policy",
+      "kind": "task",
+      "workType": "decision",
+      "parentId": "E-CATCHMENT",
+      "dependencies": [
+        "BUILD-CATCHMENT-001"
+      ],
+      "status": "blocked",
+      "acceptance": [
+        "Obtain management, Finance and technical decisions and Vehicle Services contract agreement.",
+        "Verify hosted direct calls before submission is enabled."
+      ],
+      "evidence": [
+        "docs/integrations/service-catchment-recovery.md"
+      ],
+      "blockedBy": [
+        "Management and Vehicle Services decisions pending"
+      ],
+      "testReferences": []
     }
   ],
   "counts": {
-    "tasks": 778,
-    "epics": 22,
+    "tasks": 782,
+    "epics": 23,
     "byStatus": {
+      "blocked": 1,
       "configuration-required": 19,
       "deferred": 12,
-      "implemented": 14,
-      "in-progress": 142,
+      "implemented": 16,
+      "in-progress": 143,
       "not-applicable": 1,
       "planned": 456,
       "verified": 134
@@ -31341,7 +31483,7 @@
       "1-foundation": 138,
       "2-core-workflow": 113,
       "3-safety-qa": 151,
-      "4-commercial": 127,
+      "4-commercial": 131,
       "4-parts-finance": 1,
       "5-governance": 37,
       "6-historical-import": 33,

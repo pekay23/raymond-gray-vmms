@@ -3,6 +3,7 @@ import { ApiError } from './errors.js';
 import { uuid, type Scope } from './db.js';
 
 export type SensitiveReadAction =
+  | 'catchment-read-prepared'
   | 'hv-responsibilities-read-prepared'
   | 'vehicle-technical-policy-read-prepared'
   | 'parts-inventory-read-prepared'

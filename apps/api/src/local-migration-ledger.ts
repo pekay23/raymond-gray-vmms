@@ -24,4 +24,5 @@ export const localMigrationLedger = [
   '400_edge_personal_partner_hr_read.sql',
   '401_staff_invitation_actions.sql',
   '402_scoped_staff_realm_revocation.sql',
+  '403_service_catchment_recovery.sql',
 ] as const;

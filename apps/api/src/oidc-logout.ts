@@ -3,6 +3,8 @@ import { createRemoteJWKSet, jwtVerify, customFetch as joseCustomFetch } from 'j
 import { z } from 'zod';
 import type { Config } from './config.js';
 
+type LogoutConfig=Pick<Config,'OIDC_ISSUER'|'OIDC_CLIENT_ID'|'NODE_ENV'|'VMMS_AUTH_REALM_REQUIRED'|'VMMS_AUTH_REALM_ID'>;
+
 const logoutEvent = 'http://schemas.openid.net/event/backchannel-logout';
 const discoverySchema = z.object({ issuer: z.url(), jwks_uri: z.url() });
 const claimsSchema = z.object({
@@ -32,7 +34,7 @@ const sha256 = (value: string) => createHash('sha256').update(value).digest('hex
 const discoveryCache = new Map<string, { expiresAt: number; keys: Promise<ReturnType<typeof createRemoteJWKSet>> }>();
 
 type IssuerFetch=(input:string|URL,init?:RequestInit)=>Promise<Response>;
-async function remoteKeys(config: Config, issuerFetch?:IssuerFetch) {
+async function remoteKeys(config: LogoutConfig, issuerFetch?:IssuerFetch) {
   const cached=issuerFetch?undefined:discoveryCache.get(config.OIDC_ISSUER);
   if(cached&&cached.expiresAt>Date.now()) return cached.keys;
   const issuer = new URL(config.OIDC_ISSUER);
@@ -55,7 +57,7 @@ async function remoteKeys(config: Config, issuerFetch?:IssuerFetch) {
   catch(error) { if(discoveryCache.get(config.OIDC_ISSUER)===entry) discoveryCache.delete(config.OIDC_ISSUER); throw error; }
 }
 
-export async function verifyBackchannelLogout(token: string, config: Config, issuerFetch?:IssuerFetch): Promise<VerifiedLogout> {
+export async function verifyBackchannelLogout(token: string, config: LogoutConfig, issuerFetch?:IssuerFetch): Promise<VerifiedLogout> {
   const keys = await remoteKeys(config,issuerFetch);
   const { protectedHeader, payload } = await jwtVerify(token, keys, {
     issuer: config.OIDC_ISSUER,
