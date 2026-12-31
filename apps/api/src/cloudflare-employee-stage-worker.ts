@@ -143,7 +143,10 @@ export function syntheticTotp(base32:string){
   const digest=createHmac('sha1',Buffer.from(bytes)).update(counter).digest(),offset=digest[digest.length-1]!&15;
   return ((digest.readUInt32BE(offset)&0x7fffffff)%1000000).toString().padStart(6,'0');
 }
-export default{
+const employeeStageWorker:{
+  fetch:()=>Promise<Response>;
+  scheduled:(event:unknown,env:StageEnv)=>Promise<void>;
+}={
   async fetch(){return new Response('Not found',{status:404});},
   async scheduled(_event:unknown,env:StageEnv){
     // An explicitly bounded pilot cannot continue after its review window.
@@ -164,3 +167,4 @@ export default{
     }
   }
 };
+export default employeeStageWorker;
