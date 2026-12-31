@@ -561,6 +561,11 @@ test('tariff attendance uses the current payer scope and approved rate with inde
   'Synthetic response',$8,$9,'{}')`,[response,org,site,order,revision,payer,'c'.repeat(64),head,placement]);
  const input={proposalId:randomUUID(),workOrderId:order,scopeRevisionId:revision,rateVersionId:rate.id,
   evidenceId:evidence,payerApprovalEvidenceId:payerEvidence,reason:'Synthetic attendance review'};
+ const selectable=await readVehicleBillingWorkspace(runtime,scope(proposer));
+ assert.deepEqual(selectable.tariffScopes.filter(r=>r.workOrderId===order).map(r=>r.scopeRevisionId),[revision]);
+ assert.equal(selectable.tariffScopes.find(r=>r.scopeRevisionId===revision)?.amountMinor,'12345');
+ const reviewOnly=await readVehicleBillingWorkspace(runtime,scope(approver));
+ assert.deepEqual(reviewOnly.tariffScopes,[]);
  await assert.rejects(()=>proposeVehicleTariffAttendance(runtime,scope(checker),randomUUID(),input));
  await assert.rejects(()=>proposeVehicleTariffAttendance(runtime,scope(proposer),randomUUID(),{...input,scopeRevisionId:randomUUID()}),
   {code:'PAYER_SCOPE_REQUIRED'});
@@ -599,6 +604,8 @@ test('tariff attendance uses the current payer scope and approved rate with inde
   'Synthetic response',$8,$9,'{}')`,[randomUUID(),org,site,order,nextRevision,payer,'d'.repeat(64),head,placement]);
  await assert.rejects(()=>approveVehicleBillingSource(runtime,scope(approver),randomUUID(),{
   proposalId:pending.id,approvedSourceId:randomUUID(),approvalReference:'Stale scope'}),{code:'SCOPE_SUPERSEDED'});
+ const refreshed=await readVehicleBillingWorkspace(runtime,scope(proposer));
+ assert.deepEqual(refreshed.tariffScopes.filter(r=>r.workOrderId===order).map(r=>r.scopeRevisionId),[nextRevision]);
  await assert.rejects(()=>proposeVehicleTariffAttendance(runtime,scope(proposer),randomUUID(),{
   ...input,proposalId:randomUUID(),scopeRevisionId:nextRevision}),{code:'PAYER_AMOUNT_MISMATCH'});
 

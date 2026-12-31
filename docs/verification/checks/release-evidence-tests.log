@@ -2,10 +2,10 @@
 > raymond-gray-vmms@0.1.0 verify:release-evidence:test
 > node --test scripts/release-evidence.test.mjs
 
-✔ candidate fingerprint includes lockfiles and source but excludes environment and dependencies (6.807542ms)
-✔ release evidence rejects stale, failed, missing and duplicate checks (0.256458ms)
-✔ shared evidence removes local paths and database credentials (0.32825ms)
-✔ shared evidence redacts browser request credentials (0.1325ms)
+✔ candidate fingerprint includes lockfiles and source but excludes environment and dependencies (6.949292ms)
+✔ release evidence rejects stale, failed, missing and duplicate checks (0.278875ms)
+✔ shared evidence removes local paths and database credentials (0.338667ms)
+✔ shared evidence redacts browser request credentials (0.133416ms)
 ℹ tests 4
 ℹ suites 0
 ℹ pass 4
@@ -13,4 +13,4 @@
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 42.779041
+ℹ duration_ms 41.674917
