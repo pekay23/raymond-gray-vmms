@@ -13,7 +13,7 @@ try{
  browser=await chromium.launch({headless:true,...(process.env.VMMS_BROWSER_EXECUTABLE?{executablePath:process.env.VMMS_BROWSER_EXECUTABLE}:{})});
  const page=await browser.newPage({viewport:{width:390,height:844}});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
- let binding;
+ let binding,draft;
  const item={id,version:1,requestKind:'repair-maintenance',vehicleSource:'unknown',shippingReference:null,concern:'Synthetic breakdown',
   reportedContact:null,reportedContactName:'Synthetic breakdown',reportedContactPhone:null,reportedContactRelationship:'unknown',reportedVehicle:null,
   reportedClient:null,nextAction:null,callbackDueAt:null,assignedTo:null,assignedToName:null,assigneeActive:null};
@@ -27,6 +27,7 @@ try{
   else if(path.endsWith('/contacts'))data={items:[],page:1,totalPages:1};
   else if(path.endsWith('/status-history'))data={items:[],page:1,totalPages:1};
   else if(path.endsWith('/insurer-payer')){binding=route.request().postDataJSON();data={id,version:1};}
+  else if(path.endsWith('/service-catchment/policy-drafts')){draft=route.request().postDataJSON();data={id,version:1};}
   else if(path.endsWith('/service-catchment/policies'))data={items:[]};
   else if(path.endsWith('/service-catchment/requests/'+id))data={request:{id,case_id:null,version:null,state:null},quotes:[],progress:[],reviews:[],actuals:[]};
   else data={items:[],page:1,totalPages:1,totalCount:0};
@@ -53,7 +54,19 @@ try{
  await page.getByLabel('Reference latitude').fill('0');
  await page.getByLabel('Reference longitude').fill('0');
  await page.getByRole('img',{name:'Proposed reference point and 40 kilometre catchment schematic'}).waitFor();
+ await page.getByRole('button',{name:'Add weekly window'}).click();
+ await page.getByLabel('Start',{exact:true}).fill('09:00');
+ await page.getByLabel('End',{exact:true}).fill('17:00');
+ await page.getByRole('button',{name:'Save incomplete draft'}).click();
+ for(let i=0;i<50&&!draft;i++)await new Promise(r=>setTimeout(r,100));
+ assert.equal(draft?.kind,'zone');
+ assert.deepEqual(draft?.editorState.hours.weekly,[{day:1,startMinute:540,endMinute:1020}]);
+ await page.getByLabel('Policy type').selectOption('tariff');
+ await page.getByLabel('Base charge (GHS)').fill('12.34');
+ await page.getByRole('button',{name:'Save incomplete draft'}).click();
+ for(let i=0;i<50&&draft?.kind!=='tariff';i++)await new Promise(r=>setTimeout(r,100));
+ assert.equal(draft?.editorState.v.base,'12.34');
  assert.deepEqual(errors,[]);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
- console.log('Mobile staff recovery review, pin map and zone preview passed with synthetic API responses.');
+ console.log('Mobile recovery, policy draft hours and tariff editor passed with synthetic API responses.');
 }finally{await browser?.close();server.kill();}
