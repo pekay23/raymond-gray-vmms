@@ -49,7 +49,7 @@ An explicitly verified subject and vehicle reference must match a provisioned id
 
 A UUID external request ID is stable across retries. Delivery UUID and exact body digest bind the atomic command receipt, mutation, event and outbox. A conflicting delivery or revision returns 409. A new revision is retained for staff review and invalidates earlier quote bindings for approval and dispatch. Retry the same delivery after a lost response, or use private subject-bound tracking. Do not automatically resubmit after an unknown outcome. Staff review the latest revision before producing a new quote.
 
-Signed approval records consent intent against the current quote and payer. Staff independently verify payer evidence before dispatch. Callback does not authorize dispatch. Vehicle Services blocks production acceptance pending confirmation. A new consent workflow, evidence verification, expiry and supplementary approval UX require agreement before enabling acceptance. The invoice projection is private, issued-only, payer-bound, and limited to invoices whose sources all belong to the scoped catchment case.
+Signed approval records consent intent against the current quote and payer. Staff independently verify payer evidence before dispatch. Callback does not authorize dispatch. Vehicle Services keeps production acceptance disabled pending identity, consent and hosted verification. The confirmed contract covers the consent workflow, expiry and supplementary disclosure. Evidence verification and hosted acceptance remain required before enabling acceptance. The invoice projection is private, issued-only, payer-bound, and limited to invoices whose sources all belong to the scoped catchment case.
 
 ## Operations and Finance
 
@@ -59,7 +59,7 @@ Tariffs define approved GHS rates, billable legs, premium rules, payer scope, me
 
 ## Vehicle Services contract review
 
-The proposed aligned review worktree is `/Users/pekay/Projects/raymond-gray-vehicle-services-disclosure-review`, based on Vehicle Services `fe43641`. The owner worktree and v1 are unchanged. Both sides use the same contract source and matching JSON Schema snapshots. The review remains subject to Vehicle Services owner acceptance.
+The proposed aligned review worktree is `/Users/pekay/Projects/raymond-gray-vehicle-services-disclosure-review`, based on Vehicle Services `fe43641`. The owner worktree and v1 are unchanged. Both sides use the same contract source and matching JSON Schema snapshots. The owner confirmed the versioned Vehicle Services contract on 2026-12-31. This confirmation does not authorize activation.
 
 The staff quote command requires `payerKind` of `customer` or `insurer`. Customer payer identity must match the verified account or linked work order client. Insurer payer identity requires a separately authorised, active access for the same vehicle and an explicit request binding. Binding does not grant access or establish a payer agreement. Insurer membership offsets remain blocked pending an approved policy. Staff use the matching customer or insurer approval command. Revoked access prevents insurer approval.
 

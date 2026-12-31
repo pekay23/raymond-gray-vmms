@@ -18,7 +18,7 @@ The ledger proof requires an empty disposable loopback database named raymond_gr
 
 ## Remaining gates
 
-The proposed extended contract requires explicit Vehicle Services acceptance and customer journey integration. Trusted identity provisioning and durable consent are not implemented in the Vehicle Services production seam. Management and Finance approvals, safety grants, provider review, hosted privacy and replay checks, and staffed UAT remain pending. No push, deployment, production data change or activation occurred.
+The owner confirmed the extended Vehicle Services contract on 2026-12-31. The synthetic customer journey passed. Trusted identity provisioning and durable consent are not implemented in the Vehicle Services production seam. Management and Finance approvals, safety grants, provider review, hosted privacy and replay checks, and staffed UAT remain pending. No push, deployment, production data change or activation occurred.
 
 
 ## Disclosure review handoff
