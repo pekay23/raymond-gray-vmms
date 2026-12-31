@@ -12,6 +12,7 @@ type ReceiverEnv={
   VMMS_REALM_STAGE_CLIENT_SECRET?:string;
 };
 const receiverUrl='https://raymond-gray-vmms-employee-stage.workers.dev/api/v1/auth/oidc/backchannel-logout';
+const syntheticSubject='rg-employee-pilot-head-7dfd58ac';
 const authOrigin='https://raymond-gray-auth-staging.mazisiparkes.workers.dev';
 const config={OIDC_ISSUER:authOrigin+'/api/auth',OIDC_CLIENT_ID:'rg-vmms-employee-pilot-oidc-v1',
   NODE_ENV:'staging' as const,VMMS_AUTH_REALM_REQUIRED:true,VMMS_AUTH_REALM_ID:'rg-vmms-employee-pilot'};
@@ -48,7 +49,7 @@ export async function receiveSyntheticStaffRevocation(request:Request,env:Receiv
   let event;
   try {event=await verifyBackchannelLogout(form.get('logout_token')!,config,issuerFetch);}
   catch{return new Response(null,{status:400});}
-  if(!event.realmRevocation||!event.subject||event.sessionId)return new Response(null,{status:400});
+  if(!event.realmRevocation||event.subject!==syntheticSubject||event.sessionId)return new Response(null,{status:400});
   const authFetch:typeof fetch=async(input,init)=>{
     const req=new Request(input,init),target=new URL(req.url);
     if(target.origin!==authOrigin)throw Error('Unexpected Auth destination.');

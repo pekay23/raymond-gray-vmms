@@ -27,7 +27,7 @@ try{
  }
  await owner.query('GRANT EXECUTE ON FUNCTION public.process_scoped_oidc_revocation(text,text,text,text,bigint,timestamptz,text) TO vmms_employee_stage_worker');
  const issuer='https://raymond-gray-auth-staging.mazisiparkes.workers.dev/api/auth';
- const client='rg-vmms-employee-pilot-oidc-v1',realm='rg-vmms-employee-pilot',subject='synthetic-subject';
+ const client='rg-vmms-employee-pilot-oidc-v1',realm='rg-vmms-employee-pilot',subject='rg-employee-pilot-head-7dfd58ac';
  const hash=s=>createHash('sha256').update(s).digest('hex'),user=randomUUID();
  await owner.query('INSERT INTO staff_users(id,username,display_name,password_hash) VALUES($1,$2,$2,$3)',[user,'synthetic','synthetic']);
  await owner.query('INSERT INTO staff_identities(issuer,subject,staff_user_id) VALUES($1,$2,$3)',[issuer,subject,user]);
@@ -75,6 +75,7 @@ try{
  assert.equal((await send(disabled,token)).status,404);
  assert.equal((await send(worker,token,target+'?extra=1')).status,404);
  assert.equal((await send(worker,await sign({aud:'other'}))).status,400);
+ assert.equal((await send(worker,await sign({sub:'other-synthetic-subject'}))).status,400);
  assert.equal((await send(worker,await sign({rg_realm_id:'other'}))).status,400);
  assert.equal((await send(worker,token)).status,204);
  const exists=async t=>(await owner.query('SELECT count(*)::int n FROM staff_sessions WHERE token_hash=$1',[hash(t)])).rows[0].n;
