@@ -72,6 +72,13 @@ authority must be independently established during release review.
 
 Local checks cover the restricted binding with Workerd and R2 emulation,
 candidate dry-run builds, policy denial and authenticated API lifecycle tests.
+The proof also starts the exact Wrangler API and storage bundles in local
+Workerd. It checks disabled and incomplete configuration, verified-ingress
+denial, and quarantine write, duplicate denial and deletion through the bundled
+storage entry point. The authenticated API lifecycle is tested separately in
+Node against disposable PostgreSQL. A complete authenticated lifecycle through
+the bundled API and restricted database in Workerd remains a separate hosted
+or local integration gate.
 The local proof does not establish hosted binding isolation or operational
 approval. No production scanner, storage, identity, schedule or access policy
 was changed. Hosted acceptance and explicit activation remain open.

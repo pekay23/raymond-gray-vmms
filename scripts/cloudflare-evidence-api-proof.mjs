@@ -61,6 +61,7 @@ try {
     forbiddenDelete: true, read: 'synthetic evidence bytes', removed: true });
 } finally { await mf.dispose(); }
 
+const bundles = {};
 for (const config of ['wrangler.evidence-api-candidate.jsonc', 'wrangler.evidence-storage-candidate.jsonc']) {
   const path = new URL('../apps/api/' + config, import.meta.url);
   const settings = JSON.parse(await readFile(path, 'utf8'));
@@ -73,6 +74,54 @@ for (const config of ['wrangler.evidence-api-candidate.jsonc', 'wrangler.evidenc
     const result = spawnSync('./node_modules/.bin/wrangler', ['deploy','--dry-run','--config',config,'--outdir',output],
       { cwd: new URL('../apps/api/', import.meta.url), env: { ...process.env, WRANGLER_SEND_METRICS: 'false' }, encoding: 'utf8' });
     assert.equal(result.status, 0, result.stderr);
+    const entry = settings.main.split('/').at(-1).replace(/\.ts$/, '.js');
+    bundles[config] = await readFile(join(output, entry), 'utf8');
   } finally { await rm(output, { recursive: true, force: true }); }
 }
-console.log('PASS local Workerd private storage binding, operation denial, byte match and unrouted candidate builds.');
+// Run the actual Wrangler bundles as well as the small adapter fixtures above.
+// No database, Auth service or external resource is connected.
+const apiBundle = bundles['wrangler.evidence-api-candidate.jsonc'];
+const storageBundle = bundles['wrangler.evidence-storage-candidate.jsonc'];
+const entryManifest = contents => ({ mainModule: 'worker.js', modulesRoot: process.cwd(),
+  modules: { 'worker.js': { type: 'esm', contents } } });
+const entries = new Miniflare({ host: '127.0.0.1', port: 0, workers: [
+  { config: { name: 'disabled-api', compatibilityDate: '2026-12-23', compatibilityFlags: ['nodejs_compat'],
+    manifest: entryManifest(apiBundle) } },
+  { config: { name: 'incomplete-api', compatibilityDate: '2026-12-23', compatibilityFlags: ['nodejs_compat'],
+    manifest: entryManifest(apiBundle), env: { EVIDENCE_CANDIDATE_ENABLED: { type: 'text', value: 'true' },
+      VMMS_EDGE_TOKEN: { type: 'text', value: 'synthetic-edge-token-'.repeat(4) } } } },
+  { config: { name: 'disabled-storage', compatibilityDate: '2026-12-23', compatibilityFlags: ['nodejs_compat'],
+    manifest: entryManifest(storageBundle) } },
+  { config: { name: 'private-storage', compatibilityDate: '2026-12-23', compatibilityFlags: ['nodejs_compat'],
+    manifest: entryManifest(storageBundle), env: {
+      EVIDENCE_STORAGE_CANDIDATE_ENABLED: { type: 'text', value: 'true' },
+      EVIDENCE_BUCKET: { type: 'r2', name: 'synthetic-bundled-evidence' } } } },
+] });
+try {
+  const disabled = await entries.getWorker('disabled-api');
+  const url = 'https://vmms-production-api.internal/api/v1/health';
+  const off = await disabled.fetch(url);
+  assert.equal(off.status, 503);
+  assert.equal((await off.json()).error.code, 'EVIDENCE_CANDIDATE_NOT_READY');
+  const incomplete = await entries.getWorker('incomplete-api');
+  const denied = await incomplete.fetch(url);
+  assert.equal(denied.status, 403);
+  assert.equal((await denied.json()).error.code, 'VERIFIED_INGRESS_REQUIRED');
+  const missingPolicy = await incomplete.fetch(url, { headers: {
+    'x-vmms-edge-to-api': 'synthetic-edge-token-'.repeat(4), 'x-vmms-verified-client-ip': '192.0.2.10' } });
+  assert.equal(missingPolicy.status, 503);
+  assert.equal((await missingPolicy.json()).error.code, 'EVIDENCE_CANDIDATE_NOT_READY');
+  const key = '10000000-0000-4000-8000-000000000001';
+  const storageUrl = 'https://vmms-private-evidence-storage.internal/v1/';
+  const disabledStorage = await entries.getWorker('disabled-storage');
+  assert.equal((await disabledStorage.fetch(storageUrl + 'quarantine/' + key)).status, 503);
+  const storage = await entries.getWorker('private-storage');
+  const put = () => storage.fetch(storageUrl + 'quarantine/' + key, { method: 'PUT',
+    headers: { 'x-vmms-evidence-length': '9' }, body: 'synthetic' });
+  assert.equal((await put()).status, 201);
+  assert.equal((await put()).status, 503);
+  assert.equal((await storage.fetch(storageUrl + 'quarantine/' + key)).status, 405);
+  assert.equal((await storage.fetch(storageUrl + 'accepted/' + key, { method: 'DELETE' })).status, 405);
+  assert.equal((await storage.fetch(storageUrl + 'quarantine/' + key, { method: 'DELETE' })).status, 204);
+} finally { await entries.dispose(); }
+console.log('PASS local Workerd private storage binding, bundled entry-point denial, byte match and unrouted candidate builds.');
