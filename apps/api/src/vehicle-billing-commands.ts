@@ -40,6 +40,16 @@ async function requireEvidence(client:PoolClient,scope:Scope,id:string,workOrder
   AND purpose_kind IN ('work-order','vehicle-owner-approval','diagnostic')`,[scope.organisationId,scope.siteId,id,workOrderId]);
  if(!result.rowCount) throw new ApiError(409,'ACCEPTED_EVIDENCE_REQUIRED','Accepted evidence for this work order is required.');
 }
+// An issued-part source is the immutable stock issue movement, never a
+// catalogue item, reservation, request or an issue from another work order.
+async function requireIssuedPart(client:PoolClient,scope:Scope,workOrderId:string,kind:string,sourceId:string) {
+ if(kind!=='issued-part') return;
+ const result=await client.query(`SELECT id FROM public.parts_stock_movements
+  WHERE organisation_id=$1 AND site_id=$2 AND work_order_id=$3 AND id=$4 AND kind='issue'`,
+  [scope.organisationId,scope.siteId,workOrderId,sourceId]);
+ if(!result.rowCount) throw new ApiError(409,'ISSUED_PART_REQUIRED',
+  'Select a stock issue recorded against this work order at this site.');
+}
 export async function approveVehicleBillingPolicy(pool:Database,scope:Scope,commandId:string,raw:unknown) {
  const input=policyInput.parse(raw);
  let grantId:string;
@@ -87,6 +97,7 @@ export async function proposeVehicleBillingSource(pool:Database,scope:Scope,comm
    const work=await client.query(`SELECT id FROM public.work_orders WHERE organisation_id=$1 AND site_id=$2 AND id=$3`,
     [scope.organisationId,scope.siteId,input.workOrderId]);
    if(!work.rowCount) throw new ApiError(404,'WORK_ORDER_NOT_FOUND','The work order is not available.');
+   await requireIssuedPart(client,scope,input.workOrderId,input.kind,input.sourceRecordId);
    await requireEvidence(client,scope,input.evidenceId,input.workOrderId);
    await requireEvidence(client,scope,input.payerApprovalEvidenceId,input.workOrderId);
    await client.query(`INSERT INTO public.aggregate_roots(id,organisation_id,site_id,aggregate_type)
@@ -203,6 +214,7 @@ export async function approveVehicleBillingSource(pool:Database,scope:Scope,comm
    if(row.proposed_by===scope.actorId) throw new ApiError(403,'INDEPENDENT_APPROVAL_REQUIRED','A different authorised person must approve this charge.');
    if(row.evidence_id===row.payer_approval_evidence_id)
     throw new ApiError(409,'DISTINCT_EVIDENCE_REQUIRED','Customer approval needs its own accepted evidence record.');
+   await requireIssuedPart(client,scope,row.work_order_id,row.source_kind,row.source_record_id);
    await requireEvidence(client,scope,row.evidence_id,row.work_order_id);
    await requireEvidence(client,scope,row.payer_approval_evidence_id,row.work_order_id);
    const prior=await client.query(`SELECT id FROM public.vehicle_billing_approved_sources
@@ -253,7 +265,9 @@ export async function checkVehicleInvoice(pool:Database,scope:Scope,commandId:st
    if(source.rowCount!==new Set(input.sourceIds).size||source.rowCount!==input.sourceIds.length)
     throw new ApiError(409,'CHARGE_SOURCE_MISSING','Every charge must have a distinct approved source.');
    let total=0n;
-   for(const row of source.rows){if(row.currency_code!==policy.rows[0].currency_code)
+   for(const row of source.rows){
+    await requireIssuedPart(client,scope,input.workOrderId,row.source_kind,row.source_record_id);
+    if(row.currency_code!==policy.rows[0].currency_code)
      throw new ApiError(409,'CURRENCY_MISMATCH','Source currency differs from Finance policy.');
     total+=BigInt(row.amount_minor);}
    if(total>9223372036854775807n) throw new ApiError(409,'AMOUNT_LIMIT','Invoice total is outside the database range.');
@@ -296,6 +310,8 @@ export async function issueVehicleInvoice(pool:Database,scope:Scope,commandId:st
    const checked=row.rows[0];
    if(!checked) throw new ApiError(409,'CHECKED_INVOICE_REQUIRED','An independently checked invoice is required.');
    await lockWorkOrderRoot(client,scope,checked.work_order_id);
+   for(const line of checked.source_snapshot as {source_kind:string;source_record_id:string}[])
+    await requireIssuedPart(client,scope,checked.work_order_id,line.source_kind,line.source_record_id);
    const work=await client.query('SELECT service_kind,version FROM public.work_orders WHERE organisation_id=$1 AND site_id=$2 AND id=$3',
      [scope.organisationId,scope.siteId,checked.work_order_id]);
    if(work.rows[0]?.service_kind==='repair-maintenance'){
