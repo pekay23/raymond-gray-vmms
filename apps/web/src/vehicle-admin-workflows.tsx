@@ -1,7 +1,7 @@
 import { useRef,useState,type FormEvent } from 'react';
 import { useQuery,useQueryClient } from '@tanstack/react-query';
 import { Link, NavLink } from "./site-links";
-import { currencyMinorUnitDigits,formatCurrencyMinorUnits,parseCurrencyAmountToMinorUnits } from './formatting';
+import { currencyMinorUnitDigits,formatCurrencyMinorUnits,parseCurrencyAmountToMinorUnits,formatDateTime,siteDateTimeInputToInstant } from './formatting';
 import { currencyAmount } from './finance-form-amount';
 import { z } from 'zod';
 import { request,sitePath } from './api';
@@ -640,22 +640,22 @@ export function VehicleRates() {
       <div><dt>Additional hourly fee</dt><dd>{recordedMoney(r.payload.hourlyMinor,r.payload.currency)}</dd></div>
       <div><dt>Diagnostic fee</dt><dd>{recordedMoney(r.payload.diagnosticMinor,r.payload.currency)}</dd></div>
       <div><dt>Included minutes</dt><dd>{r.payload.includedMinutes}</dd></div>
-      <div><dt>Effective from</dt><dd>{r.payload.effectiveFrom}</dd></div>
-      <div><dt>Effective until</dt><dd>{r.payload.effectiveUntil??'Open ended'}</dd></div>
+      <div><dt>Effective from</dt><dd>{formatDateTime(r.payload.effectiveFrom,site.timeZone)}</dd></div>
+      <div><dt>Effective until</dt><dd>{r.payload.effectiveUntil?formatDateTime(r.payload.effectiveUntil,site.timeZone):'Open ended'}</dd></div>
       <div><dt>Approval source</dt><dd>{r.payload.approvalSourceReference}</dd></div>
      </dl></article>):<Empty title="No rates">No tariffs are active until independently approved.</Empty>}</section>
    {actions.includes('finance.rate-card.prepare')&&<CommandForm title="Propose tariff" path={base+'/proposals'}
     fields={[f('service','Service','select',options(['routine-service','repair-callout','roadside-callout'])),f('currency','Currency'),
-     f('effectiveFrom','Effective from','datetime-local'),f('effectiveUntil','Effective until','datetime-local',undefined,true),
+     f('effectiveFrom','Effective from ('+site.timeZone+')','datetime-local'),f('effectiveUntil','Effective until ('+site.timeZone+')','datetime-local',undefined,true),
      f('attendanceMinor','Attendance fee in selected currency'),f('includedMinutes','Included minutes','number'),
      f('hourlyMinor','Additional hourly fee in selected currency'),f('diagnosticMinor','Diagnostic fee in selected currency'),
      f('approvalSourceReference','Approved tariff source reference')]}
-    build={d=>({service:s(d,'service'),currency:s(d,'currency'),effectiveFrom:new Date(s(d,'effectiveFrom')).toISOString(),
-     effectiveUntil:s(d,'effectiveUntil')?new Date(s(d,'effectiveUntil')).toISOString():null,attendanceMinor:currencyAmount(d,'attendanceMinor'),
+    build={d=>({service:s(d,'service'),currency:s(d,'currency'),effectiveFrom:siteDateTimeInputToInstant(s(d,'effectiveFrom'),site.timeZone),
+     effectiveUntil:s(d,'effectiveUntil')?siteDateTimeInputToInstant(s(d,'effectiveUntil'),site.timeZone):null,attendanceMinor:currencyAmount(d,'attendanceMinor'),
      includedMinutes:n(d,'includedMinutes'),hourlyMinor:currencyAmount(d,'hourlyMinor'),diagnosticMinor:currencyAmount(d,'diagnosticMinor'),
      approvalSourceReference:s(d,'approvalSourceReference')})}/>}
    {actions.includes('finance.rate-card.approve')&&<section className="panel mt-4 p-5"><Choice label="Proposal to review"
-    values={q.data.items.filter(r=>r.approved===null).map(r=>opt(r.id,r.payload.service+' · '+r.id))} value={selected} onChange={setSelected}/></section>}
+    values={q.data.items.filter(r=>r.approved===null).map(r=>opt(r.id,r.payload.service.replaceAll('-',' ')+' · '+r.payload.currency+' · '+formatDateTime(r.payload.effectiveFrom,site.timeZone)))} value={selected} onChange={setSelected}/></section>}
    {selected&&<CommandForm key={selected} title="Decide tariff" path={base+'/proposals/'+selected+'/decision'}
     fields={[f('approved','Decision','select',options(['approve','decline'])),f('publicVisible','Publish publicly','checkbox',undefined,true),reason]}
     build={d=>({approved:s(d,'approved')==='approve',publicVisible:d.has('publicVisible'),reason:s(d,'reason')})}/>}
