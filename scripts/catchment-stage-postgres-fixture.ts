@@ -48,7 +48,8 @@ try{
   execFileSync(resolve('apps/api/node_modules/.bin/tsx'),['scripts/catchment-stage-migrate.mjs'],{env,stdio:'pipe'});
  }finally{await rm(privateDir,{recursive:true,force:true});}
  await changeSyntheticCatchmentFixture(owner,'seed');
- let worker:any, mf:any;
+ let worker: {fetch(request:Request):Promise<Response>} | undefined;
+ let mf: {dispose():Promise<void>} | undefined;
  if(process.env.VMMS_STAGE_PROOF_BUNDLE){
   const apiRequire=createRequire(resolve('apps/api/package.json'));
   const wranglerRequire=createRequire(apiRequire.resolve('wrangler/package.json'));
