@@ -131,7 +131,7 @@ async function proveSyntheticEnrollment(env:StageEnv,pool:ReturnType<typeof make
 }
 
 // RFC 6238 SHA-1, 30-second interval, six digits. Used only with the ephemeral pilot TOTP secret.
-function syntheticTotp(base32:string){
+export function syntheticTotp(base32:string){
   if(!/^[A-Z2-7]+=*$/i.test(base32)||base32.length<16)throw new Error('Invalid synthetic TOTP secret.');
   const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
   let bits=0,value=0;const bytes:number[]=[];
