@@ -17022,8 +17022,8 @@
       "kind": "user-direction",
       "module": "M02",
       "sourceRefs": [
-    "user-request-2026-11-20-service-request-types-and-inspections",
-    "management-guidance-2026-11-20-service-request-intake-and-fees"
+        "user-request-2026-11-20-service-request-types-and-inspections",
+        "management-guidance-2026-11-20-service-request-intake-and-fees"
       ],
       "sourceText": [
         {
@@ -17094,7 +17094,7 @@
         "decisionReference": "USER-038",
         "note": "Reuse the canonical request, callback and conversion model. Do not create another request/communication ledger or bypass authorization to vehicle records."
       },
-  "statusNote": "Staff-side typed intake, reported PDI/PSAI source context and request-to-work-order propagation are implemented and locally verified. Management confirmed the common request-page model, authorized vehicle prefill for clients and fees for both PSAI and Service Centre PDI regardless of who submits or records them. Account-authorized lookup, third-party identity/authority and match privacy, dedicated inspection sources/reviewers, fee rates and quote authority remain pending in REV-064/065."
+      "statusNote": "Staff-side typed intake, reported PDI/PSAI source context and request-to-work-order propagation are implemented and locally verified. Management confirmed the common request-page model, authorized vehicle prefill for clients and fees for both PSAI and Service Centre PDI regardless of who submits or records them. Account-authorized lookup, third-party identity/authority and match privacy, dedicated inspection sources/reviewers, fee rates and quote authority remain pending in REV-064/065."
     },
     {
       "id": "USER-048",
@@ -17171,6 +17171,71 @@
         "note": "Keep useful existing workshop implementation. Deferred screens and API modules are hidden or denied until separately brought into the pilot."
       },
       "statusNote": "The 20 November reprioritization keeps the staff workshop flow first while preserving mandatory payment and handover safeguards. Finance/Sales setup gates are only partially implemented and production rollout has not been verified."
+    },
+    {
+      "id": "USER-049",
+      "title": "Service Catchment and Recovery",
+      "kind": "user-direction",
+      "module": "OPERATIONS",
+      "sourceRefs": [
+        "user-request-2026-12-31-service-catchment-recovery"
+      ],
+      "sourceText": [
+        {
+          "id": "user-request-2026-12-31-service-catchment-recovery",
+          "text": "Implement the Service Catchment and Recovery addendum in VMMS. VMMS owns the operational workflow. Coordinate the versioned direct contract with Vehicle Services before enabling submission. Do not deploy, push or change production data."
+        }
+      ],
+      "sopMapping": {
+        "references": [
+          "Service Catchment and Recovery Developer Addendum"
+        ],
+        "status": "draft-template-only",
+        "evidence": [],
+        "note": "Management and technical approvals remain outstanding."
+      },
+      "acceptance": [
+        "Version and independently approve the 40 km zone and tariffs without assumed values.",
+        "Evaluate local and verified inbound recovery eligibility, entitlement and route pricing with immutable approvals and actuals.",
+        "Enforce safety, operator suitability, scoped insurer access and disabled regional marketplace.",
+        "Verify synthetic scenarios and agree the direct Vehicle Services contract before activation."
+      ],
+      "existingEvidence": {
+        "classification": "PARTIAL IMPLEMENTATION",
+        "references": [
+          "docs/integrations/service-catchment-recovery.md"
+        ],
+        "note": "Local candidate and synthetic tests exist. Hosted integration and business acceptance remain pending."
+      },
+      "plannedImplementation": "Extend existing requests, incident recovery, technical assessment and Finance source records with scoped catchment commands.",
+      "migration": "Candidate 401 after the reviewed main ledger through 400. Production release remains gated.",
+      "serverControl": "Use current scoped grants, immutable evidence, independent approvals, transactional audit and idempotency.",
+      "uatCaseIds": [],
+      "verificationCaseIds": [
+        "CHECK-CATCHMENT-001"
+      ],
+      "configurationDependencies": [
+        "REV-CATCHMENT-001"
+      ],
+      "evidence": [
+        "docs/verification/service-catchment-recovery-local.md",
+        "docs/integrations/service-catchment-recovery.md"
+      ],
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "decision": {
+        "status": "pending",
+        "reference": "REV-CATCHMENT-001"
+      },
+      "status": "in-progress",
+      "gapTreatment": {
+        "implementationMode": "extend-existing-system",
+        "decisionReference": "USER-049",
+        "note": "No live policy, rates or submission enabled."
+      },
+      "statusNote": "Local candidate and synthetic checks passed. Vehicle Services extension agreement, management, Finance and hosted acceptance remain open."
     }
   ],
   "sourceCoverage": [
@@ -19979,38 +20044,38 @@
     }
   ],
   "counts": {
-    "requirements": 260,
+    "requirements": 261,
     "sourceBlocks": 350,
     "mappedSourceBlocks": 295,
     "contextBlocks": 55,
     "byModule": {
-      "CORE": 19,
-      "M03": 19,
-      "M08": 15,
-      "M04": 19,
-      "M05": 12,
-      "M07": 17,
-      "M06": 10,
-      "M09": 7,
-      "M10": 25,
-      "M01": 9,
-      "OPERATIONS": 31,
       "CONFIG": 10,
-      "SECURITY": 15,
-      "PLATFORMS": 13,
-      "M02": 12,
+      "CORE": 19,
+      "CUSTOMER": 1,
       "DELIVERY": 24,
       "FINANCE": 1,
-      "CUSTOMER": 1,
+      "M01": 9,
+      "M02": 12,
+      "M03": 19,
+      "M04": 19,
+      "M05": 12,
+      "M06": 10,
+      "M07": 17,
+      "M08": 15,
+      "M09": 7,
+      "M10": 25,
+      "OPERATIONS": 32,
+      "PLATFORMS": 13,
+      "SECURITY": 15,
       "WORKSHOP": 1
     },
     "byStatus": {
-      "planned": 186,
-      "in-progress": 56,
-      "verified": 6,
       "configuration-required": 10,
+      "deferred": 1,
+      "in-progress": 57,
       "not-applicable": 1,
-      "deferred": 1
+      "planned": 186,
+      "verified": 6
     }
   },
   "launchRequirementIds": [
@@ -20493,6 +20558,7 @@
     "USER-043",
     "USER-044",
     "USER-046",
-    "USER-047"
+    "USER-047",
+    "USER-049"
   ]
 }
