@@ -34,6 +34,8 @@ export async function proveStaffUiDatabase(owner:Pool,base:string) {
  try {
   await changeStaffUiFixture(owner,'check');
   assert.equal((await owner.query('SELECT 1 FROM organisations WHERE id=$1',[org])).rowCount,0);
+  await changeStaffUiFixture(owner,'retire');
+  assert.equal((await owner.query('SELECT 1 FROM organisations WHERE id=$1',[org])).rowCount,0);
   await changeStaffUiFixture(owner,'seed');
   await assignExistingRole(runtime,scope,randomUUID(),{staffUserId:f.switchUser,roleCode:'head-service-centre',
     reportsToPlacementId:null,expectedVersion:0,reason:'Synthetic independent Head appointment'});

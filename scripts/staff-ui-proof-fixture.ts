@@ -78,6 +78,15 @@ export async function changeStaffUiFixture(pool:Pool,operation:'check'|'seed'|'r
    await audit(c,'synthetic.staff-ui-fixture-seeded');
   }else{
    const ids=[fixtureAdmin,f.switchUser];
+   const organisation=(await c.query('SELECT 1 FROM organisations WHERE id=$1',[fixtureOrg])).rowCount;
+   if(!organisation){
+    // Bootstrap may have succeeded before the browser fixture was seeded.
+    // Retire only when the entire reserved fixture is absent.
+    assert.equal((await c.query('SELECT 1 FROM sites WHERE id=$1',[f.site])).rowCount,0);
+    assert.equal((await c.query('SELECT 1 FROM staff_users WHERE id=ANY($1::uuid[])',[ids])).rowCount,0);
+    assert.equal((await c.query('SELECT 1 FROM staff_identities WHERE issuer=$1 AND subject=ANY($2::text[])',[f.issuer,[...f.subjects]])).rowCount,0);
+    await c.query('COMMIT');return;
+   }
    const site=(await c.query("SELECT 1 FROM sites WHERE id=$1 AND organisation_id=$2 AND code='SYNTHETIC-UI'",[f.site,fixtureOrg])).rowCount;
    assert.equal(site,1);
    assert.equal((await c.query('SELECT 1 FROM memberships WHERE user_id=ANY($1::uuid[]) AND site_id<>$2',[ids,f.site])).rowCount,0);
