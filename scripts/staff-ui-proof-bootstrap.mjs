@@ -46,6 +46,11 @@ async function main(){
     VMMS_UI_STAGE_OWNER_URI:uri.toString(),...(pre.ledger==='404_staff_role_access_reauthentication.sql'
      ?{VMMS_CATCHMENT_STAGE_RESUME:'verified-404'}:{})},stdio:'ignore',timeout:180000});
   if(migration.status!==0)throw Error('Synthetic migration failed');
+  phase='retired-fixture-preflight';
+  const fixture=spawnSync(resolve('apps/api/node_modules/.bin/tsx'),['scripts/staff-ui-proof-fixture-run.ts','check'],{
+   env:{PATH:process.env.PATH,HOME:process.env.HOME,VMMS_STAFF_UI_OWNER_URI:uri.toString(),
+    VMMS_UI_PROOF_APPROVED:'isolated-synthetic-only'},stdio:'ignore',timeout:120000});
+  if(fixture.status!==0)throw Error('Isolated synthetic fixture is not ready');
   phase='restricted-role';
   const password=randomBytes(48).toString('base64url');
   const c=await pool.connect();

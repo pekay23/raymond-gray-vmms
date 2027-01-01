@@ -32,6 +32,8 @@ export async function proveStaffUiDatabase(owner:Pool,base:string) {
  const runtime=new pg.Pool({connectionString:runtimeUrl.toString()});
  const scope={organisationId:org,siteId:f.site,actorId:admin};
  try {
+  await changeStaffUiFixture(owner,'check');
+  assert.equal((await owner.query('SELECT 1 FROM organisations WHERE id=$1',[org])).rowCount,0);
   await changeStaffUiFixture(owner,'seed');
   await assignExistingRole(runtime,scope,randomUUID(),{staffUserId:f.switchUser,roleCode:'head-service-centre',
     reportsToPlacementId:null,expectedVersion:0,reason:'Synthetic independent Head appointment'});
@@ -101,8 +103,11 @@ export async function proveStaffUiDatabase(owner:Pool,base:string) {
   // A second pilot retains audit/history from the first. Reject any unexpected
   // change to the retired fixture before allowing its narrowly scoped reuse.
   await owner.query("UPDATE staff_users SET username='unexpected-fixture' WHERE id=$1",[f.switchUser]);
+  await assert.rejects(changeStaffUiFixture(owner,'check'));
   await assert.rejects(changeStaffUiFixture(owner,'seed'));
   await owner.query("UPDATE staff_users SET username='synthetic-ui-switch' WHERE id=$1",[f.switchUser]);
+  await changeStaffUiFixture(owner,'check');
+  assert.equal((await owner.query('SELECT 1 FROM staff_users WHERE id=ANY($1::uuid[]) AND active',[[admin,f.switchUser]])).rowCount,0);
   await changeStaffUiFixture(owner,'seed');
   assert.equal((await owner.query('SELECT 1 FROM staff_users WHERE id=ANY($1::uuid[]) AND active',[[admin,f.switchUser]])).rowCount,2);
   await changeStaffUiFixture(owner,'retire');

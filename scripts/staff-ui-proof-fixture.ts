@@ -15,7 +15,7 @@ async function audit(c:PoolClient,action:string){
   [randomUUID(),fixtureOrg,f.site,event,JSON.stringify({synthetic:true,action})]);
 }
 /** Exact isolated fixture only. No financial, technical or Operator grants are created. */
-export async function changeStaffUiFixture(pool:Pool,operation:'seed'|'retire'){
+export async function changeStaffUiFixture(pool:Pool,operation:'check'|'seed'|'retire'){
  const c=await pool.connect();
  try{
   await c.query('BEGIN');
@@ -23,7 +23,7 @@ export async function changeStaffUiFixture(pool:Pool,operation:'seed'|'retire'){
    EXISTS(SELECT 1 FROM schema_migrations WHERE name='404_staff_role_access_reauthentication.sql') AS ledger`,[f.database])).rows[0];
   assert.ok(Object.values(gate).every(v=>v===true));
   await c.query("SELECT pg_advisory_xact_lock(hashtextextended('vmms-staff-ui-proof-20261231',0))");
-  if(operation==='seed'){
+  if(operation==='seed'||operation==='check'){
    const existing=(await c.query('SELECT name FROM organisations WHERE id=$1',[fixtureOrg])).rows[0];
    const ids=[fixtureAdmin,f.switchUser];
    if(existing){
@@ -32,6 +32,7 @@ export async function changeStaffUiFixture(pool:Pool,operation:'seed'|'retire'){
     assert.equal(existing.name,'Synthetic staff UI proof');
     assert.equal((await c.query("SELECT 1 FROM sites WHERE id=$1 AND organisation_id=$2 AND code='SYNTHETIC-UI' AND name='Synthetic staff UI proof'",[f.site,fixtureOrg])).rowCount,1);
     assert.equal((await c.query("SELECT 1 FROM staff_users WHERE id=ANY($1::uuid[]) AND NOT active AND password_hash='disabled-synthetic' AND ((id=$2 AND username='synthetic-ui-admin') OR (id=$3 AND username='synthetic-ui-switch'))",[ids,fixtureAdmin,f.switchUser])).rowCount,2);
+    assert.equal((await c.query('SELECT 1 FROM memberships WHERE user_id=ANY($1::uuid[]) AND site_id=$2 AND NOT active',[ids,f.site])).rowCount,2);
     assert.equal((await c.query('SELECT 1 FROM memberships WHERE user_id=ANY($1::uuid[]) AND (active OR site_id<>$2)',[ids,f.site])).rowCount,0);
     assert.equal((await c.query('SELECT 1 FROM memberships WHERE site_id=$1 AND NOT(user_id=ANY($2::uuid[]))',[f.site,ids])).rowCount,0);
     assert.equal((await c.query('SELECT 1 FROM staff_sessions WHERE user_id=ANY($1::uuid[])',[ids])).rowCount,0);
@@ -41,13 +42,22 @@ export async function changeStaffUiFixture(pool:Pool,operation:'seed'|'retire'){
     assert.equal((await c.query("SELECT 1 FROM staff_account_provisioning_requests WHERE organisation_id=$1 AND site_id=$2 AND (email<>$3 OR state<>'failed')",[fixtureOrg,f.site,f.invitationEmail])).rowCount,0);
     assert.equal((await c.query("SELECT 1 FROM staff_invitation_actions WHERE organisation_id=$1 AND site_id=$2 AND state IN ('queued','processing')",[fixtureOrg,f.site])).rowCount,0);
     assert.equal((await c.query("SELECT 1 FROM domain_events WHERE organisation_id=$1 AND site_id=$2 AND event_type='synthetic.staff-ui-fixture-retired' LIMIT 1",[fixtureOrg,f.site])).rowCount,1);
-    await c.query('UPDATE staff_users SET active=true WHERE id=ANY($1::uuid[])',[ids]);
-    await c.query('UPDATE memberships SET active=true,can_write=true,access_revision=access_revision+1,access_valid_after=clock_timestamp() WHERE site_id=$1 AND user_id=ANY($2::uuid[])',[f.site,ids]);
-   }else{
+    if(operation==='seed'){
+     await c.query('UPDATE staff_users SET active=true WHERE id=ANY($1::uuid[])',[ids]);
+     await c.query('UPDATE memberships SET active=true,can_write=true,access_revision=access_revision+1,access_valid_after=clock_timestamp() WHERE site_id=$1 AND user_id=ANY($2::uuid[])',[f.site,ids]);
+    }
+   }else if(operation==='seed'){
     await c.query('INSERT INTO organisations(id,name) VALUES($1,$2)',[fixtureOrg,'Synthetic staff UI proof']);
     await c.query('INSERT INTO sites(id,organisation_id,code,name) VALUES($1,$2,$3,$4)',[f.site,fixtureOrg,'SYNTHETIC-UI','Synthetic staff UI proof']);
    }
    assert.equal((await c.query('SELECT 1 FROM staff_identities WHERE issuer=$1 AND subject=ANY($2::text[])',[f.issuer,[...f.subjects]])).rowCount,0);
+   if(operation==='check'){
+    if(!existing){
+     assert.equal((await c.query('SELECT 1 FROM sites WHERE id=$1',[f.site])).rowCount,0);
+     assert.equal((await c.query('SELECT 1 FROM staff_users WHERE id=ANY($1::uuid[]) OR username=ANY($2::text[])',[[fixtureAdmin,f.switchUser],['synthetic-ui-admin','synthetic-ui-switch']])).rowCount,0);
+    }
+    await c.query('COMMIT');return;
+   }
    for(const [id,name,subject] of [[fixtureAdmin,'synthetic-ui-admin',f.subjects[0]],[f.switchUser,'synthetic-ui-switch',f.subjects[1]]]){
     if(!existing){
      await c.query('INSERT INTO staff_users(id,username,display_name,password_hash) VALUES($1,$2,$2,$3)',[id,name,'disabled-synthetic']);
