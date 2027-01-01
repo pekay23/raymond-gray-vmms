@@ -6,9 +6,9 @@ const allowed=new Set(['vmms.raymond-gray.org','vehicleservices.raymond-gray.org
  'raymond-gray.org','auth.raymond-gray.org']);
 const checks=[
  {name:'VMMS sign-in',url:'https://vmms.raymond-gray.org/?audience=staff',
-  text:/Sign in to VMMS|You’re signed out|staff workspace/i},
+  text:/Sign in to VMMS|You’re signed out|staff workspace/i,handoff:true},
  {name:'Vehicle Services catchment',url:'https://vehicleservices.raymond-gray.org/book/catchment',
-  text:/Local vehicle assistance/i},
+  text:/Local vehicle assistance/i,paused:true},
  {name:'Vehicle Services private tracking',url:'https://vehicleservices.raymond-gray.org/book/catchment/track',
   text:/Private request tracking/i},
  {name:'Platform vehicle redirect',url:'https://www.raymond-gray.org/services/vehicle-repairs',
@@ -39,6 +39,11 @@ try{
      await page.getByText(check.text).first().waitFor({timeout:15000});
      const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1);
      if(overflow)throw Error('horizontal overflow');
+     if(check.paused&&!await page.getByText(/Online requests are paused/i).isVisible())throw Error('submission pause not shown');
+     if(check.handoff){
+      await page.getByRole('button',{name:'Continue to secure sign-in'}).click({timeout:15000});
+      await page.waitForURL(u=>u.hostname==='auth.raymond-gray.org',{timeout:20000});
+     }
     }
     console.log('PASS',width,check.name);
    }catch(e){
