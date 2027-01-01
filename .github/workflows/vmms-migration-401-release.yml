@@ -1,0 +1,81 @@
+name: VMMS approved migration 401
+on:
+  push:
+    tags: ['vmms-migration-401-*']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: vmms-production-release
+  cancel-in-progress: false
+jobs:
+  bridge:
+    environment: production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    outputs:
+      bridge: ${{ steps.upload.outputs.bridge }}
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      WRANGLER_SEND_METRICS: 'false'
+      MIGRATION_DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
+      VMMS_MIGRATION_BRANCH_ID: br-ancient-fire-bjnkcr4r
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+      - name: Require exact verified main source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$GITHUB_REF_NAME" = "vmms-migration-401-$GITHUB_SHA"
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/vmms-current-verification.yml/runs?head_sha=$GITHUB_SHA&per_page=100" |
+            jq -e --arg sha "$GITHUB_SHA" '[.workflow_runs[]|select(.head_sha==$sha and .event=="push" and .status=="completed" and .conclusion=="success")]|length>0'
+      - run: bun install --frozen-lockfile
+      - name: Verify exact production baseline and bridge
+        run: |
+          node --import tsx scripts/vmms-401-production-preflight.mjs before
+          node scripts/vmms-401-bridge-release.mjs preflight
+      - name: Upload inactive compatible API
+        id: upload
+        run: node scripts/vmms-401-bridge-release.mjs upload
+      - name: Activate and smoke test compatible API
+        env:
+          BRIDGE: ${{ steps.upload.outputs.bridge }}
+        run: node scripts/vmms-401-bridge-release.mjs activate
+  migrate:
+    needs: bridge
+    environment: production
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      WRANGLER_SEND_METRICS: 'false'
+      MIGRATION_DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
+      VMMS_MIGRATION_BRANCH_ID: br-ancient-fire-bjnkcr4r
+      BRIDGE: ${{ needs.bridge.outputs.bridge }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Apply only reviewed migration 401
+        run: |
+          node scripts/vmms-401-bridge-release.mjs assert-bridge
+          node --import tsx scripts/vmms-401-production-preflight.mjs before
+          NODE_ENV=production VMMS_MIGRATION_TARGET=production VMMS_MIGRATION_RELEASE=401-service-catchment bun run --filter @vmms/api db:migrate
+          node --import tsx scripts/vmms-401-production-preflight.mjs after
+          node scripts/vmms-401-bridge-release.mjs assert-bridge

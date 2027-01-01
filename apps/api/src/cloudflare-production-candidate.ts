@@ -8,7 +8,7 @@ import {verifyBackchannelLogout} from './oidc-logout.js';
 import {productionConfig,type ProductionIdentityEnv} from './cloudflare-production-config.js';
 import {evidencePathBlocked} from './cloudflare-ingress.js';
 import type {EvidenceServices} from './evidence.js';
-import {edgeReadProductionLedger as reviewedProductionLedger} from './reviewed-production-ledger.js';
+import {catchmentProductionLedger as reviewedProductionLedger} from './reviewed-production-ledger.js';
 type Env=ProductionIdentityEnv&{HYPERDRIVE:{connectionString:string};AUTH_PRODUCTION:{fetch(request:Request):Promise<Response>};VMMS_EDGE_TOKEN:string};
 const internal='https://vmms-production-api.internal';
 const issuerOrigin='https://auth.raymond-gray.org';
@@ -93,6 +93,18 @@ export default{
       (SELECT count(*)=4 AND bool_and(c.relrowsecurity AND c.relforcerowsecurity)
        FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
        WHERE n.nspname='public' AND c.relname IN ('work_orders','service_requests','staff_role_placements','vehicle_services_booking_links')) AS scoped_rls_forced,
+      CASE WHEN EXISTS(SELECT 1 FROM public.schema_migrations WHERE name='401_service_catchment_recovery.sql')
+       THEN (SELECT count(*)=5 AND bool_and(c.relrowsecurity AND c.relforcerowsecurity
+        AND has_table_privilege(current_user,c.oid,'SELECT')
+        AND (CASE WHEN c.relname='catchment_v2_identity_links' THEN NOT has_table_privilege(current_user,c.oid,'INSERT')
+          ELSE has_table_privilege(current_user,c.oid,'INSERT') END)
+        AND NOT has_table_privilege(current_user,c.oid,'UPDATE,DELETE,TRUNCATE'))
+        FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public'
+        AND c.relname IN ('catchment_v2_identity_links','catchment_v2_requests','catchment_v2_deliveries',
+         'catchment_v2_revision_reviews','catchment_v2_quote_bindings'))
+        AND has_function_privilege(current_user,'public.lock_catchment_grant(text)','EXECUTE')
+        AND has_column_privilege(current_user,'public.service_catchment_cases','state','UPDATE')
+       ELSE to_regclass('public.catchment_v2_requests') IS NULL END AS catchment_boundary,
       CASE WHEN EXISTS(SELECT 1 FROM public.schema_migrations WHERE name='398_ev_report_share_revocations.sql')
         THEN EXISTS(SELECT 1 FROM pg_class c JOIN pg_roles r ON r.oid=c.relowner
           WHERE c.oid=to_regclass('public.ev_report_share_revocations') AND r.rolname='vmms_ev_share_history_owner'
@@ -104,7 +116,7 @@ export default{
           AND NOT has_table_privilege(current_user,c.oid,'UPDATE,DELETE,TRUNCATE'))
         ELSE to_regclass('public.ev_report_share_revocations') IS NULL END AS revocation_boundary`,
       [reviewedProductionLedger,reviewedProductionLedger.slice(0,-1)]);
-    if(Object.values(checked.rows[0]??{}).length!==21||Object.values(checked.rows[0]).some(x=>x!==true))throw Error('Production ACL/schema gate failed.');
+    if(Object.values(checked.rows[0]??{}).length!==22||Object.values(checked.rows[0]).some(x=>x!==true))throw Error('Production ACL/schema gate failed.');
     await c.query('ROLLBACK');
    }catch(e){await c.query('ROLLBACK').catch(()=>undefined);throw e;}finally{c.release();}
    if(typeof env.AUTH_PRODUCTION?.fetch!=='function')throw Error('Auth service binding is missing.');
