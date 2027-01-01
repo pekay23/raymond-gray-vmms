@@ -17,7 +17,8 @@ export async function proveStaffUiDatabase(owner:Pool,base:string) {
  const pg=createRequire(new URL('../apps/api/package.json',import.meta.url))('pg') as typeof import('pg');
  // Model the hosted owner's pre-existing admin-only membership from a
  // different grantor. The grant and retirement must preserve it.
- await owner.query(`CREATE ROLE ui_proof_membership_grantor NOLOGIN SUPERUSER;
+ await owner.query(`CREATE ROLE ui_proof_membership_grantor NOLOGIN;
+  GRANT vmms_identity_function_owner TO ui_proof_membership_grantor WITH ADMIN TRUE;
   GRANT vmms_identity_function_owner TO vmms_staging_owner
     WITH ADMIN TRUE, INHERIT FALSE, SET FALSE GRANTED BY ui_proof_membership_grantor`);
  const membershipSql=`SELECT grantor,admin_option,inherit_option,set_option FROM pg_auth_members
