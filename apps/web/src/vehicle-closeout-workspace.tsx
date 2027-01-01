@@ -4,11 +4,22 @@ import {z} from 'zod';
 import {orderPath,request} from './api';
 import type {WorkOrder} from './api';
 import {Button,Failure,FormError,Loading,useOnline,useToast} from './ui';
+import {formatCurrencyMinorUnits} from './formatting';
+
+const settlementSchema=z.object({invoiceId:z.string().uuid(),number:z.string(),balance:z.object({
+  currency:z.string(),totalMinor:z.string(),allocatedMinor:z.string(),refundedMinor:z.string(),creditedMinor:z.string(),
+  paidMinor:z.string(),dueMinor:z.string(),pendingRefund:z.boolean(),payerMatches:z.boolean(),settled:z.boolean(),
+})});
+function settlementAmount(amount:string,currency:string){
+  try{return formatCurrencyMinorUnits(amount,currency);}catch{return 'Amount unavailable';}
+}
 
 const workspaceSchema=z.object({
   version:z.number().int().positive(),taskClass:z.string().nullable(),
   policy:z.object({id:z.string().uuid(),inspectionRequired:z.boolean()}).nullable(),
-  canComplete:z.boolean(),canRelease:z.boolean(),canInspect:z.boolean(),canPostInspect:z.boolean(),releaseId:z.string().uuid().nullable(),canHandover:z.boolean(),canReviewHandover:z.boolean().optional().default(false),handoverBlockers:z.array(z.object({code:z.string(),message:z.string()})).optional().default([]),invoices:z.array(z.object({id:z.string().uuid(),number:z.string()})),effectiveG2Available:z.boolean()
+  canComplete:z.boolean(),canRelease:z.boolean(),canInspect:z.boolean(),canPostInspect:z.boolean(),releaseId:z.string().uuid().nullable(),canHandover:z.boolean(),canReviewHandover:z.boolean().optional().default(false),handoverBlockers:z.array(z.object({code:z.string(),message:z.string()})).optional().default([]),invoices:z.array(z.object({id:z.string().uuid(),number:z.string()})),effectiveG2Available:z.boolean(),
+  canReviewSettlement:z.boolean().optional().default(false),settlementReview:z.array(settlementSchema).optional().default([]),
+  settlementReviewLimited:z.boolean().optional().default(false)
 });
 const resultSchema=z.object({id:z.string().uuid(),workOrderId:z.string().uuid(),version:z.number().int().positive()});
 
@@ -47,6 +58,21 @@ export function VehicleCloseoutWorkspace({siteId,order,showGuidance,refresh}:{
       <p className="text-sm">Applicable policy · {query.data.taskClass?.replaceAll('-',' ')} · {policy.inspectionRequired?'Independent inspection required':'Inspection requirement set by approved policy'}</p>}
     {!canComplete&&!canRelease&&!canInspect&&<p className="text-sm text-zinc-600">Your account has no current closeout authority. Ask the authorised technical manager to review the grant.</p>}
     {canReviewHandover&&handoverBlockers.length>0&&<div role="status" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950"><h3 className="font-semibold">Commercial handover is blocked</h3><ul className="mt-1 list-disc pl-5">{handoverBlockers.map(item=><li key={item.code}>{item.message}</li>)}</ul></div>}
+    {query.data.canReviewSettlement&&query.data.settlementReview.length>0&&<section aria-label="Invoice settlement review" className="space-y-3">
+      <h3 className="font-semibold">Invoice settlement review</h3>
+      <p className="text-sm text-zinc-600">Amounts are shown separately for each issued invoice. This review does not authorise handover or combine payers.</p>
+      {query.data.settlementReview.map(({invoiceId,number,balance:b})=><article key={invoiceId} className="rounded border p-3">
+        <h4 className="font-medium">{number}</h4>
+        <dl className="grid gap-1 text-sm sm:grid-cols-2">
+          {([['Issued total',b.totalMinor],['Verified allocations',b.allocatedMinor],['Refunded',b.refundedMinor],
+            ['Credited',b.creditedMinor],['Net paid',b.paidMinor],['Net due',b.dueMinor]] as const).map(([label,value])=>
+              <div key={label}><dt className="text-zinc-600">{label}</dt><dd>{settlementAmount(value,b.currency)}</dd></div>)}
+        </dl>
+        <p className="mt-2 text-sm">{!b.payerMatches?'Payer differs from the work order.':
+          b.pendingRefund?'A refund is pending.':b.settled?'Net invoice balance matches.':'Net invoice balance remains open.'}</p>
+      </article>)}
+      {query.data.settlementReviewLimited&&<p role="status">Only the first 20 invoices are shown. Review the remaining invoices in Finance.</p>}
+    </section>}
     {actions.length>0&&<div className="flex flex-wrap gap-2">{actions.map(item=>
       <Button key={item.path} type="button" variant="secondary" onClick={()=>{save.reset();setAction(item.path);}}>{item.label}</Button>)}</div>}
     {(policy||action==='commercial-handover')&&action&&<form className="grid gap-3 border-t pt-4" onSubmit={event=>{

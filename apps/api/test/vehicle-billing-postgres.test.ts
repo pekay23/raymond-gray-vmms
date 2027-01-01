@@ -303,7 +303,18 @@ test('approved source through checked invoice, allocation and receipt',async()=>
  const pendingCloseout=await readVehicleCloseoutWorkspace(runtime,scope(allocator),order,randomUUID());
  assert.equal(pendingCloseout.canReviewHandover,true);
  assert.equal(pendingCloseout.canHandover,false);
+ assert.equal(pendingCloseout.canReviewSettlement,false);
+ assert.deepEqual(pendingCloseout.settlementReview,[],'Handover authority alone does not disclose invoice amounts');
  assert.ok(pendingCloseout.handoverBlockers.some(b=>b.code==='REFUND_PENDING'));
+ await admin.query(`INSERT INTO staff_authority_grants(id,organisation_id,site_id,staff_user_id,capability,grant_revision,granted_by,basis_reference,valid_from)
+   VALUES($1,$2,$3,$4,'finance.invoice.read',1,$4,'Synthetic invoice review authority',now()-interval '1 day')`,
+   [randomUUID(),org,site,allocator]);
+ const review=await readVehicleCloseoutWorkspace(runtime,scope(allocator),order,randomUUID());
+ assert.equal(review.canReviewSettlement,true);
+ assert.equal(review.settlementReview[0]?.invoiceId,issuedRevisionId);
+ assert.equal(review.settlementReview[0]?.balance.totalMinor,'30000');
+ assert.equal(review.settlementReview[0]?.balance.pendingRefund,true);
+ assert.equal(review.settlementReview[0]?.balance.settled,false);
  const deniedCloseout=await readVehicleCloseoutWorkspace(runtime,scope(head),order,randomUUID());
  assert.equal(deniedCloseout.canReviewHandover,false);
  assert.deepEqual(deniedCloseout.handoverBlockers,[]);
@@ -376,6 +387,9 @@ test('approved source through checked invoice, allocation and receipt',async()=>
  const readyCloseout=await readVehicleCloseoutWorkspace(runtime,scope(allocator),order,randomUUID());
  assert.equal(readyCloseout.canHandover,true);
  assert.deepEqual(readyCloseout.handoverBlockers,[]);
+ assert.equal(readyCloseout.settlementReview[0]?.balance.paidMinor,'25000');
+ assert.equal(readyCloseout.settlementReview[0]?.balance.dueMinor,'25000');
+ assert.equal(readyCloseout.settlementReview[0]?.balance.settled,true);
  const g5={workOrderId:order,expectedWorkOrderVersion:version+2,technicalReleaseId:release,
   invoiceRevisionId:issuedRevisionId,recipientName:'Synthetic recipient',custodyReference:'TEST-CUSTODY',handoverNotes:'Synthetic race'};
  const hazard={expectedVersion:version+2,scope:{kind:'workOrder' as const},category:'safety' as const,

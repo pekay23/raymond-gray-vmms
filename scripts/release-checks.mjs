@@ -27,6 +27,7 @@ export const verificationCommands = [
   ['role-workspaces-browser', ['run', 'verify:role-workspaces']],
   ['service-requests-browser', ['run', 'verify:service-requests-browser']],
   ['invoice-preview-browser', ['run', 'verify:invoice-preview-browser']],
+  ['g5-settlement-browser', ['run', 'verify:g5-settlement-browser']],
   ['g5-handover-browser', ['run', 'verify:g5-handover-browser']],
   ['g2-progression-browser', ['run', 'verify:g2-progression']],
   ['hv-responsibilities-browser', ['run', 'verify:hv-responsibilities']],

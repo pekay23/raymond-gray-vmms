@@ -59,6 +59,7 @@
     "verify:checklist-review-browser": "node scripts/checklist-review-browser.mjs",
     "verify:checklist-preparation-browser": "node scripts/checklist-preparation-browser.mjs",
     "verify:invoice-preview-browser": "node --import tsx scripts/invoice-preview-browser.mjs --run",
+    "verify:g5-settlement-browser": "node scripts/g5-settlement-browser.mjs",
     "verify:g5-handover-browser": "node --import tsx scripts/g5-browser-proof.mjs --run",
     "verify:g2-progression": "node --import tsx scripts/g2-browser-proof.mjs --run --inspection --scan",
     "verify:hv-responsibilities": "node --import tsx scripts/hv-responsibilities-browser.mjs --run",
