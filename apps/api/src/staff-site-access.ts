@@ -121,7 +121,11 @@ export async function readStaffAccountAudit(pool:Database,scope:Scope,requestId:
   return scoped(pool,scope,async client=>{
     await requireActiveReadMembership(client,scope);
     await requireOperatorRole(client,scope);
-    const rows=await client.query(`SELECT e.id,e.event_type AS "eventType",e.created_at AS "createdAt",
+    const rows=await client.query(`SELECT e.id,
+      -- The general Operator activity view must not disclose an HR employment end.
+      -- The original event and its profile reference remain in the protected audit.
+      CASE WHEN e.event_type='staff-account.offboarding-suspended'
+        THEN 'staff-account.site-access-changed' ELSE e.event_type END AS "eventType",e.created_at AS "createdAt",
       u.display_name AS "actorName",e.aggregate_version AS version
       FROM public.domain_events e JOIN public.staff_users u ON u.id=e.actor_id
       WHERE e.organisation_id=$1 AND e.site_id=$2

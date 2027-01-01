@@ -6265,6 +6265,11 @@ test('approved employment end requires independent HR review and an authorised O
   const audit=await admin.query(`SELECT count(*)::int AS n FROM domain_events WHERE organisation_id=$1 AND site_id=$2
     AND event_type='staff-account.offboarding-suspended' AND previous_state->>'offboardingProfileId'=$3`,[orgA,siteA,currentProfile]);
   assert.equal(audit.rows[0].n,1);
+  // General account activity shows the access change without exposing the HR cause.
+  const activity=await app.inject({url:base+'/staff/account-audit',headers:headers(operator)});
+  assert.equal(activity.statusCode,200,activity.body);
+  assert.ok(activity.json().items.some((item:{eventType:string})=>item.eventType==='staff-account.site-access-changed'));
+  assert.ok(!activity.json().items.some((item:{eventType:string})=>item.eventType==='staff-account.offboarding-suspended'));
   // Simulate a later independently authorised restoration. Old sessions must
   // remain invalid for this site even if its membership becomes active again.
   await admin.query('UPDATE memberships SET active=true WHERE user_id=$1 AND site_id=$2',[target,siteA]);
