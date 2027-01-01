@@ -73,8 +73,8 @@ try{
  await page.getByLabel('Verified registered address').fill('Synthetic address');
  await page.getByLabel('Verified Accra-based account').selectOption('no');
  await page.getByLabel('Accepted evidence ID',{exact:true}).fill(id);
- await page.getByLabel('Reason',{exact:true}).last().fill('Synthetic verification');
- await page.getByRole('button',{name:'Record action'}).last().click();
+ await page.getByText('Account, membership and route administration',{exact:true}).locator('..').getByLabel('Reason',{exact:true}).fill('Synthetic verification');
+ await page.getByText('Account, membership and route administration',{exact:true}).locator('..').getByRole('button',{name:'Record action'}).click();
  for(let i=0;i<50&&!account;i++)await new Promise(r=>setTimeout(r,100));
  assert.deepEqual(account,{partyId:id,vehicleId:id,registeredAddress:'Synthetic address',accraBased:false,evidenceId:id,reason:'Synthetic verification'});
  assert.deepEqual(errors,[]);
