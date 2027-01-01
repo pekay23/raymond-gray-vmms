@@ -25,6 +25,7 @@ export type SensitiveReadAction =
   | 'platform-failed-transfers-read-prepared'
   | 'partner-claims-read-prepared'
   | 'partner-tasks-read-prepared'
+  | 'vehicle-g5-settlement-read-prepared'
   | 'vehicle-billing-workspace-read-prepared'
   | 'vehicle-finance-report-read-prepared'
   | 'work-order-queue-read-prepared'

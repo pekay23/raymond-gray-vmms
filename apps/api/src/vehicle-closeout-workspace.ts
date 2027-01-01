@@ -4,6 +4,7 @@ import {vehicleTaskClass} from './vehicle-task-class.js';
 import {requireWorkOrderReadAccess} from './work-order-access.js';
 import {assertG2Dispatch} from './g2-dispatch.js';
 import {readG5InvoiceBalance,readG5Settlement} from './vehicle-g5-settlement.js';
+import {recordSensitiveRead} from './sensitive-read-audit.js';
 
 export async function readVehicleCloseoutWorkspace(pool:Database,scope:Scope,orderId:string,requestId:string) {
   await requireWorkOrderReadAccess(pool,scope);
@@ -76,6 +77,8 @@ export async function readVehicleCloseoutWorkspace(pool:Database,scope:Scope,ord
             settlementReview.push({invoiceId:row.id,number:row.number_text,
               balance:await readG5InvoiceBalance(client,scope,row.id,row,work.rows[0].client_party_id)});
           }
+          // The financial projection is returned only after its audit commits.
+          await recordSensitiveRead(client,scope,'vehicle-g5-settlement-read-prepared',settlementReview.length,requestId);
         }
         if(!invoices.length)block('ISSUED_INVOICE_REQUIRED','An issued invoice is required.');
         else {

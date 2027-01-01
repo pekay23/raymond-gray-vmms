@@ -3,7 +3,9 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { readFile, readdir } from 'node:fs/promises';
 import { before, after, test } from 'node:test';
 import pg from 'pg';
-import { makePool } from '../src/db.js';
+import { makePool,scoped } from '../src/db.js';
+import { readG5InvoiceBalance } from '../src/vehicle-g5-settlement.js';
+import { recordSensitiveRead } from '../src/sensitive-read-audit.js';
 import { approveVehicleBillingPolicy,proposeVehicleBillingSource,proposeVehicleTariffAttendance,approveVehicleBillingSource,
   checkVehicleInvoice,issueVehicleInvoice,allocateVehicleInvoicePayment,issueVehicleReceipt } from '../src/vehicle-billing-commands.js';
 import { recordVerifiedExternalPayment } from '../src/external-payment.js';
@@ -41,7 +43,14 @@ const org=randomUUID(),site=randomUUID(),payer=randomUUID(),customer=randomUUID(
  checker=randomUUID(),issuer=randomUUID(),verifier=randomUUID(),allocator=randomUUID(),receiptIssuer=randomUUID(),head=randomUUID();
 const scope=(actorId:string)=>({organisationId:org,siteId:site,actorId});
 const actors=[proposer,approver,checker,issuer,verifier,allocator,receiptIssuer,head];
+let createdRestrictedRole=false;
 before(async()=>{
+ if(process.env.VMMS_TEST_G5_CF_RESTRICTED==='yes') {
+  assert.equal(new URL(ownerUrl!).hostname,'127.0.0.1');
+  assert.equal(new URL(runtimeUrl!).hostname,'127.0.0.1');
+  await owner.query('CREATE ROLE vmms_cf_runtime LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS');
+  createdRestrictedRole=true;
+ }
  const role=await owner.query("SELECT 1 FROM pg_roles WHERE rolname='vmms_runtime'");
  if(!role.rowCount) await owner.query("CREATE ROLE vmms_runtime LOGIN PASSWORD 'vmms_runtime_local_development_only' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS");
  await owner.query(`CREATE DATABASE ${databaseName}`);
@@ -88,7 +97,10 @@ before(async()=>{
 after(async()=>{
  await runtime.end();await admin.end();
  // Scoped fixture pools are closed; no forced termination is needed.
- try { await owner.query(`DROP DATABASE IF EXISTS ${databaseName}`); } finally { await owner.end(); }
+ try {
+  await owner.query(`DROP DATABASE IF EXISTS ${databaseName}`);
+  if(createdRestrictedRole) await owner.query('DROP ROLE vmms_cf_runtime');
+ } finally { await owner.end(); }
 });
 test('returning vehicle shows only scoped jobs without a recorded handover',async()=>{
  const result=await readVehicleRelatedWork(runtime,scope(head),vehicle,randomUUID());
@@ -300,7 +312,8 @@ test('approved source through checked invoice, allocation and receipt',async()=>
  const placement=randomUUID();
  await admin.query("INSERT INTO aggregate_roots(id,organisation_id,site_id,aggregate_type) VALUES($1,$2,$3,'staff-role-placement')",[placement,org,site]);
  await admin.query("INSERT INTO staff_role_placements(id,organisation_id,site_id,staff_user_id,role_code,revision,created_by,updated_by) VALUES($1,$2,$3,$4,'supervisor',1,$4,$4)",[placement,org,site,allocator]);
- const pendingCloseout=await readVehicleCloseoutWorkspace(runtime,scope(allocator),order,randomUUID());
+ const pendingReadId=randomUUID();
+ const pendingCloseout=await readVehicleCloseoutWorkspace(runtime,scope(allocator),order,pendingReadId);
  assert.equal(pendingCloseout.canReviewHandover,true);
  assert.equal(pendingCloseout.canHandover,false);
  assert.equal(pendingCloseout.canReviewSettlement,false);
@@ -309,16 +322,69 @@ test('approved source through checked invoice, allocation and receipt',async()=>
  await admin.query(`INSERT INTO staff_authority_grants(id,organisation_id,site_id,staff_user_id,capability,grant_revision,granted_by,basis_reference,valid_from)
    VALUES($1,$2,$3,$4,'finance.invoice.read',1,$4,'Synthetic invoice review authority',now()-interval '1 day')`,
    [randomUUID(),org,site,allocator]);
- const review=await readVehicleCloseoutWorkspace(runtime,scope(allocator),order,randomUUID());
+ const reviewReadId=randomUUID();
+ const review=await readVehicleCloseoutWorkspace(runtime,scope(allocator),order,reviewReadId);
  assert.equal(review.canReviewSettlement,true);
  assert.equal(review.settlementReview[0]?.invoiceId,issuedRevisionId);
  assert.equal(review.settlementReview[0]?.balance.totalMinor,'30000');
  assert.equal(review.settlementReview[0]?.balance.pendingRefund,true);
  assert.equal(review.settlementReview[0]?.balance.settled,false);
- const deniedCloseout=await readVehicleCloseoutWorkspace(runtime,scope(head),order,randomUUID());
+ if(process.env.VMMS_TEST_G5_CF_RESTRICTED==='yes') {
+  // Migration 406 supplies the restricted finance and audit privileges.
+  const cfUrl=new URL(scopedUrl);cfUrl.username='vmms_cf_runtime';cfUrl.password='';
+  const cf=makePool(cfUrl.toString());
+  try {
+   await scoped(cf,scope(allocator),async c=>{
+    const acl=await c.query(`SELECT current_user AS role,
+      has_column_privilege(current_user,'public.sensitive_read_events','action','INSERT') AS audit,
+      has_table_privilege(current_user,'public.vehicle_invoice_revisions','UPDATE') AS invoice_update,
+      has_table_privilege(current_user,'public.sensitive_read_events','SELECT') AS audit_read`);
+    assert.deepEqual(acl.rows[0],{role:'vmms_cf_runtime',audit:true,invoice_update:false,audit_read:false});
+    const authority=await c.query("SELECT public.lock_vehicle_operation_grant('finance.invoice.read') AS g");
+    assert.ok(authority.rows[0].g);
+    const invoice=await c.query('SELECT total_minor,currency_code,payer_party_id FROM public.vehicle_invoice_revisions WHERE id=$1',[issuedRevisionId]);
+    assert.equal(invoice.rowCount,1);
+    const balance=await readG5InvoiceBalance(c,scope(allocator),issuedRevisionId,invoice.rows[0],payer);
+    assert.equal(balance.pendingRefund,true);
+    await recordSensitiveRead(c,scope(allocator),'vehicle-g5-settlement-read-prepared',1,randomUUID());
+   });
+   await scoped(cf,{...scope(allocator),siteId:randomUUID()},async c=>{
+    assert.equal((await c.query('SELECT id FROM public.vehicle_invoice_revisions WHERE id=$1',[issuedRevisionId])).rowCount,0);
+    assert.equal((await c.query("SELECT public.lock_vehicle_operation_grant('finance.invoice.read') AS g")).rows[0].g,null);
+   });
+   await scoped(cf,scope(head),async c=>{
+    assert.equal((await c.query('SELECT id FROM public.vehicle_invoice_revisions WHERE id=$1',[issuedRevisionId])).rowCount,0);
+    assert.equal((await c.query("SELECT public.lock_vehicle_operation_grant('finance.invoice.read') AS g")).rows[0].g,null);
+   });
+   await assert.rejects(()=>scoped(cf,scope(allocator),c=>recordSensitiveRead(c,scope(head),
+     'vehicle-g5-settlement-read-prepared',1,randomUUID())),e=>(e as {code?:string}).code==='42501');
+   await assert.rejects(()=>scoped(cf,scope(allocator),c=>c.query(
+     'UPDATE public.vehicle_invoice_revisions SET total_minor=0 WHERE id=$1',[issuedRevisionId])),
+     e=>(e as {code?:string}).code==='42501');
+  } finally {await cf.end();}
+ }
+ const deniedReadId=randomUUID();
+ const deniedCloseout=await readVehicleCloseoutWorkspace(runtime,scope(head),order,deniedReadId);
  assert.equal(deniedCloseout.canReviewHandover,false);
  assert.deepEqual(deniedCloseout.handoverBlockers,[]);
  assert.deepEqual(deniedCloseout.invoices,[]);
+ const audits=await admin.query(`SELECT actor_id,action,projection_revision,result_count,request_id
+   FROM sensitive_read_events WHERE organisation_id=$1 AND site_id=$2 AND request_id=ANY($3::uuid[])
+   AND action='vehicle-g5-settlement-read-prepared'`,[org,site,[pendingReadId,reviewReadId,deniedReadId]]);
+ assert.deepEqual(audits.rows,[{actor_id:allocator,action:'vehicle-g5-settlement-read-prepared',
+   projection_revision:1,result_count:1,request_id:reviewReadId}]);
+ // A failed audit insert must prevent disclosure of the financial projection.
+ await admin.query(`CREATE FUNCTION synthetic_fail_g5_audit() RETURNS trigger LANGUAGE plpgsql AS $$
+   BEGIN IF NEW.action='vehicle-g5-settlement-read-prepared' THEN RAISE EXCEPTION 'Synthetic audit failure'; END IF;
+   RETURN NEW; END $$`);
+ await admin.query('CREATE TRIGGER synthetic_fail_g5_audit BEFORE INSERT ON sensitive_read_events FOR EACH ROW EXECUTE FUNCTION synthetic_fail_g5_audit()');
+ try {
+   await assert.rejects(()=>readVehicleCloseoutWorkspace(runtime,scope(allocator),order,randomUUID()),/Synthetic audit failure/);
+ } finally {
+   await admin.query('DROP TRIGGER synthetic_fail_g5_audit ON sensitive_read_events');
+   await admin.query('DROP FUNCTION synthetic_fail_g5_audit()');
+ }
+
  await assert.rejects(()=>verifyVehicleRefund(runtime,scope(verifier),randomUUID(),refundId,{
   id:randomUUID(),externalReference:'TEST-REFUND',evidenceId:evidence,originalRouteVerified:true,creditNote:null,reason:'Missing credit',
  }));
@@ -378,7 +444,6 @@ test('approved source through checked invoice, allocation and receipt',async()=>
  await assert.rejects(()=>readVehicleBillingWorkspace(runtime,{...scope(issuer),siteId:randomUUID()}));
  const headReport=await readVehicleFinanceReport(runtime,scope(head));
  assert.deepEqual(headReport.items,report.items);
- const {scoped}=await import('../src/db.js');
  await scoped(runtime,scope(head),async client=>{
   const raw=await client.query('SELECT id FROM public.vehicle_invoice_revisions WHERE organisation_id=$1 AND site_id=$2',[org,site]);
   assert.equal(raw.rowCount,0,'Head totals do not grant raw invoice access');
