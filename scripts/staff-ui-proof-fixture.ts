@@ -23,6 +23,8 @@ export async function changeStaffUiFixture(pool:Pool,operation:'check'|'seed'|'r
    EXISTS(SELECT 1 FROM schema_migrations WHERE name='404_staff_role_access_reauthentication.sql') AS ledger`,[f.database])).rows[0];
   assert.ok(Object.values(gate).every(v=>v===true));
   await c.query("SELECT pg_advisory_xact_lock(hashtextextended('vmms-staff-ui-proof-20261231',0))");
+  // FORCE RLS also applies to non-superuser table owners in hosted staging.
+  await c.query("SELECT set_config('app.organisation_id',$1,true),set_config('app.site_id',$2,true)",[fixtureOrg,f.site]);
   if(operation==='seed'||operation==='check'){
    const existing=(await c.query('SELECT name FROM organisations WHERE id=$1',[fixtureOrg])).rows[0];
    const ids=[fixtureAdmin,f.switchUser];
