@@ -18,26 +18,13 @@ const inputSchema=z.object({
 
 // Only an explicitly authorised HR reader may see the minimal offboarding queue.
 async function requireOffboardingReader(client:import('pg').PoolClient) {
-  const result=await client.query("SELECT public.lock_vehicle_hr_grant('hr.record.read') AS grant");
-  if(!result.rows[0]?.grant) throw new ApiError(403,'HR_GRANT_REQUIRED','Current HR record-read authority is required.');
+  try { await client.query('SELECT public.require_staff_offboarding_access()'); }
+  catch(error) {
+    if((error as {code?:string}).code==='42501')
+      throw new ApiError(403,'HR_GRANT_REQUIRED','Current HR read and Operator authority are required.');
+    throw error;
+  }
 }
-
-const endedProfiles=`SELECT p.id AS "profileId",p.staff_user_id AS "staffUserId",u.display_name AS "displayName",
-  m.access_revision AS revision,m.can_write AS "canWrite"
-  FROM public.vehicle_employee_profiles p
-  JOIN public.vehicle_hr_decisions d ON d.organisation_id=p.organisation_id AND d.site_id=p.site_id
-    AND d.request_id=p.id AND d.decision='approved'
-  JOIN public.memberships m ON m.site_id=p.site_id AND m.user_id=p.staff_user_id AND m.active
-  JOIN public.staff_users u ON u.id=p.staff_user_id AND u.active
-  WHERE p.organisation_id=$1 AND p.site_id=$2 AND p.employment_end IS NOT NULL
-    AND p.employment_end < (clock_timestamp() AT TIME ZONE public.current_scoped_site_timezone())::date
-    AND NOT EXISTS (SELECT 1 FROM public.vehicle_employee_profiles newer
-      WHERE newer.organisation_id=p.organisation_id AND newer.site_id=p.site_id
-        AND newer.staff_user_id=p.staff_user_id AND newer.profile_revision>p.profile_revision)
-    AND NOT EXISTS (SELECT 1 FROM public.staff_role_placements role
-      WHERE role.organisation_id=p.organisation_id AND role.site_id=p.site_id
-        AND role.staff_user_id=p.staff_user_id AND role.state='active'
-        AND role.role_code IN ('vmms-operator','system-administrator'))`;
 
 const offboardingItem=z.object({profileId:uuid,staffUserId:uuid,displayName:z.string(),
   revision:z.number().int().positive(),canWrite:z.boolean()}).strict();
@@ -48,8 +35,9 @@ export async function listStaffOffboarding(pool:Database,scope:Scope,requestId:s
     await requireActiveReadMembership(client,scope);
     await requireOperatorRole(client,scope);
     await requireOffboardingReader(client);
-    const rows=await client.query(endedProfiles+' AND p.staff_user_id<>$3 ORDER BY u.display_name,u.id LIMIT $4 OFFSET $5',
-      [scope.organisationId,scope.siteId,scope.actorId,size+1,(n-1)*size]);
+    const rows=await client.query(`SELECT profile_id AS "profileId",staff_user_id AS "staffUserId",
+      display_name AS "displayName",revision,can_write AS "canWrite"
+      FROM public.staff_offboarding_candidates() ORDER BY display_name,staff_user_id LIMIT $1 OFFSET $2`,[size+1,(n-1)*size]);
     const items=rows.rows.slice(0,size).map(row=>offboardingItem.parse(row));
     await recordSensitiveRead(client,scope,'vehicle-hr-read-prepared',items.length,requestId);
     return {items,page:n,hasMore:rows.rows.length>size};
@@ -99,17 +87,16 @@ export async function changeStaffSiteAccess(pool:Database,scope:Scope,commandId:
       if(body.offboardingProfileId) {
         if(body.active||body.canWrite!==previous.canWrite)
           throw new ApiError(409,'OFFBOARDING_ACTION_INVALID','Offboarding only suspends existing site access.');
-        const eligible=await client.query(endedProfiles+' AND p.staff_user_id=$3 AND p.id=$4',
-          [scope.organisationId,scope.siteId,target,body.offboardingProfileId]);
-        if(!eligible.rowCount) throw new ApiError(409,'OFFBOARDING_NOT_CURRENT',
-          'The approved employment end is not current or has not passed. Refresh the offboarding queue.');
       }
       try {
-        await client.query('SELECT public.change_staff_site_access($1,$2,$3,$4)',
+        if(body.offboardingProfileId) await client.query('SELECT public.suspend_staff_employment_access($1,$2,$3)',
+          [target,body.expectedVersion,body.offboardingProfileId]);
+        else await client.query('SELECT public.change_staff_site_access($1,$2,$3,$4)',
           [target,body.expectedVersion,body.active,body.canWrite]);
       } catch(error) {
         const code=(error as {code?:string}).code;
-        if(code==='40001') throw new ApiError(409,'STALE_VERSION','Site access changed. Refresh and review the current access.');
+        if(code==='40001') throw new ApiError(409,body.offboardingProfileId?'OFFBOARDING_NOT_CURRENT':'STALE_VERSION',
+          'Site access or the approved employment end changed. Refresh and review the current access.');
         if(code==='42501') throw new ApiError(403,'PROTECTED_ACCOUNT','This site access change is not permitted.');
         if(code==='P0002') throw new ApiError(404,'SITE_ACCOUNT_NOT_FOUND','This staff account is not available at this site.');
         throw error;

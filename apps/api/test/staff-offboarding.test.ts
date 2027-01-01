@@ -18,11 +18,12 @@ function fixture(options:{hr?:boolean;eligible?:boolean;protected?:boolean}={}){
       if(/^(BEGIN|COMMIT|ROLLBACK)$/.test(sql)||/set_config|pg_advisory_xact_lock/.test(sql))return rows([]);
       if(/lock_membership/.test(sql))return rows([{can_write:true}]);
       if(/p.role_code='vmms-operator'/.test(sql))return rows([{role_code:'vmms-operator'}]);
-      if(/lock_vehicle_hr_grant/.test(sql))return rows([{grant:options.hr===false?null:{id:randomUUID()}}]);
+      if(/require_staff_offboarding_access/.test(sql)){if(options.hr===false)throw Object.assign(Error('denied'),{code:'42501'});return rows([]);}
       if(/SELECT fingerprint,response/.test(sql))return rows([]);
-      if(/FROM public.vehicle_employee_profiles p/.test(sql))return rows(options.eligible===false?[]:[{profileId:profile}]);
+
       if(/SELECT u.id,u.display_name/.test(sql))return rows([{...before,protected:options.protected??false,
         ...(changed?{active:false,revision:2}:{})}]);
+      if(/suspend_staff_employment_access/.test(sql)){if(options.eligible===false)throw Object.assign(Error('stale'),{code:'40001'});changed=true;return rows([]);}
       if(/change_staff_site_access/.test(sql)){changed=true;return rows([]);}
       if(/INSERT INTO/.test(sql))return rows([]);
       throw Error('Unexpected query '+sql);
@@ -61,10 +62,9 @@ test('approved current employment end suspends access and writes audit, receipt 
   assert.equal(result.active,false);
   assert.equal(result.revision,2);
   assert.ok(calls.some(c=>/vehicle-hr:/.test(String(c.args))));
-  const eligibility=calls.find(c=>/FROM public.vehicle_employee_profiles p/.test(c.sql));
-  assert.deepEqual(eligibility?.args,[scope.organisationId,scope.siteId,target,profile]);
-  assert.match(eligibility!.sql,/employment_end < .*current_scoped_site_timezone/);
-  assert.match(eligibility!.sql,/newer.profile_revision>p.profile_revision/);
+  const suspension=calls.find(c=>/suspend_staff_employment_access/.test(c.sql));
+  assert.deepEqual(suspension?.args,[target,1,profile]);
+  assert.ok(!calls.some(c=>/change_staff_site_access/.test(c.sql)));
   const event=calls.find(c=>/INSERT INTO domain_events/.test(c.sql));
   assert.equal(event?.args?.[7],'staff-account.offboarding-suspended');
   assert.equal(JSON.parse(String(event?.args?.[9])).offboardingProfileId,profile);

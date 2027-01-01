@@ -44,3 +44,8 @@ test('G5 settlement audit remains outside the approved production migration ledg
   assert.equal(catchmentProductionLedger.at(-1),'401_service_catchment_recovery.sql');
   assert.throws(()=>assertReviewedManifest(localMigrationLedger,catchmentProductionLedger));
 });
+
+test('offboarding is excluded from approved catchment production ledger',()=>{
+  assert.equal(catchmentProductionLedger.at(-1),'401_service_catchment_recovery.sql');
+  assert.equal((catchmentProductionLedger as readonly string[]).includes('405_staff_employment_offboarding.sql'),false);
+});
