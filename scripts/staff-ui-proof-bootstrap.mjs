@@ -57,6 +57,8 @@ async function main(){
   try{
    await c.query('BEGIN');
    await c.query('CREATE ROLE '+role+' LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOINHERIT NOBYPASSRLS PASSWORD '+pg.escapeLiteral(password));
+   assert.match(process.env.GITHUB_SHA||'',/^[a-f0-9]{40}$/);
+   await c.query('COMMENT ON ROLE '+role+' IS '+pg.escapeLiteral('vmms-ui-proof-bootstrap:'+process.env.GITHUB_SHA));
    phase='restricted-grants';
    await c.query(await readFile(new URL('./sql/staff-ui-proof-restricted-grants.sql',import.meta.url),'utf8'));
    phase='queue-guard';

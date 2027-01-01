@@ -10,10 +10,14 @@ on:
       ui_operation:
         description: Isolated synthetic UI operation
         type: choice
-        options: [verify, hosted-public-review, bootstrap, enable, disable, retire]
+        options: [verify, hosted-public-review, bootstrap, enable, disable, retire, recover-partial]
         default: verify
       confirm_sha:
         description: Exact reviewed commit for staging mutations
+        type: string
+        required: false
+      confirm_partial_hyperdrive_id:
+        description: Exact orphaned Hyperdrive ID, or none if absent
         type: string
         required: false
       auth_ready:
@@ -131,6 +135,7 @@ jobs:
           bunx tsx --test apps/api/test/staff-ui-proof-config.test.ts
           bunx eslint apps/api/src/cloudflare-staff-ui-proof.ts apps/api/src/staff-ui-proof-config.ts apps/api/src/staff-ui-proof-invitations.ts apps/api/test/staff-ui-proof-config.test.ts scripts/staff-ui-proof-postgres.ts scripts/staff-ui-proof-fixture.ts scripts/staff-ui-proof-fixture-run.ts
           for script in scripts/staff-ui-proof-*.mjs; do node --check "$script"; done
+          node --test scripts/staff-ui-proof-recovery.test.mjs
       - name: Verify catchment staff controls in mobile Chrome
         env:
           VMMS_BROWSER_EXECUTABLE: /usr/bin/google-chrome
@@ -149,7 +154,7 @@ jobs:
           bunx wrangler deploy --dry-run --config apps/api/wrangler.staff-ui-proof.example.jsonc --outdir "$RUNNER_TEMP/staff-ui-proof-bundle"
 
   hosted-public-review:
-    if: github.event_name == 'workflow_dispatch' && inputs.ui_operation == 'hosted-public-review' && github.ref == 'refs/heads/codex/staff-ui-stage-bridge' && github.actor == 'pekay23'
+    if: github.event_name == 'workflow_dispatch' && inputs.ui_operation == 'hosted-public-review' && github.ref == 'refs/heads/codex/staff-ui-bootstrap-recovery-review' && github.actor == 'pekay23'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -165,7 +170,7 @@ jobs:
         run: node scripts/hosted-public-site-review.mjs
 
   ui-control:
-    if: github.event_name == 'workflow_dispatch' && inputs.ui_operation != 'verify' && inputs.ui_operation != 'hosted-public-review' && github.ref == 'refs/heads/codex/staff-ui-stage-bridge' && github.actor == 'pekay23'
+    if: github.event_name == 'workflow_dispatch' && inputs.ui_operation != 'verify' && inputs.ui_operation != 'hosted-public-review' && github.ref == 'refs/heads/codex/staff-ui-bootstrap-recovery-review' && github.actor == 'pekay23'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     concurrency:
@@ -180,6 +185,7 @@ jobs:
       VMMS_UI_PROOF_CONFIRM_SHA: ${{ inputs.confirm_sha }}
       VMMS_UI_PROOF_OPERATION: ${{ inputs.ui_operation }}
       VMMS_UI_PROOF_AUTH_RETIRED: ${{ inputs.auth_retired }}
+      VMMS_UI_PROOF_RECOVERY_HD: ${{ inputs.confirm_partial_hyperdrive_id }}
       VMMS_UI_PROOF_AUTH_READY: ${{ inputs.auth_ready }}
       VMMS_UI_PROOF_CONFIG_FILE: /tmp/vmms-ui-proof-wrangler.json
       WRANGLER_SEND_METRICS: 'false'
@@ -194,8 +200,8 @@ jobs:
       - name: Require exact reviewed SHA and successful full verification
         run: |
           test "$VMMS_UI_PROOF_CONFIRM_SHA" = "$GITHUB_SHA"
-          if [ "$VMMS_UI_PROOF_OPERATION" != retire ] && [ "$VMMS_UI_PROOF_OPERATION" != disable ]; then
-            gh run list --workflow vmms-current-verification.yml --branch codex/staff-ui-stage-bridge --limit 100 --json headSha,status,conclusion,event |
+          if [ "$VMMS_UI_PROOF_OPERATION" != retire ] && [ "$VMMS_UI_PROOF_OPERATION" != disable ] && [ "$VMMS_UI_PROOF_OPERATION" != recover-partial ]; then
+            gh run list --workflow vmms-current-verification.yml --branch codex/staff-ui-bootstrap-recovery-review --limit 100 --json headSha,status,conclusion,event |
               jq -e --arg sha "$GITHUB_SHA" 'any(.[]; .headSha==$sha and .status=="completed" and .conclusion=="success" and .event=="workflow_dispatch")' >/dev/null
           fi
       - name: Build the reviewed static UI
@@ -224,3 +230,7 @@ jobs:
       - name: Retire the isolated bridge
         if: inputs.ui_operation == 'retire'
         run: node scripts/staff-ui-proof-retire.mjs
+
+      - name: Recover an orphaned disabled bootstrap
+        if: inputs.ui_operation == 'recover-partial'
+        run: node scripts/staff-ui-proof-recover-partial.mjs

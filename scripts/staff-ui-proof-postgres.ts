@@ -3,6 +3,7 @@ import {randomUUID,createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
 import type {Pool} from 'pg';
+import {requireOrphanRole} from './staff-ui-proof-recovery-guards.mjs';
 import {readRoleSwitch,switchStaffRole,readSiteOrganogram,assignExistingRole} from '../apps/api/src/workforce.js';
 import {staffUiProof as f} from '../apps/api/src/staff-ui-proof-config.js';
 import {changeStaffUiFixture,fixtureOrg as org,fixtureAdmin as admin} from './staff-ui-proof-fixture.js';
@@ -26,6 +27,14 @@ export async function proveStaffUiDatabase(owner:Pool,base:string) {
   ORDER BY grantor`;
  const membershipBefore=(await owner.query(membershipSql)).rows;
  await owner.query('CREATE ROLE vmms_staff_ui_proof_worker LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOINHERIT NOBYPASSRLS');
+ // The recovery guard must recognize only the role created by this exact bootstrap.
+ const bootstrapSha='a'.repeat(40);
+ await owner.query("COMMENT ON ROLE vmms_staff_ui_proof_worker IS 'vmms-ui-proof-bootstrap:"+bootstrapSha+"'");
+ await requireOrphanRole(owner,bootstrapSha);
+ await assert.rejects(requireOrphanRole(owner,'b'.repeat(40)));
+ await owner.query('ALTER ROLE vmms_staff_ui_proof_worker CREATEDB');
+ await assert.rejects(requireOrphanRole(owner,bootstrapSha));
+ await owner.query('ALTER ROLE vmms_staff_ui_proof_worker NOCREATEDB');
  await owner.query(await readFile(new URL('./sql/staff-ui-proof-restricted-grants.sql',import.meta.url),'utf8'));
  await owner.query(await readFile(new URL('./sql/staff-ui-proof-queue-guard.sql',import.meta.url),'utf8'));
  const runtimeUrl=new URL(base);runtimeUrl.username=f.role;
@@ -119,5 +128,6 @@ export async function proveStaffUiDatabase(owner:Pool,base:string) {
  await owner.query(await readFile(new URL('./sql/staff-ui-proof-revoke-grants.sql',import.meta.url),'utf8'));
  assert.deepEqual((await owner.query(membershipSql)).rows,membershipBefore);
  await owner.query('DROP ROLE vmms_staff_ui_proof_worker');
+ await assert.rejects(requireOrphanRole(owner,bootstrapSha));
 
 }
