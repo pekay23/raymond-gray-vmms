@@ -50,3 +50,31 @@ test('ledger drift and live connections stop recovery',async()=>{
  await requireNoRoleConnections({async query(){return {rowCount:0};}});
  await assert.rejects(requireNoRoleConnections({async query(){return {rowCount:1};}}));
 });
+
+test('privileged operations require a successful verify job on the exact SHA',async()=>{
+ const {mkdtemp,writeFile,rm}=await import('node:fs/promises');
+ const {tmpdir}=await import('node:os');
+ const {join,resolve}=await import('node:path');
+ const {spawnSync}=await import('node:child_process');
+ const dir=await mkdtemp(join(tmpdir(),'vmms-verify-guard-'));
+ try{
+  await writeFile(join(dir,'gh'),`#!/usr/bin/env bash
+if [ "$2" = list ]; then printf '%s' "$MOCK_RUNS"; else printf '%s' "$MOCK_JOBS"; fi
+`,{mode:0o755});
+  const run=(operation,runs,jobs,confirm=sha)=>spawnSync('bash',[resolve('scripts/staff-ui-proof-require-verification.sh')],{
+   env:{...process.env,PATH:dir+':'+process.env.PATH,GITHUB_SHA:sha,VMMS_UI_PROOF_CONFIRM_SHA:confirm,
+    VMMS_UI_PROOF_OPERATION:operation,MOCK_RUNS:JSON.stringify(runs),MOCK_JOBS:JSON.stringify({jobs})},stdio:'ignore'}).status;
+  const good={databaseId:1,headSha:sha,status:'completed',conclusion:'success',event:'workflow_dispatch'};
+  for(const op of ['bootstrap','enable','recover-partial']){
+   assert.equal(run(op,[good],[{name:'verify',conclusion:'success'}]),0);
+   assert.notEqual(run(op,[good],[{name:'hosted-public-review',conclusion:'success'},{name:'verify',conclusion:'skipped'}]),0);
+   assert.notEqual(run(op,[{...good,headSha:'c'.repeat(40)}],[{name:'verify',conclusion:'success'}]),0);
+   assert.notEqual(run(op,[good],[{name:'verify',conclusion:'failure'}]),0);
+  }
+  for(const op of ['disable','retire']){
+   assert.equal(run(op,[],[]),0);
+   assert.notEqual(run(op,[],[],'wrong'),0);
+  }
+  assert.notEqual(run('unexpected',[],[]),0);
+ }finally{await rm(dir,{recursive:true,force:true});}
+});

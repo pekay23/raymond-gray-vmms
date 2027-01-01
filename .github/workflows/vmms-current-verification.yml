@@ -198,20 +198,7 @@ jobs:
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
       - name: Require exact reviewed SHA and successful full verification
-        run: |
-          test "$VMMS_UI_PROOF_CONFIRM_SHA" = "$GITHUB_SHA"
-          if [ "$VMMS_UI_PROOF_OPERATION" = recover-partial ]; then
-            runs=$(gh run list --workflow vmms-current-verification.yml --branch codex/staff-ui-bootstrap-recovery-review --limit 100 --json databaseId,headSha,status,conclusion,event)
-            ids=$(echo "$runs" | jq -r --arg sha "$GITHUB_SHA" '.[] | select(.headSha==$sha and .status=="completed" and .conclusion=="success" and .event=="workflow_dispatch") | .databaseId')
-            verified=false
-            for id in $ids; do
-              if gh run view "$id" --json jobs | jq -e '.jobs | any(.name=="verify" and .conclusion=="success")' >/dev/null; then verified=true; break; fi
-            done
-            test "$verified" = true
-          elif [ "$VMMS_UI_PROOF_OPERATION" != retire ] && [ "$VMMS_UI_PROOF_OPERATION" != disable ]; then
-            gh run list --workflow vmms-current-verification.yml --branch codex/staff-ui-bootstrap-recovery-review --limit 100 --json headSha,status,conclusion,event |
-              jq -e --arg sha "$GITHUB_SHA" 'any(.[]; .headSha==$sha and .status=="completed" and .conclusion=="success" and .event=="workflow_dispatch")' >/dev/null
-          fi
+        run: bash scripts/staff-ui-proof-require-verification.sh
       - name: Build the reviewed static UI
         if: inputs.ui_operation == 'bootstrap' || inputs.ui_operation == 'enable' || inputs.ui_operation == 'disable'
         run: bun run --filter @vmms/web build
