@@ -17,3 +17,8 @@ activation still requires scoped Auth and Vehicle Services proof, approved
 management boundary and hours, Finance tariffs and payer terms, technical
 grants, location-provider privacy approval and separate deployment authorization.
 Marketplace dispatch stays disabled.
+
+The integrated staff UI candidate additionally includes migration
+`404_staff_role_access_reauthentication.sql`. Its production activation remains
+unapproved. See the [current requirements and hosted review](../verification/requirements-hosted-release-review-2027-01-01.md)
+for the failed hosted pilot, cleanup and remaining release gates.

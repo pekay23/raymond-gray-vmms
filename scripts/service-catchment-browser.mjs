@@ -45,7 +45,7 @@ try{
  await page.getByText('Record an authorised action',{exact:true}).click();
  await page.locator('select').filter({has:page.locator('option[value="insurer-payer"]')}).selectOption('insurer-payer');
  await page.getByLabel('Existing authorised insurer access ID').fill(id);
- await page.getByLabel('Reason',{exact:true}).fill('Synthetic binding');
+ await page.getByLabel('Reason',{exact:true}).last().fill('Synthetic binding');
  await page.getByRole('button',{name:'Record action'}).click();
  await page.waitForFunction(()=>true);
  for(let i=0;i<50&&!binding;i++)await new Promise(r=>setTimeout(r,100));
