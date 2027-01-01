@@ -84,7 +84,7 @@ import {readG2ReviewQueue} from './g2-review-queue.js';
 import { readTechnicalScopeReview, recordTechnicalScopeReview, technicalScopeReviewInput } from './g2-technical-scope-review.js';
 import { payerScopeResponseInputSchema, recordPayerScopeResponse } from './work-order-scope-responses.js';
 import { assignExistingRole, endRolePlacement, readHeadOverview, readHeadSiteActivity, readSiteOrganogram } from './workforce.js';
-import { changeStaffSiteAccess, listStaffSiteAccess, readStaffAccountAudit } from './staff-site-access.js';
+import { changeStaffSiteAccess, listStaffSiteAccess, listStaffOffboarding, readStaffAccountAudit } from './staff-site-access.js';
 import { activateStaffAccount, listStaffAccountProvisioningRequests, requestStaffAccountProvisioning, staffAccountProvisioningRequestInputSchema } from './staff-account-admin.js';
 import { readMyPartnerTasks } from './partner-tasks.js';
 import { listStaffMessages, markStaffMessageRead, sendStaffMessage } from './staff-messages.js';
@@ -1521,6 +1521,13 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
     const {siteId}=z.object({siteId:uuid}).parse(request.params);
     const {page}=z.object({page:z.coerce.number().int().min(1).max(10000).default(1)}).strict().parse(request.query);
     const result=await readStaffAccountAudit(pool,await authorisedScope(pool,request,siteId,false,'operator-account'),request.id,page);
+    reply.header('Cache-Control','no-store');
+    return result;
+  });
+  app.get('/api/v1/sites/:siteId/staff/offboarding',async(request,reply)=>{
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    const {page}=z.object({page:z.coerce.number().int().min(1).max(10000).default(1)}).strict().parse(request.query);
+    const result=await listStaffOffboarding(pool,await authorisedScope(pool,request,siteId,false,'operator-account'),request.id,page);
     reply.header('Cache-Control','no-store');
     return result;
   });

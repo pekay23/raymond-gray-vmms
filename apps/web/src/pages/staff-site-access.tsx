@@ -95,9 +95,81 @@ export function StaffSiteAccess() {
   </section>;
 }
 
+const offboardingList=z.object({
+  items:z.array(z.object({profileId:z.string().uuid(),staffUserId:z.string().uuid(),
+    displayName:z.string(),revision:z.number().int().positive(),canWrite:z.boolean()})),
+  page:z.number().int().positive(),hasMore:z.boolean(),
+});
+
+/** The Operator must also hold current HR read authority to see this queue. */
+export function StaffOffboarding(){
+  const {site}=useStaff(),online=useOnline(),client=useQueryClient(),toast=useToast();
+  const [page,setPage]=useState(1),[selected,setSelected]=useState<z.infer<typeof offboardingList>["items"][number]|null>(null);
+  const [reason,setReason]=useState(""),[error,setError]=useState<unknown>(null);
+  const attempt=useRef<{body:string;key:string}|null>(null);
+  const base=sitePath(site.id)+"/staff";
+  const list=useQuery({queryKey:["staff-offboarding",site.id,page],
+    queryFn:()=>request(base+"/offboarding?page="+page,offboardingList),enabled:online,retry:false});
+  const suspend=useMutation({
+    mutationFn:()=>{
+      if(!selected)throw Error("Select an employee.");
+      const body={expectedVersion:selected.revision,active:false,canWrite:selected.canWrite,
+        offboardingProfileId:selected.profileId,reason:reason.trim()};
+      const fingerprint=JSON.stringify({target:selected.staffUserId,...body});
+      if(!attempt.current||attempt.current.body!==fingerprint)
+        attempt.current={body:fingerprint,key:crypto.randomUUID()};
+      return request(base+"/site-access/"+selected.staffUserId,itemSchema,
+        {method:"POST",commandId:attempt.current.key,body});
+    },
+    onSuccess:async()=>{
+      attempt.current=null;setSelected(null);setReason("");setError(null);
+      toast("Site access suspended and existing VMMS sessions revoked.");
+      await Promise.all(["staff-offboarding","staff-site-access","staff-account-audit"]
+        .map(key=>client.invalidateQueries({queryKey:[key,site.id]})));
+    },
+    onError:async err=>{
+      setError(err);
+      if(err instanceof ApiError&&err.status===409){
+        attempt.current=null;setSelected(null);
+        await client.invalidateQueries({queryKey:["staff-offboarding",site.id]});
+      }
+    },
+  });
+  if(list.error instanceof ApiError&&list.error.status===403)
+    return <p className="text-sm text-zinc-600">The approved employment-end queue requires current HR read authority as well as the Operator role.</p>;
+  return <section className="panel mb-8 p-5 sm:p-6" aria-labelledby="offboarding-heading">
+    <h2 id="offboarding-heading" className="section-title">Approved employment ends</h2>
+    <p className="mt-2 text-sm text-zinc-600">Review ended employment profiles and explicitly suspend site access. Protected accounts require the controlled recovery process.</p>
+    {!online&&<p role="status">Connect to review offboarding.</p>}
+    {online&&list.isPending&&<Loading label="Loading approved employment ends"/>}
+    {list.isError&&<Failure error={list.error} retry={()=>void list.refetch()}/>}
+    {list.data&&(!list.data.items.length?<Empty title="No eligible profiles">There are no eligible ended profiles on this page.</Empty>:
+      <ul className="space-y-2">{list.data.items.map(item=><li key={item.profileId}>
+        <Button type="button" variant="secondary" onClick={()=>{setSelected(item);setReason("");setError(null);}}>
+          Review {item.displayName}
+        </Button>
+      </li>)}</ul>)}
+    {list.data&&<nav aria-label="Offboarding pages" className="flex gap-3">
+      <Button type="button" variant="secondary" disabled={page===1} onClick={()=>setPage(p=>p-1)}>Previous</Button>
+      <Button type="button" variant="secondary" disabled={!list.data.hasMore} onClick={()=>setPage(p=>p+1)}>Next</Button>
+    </nav>}
+    {selected&&<form className="mt-5 space-y-3" onSubmit={event=>{event.preventDefault();if(reason.trim())suspend.mutate();}}>
+      <h3 className="font-semibold">Suspend site access for {selected.displayName}</h3>
+      <p>This revokes current VMMS sessions. Confirm the approved employment end before continuing.</p>
+      <label htmlFor="offboarding-reason">Reason</label>
+      <textarea id="offboarding-reason" required maxLength={500} value={reason} onChange={e=>setReason(e.target.value)}/>
+      <FormError error={error}/>
+      <div className="flex gap-3">
+        <Button type="submit" disabled={!online||suspend.isPending||!reason.trim()}>Suspend site access</Button>
+        <Button type="button" variant="secondary" onClick={()=>setSelected(null)}>Cancel</Button>
+      </div>
+    </form>}
+  </section>;
+}
+
 const auditSchema=z.object({
   items:z.array(z.object({
-    id:z.string().uuid(),eventType:z.enum(["staff-account.provisioning-requested","staff-account.site-access-changed","staff-account.activated"]),
+    id:z.string().uuid(),eventType:z.enum(["staff-account.provisioning-requested","staff-account.site-access-changed","staff-account.activated","staff-account.offboarding-suspended"]),
     createdAt:z.string(),actorName:z.string(),version:z.number().int().positive(),
   })),page:z.number().int().positive(),hasMore:z.boolean(),
 });

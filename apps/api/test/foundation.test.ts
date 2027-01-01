@@ -146,6 +146,12 @@ async function create(jar:Record<string,string>,siteId:string,vin:string,key=ran
 }
 
 before(async()=>{
+  if(process.env.VMMS_TEST_CF_RUNTIME==='yes') {
+    assert.equal(new URL(ownerUrl).hostname,'127.0.0.1');
+    assert.equal(new URL(runtimeUrl).hostname,'127.0.0.1');
+    assert.equal(new URL(runtimeUrl).username,'vmms_cf_runtime');
+    await owner.query('CREATE ROLE vmms_cf_runtime LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS');
+  }
   if (!(await owner.query("SELECT 1 FROM pg_roles WHERE rolname='vmms_runtime'")).rows.length) {
     await owner.query("CREATE ROLE vmms_runtime LOGIN PASSWORD 'vmms_runtime_local_development_only' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS");
   }
@@ -153,6 +159,15 @@ before(async()=>{
   const migrations=new URL('../migrations/',import.meta.url);
   for(const migration of (await readdir(migrations)).filter(file=>file.endsWith('.sql')).sort()) {
     await admin.query(await readFile(new URL(migration,migrations),'utf8'));
+  }
+  if(process.env.VMMS_TEST_CF_RUNTIME==='yes') {
+    // Mirror the restricted runtime ACLs in this disposable database, as in the Workerd proof.
+    const grantQuery="SELECT format('GRANT %s ON %s %I.%I TO vmms_cf_runtime;',a.privilege_type,CASE c.relkind WHEN 'S' THEN 'SEQUENCE' ELSE 'TABLE' END,n.nspname,c.relname) AS statement,a.is_grantable,a.privilege_type FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace CROSS JOIN LATERAL aclexplode(c.relacl) a WHERE n.nspname='public' AND c.relkind IN ('r','p','v','m','S','f') AND a.grantee=(SELECT oid FROM pg_roles WHERE rolname='vmms_runtime') UNION ALL SELECT format('GRANT %s (%I) ON TABLE %I.%I TO vmms_cf_runtime;',a.privilege_type,att.attname,n.nspname,c.relname),a.is_grantable,a.privilege_type FROM pg_attribute att JOIN pg_class c ON c.oid=att.attrelid JOIN pg_namespace n ON n.oid=c.relnamespace CROSS JOIN LATERAL aclexplode(att.attacl) a WHERE n.nspname='public' AND NOT att.attisdropped AND a.grantee=(SELECT oid FROM pg_roles WHERE rolname='vmms_runtime') UNION ALL SELECT format('GRANT %s ON FUNCTION %I.%I(%s) TO vmms_cf_runtime;',a.privilege_type,n.nspname,p.proname,pg_get_function_identity_arguments(p.oid)),a.is_grantable,a.privilege_type FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace CROSS JOIN LATERAL aclexplode(p.proacl) a WHERE n.nspname='public' AND a.grantee=(SELECT oid FROM pg_roles WHERE rolname='vmms_runtime') UNION ALL SELECT format('GRANT %s ON SCHEMA %I TO vmms_cf_runtime;',a.privilege_type,n.nspname),a.is_grantable,a.privilege_type FROM pg_namespace n CROSS JOIN LATERAL aclexplode(n.nspacl) a WHERE n.nspname='public' AND a.grantee=(SELECT oid FROM pg_roles WHERE rolname='vmms_runtime') ORDER BY statement";
+    for(const grant of (await admin.query(grantQuery)).rows) {
+      assert.equal(grant.is_grantable,false);
+      assert.ok(!['TRUNCATE','CREATE'].includes(grant.privilege_type));
+      await admin.query(grant.statement);
+    }
   }
   await admin.query('INSERT INTO organisations(id,name) VALUES($1,$2),($3,$4)',[orgA,'Synthetic A',orgB,'Synthetic B']);
   await admin.query('INSERT INTO sites(id,organisation_id,code,name) VALUES($1,$2,$3,$4),($5,$2,$6,$7),($8,$9,$10,$11)',[siteA,orgA,'A','Site A',siteA2,'A2','Site A2',siteB,orgB,'B','Site B']);
@@ -6108,4 +6123,55 @@ test('parts inventory preserves quarantine, independent release, serial uniquene
  assert(replacement.id!==serial.id);
  await reject(()=>receiveParts(runtime,scope,randomUUID(),{...serialBody,replacesId:serial.id}),409);
  await assert.rejects(()=>scoped(runtime,scope,c=>c.query('DELETE FROM parts_stock_movements WHERE receipt_id=$1',[receipt.id])));
+});
+
+test('approved employment end requires independent HR review and an authorised Operator to suspend access',async()=>{
+  const target=randomUUID();
+  await admin.query(`INSERT INTO staff_users(id,username,display_name,password_hash)
+    SELECT $1,'test-offboarding-target','Synthetic Offboarding Target',password_hash FROM staff_users WHERE id=$2`,[target,actorA]);
+  await admin.query('INSERT INTO memberships(user_id,site_id,can_write) VALUES($1,$2,true)',[target,siteA]);
+  const grant=async(user:string,cap:string)=>{
+    const revision=await admin.query(`SELECT coalesce(max(grant_revision),0)+1 AS revision FROM staff_authority_grants
+      WHERE organisation_id=$1 AND site_id=$2 AND staff_user_id=$3 AND capability=$4`,[orgA,siteA,user,cap]);
+    await admin.query(`INSERT INTO staff_authority_grants(id,organisation_id,site_id,staff_user_id,capability,grant_revision,
+      granted_by,basis_reference,valid_from) VALUES($1,$2,$3,$4,$5,$6,$7,'Synthetic test authority',now()-interval '1 minute')`,
+    [randomUUID(),orgA,siteA,user,cap,revision.rows[0].revision,actorA]);
+  };
+  await grant(actorA,'hr.record.prepare');
+  await grant(workerA,'hr.record.approve');
+  const operator=await signIn('test-operator-a'),reviewer=await signIn('test-worker-a'),employee=await signIn('test-offboarding-target');
+  const base=`/api/v1/sites/${siteA}`;
+  const queue=()=>app.inject({url:base+'/staff/offboarding',headers:headers(operator)});
+  const denied=await queue();
+  assert.equal(denied.statusCode,403,denied.body);
+  const created=await app.inject({method:'POST',url:base+'/vehicle-hr/requests',headers:headers(jarA),payload:{
+    kind:'profile',subjectId:target,content:{employmentClass:'permanent',employmentStart:'2020-01-01',
+      employmentEnd:'2020-12-31',payrollStart:null,displayJobTitle:null,expectedRevision:0},reason:'Synthetic employment end',
+  }});
+  assert.equal(created.statusCode,201,created.body);
+  const profileId=created.json().id as string;
+  const decision=await app.inject({method:'POST',url:base+'/vehicle-hr/requests/'+profileId+'/decision',
+    headers:headers(reviewer),payload:{decision:'approved',reason:'Independent synthetic review'}});
+  assert.equal(decision.statusCode,201,decision.body);
+  assert.equal((await queue()).statusCode,403,'Operator role alone cannot read HR records.');
+  await grant(operatorA,'hr.record.read');
+  const listed=await queue();
+  assert.equal(listed.statusCode,200,listed.body);
+  assert.ok(listed.json().items.some((item:{profileId:string})=>item.profileId===profileId));
+  const path=base+'/staff/site-access/'+target, key=randomUUID();
+  const body={expectedVersion:1,active:false,canWrite:true,offboardingProfileId:profileId,reason:'Synthetic offboarding'};
+  const post=(payload:typeof body,id=randomUUID(),jar=operator)=>app.inject({method:'POST',url:path,headers:headers(jar,id),payload});
+  const invalid=await post({...body,offboardingProfileId:randomUUID()});
+  assert.equal(invalid.statusCode,409,invalid.body);
+  const forbidden=await post(body,randomUUID(),reviewer);
+  assert.equal(forbidden.statusCode,403,forbidden.body);
+  const suspended=await post(body,key);
+  assert.equal(suspended.statusCode,200,suspended.body);
+  const replay=await post(body,key);
+  assert.equal(replay.statusCode,200,replay.body);
+  assert.deepEqual(replay.json(),suspended.json());
+  assert.equal((await app.inject({url:'/api/v1/session',headers:headers(employee)})).json().authenticated,false);
+  const audit=await admin.query(`SELECT count(*)::int AS n FROM domain_events WHERE organisation_id=$1 AND site_id=$2
+    AND event_type='staff-account.offboarding-suspended' AND previous_state->>'offboardingProfileId'=$3`,[orgA,siteA,profileId]);
+  assert.equal(audit.rows[0].n,1);
 });

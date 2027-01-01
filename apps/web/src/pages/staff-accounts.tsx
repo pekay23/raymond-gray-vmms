@@ -11,7 +11,7 @@ import {
   staffAccountProvisioningRequestsSchema,
 } from "../api";
 import { useStaff } from "../workspace";
-import { StaffAccountAudit, StaffSiteAccess } from "./staff-site-access";
+import { StaffAccountAudit, StaffOffboarding, StaffSiteAccess } from "./staff-site-access";
 import { Badge, Button, Empty, Failure, FormError, Loading, PageHeading, dateTime, useOnline, useToast } from "../ui";
 
 const queuedRequestSchema=staffAccountProvisioningRequestSchema;
@@ -136,6 +136,7 @@ export function StaffAccounts(){
     {!site.canWrite&&<div role="status" className="mb-6 border-l-2 border-l-zinc-500 bg-zinc-100 px-4 py-3 text-sm text-zinc-700">This account has read-only access at this site.</div>}
 
     {site.roleCodes.includes("vmms-operator")&&<StaffSiteAccess/>}
+    {site.roleCodes.includes("vmms-operator")&&<StaffOffboarding/>}
     <section className="panel mb-8" aria-labelledby="new-staff-request">
       <div className="panel-heading">
         <div>

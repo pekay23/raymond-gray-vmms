@@ -45,6 +45,7 @@
     "verify:head-overview-browser": "node scripts/head-overview-browser.mjs",
     "verify:messages-browser": "node scripts/messages-browser.mjs",
     "verify:my-assigned-tasks-browser": "node scripts/my-assigned-tasks-browser.mjs",
+    "verify:staff-offboarding-browser": "node scripts/staff-offboarding-browser.mjs",
     "verify:staff-account-browser": "node scripts/staff-account-browser.mjs",
     "verify:role-fixture-logins": "node scripts/local-role-fixtures/verify-logins.mjs",
     "verify:owner-role-fixture": "node scripts/local-role-fixtures/verify-owner-claim.mjs",
