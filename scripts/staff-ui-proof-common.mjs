@@ -22,14 +22,23 @@ export async function cf(path,method='GET',body){
  const json=await r.json();if(json.success!==true)throw Error('Cloudflare operation rejected');return json.result;
 }
 export async function ownerUri(){
- assert.ok(process.env.NEON_API_KEY);
- const u=new URL('https://console.neon.tech/api/v2/projects/'+names.project+'/connection_uri');
- for(const [k,v] of Object.entries({branch_id:names.branch,database_name:names.database,role_name:names.owner,pooled:'false'}))u.searchParams.set(k,v);
- const r=await fetch(u,{headers:{authorization:'Bearer '+process.env.NEON_API_KEY}});
- if(!r.ok)throw Error('Isolated Neon connection unavailable');
- const uri=new URL((await r.json()).uri);
- assert.equal(decodeURIComponent(uri.username),names.owner);assert.equal(uri.pathname,'/'+names.database);
- assert.ok(/^ep-ancient-snow-bjasmex7[.]/.test(uri.hostname));return uri;
+ // The owner enters only this direct staging URI into a protected CI secret.
+ // Never include the input or URL parser errors in diagnostics.
+ try {
+  const uri=new URL(process.env.VMMS_UI_STAGE_OWNER_URI||'');
+  if(!['postgres:','postgresql:'].includes(uri.protocol)||
+    uri.hostname!=='ep-ancient-snow-bjasmex7.c-3.eu-west-2.aws.neon.tech'||
+    (uri.port&&uri.port!=='5432')||decodeURIComponent(uri.username)!==names.owner||
+    !uri.password||uri.pathname!=='/'+names.database||uri.hash||
+    [...uri.searchParams.keys()].some(k=>!['sslmode','channel_binding'].includes(k))||
+    uri.searchParams.getAll('sslmode').length!==1||
+    !['require','verify-full'].includes(uri.searchParams.get('sslmode'))||
+    uri.searchParams.getAll('channel_binding').length>1||
+    (uri.searchParams.has('channel_binding')&&uri.searchParams.get('channel_binding')!=='require'))
+   throw Error();
+  uri.searchParams.set('sslmode','verify-full');
+  return uri;
+ }catch{throw Error('Protected isolated staging connection required.');}
 }
 export async function getHyperdrive(){
  const list=await cf('/hyperdrive/configs');

@@ -7,7 +7,9 @@ import {migrationChecksums} from '../apps/api/src/migration-checksums.ts';
 import {assertMigrationChecksum} from '../apps/api/src/migration-plan.ts';
 const pg=createRequire(new URL('../apps/api/package.json',import.meta.url))('pg');
 assert.equal(process.env.VMMS_CATCHMENT_STAGE_MIGRATION,'approved-synthetic-only');
-const url=(await readFile(process.env.VMMS_EMPLOYEE_STAGE_OWNER_URL_FILE,'utf8')).trim();
+const url=process.env.VMMS_UI_STAGE_OWNER_URI
+ ? (await (await import('./staff-ui-proof-common.mjs')).ownerUri()).toString()
+ : (await readFile(process.env.VMMS_EMPLOYEE_STAGE_OWNER_URL_FILE,'utf8')).trim();
 const pool=new pg.Pool({connectionString:url,connectionTimeoutMillis:15000});
 const c=await pool.connect();
 try{
