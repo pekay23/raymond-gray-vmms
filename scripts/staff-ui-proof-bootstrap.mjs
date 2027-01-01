@@ -39,11 +39,12 @@ async function main(){
   const pre=(await pool.query(`SELECT current_database()=$1 AS db,current_user=$2 AS owner,
    NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname=$3) AS no_role,
    (SELECT max(name) FROM public.schema_migrations) AS ledger`,[database,owner,role])).rows[0];
-  assert.ok(pre.db&&pre.owner&&pre.no_role&&pre.ledger==='402_scoped_staff_realm_revocation.sql','Unexpected staging state');
+  assert.ok(pre.db&&pre.owner&&pre.no_role&&['402_scoped_staff_realm_revocation.sql','404_staff_role_access_reauthentication.sql'].includes(pre.ledger),'Unexpected staging state');
   phase='synthetic-migration';
   const migration=spawnSync(resolve('apps/api/node_modules/.bin/tsx'),['scripts/catchment-stage-migrate.mjs'],{
    env:{PATH:process.env.PATH,HOME:process.env.HOME,VMMS_CATCHMENT_STAGE_MIGRATION:'approved-synthetic-only',
-    VMMS_UI_STAGE_OWNER_URI:uri.toString()},stdio:'ignore',timeout:180000});
+    VMMS_UI_STAGE_OWNER_URI:uri.toString(),...(pre.ledger==='404_staff_role_access_reauthentication.sql'
+     ?{VMMS_CATCHMENT_STAGE_RESUME:'verified-404'}:{})},stdio:'ignore',timeout:180000});
   if(migration.status!==0)throw Error('Synthetic migration failed');
   phase='restricted-role';
   const password=randomBytes(48).toString('base64url');
@@ -51,8 +52,11 @@ async function main(){
   try{
    await c.query('BEGIN');
    await c.query('CREATE ROLE '+role+' LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOINHERIT NOBYPASSRLS PASSWORD '+pg.escapeLiteral(password));
+   phase='restricted-grants';
    await c.query(await readFile(new URL('./sql/staff-ui-proof-restricted-grants.sql',import.meta.url),'utf8'));
+   phase='queue-guard';
    await c.query(await readFile(new URL('./sql/staff-ui-proof-queue-guard.sql',import.meta.url),'utf8'));
+   phase='role-verification';
    const check=(await c.query(`SELECT NOT has_column_privilege($1,'public.staff_users','password_hash','SELECT') AS no_password,
     NOT has_table_privilege($1,'public.schema_migrations','INSERT,UPDATE,DELETE') AS readonly_ledger,
     NOT has_schema_privilege($1,'public','CREATE') AS no_create`,[role])).rows[0];
@@ -69,4 +73,4 @@ async function main(){
  }finally{await pool.end();}
 }
 main().catch(error=>{console.error('Isolated staging bootstrap failed at '+phase+
- (Number.isInteger(error?.status)?' (HTTP '+error.status+')':'')+'. Inspect resource metadata before retry.');process.exitCode=1;});
+ (Number.isInteger(error?.status)?' (HTTP '+error.status+')':/^[0-9A-Z]{5}$/.test(error?.code??'')?' (SQLSTATE '+error.code+')':'')+'. Inspect resource metadata before retry.');process.exitCode=1;});

@@ -1,6 +1,10 @@
 -- Isolated synthetic UI proof retirement only. Revoke the exact reviewed grants.
 -- The owner creates the dedicated NOINHERIT
 -- login separately through protected credential custody. Never run on production.
+-- Preserve the pre-existing owner membership and its grantor/options exactly.
+CREATE TEMP TABLE ui_proof_owner_membership_before ON COMMIT DROP AS
+ SELECT roleid,member,grantor,admin_option,inherit_option,set_option FROM pg_auth_members
+ WHERE roleid='vmms_identity_function_owner'::regrole AND member=current_user::regrole;
 DO $proof$
 DECLARE
   t text; col record; f record; privilege text;
@@ -48,7 +52,8 @@ BEGIN
     END LOOP;
   END LOOP;
   FOR f IN SELECT p.oid,p.oid::regprocedure AS signature FROM pg_proc p
-    JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.proname=ANY(functions)
+    JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.proname=ANY(functions) AND p.proowner<>
+      'vmms_identity_function_owner'::regrole
   LOOP
     IF NOT has_function_privilege('vmms_runtime',f.oid,'EXECUTE') THEN
       RAISE EXCEPTION 'Reference runtime lacks function permission %',f.signature;
@@ -57,3 +62,48 @@ BEGIN
   END LOOP;
 END
 $proof$;
+
+-- The identity owner grants or revokes only the enumerated functions. The
+-- temporary role switch follows the existing migration ownership pattern.
+GRANT vmms_identity_function_owner TO CURRENT_USER;
+SET LOCAL ROLE vmms_identity_function_owner;
+DO $identity$
+DECLARE
+  f record;
+  functions constant text[] := ARRAY[
+    'resolve_active_staff_identity','active_staff_user','create_staff_session',
+    'revoke_staff_session','current_staff_session','current_staff_session_sites',
+    'create_oidc_login_transaction','cancel_oidc_login_transaction','expire_oidc_login_transactions',
+    'consume_oidc_login_transaction','oidc_login_is_revoked','record_staff_session_mfa',
+    'staff_session_has_recent_mfa','bind_staff_session_realm_version','current_staff_session_realm_context',
+    'process_scoped_oidc_revocation','process_oidc_logout','lock_membership','current_staff_site_access',
+    'change_staff_site_access','invalidate_staff_site_role_access','enqueue_staff_invitation_action',
+    'activate_verified_staff_account','create_oidc_rp_logout_transaction','cancel_oidc_rp_logout_transaction',
+    'consume_oidc_rp_logout_transaction','expire_oidc_rp_logout_transactions'
+  ];
+BEGIN
+  FOR f IN SELECT p.oid,p.oid::regprocedure AS signature FROM pg_proc p
+    JOIN pg_namespace n ON n.oid=p.pronamespace
+    WHERE n.nspname='public' AND p.proname=ANY(functions)
+      AND p.proowner='vmms_identity_function_owner'::regrole
+  LOOP
+    IF NOT has_function_privilege('vmms_runtime',f.oid,'EXECUTE') THEN
+      RAISE EXCEPTION 'Reference runtime lacks function permission %',f.signature;
+    END IF;
+    EXECUTE format('REVOKE EXECUTE ON FUNCTION %s FROM %I',f.signature,'vmms_staff_ui_proof_worker');
+  END LOOP;
+END $identity$;
+SET LOCAL ROLE NONE;
+REVOKE vmms_identity_function_owner FROM CURRENT_USER;
+DO $membership$
+BEGIN
+ IF EXISTS (
+  (SELECT roleid,member,grantor,admin_option,inherit_option,set_option FROM pg_auth_members
+   WHERE roleid='vmms_identity_function_owner'::regrole AND member=current_user::regrole
+   EXCEPT SELECT * FROM ui_proof_owner_membership_before)
+  UNION ALL
+  (SELECT * FROM ui_proof_owner_membership_before EXCEPT
+   SELECT roleid,member,grantor,admin_option,inherit_option,set_option FROM pg_auth_members
+   WHERE roleid='vmms_identity_function_owner'::regrole AND member=current_user::regrole)
+ ) THEN RAISE EXCEPTION 'Identity owner membership changed'; END IF;
+END $membership$;

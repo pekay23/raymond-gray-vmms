@@ -15,6 +15,15 @@ export async function proveStaffUiDatabase(owner:Pool,base:string) {
  const url=new URL(base);
  assert.equal(url.hostname,'127.0.0.1');assert.equal(url.pathname,'/raymond_gray_vmms_employee_stage');
  const pg=createRequire(new URL('../apps/api/package.json',import.meta.url))('pg') as typeof import('pg');
+ // Model the hosted owner's pre-existing admin-only membership from a
+ // different grantor. The grant and retirement must preserve it.
+ await owner.query(`CREATE ROLE ui_proof_membership_grantor NOLOGIN SUPERUSER;
+  GRANT vmms_identity_function_owner TO vmms_staging_owner
+    WITH ADMIN TRUE, INHERIT FALSE, SET FALSE GRANTED BY ui_proof_membership_grantor`);
+ const membershipSql=`SELECT grantor,admin_option,inherit_option,set_option FROM pg_auth_members
+  WHERE roleid='vmms_identity_function_owner'::regrole AND member='vmms_staging_owner'::regrole
+  ORDER BY grantor`;
+ const membershipBefore=(await owner.query(membershipSql)).rows;
  await owner.query('CREATE ROLE vmms_staff_ui_proof_worker LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOINHERIT NOBYPASSRLS');
  await owner.query(await readFile(new URL('./sql/staff-ui-proof-restricted-grants.sql',import.meta.url),'utf8'));
  await owner.query(await readFile(new URL('./sql/staff-ui-proof-queue-guard.sql',import.meta.url),'utf8'));
@@ -90,4 +99,8 @@ export async function proveStaffUiDatabase(owner:Pool,base:string) {
   assert.equal((await owner.query('SELECT 1 FROM staff_users WHERE id=ANY($1::uuid[]) AND active',[[admin,f.switchUser]])).rowCount,0);
   console.log('PASS synthetic UI restricted SQL, independent role switch both directions, session invalidation, self-denial, audit and guarded invitation processing');
  }finally{await runtime.end();}
+ await owner.query(await readFile(new URL('./sql/staff-ui-proof-revoke-grants.sql',import.meta.url),'utf8'));
+ assert.deepEqual((await owner.query(membershipSql)).rows,membershipBefore);
+ await owner.query('DROP ROLE vmms_staff_ui_proof_worker');
+
 }
