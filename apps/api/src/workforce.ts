@@ -337,7 +337,9 @@ export async function readHeadSiteActivity(pool:Database,scope:Scope,requestId:s
         AND (g.valid_until IS NULL OR g.valid_until>clock_timestamp())`,
     [scope.organisationId,scope.siteId,scope.actorId]);
     if(!audit.rowCount) await requireHeadRole(client,scope);
-    const rows=await client.query(`SELECT event.id,to_char(event.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt",event.event_type AS "eventType",
+    const rows=await client.query(`SELECT event.id,to_char(event.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt",
+      CASE WHEN event.event_type='staff-account.offboarding-suspended'
+        THEN 'staff-account.site-access-changed' ELSE event.event_type END AS "eventType",
       event.aggregate_type AS "aggregateType",event.aggregate_version AS "aggregateVersion",
       CASE WHEN event.aggregate_type='work-order' THEN order_row.reference ELSE NULL END AS "workOrderReference",
       actor.display_name AS "actorName"

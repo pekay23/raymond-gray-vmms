@@ -21,10 +21,16 @@ try {
       const json=(body,status=200,headers={})=>route.fulfill({status,contentType:'application/json',headers,body:JSON.stringify(body)});
       if(url.pathname==='/api/v1/owner/session')return json({authenticated:false});
       if(url.pathname==='/api/v1/session')return json({authenticated:true,user:{id:operator,displayName:'Synthetic Operator'},
-        sites:[{id:site,name:'Synthetic Centre',code:'SYN',timeZone:'Africa/Accra',canWrite:true,roleCodes:['vmms-operator']}]},
+        sites:[{id:site,name:'Synthetic Centre',code:'SYN',timeZone:'Africa/Accra',canWrite:true,roleCodes:['vmms-operator','head-service-centre']}]},
         200,{'set-cookie':'vmms_csrf=synthetic; Path=/; SameSite=Strict'});
       if(url.pathname.endsWith('/staff/account-provisioning-requests'))return json({requests:[],page:1,pageSize:25,totalCount:0,totalPages:0});
-      if(url.pathname.endsWith('/staff/account-audit'))return json({items:[],page:1,hasMore:false});
+      if(url.pathname.endsWith('/staff/account-audit'))return json({items:suspended?[{
+        id:profile,eventType:'staff-account.site-access-changed',createdAt:'2026-12-31T12:00:00Z',actorName:'Synthetic Operator',version:1
+      }]:[],page:1,hasMore:false});
+      if(url.pathname.endsWith('/workforce/activity'))return json({items:[{
+        id:profile,eventType:'staff-account.site-access-changed',createdAt:'2026-12-31T12:00:00Z',
+        actorName:'Synthetic Operator',aggregateType:'staff-site-access',aggregateVersion:1,workOrderReference:null
+      }],nextCursor:null,pageSize:25});
       if(url.pathname.endsWith('/staff/site-access'))return json({items:[],page:1,hasMore:false});
       if(url.pathname.endsWith('/staff/offboarding'))return json({items:suspended?[]:[{
         profileId:profile,staffUserId:target,displayName:'Synthetic Employee',revision:1,canWrite:true
@@ -45,6 +51,12 @@ try {
     await page.getByRole('button',{name:'Suspend site access'}).click();
     await page.getByText('There are no eligible ended profiles on this page.').waitFor();
     assert.equal(posts,1);
+    await page.getByRole('heading',{name:'Account activity'}).scrollIntoViewIfNeeded();
+    await page.getByText('Site access changed',{exact:true}).waitFor();
+    await page.goto(origin+'/sites/'+site+'/activity');
+    await page.getByRole('heading',{name:'Site activity',exact:true}).waitFor();
+    await page.getByText('staff account · site access changed',{exact:true}).waitFor();
+    assert.equal(await page.getByText(/offboarding.suspended/i).count(),0);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
     await context.close();
   }

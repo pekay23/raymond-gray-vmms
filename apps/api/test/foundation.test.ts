@@ -1,3 +1,4 @@
+import {readHeadSiteActivity} from '../src/workforce.js';
 import { readCatalogue,saveCatalogue,catalogueInput } from '../src/parts-catalogue.js';
 import assert from 'node:assert/strict';
 import { before,after,test } from 'node:test';
@@ -6308,14 +6309,48 @@ test('approved employment end requires independent HR review and an authorised O
   await scoped(runtime,{organisationId:orgA,siteId:siteA,actorId:target},async c=>{
     assert.equal((await c.query('SELECT public.lock_membership($1,$2) AS can_write',[target,siteA])).rows[0].can_write,null);
   });
-  const audit=await admin.query(`SELECT count(*)::int AS n FROM domain_events WHERE organisation_id=$1 AND site_id=$2
+  const audit=await admin.query(`SELECT id,previous_state FROM domain_events WHERE organisation_id=$1 AND site_id=$2
     AND event_type='staff-account.offboarding-suspended' AND previous_state->>'offboardingProfileId'=$3`,[orgA,siteA,currentProfile]);
-  assert.equal(audit.rows[0].n,1);
+  assert.equal(audit.rowCount,1);
+  const auditId=audit.rows[0].id;
+  assert.equal(audit.rows[0].previous_state.offboardingProfileId,currentProfile);
   // General account activity shows the access change without exposing the HR cause.
   const activity=await app.inject({url:base+'/staff/account-audit',headers:headers(operator)});
   assert.equal(activity.statusCode,200,activity.body);
-  assert.ok(activity.json().items.some((item:{eventType:string})=>item.eventType==='staff-account.site-access-changed'));
+  assert.equal(activity.json().items.find((item:{id:string})=>item.id===auditId)?.eventType,'staff-account.site-access-changed');
   assert.ok(!activity.json().items.some((item:{eventType:string})=>item.eventType==='staff-account.offboarding-suspended'));
+  assert.ok(activity.json().items.every((item:object)=>Object.keys(item).sort().join(',')==='actorName,createdAt,eventType,id,version'));
+  const deniedActivity=await app.inject({url:base+'/staff/account-audit',headers:headers(reviewer)});
+  assert.equal(deniedActivity.statusCode,403);
+  const activityUrl=new URL(testRuntimeUrl);
+  if(process.env.VMMS_TEST_OFFBOARDING_RESTRICTED==='yes'){
+    // The restricted offboarding fixture starts with a deliberately narrow
+    // role. Mirror only the existing runtime permissions needed by this read,
+    // as the Workerd baseline fixture does, without changing any migration.
+    const columns:Record<string,string[]>={
+      staff_users:['id','display_name','active'],staff_role_placements:['organisation_id','site_id','staff_user_id','role_code','state'],
+      staff_role_profiles:['code','active'],memberships:['user_id','site_id','active'],
+      domain_events:['id','organisation_id','site_id','actor_id','event_type','created_at','aggregate_type','aggregate_id','aggregate_version'],
+      work_orders:['id','organisation_id','site_id','reference'],
+    };
+    for(const [table,names] of Object.entries(columns))for(const name of names){
+      const permitted=await admin.query("SELECT has_column_privilege($1,$2,$3,'SELECT') AS ok",
+        ['vmms_runtime','public.'+table,name]);
+      assert.equal(permitted.rows[0].ok,true,table+'.'+name);
+      await admin.query('GRANT SELECT ("'+name+'") ON public."'+table+'" TO vmms_cf_runtime');
+    }
+    const lock=await admin.query("SELECT has_function_privilege('vmms_runtime','public.lock_membership(uuid,uuid)','EXECUTE') AS ok");
+    assert.equal(lock.rows[0].ok,true);
+    await admin.query('GRANT EXECUTE ON FUNCTION public.lock_membership(uuid,uuid) TO vmms_cf_runtime');
+    activityUrl.username='vmms_cf_runtime';activityUrl.password='';
+  }
+  const activityPool=makePool(activityUrl.toString());
+  let headActivity:Awaited<ReturnType<typeof readHeadSiteActivity>>;
+  try{headActivity=await readHeadSiteActivity(activityPool,{organisationId:orgA,siteId:siteA,actorId:actorA},randomUUID(),undefined,50);}
+  finally{await activityPool.end();}
+  assert.equal(headActivity.items.find(item=>item.id===auditId)?.eventType,'staff-account.site-access-changed');
+  assert.ok(!headActivity.items.some(item=>item.eventType==='staff-account.offboarding-suspended'),
+    'General site activity must not disclose the HR offboarding event type.');
   // Simulate a later independently authorised restoration. Old sessions must
   // remain invalid for this site even if its membership becomes active again.
   await admin.query('UPDATE memberships SET active=true WHERE user_id=$1 AND site_id=$2',[target,siteA]);

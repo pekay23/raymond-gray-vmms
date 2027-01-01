@@ -29,7 +29,14 @@ Run `VMMS_PG_BIN=<postgres-bin> node scripts/workshop-hr-integration-postgres-pr
 on a machine with PostgreSQL binaries. The harness creates and removes its own
 loopback cluster. It verifies the full ordered checksum ledger and restricted
 runtime ACLs, then exercises synthetic G1, HR offboarding, G5 and catchment
-workflows. Focused contract and guidance tests are in the API test suite.
+workflows. General account and site activity redact the HR reason while the
+protected audit retains its original event and profile reference. The proof
+checks both views using the restricted runtime role.
+
+Run `node scripts/staff-offboarding-browser.mjs` for desktop and mobile
+activity rendering with synthetic API responses. This browser check does not
+replace the PostgreSQL privacy proof. Focused contract and guidance tests are
+in the API test suite.
 
 The combined candidate still needs independent source and migration review,
 exact-head CI, separate protected hosted staging acceptance and an approved
