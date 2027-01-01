@@ -23,8 +23,9 @@ schema. If postflight fails, stop and investigate metadata with the restricted
 identity before any further action. A separate approved recovery is required.
 
 The workflow is tag-triggered and uses the existing protected production
-environment. Release requires the exact verified main SHA. Public Cloudflare
-challenges stop the workflow for independent verification.
+environment. Release requires the exact verified main SHA. A Cloudflare challenge in hosted smoke checks is recorded and requires
+independent public health and sign-in verification before migration approval.
+Ordinary HTTP denial or failure still stops the release.
 
 ## Local verification
 
