@@ -2414,6 +2414,50 @@ test('intake observations are attributed, correctable, idempotent, and do not pa
   await assert.rejects(scoped(runtime,{actorId:actorA,organisationId:orgA,siteId:siteA},client=>client.query('UPDATE intake_facts SET correction_reason=$1 WHERE id=$2',['forged',first.intakeFacts[0]?.id])),error=>error instanceof Error&&'code' in error&&error.code==='42501');
 });
 
+test('G1 evidence guidance checks the latest clean scan and ignores corrected observations',async()=>{
+  const created=await create(jarA,siteA,'WVWZZZ1JZXW000097');
+  assert.equal(created.statusCode,200,created.body);
+  let order=detailSchema.parse(created.json());
+  const evidenceId=randomUUID(),sha='d'.repeat(64);
+  await admin.query(`INSERT INTO evidence_records(id,organisation_id,site_id,scan_state,sha256,media_type,size_bytes,created_by,purpose_kind,target_id,display_name,declared_media_type,quarantine_key,accepted_key)
+    VALUES($1,$2,$3,'accepted',$4,'application/pdf',128,$5,'work-order',$6,'Synthetic intake.pdf','application/pdf',$7,$8)`,
+    [evidenceId,orgA,siteA,sha,actorA,order.id,`quarantine/${evidenceId}`,`accepted/${evidenceId}`]);
+  const scan=async(attempt:number,verdict:string)=>admin.query(`INSERT INTO evidence_scan_attempts
+    (id,organisation_id,site_id,evidence_id,attempt_no,verdict,scanned_sha256,engine,engine_version,detail_code,scanned_at)
+    VALUES($1,$2,$3,$4,$5,$6,$7,'synthetic-test','1','synthetic',now())`,
+    [randomUUID(),orgA,siteA,evidenceId,attempt,verdict,sha]);
+  await scan(1,'clean');
+  await admin.query('INSERT INTO work_order_evidence_links(organisation_id,site_id,work_order_id,evidence_id,attached_by) VALUES($1,$2,$3,$4,$5)',
+    [orgA,siteA,order.id,evidenceId,actorA]);
+  const path=`/api/v1/sites/${siteA}/work-orders/${order.id}`;
+  const fact={kind:'condition-observation',area:'Synthetic door',description:'Synthetic condition',evidenceIds:[evidenceId]};
+  const recorded=await app.inject({method:'POST',url:path+'/intake-facts',headers:headers(jarA),
+    payload:{expectedVersion:order.version,fact}});
+  assert.equal(recorded.statusCode,200,recorded.body);
+  order=detailSchema.parse(recorded.json());
+  assert.ok(!order.gates[0]!.missing.some(m=>m.includes('no longer verified clean')));
+  const direct=(ids:string[])=>scoped(runtime,{organisationId:orgA,siteId:siteA,actorId:actorA},c=>
+    c.query('SELECT * FROM public.record_intake_fact($1,$2,$3::jsonb,NULL,NULL)',
+      [order.id,order.version,JSON.stringify({...fact,evidenceIds:ids})]));
+  for(const ids of [[randomUUID()],[evidenceId,evidenceId]]) {
+    await assert.rejects(()=>direct(ids),error=>(error as {code?:string}).code==='23514');
+  }
+  await scan(2,'error');
+  await assert.rejects(()=>direct([evidenceId]),error=>(error as {code?:string}).code==='23514');
+  const refreshed=await app.inject({url:path,headers:headers(jarA)});
+  assert.equal(refreshed.statusCode,200,refreshed.body);
+  order=detailSchema.parse(refreshed.json());
+  assert.equal(order.gates[0]!.state,'pending');
+  assert.ok(order.gates[0]!.missing.some(m=>m.includes('no longer verified clean')));
+  const corrected=await app.inject({method:'POST',url:path+'/intake-facts',headers:headers(jarA),
+    payload:{expectedVersion:order.version,fact:{...fact,evidenceIds:[]},supersedesFactId:order.intakeFacts[0]!.id,
+      correctionReason:'Remove unverified evidence from the current observation'}});
+  assert.equal(corrected.statusCode,200,corrected.body);
+  const current=detailSchema.parse(corrected.json());
+  assert.equal(current.gates[0]!.state,'pending');
+  assert.ok(!current.gates[0]!.missing.some(m=>m.includes('no longer verified clean')));
+});
+
 test('membership lock function is narrowly scoped and grants no membership mutation rights',async()=>{
   const unscoped=await runtime.query('SELECT public.lock_membership($1,$2) AS allowed',[actorA,siteA]);
   assert.equal(unscoped.rows[0].allowed,null);

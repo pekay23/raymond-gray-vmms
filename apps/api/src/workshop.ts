@@ -32,6 +32,7 @@ export function projectWorkshopGateGuidance(input:{
   currentTechnicalCompletion?:boolean;
   currentTechnicalRelease?:boolean;
   currentCommercialHandover?:boolean;
+  unverifiedIntakeEvidenceCount?:number;
   priorTechnicalCompletion?:boolean;
   priorTechnicalRelease?:boolean;
   priorCommercialHandover?:boolean;
@@ -50,7 +51,8 @@ export function projectWorkshopGateGuidance(input:{
   return [
     {code:'G1',label:'Reception',state:'pending' as const,missing:[
       kinds.has('custody-observation')?'Verify custody acknowledgement against the recorded observation':'Record and verify custody acknowledgement',
-      kinds.has('condition-observation')?'Verify condition photographs and intake evidence':'Record condition observations and required photographs',
+      kinds.has('condition-observation')?'Verify condition observations and evidence against the approved policy':'Record condition observations and link evidence required by approved policy',
+      ...(input.unverifiedIntakeEvidenceCount?[`${input.unverifiedIntakeEvidenceCount} linked intake evidence file(s) are no longer verified clean for this work order; review the links`]:[]),
       kinds.has('safety-observation')?'Verify safety triage and any escalation':'Record and verify safety triage',
     ]},
     {code:'G2',label:'Authorised scope',state:input.g2Authorized?'complete' as const:'pending' as const,missing:input.g2Authorized?[]:[
@@ -337,8 +339,26 @@ export async function detail(client: PoolClient, id: string): Promise<WorkOrderD
   const latestScopeResponses=z.array(z.object({
     kind:z.enum(['diagnosis','repair']),decision:z.enum(['approved','declined']).nullable(),
   })).parse(scopeResponse.rows);
+  const parsedIntakeFacts=detailSchema.shape.intakeFacts.parse(intakeFacts.rows);
+  const supersededIntakeFacts=new Set(parsedIntakeFacts.map(f=>f.supersedesFactId).filter(Boolean));
+  const currentEvidenceIds=[...new Set(parsedIntakeFacts.filter(f=>!supersededIntakeFacts.has(f.id))
+    .flatMap(f=>f.fact.evidenceIds))];
+  let unverifiedIntakeEvidenceCount=0;
+  if(currentEvidenceIds.length) {
+    const clean=await client.query(`SELECT e.id FROM public.evidence_records e
+      JOIN public.work_order_evidence_links l ON l.organisation_id=e.organisation_id AND l.site_id=e.site_id
+        AND l.evidence_id=e.id AND l.work_order_id=$3
+      JOIN LATERAL (SELECT a.verdict,a.scanned_sha256 FROM public.evidence_scan_attempts a
+        WHERE a.organisation_id=e.organisation_id AND a.site_id=e.site_id AND a.evidence_id=e.id
+        ORDER BY a.attempt_no DESC LIMIT 1) latest ON true
+      WHERE e.organisation_id=$1 AND e.site_id=$2 AND e.id=ANY($4::uuid[])
+        AND e.purpose_kind='work-order' AND e.target_id=$3 AND e.scan_state='accepted'
+        AND e.accepted_key IS NOT NULL AND latest.verdict='clean' AND latest.scanned_sha256=e.sha256`,
+      [sessionScope.organisationId,sessionScope.siteId,id,currentEvidenceIds]);
+    unverifiedIntakeEvidenceCount=currentEvidenceIds.length-clean.rowCount!;
+  }
   const gates=projectWorkshopGateGuidance({
-    intakeFacts:detailSchema.shape.intakeFacts.parse(intakeFacts.rows),
+    intakeFacts:parsedIntakeFacts,unverifiedIntakeEvidenceCount,
     openHoldCount:summary.openHoldCount,currentWorkPlan:completionReadiness.currentWorkPlan,
     currentSupervisorHandoff:completionReadiness.currentSupervisorHandoff,latestScopeResponses,
     currentTechnicalCompletion:closeoutDecisions.rows[0]?.gateCompleted===true,

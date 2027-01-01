@@ -49,3 +49,8 @@ test('offboarding is excluded from approved catchment production ledger',()=>{
   assert.equal(catchmentProductionLedger.at(-1),'401_service_catchment_recovery.sql');
   assert.equal((catchmentProductionLedger as readonly string[]).includes('405_staff_employment_offboarding.sql'),false);
 });
+
+test('intake evidence fix remains outside approved catchment ledger',()=>{
+  assert.equal(catchmentProductionLedger.at(-1),'401_service_catchment_recovery.sql');
+  assert.equal((catchmentProductionLedger as readonly string[]).includes('407_intake_evidence_reference_fix.sql'),false);
+});
