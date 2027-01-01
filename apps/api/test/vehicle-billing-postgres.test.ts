@@ -22,6 +22,7 @@ import { proposeVehicleDocument,decideVehicleDocument,requestVehicleDocumentDeli
 import { proposeVehicleRate,decideVehicleRate,readPublishedVehicleRates } from '../src/vehicle-service-rates.js';
 import { readVehicleCloseoutWorkspace } from '../src/vehicle-closeout-workspace.js';
 import { recordG5CommercialHandover } from '../src/vehicle-g5-handover.js';
+import { detail as workshopDetail } from '../src/workshop.js';
 import { openHold } from '../src/workshop.js';
 import { assignHvResponsibility,readHvResponsibilities } from '../src/hv-responsibilities.js';
 import { readVehicleRelatedWork } from '../src/vehicle-related-work.js';
@@ -449,6 +450,14 @@ test('approved source through checked invoice, allocation and receipt',async()=>
   assert.equal(raw.rowCount,0,'Head totals do not grant raw invoice access');
  });
  await assert.rejects(()=>readVehicleFinanceReport(runtime,{...scope(head),siteId:randomUUID()}));
+ const {scoped:inScope}=await import('../src/db.js');
+ const beforeHandover=await inScope(runtime,scope(allocator),c=>workshopDetail(c,order));
+ assert.equal(beforeHandover.gates.find(g=>g.code==='G3')?.state,'complete');
+ assert.equal(beforeHandover.gates.find(g=>g.code==='G4')?.state,'complete');
+ assert.equal(beforeHandover.gates.find(g=>g.code==='G5')?.state,'pending');
+ assert.equal(beforeHandover.closeoutPath.find(s=>s.code==='supervisor-completion')?.state,'complete');
+ assert.equal(beforeHandover.closeoutPath.find(s=>s.code==='team-lead-release')?.state,'complete');
+ assert.equal(beforeHandover.closeoutPath.find(s=>s.code==='head-inspection')?.state,'complete');
  const readyCloseout=await readVehicleCloseoutWorkspace(runtime,scope(allocator),order,randomUUID());
  assert.equal(readyCloseout.canHandover,true);
  assert.deepEqual(readyCloseout.handoverBlockers,[]);
@@ -473,9 +482,23 @@ test('approved source through checked invoice, allocation and receipt',async()=>
   (SELECT version FROM work_orders WHERE id=$1) AS version`,[order]);
  assert.equal(race.rows[0].handovers+race.rows[0].holds,1);
  assert.equal(race.rows[0].version,version+3);
+ const afterRace=await inScope(runtime,scope(allocator),c=>workshopDetail(c,order));
+ assert.equal(afterRace.gates.find(g=>g.code==='G5')?.state,race.rows[0].handovers?'complete':'pending');
+ if(race.rows[0].handovers) {
+   assert.equal(afterRace.closeoutPath.find(s=>s.code==='supervisor-completion')?.state,'complete');
+   assert.equal(afterRace.closeoutPath.find(s=>s.code==='team-lead-release')?.state,'complete');
+   assert.equal(afterRace.closeoutPath.find(s=>s.code==='head-inspection')?.state,'complete');
+ }
+ if(race.rows[0].holds) assert.equal(afterRace.gates.find(g=>g.code==='G4')?.state,'pending');
+
  const hazardKey=randomUUID(),laterHazard={...hazard,expectedVersion:version+3};
  const reported=await openHold(runtime,scope(proposer),hazardKey,order,laterHazard,true);
  assert.ok(reported.holds.some(h=>h.postRelease&&!h.resolution));
+ const afterHold=await inScope(runtime,scope(allocator),c=>workshopDetail(c,order));
+ assert.ok(afterHold.gates.slice(2).every(g=>g.state==='pending'));
+ assert.ok(afterHold.closeoutPath.filter(s=>['supervisor-completion','team-lead-release','head-inspection'].includes(s.code))
+   .every(s=>s.state!=='complete'));
+
  const hazardReplay=await openHold(runtime,scope(proposer),hazardKey,order,laterHazard,true);
  assert.deepEqual(hazardReplay,reported);
  const hazardEvent=await admin.query(`SELECT new_state FROM domain_events WHERE aggregate_id=$1
