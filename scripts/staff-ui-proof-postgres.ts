@@ -98,6 +98,15 @@ export async function proveStaffUiDatabase(owner:Pool,base:string) {
   await assert.rejects(owner.query('SELECT public.staff_ui_proof_queue_guard()'));
   await changeStaffUiFixture(owner,'retire');
   assert.equal((await owner.query('SELECT 1 FROM staff_users WHERE id=ANY($1::uuid[]) AND active',[[admin,f.switchUser]])).rowCount,0);
+  // A second pilot retains audit/history from the first. Reject any unexpected
+  // change to the retired fixture before allowing its narrowly scoped reuse.
+  await owner.query("UPDATE staff_users SET username='unexpected-fixture' WHERE id=$1",[f.switchUser]);
+  await assert.rejects(changeStaffUiFixture(owner,'seed'));
+  await owner.query("UPDATE staff_users SET username='synthetic-ui-switch' WHERE id=$1",[f.switchUser]);
+  await changeStaffUiFixture(owner,'seed');
+  assert.equal((await owner.query('SELECT 1 FROM staff_users WHERE id=ANY($1::uuid[]) AND active',[[admin,f.switchUser]])).rowCount,2);
+  await changeStaffUiFixture(owner,'retire');
+  assert.equal((await owner.query('SELECT 1 FROM staff_users WHERE id=ANY($1::uuid[]) AND active',[[admin,f.switchUser]])).rowCount,0);
   console.log('PASS synthetic UI restricted SQL, independent role switch both directions, session invalidation, self-denial, audit and guarded invitation processing');
  }finally{await runtime.end();}
  await owner.query(await readFile(new URL('./sql/staff-ui-proof-revoke-grants.sql',import.meta.url),'utf8'));
