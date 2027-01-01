@@ -121,7 +121,7 @@ try {
   await page.getByRole('region',{name:'Request details'}).getByText('Responsible: Not assigned').waitFor();
   await page.getByLabel('Show requests').selectOption('all');
   await page.getByRole('button',{name:'Close request',exact:true}).click();
-  await page.getByLabel('Reason').fill('Synthetic caller confirmed the concern was resolved.');
+  await page.locator('form').filter({has:page.getByRole('button',{name:'Close request',exact:true})}).getByLabel('Reason',{exact:true}).fill('Synthetic caller confirmed the concern was resolved.');
   const closeResponse=page.waitForResponse(response=>response.url().endsWith('/close')&&response.request().method()==='POST');
   await page.getByRole('button',{name:'Close request',exact:true}).click();
   assert.equal((await closeResponse).status(),200);
@@ -129,7 +129,7 @@ try {
   await page.getByLabel('Show requests').selectOption('closed');
   await page.getByRole('button',{name:'Synthetic caller'}).waitFor();
   await page.getByRole('button',{name:'Reopen request',exact:true}).click();
-  await page.getByLabel('Reason').fill('Synthetic caller confirmed the concern returned.');
+  await page.locator('form').filter({has:page.getByRole('button',{name:'Reopen request',exact:true})}).getByLabel('Reason',{exact:true}).fill('Synthetic caller confirmed the concern returned.');
   const reopenResponse=page.waitForResponse(response=>response.url().endsWith('/reopen')&&response.request().method()==='POST');
   await page.getByRole('button',{name:'Reopen request',exact:true}).click();
   assert.equal((await reopenResponse).status(),200);
