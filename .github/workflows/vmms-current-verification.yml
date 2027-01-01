@@ -10,7 +10,7 @@ on:
       ui_operation:
         description: Isolated synthetic UI operation
         type: choice
-        options: [verify, bootstrap, enable, disable, retire]
+        options: [verify, hosted-public-review, bootstrap, enable, disable, retire]
         default: verify
       confirm_sha:
         description: Exact reviewed commit for staging mutations
@@ -131,6 +131,10 @@ jobs:
           bunx tsx --test apps/api/test/staff-ui-proof-config.test.ts
           bunx eslint apps/api/src/cloudflare-staff-ui-proof.ts apps/api/src/staff-ui-proof-config.ts apps/api/src/staff-ui-proof-invitations.ts apps/api/test/staff-ui-proof-config.test.ts scripts/staff-ui-proof-postgres.ts scripts/staff-ui-proof-fixture.ts scripts/staff-ui-proof-fixture-run.ts
           for script in scripts/staff-ui-proof-*.mjs; do node --check "$script"; done
+      - name: Verify catchment staff controls in mobile Chrome
+        env:
+          VMMS_BROWSER_EXECUTABLE: /usr/bin/google-chrome
+        run: node scripts/service-catchment-browser.mjs
       - name: Verify restricted staff UI grants and transitions on disposable PostgreSQL
         run: |
           npm install --prefix "$RUNNER_TEMP/ui-proof-pg" --no-audit --no-fund --save-exact @embedded-postgres/linux-x64@17.12.0-beta.19
@@ -144,8 +148,24 @@ jobs:
           bun run --filter @vmms/web build
           bunx wrangler deploy --dry-run --config apps/api/wrangler.staff-ui-proof.example.jsonc --outdir "$RUNNER_TEMP/staff-ui-proof-bundle"
 
+  hosted-public-review:
+    if: github.event_name == 'workflow_dispatch' && inputs.ui_operation == 'hosted-public-review' && github.ref == 'refs/heads/codex/staff-ui-stage-bridge' && github.actor == 'pekay23'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Read-only public desktop and mobile browser review
+        env:
+          VMMS_BROWSER_EXECUTABLE: /usr/bin/google-chrome
+        run: node scripts/hosted-public-site-review.mjs
+
   ui-control:
-    if: github.event_name == 'workflow_dispatch' && inputs.ui_operation != 'verify' && github.ref == 'refs/heads/codex/staff-ui-stage-bridge' && github.actor == 'pekay23'
+    if: github.event_name == 'workflow_dispatch' && inputs.ui_operation != 'verify' && inputs.ui_operation != 'hosted-public-review' && github.ref == 'refs/heads/codex/staff-ui-stage-bridge' && github.actor == 'pekay23'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     concurrency:

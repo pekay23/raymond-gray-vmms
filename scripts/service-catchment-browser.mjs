@@ -13,7 +13,7 @@ try{
  browser=await chromium.launch({headless:true,...(process.env.VMMS_BROWSER_EXECUTABLE?{executablePath:process.env.VMMS_BROWSER_EXECUTABLE}:{})});
  const page=await browser.newPage({viewport:{width:390,height:844}});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
- let binding,draft;
+ let binding,draft,account;
  const item={id,version:1,requestKind:'repair-maintenance',vehicleSource:'unknown',shippingReference:null,concern:'Synthetic breakdown',
   reportedContact:null,reportedContactName:'Synthetic breakdown',reportedContactPhone:null,reportedContactRelationship:'unknown',reportedVehicle:null,
   reportedClient:null,nextAction:null,callbackDueAt:null,assignedTo:null,assignedToName:null,assigneeActive:null};
@@ -28,6 +28,7 @@ try{
   else if(path.endsWith('/status-history'))data={items:[],page:1,totalPages:1};
   else if(path.endsWith('/insurer-payer')){binding=route.request().postDataJSON();data={id,version:1};}
   else if(path.endsWith('/service-catchment/policy-drafts')){draft=route.request().postDataJSON();data={id,version:1};}
+  else if(path.endsWith('/service-catchment/accounts')){account=route.request().postDataJSON();data={id,version:1};}
   else if(path.endsWith('/service-catchment/policies'))data={items:[]};
   else if(path.endsWith('/service-catchment/requests/'+id))data={request:{id,case_id:null,version:null,state:null},quotes:[],progress:[],reviews:[],actuals:[]};
   else data={items:[],page:1,totalPages:1,totalCount:0};
@@ -66,7 +67,17 @@ try{
  await page.getByRole('button',{name:'Save incomplete draft'}).click();
  for(let i=0;i<50&&draft?.kind!=='tariff';i++)await new Promise(r=>setTimeout(r,100));
  assert.equal(draft?.editorState.v.base,'12.34');
+ await page.getByText('Account, membership and route administration',{exact:true}).click();
+ await page.getByLabel('Canonical customer party ID').fill(id);
+ await page.getByLabel('Canonical vehicle ID').fill(id);
+ await page.getByLabel('Verified registered address').fill('Synthetic address');
+ await page.getByLabel('Verified Accra-based account').selectOption('no');
+ await page.getByLabel('Accepted evidence ID',{exact:true}).fill(id);
+ await page.getByLabel('Reason',{exact:true}).last().fill('Synthetic verification');
+ await page.getByRole('button',{name:'Record action'}).last().click();
+ for(let i=0;i<50&&!account;i++)await new Promise(r=>setTimeout(r,100));
+ assert.deepEqual(account,{partyId:id,vehicleId:id,registeredAddress:'Synthetic address',accraBased:false,evidenceId:id,reason:'Synthetic verification'});
  assert.deepEqual(errors,[]);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth));
- console.log('Mobile recovery, policy draft hours and tariff editor passed with synthetic API responses.');
+ console.log('Mobile recovery, policy draft hours, tariff and structured account editor passed with synthetic API responses.');
 }finally{await browser?.close();server.kill();}

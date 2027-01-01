@@ -5,6 +5,7 @@ import { ApiError,request,sitePath } from '../api';
 import { Button,Failure,FormError,Loading,useOnline } from '../ui';
 import { useStaff } from '../workspace';
 import { OperatingHoursEditor,TariffEditor,type Hours } from './catchment-policy-editors';
+import {CatchmentAdminFields,JourneyLegEditor,type AdminAction} from './catchment-command-editors';
 
 const receipt=z.object({id:z.uuid(),version:z.number().int()});
 const policyList=z.object({items:z.array(z.object({id:z.uuid(),kind:z.enum(['zone','tariff']),payload:z.unknown(),approved:z.boolean().nullable(),reason:z.string().nullable()}))});
@@ -109,15 +110,21 @@ const actionHelp:Record<string,string>={
 };
 function CatchmentCommand({base,requestId,caseId,version,online,onSaved,pickup,destination}:{base:string;requestId:string;caseId:string|null;version:number|null;online:boolean;onSaved:()=>void;pickup:Pin;destination:Pin}){
  const [action,setAction]=useState('quotes'),[body,setBody]=useState(''),[error,setError]=useState('');
+ const [legEditorVersion,setLegEditorVersion]=useState(0);
  const [fields,setFields]=useState<Record<string,string>>({});
  const [verified,setVerified]=useState(false);
  const capturedAt=useRef(new Date().toISOString());
+ // Any edit invalidates the earlier location and agreement attestation.
+ useEffect(()=>{setVerified(false);},[fields,pickup,destination,action]);
  const field=(name:string,label:string,required=true)=><label key={name}>{label}<input required={required} value={fields[name]??''} onChange={e=>setFields(v=>({...v,[name]:e.target.value}))}/></label>;
  const attempt=useRef<{text:string;id:string}|null>(null);
  const save=useMutation({mutationFn:()=>{
    let value:Record<string,unknown>;
    if(action==='location-reviews'){
-     value={requestId,zoneId:fields.zoneId||null,pickup:{address:fields.pickupAddress??'',point:pickup.lat!==''&&pickup.lng!==''?{lat:Number(pickup.lat),lng:Number(pickup.lng)}:null,source:'manual',capturedAt:capturedAt.current,confidence:'uncertain',evidence:null},destination:null,evidenceId:fields.evidenceId,reason:fields.reason};
+     const location=(address:string,p:Pin)=>({address,point:p.lat!==''&&p.lng!==''?{lat:Number(p.lat),lng:Number(p.lng)}:null,
+       source:'manual',capturedAt:new Date().toISOString(),confidence:'uncertain',evidence:null});
+     value={requestId,zoneId:fields.zoneId||null,pickup:location(fields.pickupAddress??'',pickup),
+       destination:fields.destinationAddress?location(fields.destinationAddress,destination):null,evidenceId:fields.evidenceId,reason:fields.reason};
    }else if(action==='quotes'){
      if(!verified)throw new Error('Verification required');
      const point=(p:Pin)=>p.lat!==''&&p.lng!==''?{lat:Number(p.lat),lng:Number(p.lng)}:null;
@@ -145,10 +152,10 @@ function CatchmentCommand({base,requestId,caseId,version,online,onSaved,pickup,d
    const text=JSON.stringify({path,value});
    if(!attempt.current||attempt.current.text!==text)attempt.current={text,id:crypto.randomUUID()};
    return request(path,receipt,{method:'POST',body:value,commandId:attempt.current.id});
- },onSuccess:()=>{attempt.current=null;setBody('');setError('');onSaved();},onError:e=>setError(e instanceof ApiError?e.message:'Check the command JSON and connection. Retry unchanged to recover a lost response.')});
+ },onSuccess:()=>{attempt.current=null;setBody('');setLegEditorVersion(v=>v+1);setError('');onSaved();},onError:e=>setError(e instanceof ApiError?e.message:'Check the required details and connection. Retry unchanged to recover a lost response.')});
  return <details><summary>Record an authorised action</summary><form className="space-y-3" onSubmit={e=>{e.preventDefault();setError('');save.mutate();}}>
  <p>Use verified evidence and approved policy IDs. The server checks your current authority and the case version.</p>
- <label>Action<select value={action} onChange={e=>setAction(e.target.value)}>{['quotes','location-reviews','insurer-payer','payer-approval','insurer-approval','safety-review','dispatch','progress','actuals','actuals-approval','complete'].map(a=><option key={a} value={a} disabled={!caseId&&a!=='quotes'&&a!=='location-reviews'&&a!=='insurer-payer'}>{a.replaceAll('-',' ')}</option>)}</select></label>
+ <label>Action<select value={action} onChange={e=>{setAction(e.target.value);setBody('');setLegEditorVersion(v=>v+1);}}>{['quotes','location-reviews','insurer-payer','payer-approval','insurer-approval','safety-review','dispatch','progress','actuals','actuals-approval','complete'].map(a=><option key={a} value={a} disabled={!caseId&&a!=='quotes'&&a!=='location-reviews'&&a!=='insurer-payer'}>{a.replaceAll('-',' ')}</option>)}</select></label>
  {action==='insurer-payer'?<>{field('accessId','Existing authorised insurer access ID')}{field('reason','Reason')}</>:action==='quotes'?<>
  <label>Service<select required value={fields.kind??''} onChange={e=>setFields(v=>({...v,kind:e.target.value}))}><option value="">Choose service</option>
  {['roadside','home','workplace','mobile-service','mobile-repair','recovery'].map(k=><option key={k} value={k}>{k.replaceAll('-',' ')}</option>)}</select></label>
@@ -162,22 +169,22 @@ function CatchmentCommand({base,requestId,caseId,version,online,onSaved,pickup,d
  {field('pickupRoad','Approved manual route ID to pickup from reference, if required',false)}
  {field('destinationRoad','Approved manual route ID to destination from reference, if required',false)}
  <label>Holiday calendar<select value={fields.holiday??''} onChange={e=>setFields(v=>({...v,holiday:e.target.value}))}><option value="">Unknown</option><option value="yes">Holiday</option><option value="no">Not a holiday</option></select></label>
- <label>Billable journey legs as JSON<textarea required value={body} onChange={e=>setBody(e.target.value)} rows={5}/></label>
- <p>Each leg requires kind, from and to coordinates, metres, source and evidence. For manual legs, evidence is the approved route ID. Use the approved tariff’s legs.</p>
+ <JourneyLegEditor key={legEditorVersion} onChange={setBody}/>
+ <p>Use the approved tariff’s billable legs. For manual legs, enter the approved route ID.</p>
  {field('extras','Approved extra codes, comma separated',false)}{field('evidenceId','Accepted review evidence ID')}{field('reason','Reason')}
  <label><input type="checkbox" checked={verified} onChange={e=>{setVerified(e.target.checked);capturedAt.current=new Date().toISOString();}}/> I verified the locations, account, route and destination agreement where required.</label>
- </>:action==='location-reviews'?<>{field('zoneId','Approved zone ID, if known',false)}{field('pickupAddress','Reported pickup address')}{field('evidenceId','Accepted evidence ID')}{field('reason','Reason for review')}</>:<>
+ </>:action==='location-reviews'?<>{field('zoneId','Approved zone ID, if known',false)}{field('pickupAddress','Reported pickup address')}{field('destinationAddress','Reported destination address, if known',false)}{field('evidenceId','Accepted evidence ID')}{field('reason','Reason for review')}</>:<>
  <p>{actionHelp[action]}</p>
  {['payer-approval','insurer-approval','safety-review','actuals'].includes(action)&&field('quoteId','Current quote ID')}
  {action==='safety-review'&&<>{field('operatorId','Operator staff ID')}{field('qualificationId','Current qualification ID')}{field('equipmentReference','Suitable equipment reference')}</>}
  {action==='dispatch'?<>{field('reviewId','Technical review ID')}{field('availabilityEvidenceId','Accepted availability evidence ID')}</>:field('evidenceId','Accepted evidence ID')}
  {action==='progress'&&<label>Progress<select required value={fields.progressKind??''} onChange={e=>setFields(v=>({...v,progressKind:e.target.value}))}><option value="">Choose progress</option>
  {['arrival','recovered','destination','delay-escalation','customer-contact'].map(k=><option key={k} value={k}>{k.replaceAll('-',' ')}</option>)}</select></label>}
- {action==='actuals'&&<label>Actual journey legs as JSON<textarea required value={body} onChange={e=>setBody(e.target.value)} rows={5}/></label>}
+ {action==='actuals'&&<JourneyLegEditor key={legEditorVersion} onChange={setBody}/>}
  {['actuals-approval','complete'].includes(action)&&field('actualId','Latest actuals ID')}
  {field('reason','Reason')}
  </>}
- {error&&<p role="alert">{error}</p>}<FormError error={save.error}/><Button disabled={!online||save.isPending}>Record action</Button>
+ {error&&<p role="alert">{error}</p>}<FormError error={save.error}/><Button disabled={!online||save.isPending||(['quotes','actuals'].includes(action)&&!body)}>Record action</Button>
  </form></details>;
 }
 export function CatchmentPolicies(){
@@ -320,7 +327,8 @@ function ZoneEditor({onChange,initial,draft,onDraft}:{onChange:(body:string)=>vo
 }
 export function CatchmentAdministration(){
  const {site}=useStaff(),online=useOnline(),base=sitePath(site.id)+'/service-catchment';
- const [action,setAction]=useState('accounts'),[body,setBody]=useState(''),[id,setId]=useState(''),[saved,setSaved]=useState('');
+ const [action,setAction]=useState<AdminAction>('accounts'),[body,setBody]=useState<unknown|null>(null),[id,setId]=useState(''),[saved,setSaved]=useState('');
+ const [editorVersion,setEditorVersion]=useState(0);
  const attempt=useRef<{text:string;id:string}|null>(null);
  const hints:Record<string,string>={
   'v2-review':'revision, evidenceId, reason',
@@ -332,18 +340,19 @@ export function CatchmentAdministration(){
  };
  const save=useMutation({mutationFn:()=>{
   const path=action==='v2-review'?base+'/v2-requests/'+id+'/review':action.endsWith('/revoke')?base+'/'+action.split('/')[0]+'/'+id+'/revoke':base+'/'+action;
-  const value=JSON.parse(body) as unknown,text=JSON.stringify({path,value});
+  if(!body)throw new Error('Complete the required fields.');
+  const value=body,text=JSON.stringify({path,value});
   if(!attempt.current||attempt.current.text!==text)attempt.current={text,id:crypto.randomUUID()};
   return request(path,receipt,{method:'POST',body:value,commandId:attempt.current.id});
- },onSuccess:r=>{attempt.current=null;setSaved(r.id);setBody('');}});
+ },onSuccess:r=>{attempt.current=null;setSaved(r.id);setBody(null);setEditorVersion(v=>v+1);}});
  return <details className="panel mt-4 p-4"><summary>Account, membership and route administration</summary>
  <form className="space-y-3" onSubmit={e=>{e.preventDefault();setSaved('');save.mutate();}}>
- <label>Action<select value={action} onChange={e=>{setAction(e.target.value);setBody('');setSaved('');}}>{Object.keys(hints).map(k=><option key={k} value={k}>{k.replaceAll('-',' ')}</option>)}</select></label>
+ <label>Action<select value={action} onChange={e=>{setAction(e.target.value as AdminAction);setBody(null);setEditorVersion(v=>v+1);setId('');setSaved('');}}>{Object.keys(hints).map(k=><option key={k} value={k}>{k.replaceAll('-',' ')}</option>)}</select></label>
  {(action.endsWith('/revoke')||action==='v2-review')&&<label>Record ID<input required value={id} onChange={e=>setId(e.target.value)}/></label>}
- <p>Required fields · {hints[action]}</p>
- <label>Verified details as JSON<textarea required rows={6} value={body} onChange={e=>setBody(e.target.value)}/></label>
+ <p>Use verified records and accepted evidence. Changes require the current site authority.</p>
+ <CatchmentAdminFields key={editorVersion} action={action} onChange={setBody}/>
  <FormError error={save.error}/>{saved&&<p role="status" className="break-all">Saved record {saved}</p>}
- <Button disabled={!online||!site.canWrite||save.isPending}>Record action</Button></form></details>;
+ <Button disabled={!online||!site.canWrite||save.isPending||!body}>Record action</Button></form></details>;
 }
 function BoundaryPreview({lat,lng,polygon}:{lat:string;lng:string;polygon:string}){
  if(!lat||!lng||Math.abs(Number(lat))>90||Math.abs(Number(lng))>180)return null;
