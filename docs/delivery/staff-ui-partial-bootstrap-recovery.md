@@ -20,7 +20,10 @@ and confirmation that Auth is retired. It is restricted to the review branch
 and designated workflow actor. It checks the fixed Cloudflare account, absence
 of the Worker, absence of Auth pilot bindings and schedules, exact Hyperdrive
 origin and disabled cache, and the exact database, owner, migration ledger,
-restricted role attributes and source marker. The synthetic fixture must pass
+restricted role attributes and source marker. The complete ordered migration
+ledger and every checksum must match the reviewed manifest. It checks for
+active role connections before deleting Hyperdrive and again in the database
+transaction. The synthetic fixture must pass
 its read-only retired-state check. The database transaction rechecks ownership,
 requires no active role connections, and uses the existing narrowly scoped
 queue-guard and grant removal SQL before dropping the role.
@@ -41,7 +44,9 @@ privileged roles, absent roles and active Auth schedules. The disposable
 PostgreSQL full-ledger proof tests the marker against a real role and exercises
 the existing restricted grant and revoke SQL. No hosted recovery is performed
 by these tests. A new exact-head CI run and independent review are required
-before any separately authorized hosted operation. The candidate changes the
+before any separately authorized hosted operation. The recovery workflow
+requires a successful exact-SHA credential-free verification dispatch with
+the verify job completed successfully. The candidate changes the
 bootstrap source SHA, so Auth must pin the newly verified Hyperdrive ID and
 pass its own exact-head checks before a future activation. Keep the owner URI
 through verified VMMS retirement and the separate metadata-read token through

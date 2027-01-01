@@ -109,6 +109,7 @@ try{
   NOT has_table_privilege('vmms_employee_stage_worker','public.schema_migrations','INSERT,UPDATE,DELETE') AS ledger_readonly`)).rows[0];
  assert.ok(Object.values(acl).every(Boolean));
  await mf?.dispose();
+ await owner.query("UPDATE schema_migrations SET sha256=$1 WHERE name='404_staff_role_access_reauthentication.sql'",[migrationChecksums['404_staff_role_access_reauthentication.sql']]);
  await proveStaffUiDatabase(owner,base+'/raymond_gray_vmms_employee_stage');
  console.log('PASS restricted staging PostgreSQL'+(worker?' and Workerd':'')+': full checksummed ledger, exact ACLs, signed requests, replay/conflict, path/subject denial, unapproved zone, revocation');
 }finally{await owner.end();}

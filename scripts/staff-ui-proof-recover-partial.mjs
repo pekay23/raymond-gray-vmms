@@ -5,7 +5,7 @@ import {resolve} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {createRequire} from 'node:module';
 import {approved,cf,names,ownerUri} from './staff-ui-proof-common.mjs';
-import {requireOrphanMetadata,requireOrphanRole} from './staff-ui-proof-recovery-guards.mjs';
+import {requireOrphanMetadata,requireOrphanRole,requireNoRoleConnections} from './staff-ui-proof-recovery-guards.mjs';
 const pg=createRequire(new URL('../apps/api/package.json',import.meta.url))('pg');
 
 async function main(){
@@ -35,6 +35,7 @@ async function main(){
  const pool=new pg.Pool({connectionString:uri.toString(),connectionTimeoutMillis:15000});
  try{
   await requireOrphanRole(pool,process.env.GITHUB_SHA);
+  await requireNoRoleConnections(pool);
   const fixture=spawnSync(resolve('apps/api/node_modules/.bin/tsx'),['scripts/staff-ui-proof-fixture-run.ts','check'],
    {env:{PATH:process.env.PATH,HOME:process.env.HOME,VMMS_STAFF_UI_OWNER_URI:uri.toString(),
     VMMS_UI_PROOF_APPROVED:'isolated-synthetic-only'},stdio:'ignore',timeout:120000});
@@ -45,8 +46,7 @@ async function main(){
   try{
    await c.query('BEGIN');
    await requireOrphanRole(c,process.env.GITHUB_SHA);
-   const sessions=await c.query('SELECT 1 FROM pg_stat_activity WHERE usename=$1 AND pid<>pg_backend_pid()',[names.role]);
-   assert.equal(sessions.rowCount,0,'Restricted role still has connections');
+   await requireNoRoleConnections(c);
    await c.query(await readFile(new URL('./sql/staff-ui-proof-queue-guard-retire.sql',import.meta.url),'utf8'));
    await c.query(await readFile(new URL('./sql/staff-ui-proof-revoke-grants.sql',import.meta.url),'utf8'));
    await c.query('DROP ROLE '+names.role);

@@ -135,7 +135,7 @@ jobs:
           bunx tsx --test apps/api/test/staff-ui-proof-config.test.ts
           bunx eslint apps/api/src/cloudflare-staff-ui-proof.ts apps/api/src/staff-ui-proof-config.ts apps/api/src/staff-ui-proof-invitations.ts apps/api/test/staff-ui-proof-config.test.ts scripts/staff-ui-proof-postgres.ts scripts/staff-ui-proof-fixture.ts scripts/staff-ui-proof-fixture-run.ts
           for script in scripts/staff-ui-proof-*.mjs; do node --check "$script"; done
-          node --test scripts/staff-ui-proof-recovery.test.mjs
+          bunx tsx --test scripts/staff-ui-proof-recovery.test.mjs
       - name: Verify catchment staff controls in mobile Chrome
         env:
           VMMS_BROWSER_EXECUTABLE: /usr/bin/google-chrome
@@ -200,7 +200,15 @@ jobs:
       - name: Require exact reviewed SHA and successful full verification
         run: |
           test "$VMMS_UI_PROOF_CONFIRM_SHA" = "$GITHUB_SHA"
-          if [ "$VMMS_UI_PROOF_OPERATION" != retire ] && [ "$VMMS_UI_PROOF_OPERATION" != disable ] && [ "$VMMS_UI_PROOF_OPERATION" != recover-partial ]; then
+          if [ "$VMMS_UI_PROOF_OPERATION" = recover-partial ]; then
+            runs=$(gh run list --workflow vmms-current-verification.yml --branch codex/staff-ui-bootstrap-recovery-review --limit 100 --json databaseId,headSha,status,conclusion,event)
+            ids=$(echo "$runs" | jq -r --arg sha "$GITHUB_SHA" '.[] | select(.headSha==$sha and .status=="completed" and .conclusion=="success" and .event=="workflow_dispatch") | .databaseId')
+            verified=false
+            for id in $ids; do
+              if gh run view "$id" --json jobs | jq -e '.jobs | any(.name=="verify" and .conclusion=="success")' >/dev/null; then verified=true; break; fi
+            done
+            test "$verified" = true
+          elif [ "$VMMS_UI_PROOF_OPERATION" != retire ] && [ "$VMMS_UI_PROOF_OPERATION" != disable ]; then
             gh run list --workflow vmms-current-verification.yml --branch codex/staff-ui-bootstrap-recovery-review --limit 100 --json headSha,status,conclusion,event |
               jq -e --arg sha "$GITHUB_SHA" 'any(.[]; .headSha==$sha and .status=="completed" and .conclusion=="success" and .event=="workflow_dispatch")' >/dev/null
           fi
@@ -233,4 +241,4 @@ jobs:
 
       - name: Recover an orphaned disabled bootstrap
         if: inputs.ui_operation == 'recover-partial'
-        run: node scripts/staff-ui-proof-recover-partial.mjs
+        run: bunx tsx scripts/staff-ui-proof-recover-partial.mjs

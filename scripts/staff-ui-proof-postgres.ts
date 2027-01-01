@@ -3,7 +3,7 @@ import {randomUUID,createHash} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
 import type {Pool} from 'pg';
-import {requireOrphanRole} from './staff-ui-proof-recovery-guards.mjs';
+import {requireOrphanRole,requireNoRoleConnections} from './staff-ui-proof-recovery-guards.mjs';
 import {readRoleSwitch,switchStaffRole,readSiteOrganogram,assignExistingRole} from '../apps/api/src/workforce.js';
 import {staffUiProof as f} from '../apps/api/src/staff-ui-proof-config.js';
 import {changeStaffUiFixture,fixtureOrg as org,fixtureAdmin as admin} from './staff-ui-proof-fixture.js';
@@ -35,6 +35,16 @@ export async function proveStaffUiDatabase(owner:Pool,base:string) {
  await owner.query('ALTER ROLE vmms_staff_ui_proof_worker CREATEDB');
  await assert.rejects(requireOrphanRole(owner,bootstrapSha));
  await owner.query('ALTER ROLE vmms_staff_ui_proof_worker NOCREATEDB');
+ const probeUrl=new URL(base);probeUrl.username=f.role;
+ const probe=new pg.Client({connectionString:probeUrl.toString()});
+ await probe.connect();
+ try{await assert.rejects(requireNoRoleConnections(owner));}finally{await probe.end();}
+ await requireNoRoleConnections(owner);
+ // A checksum change or extra migration must block orphan recovery.
+ const ledgerRow=(await owner.query('SELECT name,sha256 FROM schema_migrations ORDER BY name LIMIT 1')).rows[0];
+ await owner.query('UPDATE schema_migrations SET sha256=$1 WHERE name=$2',['0'.repeat(64),ledgerRow.name]);
+ try{await assert.rejects(requireOrphanRole(owner,bootstrapSha));}
+ finally{await owner.query('UPDATE schema_migrations SET sha256=$1 WHERE name=$2',[ledgerRow.sha256,ledgerRow.name]);}
  await owner.query(await readFile(new URL('./sql/staff-ui-proof-restricted-grants.sql',import.meta.url),'utf8'));
  await owner.query(await readFile(new URL('./sql/staff-ui-proof-queue-guard.sql',import.meta.url),'utf8'));
  const runtimeUrl=new URL(base);runtimeUrl.username=f.role;

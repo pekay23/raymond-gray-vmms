@@ -1,6 +1,8 @@
 // Recovery is limited to an orphan from this exact bootstrap revision.
 // A deployed Worker is handled by the normal disable/retire path.
 import assert from 'node:assert/strict';
+import {localMigrationLedger} from '../apps/api/src/local-migration-ledger.ts';
+import {migrationChecksums} from '../apps/api/src/migration-checksums.ts';
 import {names,employeeWorkerHyperdrive} from './staff-ui-proof-common.mjs';
 
 export function requireOrphanMetadata({workerAbsent,authSettings,authSchedules,configs,confirmedId}) {
@@ -24,6 +26,18 @@ export function requireOrphanMetadata({workerAbsent,authSettings,authSchedules,c
   return hd.id;
 }
 
+export async function requireExactLedger(db) {
+ const ledger=(await db.query('SELECT name,sha256 FROM public.schema_migrations ORDER BY name COLLATE "C"')).rows;
+ assert.equal(ledger.length,localMigrationLedger.length,'Unexpected staging ledger length');
+ for(let i=0;i<ledger.length;i++)assert.ok(ledger[i].name===localMigrationLedger[i]&&
+  ledger[i].sha256===migrationChecksums[localMigrationLedger[i]],'Unexpected staging ledger checksum');
+}
+
+export async function requireNoRoleConnections(db) {
+ const sessions=await db.query('SELECT 1 FROM pg_stat_activity WHERE usename=$1 AND pid<>pg_backend_pid()',[names.role]);
+ assert.equal(sessions.rowCount,0,'Restricted role still has connections');
+}
+
 export async function requireOrphanRole(db,sha) {
   assert.match(sha,/^[a-f0-9]{40}$/);
   // PostgreSQL may grant the role creator ADMIN without INHERIT or SET.
@@ -40,4 +54,5 @@ export async function requireOrphanRole(db,sha) {
   assert.equal(r.db,names.database);assert.equal(r.owner,names.owner);
   assert.equal(r.ledger,true);assert.equal(r.restricted,true);assert.equal(r.no_memberships,true);
   assert.equal(r.marker,'vmms-ui-proof-bootstrap:'+sha,'Bootstrap ownership marker mismatch');
+  await requireExactLedger(db);
 }
