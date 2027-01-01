@@ -36,7 +36,7 @@ try{
      const data=await response.json();
      if(data.issuer!=='https://auth.raymond-gray.org/api/auth'||!data.authorization_endpoint)throw Error('invalid discovery');
     }else{
-     await page.getByText(check.text).first().waitFor({timeout:15000});
+     await page.waitForFunction(pattern=>new RegExp(pattern,'i').test(document.body.innerText),check.text.source,{timeout:15000});
      const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1);
      if(overflow)throw Error('horizontal overflow');
      if(check.paused&&!await page.getByText(/Online requests are paused/i).isVisible())throw Error('submission pause not shown');
