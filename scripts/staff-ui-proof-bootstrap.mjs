@@ -28,7 +28,7 @@ async function ownerUri(){
  const url=new URL('https://console.neon.tech/api/v2/projects/'+project+'/connection_uri');
  for(const [k,v] of Object.entries({branch_id:branch,database_name:database,role_name:owner,pooled:'false'}))url.searchParams.set(k,v);
  const r=await fetch(url,{headers:{authorization:'Bearer '+neonToken}});
- if(!r.ok)throw Error('Isolated Neon connection unavailable');
+ if(!r.ok)throw Object.assign(Error('Isolated Neon connection unavailable'),{status:r.status});
  const u=new URL((await r.json()).uri);
  assert.equal(decodeURIComponent(u.username),owner);assert.equal(u.pathname,'/'+database);
  assert.ok(/^ep-ancient-snow-bjasmex7[.]/.test(u.hostname));return u;
