@@ -59,7 +59,7 @@ Tariffs define approved GHS rates, billable legs, premium rules, payer scope, me
 
 ## Vehicle Services contract review
 
-The proposed aligned review worktree is `/Users/pekay/Projects/raymond-gray-vehicle-services-disclosure-review`, based on Vehicle Services `fe43641`. The owner worktree and v1 are unchanged. Both sides use the same contract source and matching JSON Schema snapshots. The owner confirmed the versioned Vehicle Services contract on 2026-12-31. This confirmation does not authorize activation.
+The proposed aligned review worktree is `raymond-gray-vehicle-services-disclosure-review`, based on Vehicle Services `fe43641`. The owner worktree and v1 are unchanged. Both sides use the same contract source and matching JSON Schema snapshots. The owner confirmed the versioned Vehicle Services contract on 2026-12-31. This confirmation does not authorize activation.
 
 The staff quote command requires `payerKind` of `customer` or `insurer`. Customer payer identity must match the verified account or linked work order client. Insurer payer identity requires a separately authorised, active access for the same vehicle and an explicit request binding. Binding does not grant access or establish a payer agreement. Insurer membership offsets remain blocked pending an approved policy. Staff use the matching customer or insurer approval command. Revoked access prevents insurer approval.
 
