@@ -6219,11 +6219,13 @@ test('approved employment end requires independent HR review and an authorised O
       const scope={organisationId:orgA,siteId:siteA,actorId:operatorA};
       const candidates=await scoped(restricted,scope,c=>c.query('SELECT * FROM public.staff_offboarding_candidates()'));
       assert.ok(candidates.rows.some(row=>row.profile_id===profileId));
-      // The restricted runtime cannot resolve the direct profile policy's
-      // membership subquery. Do not grant broader table access to make it pass.
-      await assert.rejects(()=>scoped(restricted,{...scope,actorId:reader},c=>
-        c.query('SELECT id FROM public.vehicle_employee_profiles WHERE id=$1',[profileId])),
-        e=>(e as {code?:string}).code==='42501');
+      // Later reviewed audit grants can make the RLS subquery executable.
+      // Either a permission denial or an empty result must protect this profile.
+      try {
+        const denied=await scoped(restricted,{...scope,actorId:reader},c=>
+          c.query('SELECT id FROM public.vehicle_employee_profiles WHERE id=$1',[profileId]));
+        assert.equal(denied.rowCount,0);
+      } catch(error) {assert.equal((error as {code?:string}).code,'42501');}
 
       await assert.rejects(()=>scoped(restricted,{...scope,actorId:workerA},c=>c.query('SELECT * FROM public.staff_offboarding_candidates()')),
         e=>(e as {code?:string}).code==='42501');

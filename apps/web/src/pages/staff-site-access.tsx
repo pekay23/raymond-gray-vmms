@@ -169,7 +169,7 @@ export function StaffOffboarding(){
 
 const auditSchema=z.object({
   items:z.array(z.object({
-    id:z.string().uuid(),eventType:z.enum(["staff-account.provisioning-requested","staff-account.site-access-changed","staff-account.activated","staff-account.offboarding-suspended"]),
+    id:z.string().uuid(),eventType:z.enum(["staff-account.provisioning-requested","staff-account.site-access-changed","staff-account.activated","staff-account.offboarding-suspended","staff-account.invitation-action-requested"]),
     createdAt:z.string(),actorName:z.string(),version:z.number().int().positive(),
   })),page:z.number().int().positive(),hasMore:z.boolean(),
 });
@@ -187,7 +187,7 @@ export function StaffAccountAudit(){
     {audit.isError&&<Failure error={audit.error} retry={()=>void audit.refetch()}/>}
     {audit.data&&(audit.data.items.length?<ul className="mt-4">
       {audit.data.items.map(item=><li key={item.id} className="border-t border-zinc-200 py-3 text-sm">
-        <strong>{item.eventType==="staff-account.provisioning-requested"?"Account requested":item.eventType==="staff-account.activated"?"Account activated":"Site access changed"}</strong>
+        <strong>{item.eventType==="staff-account.provisioning-requested"?"Account requested":item.eventType==="staff-account.activated"?"Account activated":item.eventType==="staff-account.invitation-action-requested"?"Invitation action requested":"Site access changed"}</strong>
         <p className="text-zinc-600">{item.actorName} · {new Date(item.createdAt).toLocaleString(undefined,{timeZone:site.timeZone})}</p>
       </li>)}
     </ul>:<Empty title="No account activity">Account changes will appear here.</Empty>)}

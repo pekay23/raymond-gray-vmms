@@ -24,7 +24,7 @@ const inputSchema=z.object({
 }).strict();
 type AccountRequestInput=z.infer<typeof inputSchema>;
 
-function ActivateAccount({id,revision,name}:{id:string;revision:number;name:string}){
+function ActivateAccount({id,revision,name,head}:{id:string;revision:number;name:string;head:boolean}){
   const {site}=useStaff();
   const online=useOnline();
   const client=useQueryClient();
@@ -49,13 +49,36 @@ function ActivateAccount({id,revision,name}:{id:string;revision:number;name:stri
   return <details className="mt-4">
     <summary className="cursor-pointer font-semibold text-sky-800">Review and activate site access</summary>
     <form className="mt-3 space-y-3" onSubmit={event=>{event.preventDefault();activate.mutate();}}>
-      <p className="text-sm text-zinc-700">Confirm the verified enrollment and requested site access for {name}. Work roles remain separate.</p>
+      <p className="text-sm text-zinc-700">Confirm the verified enrollment and requested site access for {name}. {head?"This is a requested Head appointment. Activation grants site access only. Head authority requires a separate authorised role placement.":"Work roles remain separate."}</p>
       <label htmlFor={`activate-reason-${id}`}>Approval reason</label>
       <textarea id={`activate-reason-${id}`} required maxLength={500} value={reason} onChange={event=>setReason(event.target.value)}/>
       <FormError error={activate.error}/>
       <Button type="submit" disabled={!online||!site.canWrite||activate.isPending||!reason.trim()}>Activate access</Button>
     </form>
   </details>;
+}
+
+function InvitationActions({id,revision,canResend}:{id:string;revision:number;canResend:boolean}){
+  const {site}=useStaff(),online=useOnline(),client=useQueryClient(),toast=useToast();
+  const [action,setAction]=useState<"resend"|"cancel"|''>(''),[reason,setReason]=useState('');
+  const attempt=useRef<{key:string;payload:string}|null>(null);
+  const save=useMutation({mutationFn:()=>{
+    const body={action,expectedVersion:revision,reason},payload=JSON.stringify(body);
+    if(!attempt.current||attempt.current.payload!==payload)attempt.current={key:crypto.randomUUID(),payload};
+    return request(`${sitePath(site.id)}/staff/account-provisioning-requests/${id}/invitation-action`,
+      z.object({id:z.uuid(),actionId:z.uuid(),revision:z.number().int().positive()}),
+      {method:"POST",commandId:attempt.current.key,body});
+  },onSuccess:async()=>{attempt.current=null;setAction('');setReason('');toast("Invitation action queued.");
+    await client.invalidateQueries({queryKey:["staff-account-requests",site.id]});
+    await client.invalidateQueries({queryKey:["staff-account-audit",site.id]});}});
+  return <details className="mt-4"><summary>Manage invitation</summary>
+    <form className="mt-3 space-y-3" onSubmit={e=>{e.preventDefault();save.mutate();}}>
+      <label>Action<select required value={action} onChange={e=>setAction(e.target.value as typeof action)}>
+       <option value="">Choose action</option>{canResend&&<option value="resend">Resend once</option>}
+       <option value="cancel">Cancel invitation</option></select></label>
+      <label>Reason<textarea required maxLength={500} value={reason} onChange={e=>setReason(e.target.value)}/></label>
+      <FormError error={save.error}/><Button disabled={!online||!site.canWrite||!action||!reason.trim()||save.isPending}>Queue action</Button>
+    </form></details>;
 }
 
 const statusLabels:Record<z.infer<typeof queuedRequestSchema>["state"],string>={
@@ -85,6 +108,7 @@ export function StaffAccounts(){
     queryKey:["staff-account-requests",site.id,page],
     queryFn:()=>request(`${path}?page=${page}&pageSize=25&enrollment=1`,staffAccountProvisioningRequestsSchema),
     enabled:online,
+    refetchInterval:query=>query.state.data?.requests.some(r=>r.state==="provisioning"||r.state==="queued"||r.state==="invitation-issued")?15000:false,
     retry:false,
   });
   const create=useMutation({
@@ -203,8 +227,12 @@ export function StaffAccounts(){
           </div>
           {item.remoteState==="delivery_uncertain"&&<p className="mt-2 text-sm text-amber-800">Delivery needs review in shared Auth.</p>}
           {item.remoteState==="manual_review"&&<p className="mt-2 text-sm text-amber-800">Identity conflict needs review.</p>}
+          {item.latestAction&&<p role="status">Invitation {item.latestAction.action}: {item.latestAction.state}</p>}
+          {item.latestAction!==undefined&&item.state==="invitation-issued"&&["invitation_sent","delivery_uncertain"].includes(item.remoteState??'')&&
+            !["queued","processing","failed"].includes(item.latestAction?.state??'')&&site.roleCodes.includes("vmms-operator")&&
+            <InvitationActions id={item.id} revision={item.revision} canResend={item.latestAction?.action!=="resend"}/>}
           {item.state==="invitation-issued"&&item.remoteState==="enrolled"&&site.roleCodes.includes("vmms-operator")&&
-            <ActivateAccount id={item.id} revision={item.revision} name={item.displayName}/>}
+            <ActivateAccount id={item.id} revision={item.revision} name={item.displayName} head={item.requestedRole==="head-service-centre"}/>}
         </li>)}
       </ul>}
       {data&&data.totalPages>1&&<nav className="mt-5 flex flex-wrap items-center justify-between gap-3" aria-label="Account request pages">

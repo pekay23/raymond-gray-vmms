@@ -136,8 +136,17 @@ async function requirePlacementManager(client:PoolClient,scope:Scope) {
   throw new ApiError(403,'ROLE_REQUIRED','A Head or System Administrator role is required for role placement.');
 }
 
-function requirePlacementTarget(role:string,actor:string,target:string) {
-  if(actor===target && ['head-service-centre','system-administrator'].includes(role))
+async function requireIndependentAdministrator(client:PoolClient,scope:Scope) {
+  const result=await client.query(`SELECT 1 FROM public.staff_role_placements p
+    JOIN public.staff_role_profiles r ON r.code=p.role_code AND r.active
+    WHERE p.organisation_id=$1 AND p.site_id=$2 AND p.staff_user_id=$3
+      AND p.role_code='system-administrator' AND p.state='active' LIMIT 1`,
+    [scope.organisationId,scope.siteId,scope.actorId]);
+  if(!result.rowCount)throw new ApiError(403,'ADMINISTRATOR_REQUIRED','An independent System Administrator must approve this change.');
+}
+
+function requirePlacementTarget(actor:string,target:string) {
+  if(actor===target)
     throw new ApiError(403,'SELF_ELEVATION_DENIED','Ask another manager to place your management role.');
 }
 
@@ -382,6 +391,7 @@ export async function assignExistingRole(pool: Database, scope: Scope, commandId
     lockSerializationRoots:client=>lockAdvisoryRoots(client,[`workforce:${scope.organisationId}:${scope.siteId}`]),
     authorize:async(client,membership)=>{requireWritableMembership(membership.canWrite);await requirePlacementManager(client,scope);},
     apply:async client=>{
+      if(body.roleCode==='system-administrator')await requireIndependentAdministrator(client,scope);
       const profile=await client.query(`SELECT code FROM public.staff_role_profiles
         WHERE code=$1 AND active AND assignable_by_head`,[body.roleCode]);
       if (body.roleCode==='vmms-operator' || !profile.rowCount) throw new ApiError(409,'ROLE_NOT_ASSIGNABLE','Choose an active role that the Head can assign.');
@@ -394,7 +404,7 @@ export async function assignExistingRole(pool: Database, scope: Scope, commandId
       const targetUser=await client.query('SELECT id FROM public.staff_users WHERE id=$1 AND active',[body.staffUserId]);
       const member=await client.query('SELECT 1 FROM public.memberships WHERE user_id=$1 AND site_id=$2 AND active',[body.staffUserId,scope.siteId]);
       if (!targetUser.rowCount||!member.rowCount) throw new ApiError(409,'STAFF_NOT_ACTIVE_AT_SITE','Choose a staff member with active access to this site.');
-      requirePlacementTarget(body.roleCode,scope.actorId,body.staffUserId);
+      requirePlacementTarget(scope.actorId,body.staffUserId);
       const current=await client.query(`SELECT id,revision,staff_user_id,role_code,reports_to_placement_id,state
         FROM public.staff_role_placements WHERE organisation_id=$1 AND site_id=$2 AND staff_user_id=$3 AND role_code=$4 AND state='active' FOR UPDATE`,
       [scope.organisationId,scope.siteId,body.staffUserId,body.roleCode]);
@@ -414,6 +424,7 @@ export async function assignExistingRole(pool: Database, scope: Scope, commandId
         await client.query(`INSERT INTO public.staff_role_placements(id,organisation_id,site_id,staff_user_id,role_code,reports_to_placement_id,revision,created_by,updated_by)
           VALUES($1,$2,$3,$4,$5,$6,1,$7,$7)`,[id,scope.organisationId,scope.siteId,body.staffUserId,body.roleCode,body.reportsToPlacementId,scope.actorId]);
       }
+      if(!row)await client.query('SELECT public.invalidate_staff_site_role_access($1)',[body.staffUserId]);
       const next={id,revision,staffUserId:body.staffUserId,roleCode:body.roleCode,reportsToPlacementId:body.reportsToPlacementId,state:'active'};
       await client.query(`INSERT INTO public.staff_role_placement_history(organisation_id,site_id,placement_id,revision,staff_user_id,role_code,reports_to_placement_id,state,changed_by)
         VALUES($1,$2,$3,$4,$5,$6,$7,'active',$8)`,[scope.organisationId,scope.siteId,id,revision,body.staffUserId,body.roleCode,body.reportsToPlacementId,scope.actorId]);
@@ -448,6 +459,7 @@ export async function endRolePlacement(pool: Database, scope: Scope, commandId: 
       const row=current.rows[0] as {id:string;revision:number;staff_user_id:string;role_code:string;reports_to_placement_id:string|null;state:string}|undefined;
       if (!row||row.state!=='active') throw new ApiError(404,'ROLE_PLACEMENT_NOT_FOUND','This active staff role is not available at this site.');
       if (row.revision!==body.expectedVersion) throw new ApiError(409,'STALE_VERSION','This staff role changed. Refresh the staff list.');
+      if(row.role_code==='system-administrator')await requireIndependentAdministrator(client,scope);
       if (row.role_code==='vmms-operator') throw new ApiError(403,'OPERATOR_ROLE_SEPARATE','The Head cannot manage VMMS Operator accounts.');
       if (row.role_code==='head-service-centre') {
         const otherHeads=await client.query(`SELECT count(*)::int AS count FROM public.staff_role_placements
@@ -455,12 +467,13 @@ export async function endRolePlacement(pool: Database, scope: Scope, commandId: 
         if ((otherHeads.rows[0] as {count:number}).count===0)
           throw new ApiError(409,'LAST_HEAD_ROLE','Assign another Head before ending the last Head role at this site.');
       }
-      if (row.staff_user_id===scope.actorId && ['head-service-centre','system-administrator'].includes(row.role_code)) throw new ApiError(403,'SELF_ELEVATION_DENIED','You cannot change your own management role.');
+      if (row.staff_user_id===scope.actorId) throw new ApiError(403,'SELF_ELEVATION_DENIED','You cannot change your own management role.');
       const reports=await client.query(`SELECT 1 FROM public.staff_role_placements WHERE organisation_id=$1 AND site_id=$2 AND reports_to_placement_id=$3 AND state='active' LIMIT 1`,[scope.organisationId,scope.siteId,id]);
       if (reports.rowCount) throw new ApiError(409,'ACTIVE_REPORTS_TO_ROLE','Move active reporting lines before ending this role.');
       const previous={id:row.id,revision:row.revision,staffUserId:row.staff_user_id,roleCode:row.role_code,reportsToPlacementId:row.reports_to_placement_id,state:row.state};
       const revision=row.revision+1;
       await client.query(`UPDATE public.staff_role_placements SET state='ended',revision=$1,updated_by=$2,updated_at=now() WHERE id=$3 AND organisation_id=$4 AND site_id=$5`,[revision,scope.actorId,id,scope.organisationId,scope.siteId]);
+      await client.query('SELECT public.invalidate_staff_site_role_access($1)',[row.staff_user_id]);
       const next={...previous,revision,state:'ended'};
       await client.query(`INSERT INTO public.staff_role_placement_history(organisation_id,site_id,placement_id,revision,staff_user_id,role_code,reports_to_placement_id,state,changed_by)
         VALUES($1,$2,$3,$4,$5,$6,$7,'ended',$8)`,[scope.organisationId,scope.siteId,id,revision,row.staff_user_id,row.role_code,row.reports_to_placement_id,scope.actorId]);
@@ -476,6 +489,75 @@ export async function endRolePlacement(pool: Database, scope: Scope, commandId: 
         LEFT JOIN public.staff_users manager ON manager.id=parent.staff_user_id
         WHERE p.id=$1 AND p.organisation_id=$2 AND p.site_id=$3`,[id,scope.organisationId,scope.siteId]);
       return result.rows[0];
+    },
+  });
+}
+
+const managementRole=z.enum(['head-service-centre','system-administrator']);
+export const roleSwitchInput=z.object({
+  expectedPlacementId:uuid,expectedVersion:z.number().int().positive(),toRole:managementRole,
+  reason:z.string().trim().min(1).max(500),
+}).strict();
+const roleSwitchResult=z.object({staffUserId:uuid,displayName:z.string(),placementId:uuid,
+  revision:z.number().int().positive(),roleCode:managementRole});
+type SwitchTarget={staff_user_id:string;display_name:string;id:string;revision:number;reports_to_placement_id:string|null;role_code:z.infer<typeof managementRole>};
+
+async function switchTarget(client:PoolClient,scope:Scope,target:string):Promise<SwitchTarget> {
+  if(target===scope.actorId)throw new ApiError(403,'SELF_ELEVATION_DENIED','An independent manager must change this account.');
+  const result=await client.query(`SELECT p.id,p.revision,p.staff_user_id,p.role_code,p.reports_to_placement_id,u.display_name
+    FROM public.staff_role_placements p JOIN public.staff_users u ON u.id=p.staff_user_id AND u.active
+    JOIN public.memberships m ON m.user_id=p.staff_user_id AND m.site_id=p.site_id AND m.active AND m.can_write
+    WHERE p.organisation_id=$1 AND p.site_id=$2 AND p.staff_user_id=$3 AND p.state='active'`,
+    [scope.organisationId,scope.siteId,target]);
+  const row=result.rows[0] as SwitchTarget|undefined;
+  if(result.rowCount!==1||!row||!managementRole.safeParse(row.role_code).success)
+    throw new ApiError(409,'SWITCH_TARGET_INVALID','The designated test account must have exactly one active management role.');
+  return row;
+}
+
+export async function readRoleSwitch(pool:Database,scope:Scope,target:string) {
+  return scoped(pool,scope,async client=>{
+    await requirePlacementManager(client,scope);
+    await requireIndependentAdministrator(client,scope);
+    const row=await switchTarget(client,scope,target);
+    return roleSwitchResult.parse({staffUserId:row.staff_user_id,displayName:row.display_name,placementId:row.id,revision:row.revision,roleCode:row.role_code});
+  });
+}
+
+export async function switchStaffRole(pool:Database,scope:Scope,commandId:string,target:string,input:z.infer<typeof roleSwitchInput>) {
+  const body=roleSwitchInput.parse(input);
+  return runStaffCommand(pool,{
+    scope,commandId,operation:'workforce.test-role-switched',targetAggregateId:target,payload:body,responseSchema:roleSwitchResult,
+    lockSerializationRoots:client=>lockAdvisoryRoots(client,[`workforce:${scope.organisationId}:${scope.siteId}`]),
+    authorize:async(client,membership)=>{requireWritableMembership(membership.canWrite);await requireIndependentAdministrator(client,scope);},
+    apply:async client=>{
+      const row=await switchTarget(client,scope,target);
+      if(row.id!==body.expectedPlacementId||row.revision!==body.expectedVersion)throw new ApiError(409,'STALE_VERSION','Refresh the test account role before switching.');
+      if(row.role_code===body.toRole)throw new ApiError(409,'ROLE_UNCHANGED','Choose the other management role.');
+      const reports=await client.query(`SELECT 1 FROM public.staff_role_placements WHERE organisation_id=$1 AND site_id=$2 AND reports_to_placement_id=$3 AND state='active' LIMIT 1`,[scope.organisationId,scope.siteId,row.id]);
+      if(reports.rowCount)throw new ApiError(409,'ACTIVE_REPORTS_TO_ROLE','Move active reporting lines before switching.');
+      if(row.role_code==='head-service-centre'){
+        const heads=await client.query(`SELECT 1 FROM public.staff_role_placements WHERE organisation_id=$1 AND site_id=$2 AND role_code='head-service-centre' AND state='active' AND id<>$3 LIMIT 1`,[scope.organisationId,scope.siteId,row.id]);
+        if(!heads.rowCount)throw new ApiError(409,'LAST_HEAD_ROLE','Assign another Head before switching the last Head.');
+      }
+      const profile=await client.query(`SELECT 1 FROM public.staff_role_profiles WHERE code=$1 AND active AND assignable_by_head`,[body.toRole]);
+      if(!profile.rowCount)throw new ApiError(409,'ROLE_NOT_ASSIGNABLE','The requested role is unavailable.');
+      const id=randomUUID(),revision=row.revision+1;
+      await client.query(`UPDATE public.staff_role_placements SET state='ended',revision=$1,updated_by=$2,updated_at=now() WHERE id=$3 AND organisation_id=$4 AND site_id=$5`,[revision,scope.actorId,row.id,scope.organisationId,scope.siteId]);
+      await client.query(`INSERT INTO public.aggregate_roots(id,organisation_id,site_id,aggregate_type) VALUES($1,$2,$3,'staff-role-placement')`,[id,scope.organisationId,scope.siteId]);
+      await client.query(`INSERT INTO public.staff_role_placements(id,organisation_id,site_id,staff_user_id,role_code,revision,created_by,updated_by,reports_to_placement_id) VALUES($1,$2,$3,$4,$5,1,$6,$6,$7)`,[id,scope.organisationId,scope.siteId,target,body.toRole,scope.actorId,row.reports_to_placement_id]);
+      for(const [placement,version,role,state] of [[row.id,revision,row.role_code,'ended'],[id,1,body.toRole,'active']]){
+        await client.query(`INSERT INTO public.staff_role_placement_history(organisation_id,site_id,placement_id,revision,staff_user_id,role_code,state,changed_by,reports_to_placement_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`,[scope.organisationId,scope.siteId,placement,version,target,role,state,scope.actorId,row.reports_to_placement_id]);
+      }
+      await client.query('SELECT public.invalidate_staff_site_role_access($1)',[target]);
+      return {aggregateId:row.id,aggregateType:'staff-role-placement',version:revision,
+        previous:{placementId:row.id,roleCode:row.role_code},next:{placementId:id,roleCode:body.toRole},reason:body.reason};
+    },
+    project:async client=>{
+      const result=await client.query(`SELECT p.staff_user_id AS "staffUserId",u.display_name AS "displayName",p.id AS "placementId",p.revision,p.role_code AS "roleCode"
+        FROM public.staff_role_placements p JOIN public.staff_users u ON u.id=p.staff_user_id
+        WHERE p.organisation_id=$1 AND p.site_id=$2 AND p.staff_user_id=$3 AND p.state='active'`,[scope.organisationId,scope.siteId,target]);
+      return roleSwitchResult.parse(result.rows[0]);
     },
   });
 }

@@ -23,6 +23,10 @@ const configSchema = z.object({
   OIDC_ISSUER: z.url().default('http://localhost:8080/realms/raymond-gray-dev'),
   OIDC_CLIENT_ID: z.string().min(1).default('vmms-web-dev'),
   OIDC_CLIENT_SECRET: z.string().min(32).optional(),
+  VMMS_AUTH_REALM_REQUIRED: z.enum(['true','false']).optional().transform(value=>value==='true'),
+  VMMS_AUTH_REALM_ID: z.string().min(1).max(160).optional(),
+  VMMS_AUTH_REALM_CLIENT_ID: z.string().min(1).max(160).optional(),
+  VMMS_AUTH_REALM_CLIENT_SECRET: z.string().min(32).optional(),
   OIDC_REQUIRE_MFA_ASSURANCE: z.enum(['true','false']).default('false').transform(value=>value==='true'),
   OIDC_CALLBACK_URL: z.url().default('http://127.0.0.1:4100/api/v1/auth/oidc/callback'),
   OIDC_LOGOUT_CALLBACK_URL: z.url().default('http://127.0.0.1:4100/api/v1/auth/oidc/logout/callback'),
@@ -36,6 +40,15 @@ const configSchema = z.object({
   PLATFORM_BOOKING_ORGANISATION_ID: z.uuid().optional(),
   PLATFORM_BOOKING_SITE_ID: z.uuid().optional(),
   PLATFORM_BOOKING_ACTOR_ID: z.uuid().optional(),
+  CATCHMENT_V2_ENABLED: z.enum(['true','false']).optional(),
+  CATCHMENT_V2_EXTENDED_PROJECTION_CONFIRMED: z.enum(['true','false']).optional(),
+  CATCHMENT_V2_CONTRACT_CONFIRMED: z.enum(['true','false']).optional(),
+  CATCHMENT_V2_KEYS: z.string().optional(),
+  CATCHMENT_V2_ORGANISATION_ID: z.uuid().optional(),
+  CATCHMENT_V2_SITE_ID: z.uuid().optional(),
+  CATCHMENT_V2_ACTOR_ID: z.uuid().optional(),
+  CATCHMENT_LOCATION_ORIGIN: z.url().optional(),
+  CATCHMENT_LOCATION_TOKEN: z.string().min(32).optional(),
   VEHICLE_SERVICES_INTAKE_KEY_ID: z.string().regex(/^[A-Za-z0-9._-]{1,80}$/).optional(),
   VEHICLE_SERVICES_INTAKE_HMAC_SECRET: z.string().min(32).optional(),
   VEHICLE_SERVICES_INTAKE_ORGANISATION_ID: z.uuid().optional(),
@@ -50,14 +63,26 @@ const configSchema = z.object({
   VMMS_TRANSFER_REVIEW_KEY_ID: z.string().min(1).max(80).optional(),
   VMMS_TRANSFER_REVIEW_HMAC_SECRET: z.string().min(32).optional(),
   VMMS_TRANSFER_REVIEW_SITE_ID: z.uuid().optional(),
+  VMMS_STAFF_ROLE_SWITCH_ENABLED: z.enum(['true','false']).optional(),
+  VMMS_STAFF_ROLE_SWITCH_TEST_USER_ID: z.uuid().optional(),
+  VMMS_STAFF_ROLE_SWITCH_SITE_ID: z.uuid().optional(),
   STAFF_MESSAGES_ENABLED: z.enum(['true','false']).default('false').transform(value=>value==='true'),
 });
 
-export type Config = z.infer<typeof configSchema> & { cloudflareVerifiedIngress?: true };
+export type Config = Omit<z.infer<typeof configSchema>,'VMMS_AUTH_REALM_REQUIRED'> & { VMMS_AUTH_REALM_REQUIRED?: boolean; cloudflareVerifiedIngress?: true };
 
 export function readConfig(): Config {
   const parsed = configSchema.parse(process.env);
+  if (parsed.VMMS_AUTH_REALM_REQUIRED) {
+    const issuer=new URL(parsed.OIDC_ISSUER);
+    if (issuer.protocol!=='https:' || issuer.pathname!=='/api/auth' || issuer.search || issuer.hash || issuer.username || issuer.password
+      || !parsed.OIDC_REQUIRE_MFA_ASSURANCE || !parsed.VMMS_AUTH_REALM_ID || !parsed.VMMS_AUTH_REALM_CLIENT_ID || !parsed.VMMS_AUTH_REALM_CLIENT_SECRET
+      || parsed.VMMS_AUTH_REALM_CLIENT_ID===parsed.OIDC_CLIENT_ID) {
+      throw new Error('Realm enforcement requires an exact HTTPS Auth issuer and distinct protected service credentials.');
+    }
+  }
   const deploymentStage=parsed.VMMS_DEPLOYMENT_STAGE??(parsed.NODE_ENV==='test'?'development':parsed.NODE_ENV);
+  if (parsed.VMMS_STAFF_ROLE_SWITCH_ENABLED==='true' && (deploymentStage!=='staging' && parsed.NODE_ENV!=='test' || process.env.VERCEL_ENV==='production' || !parsed.VMMS_STAFF_ROLE_SWITCH_TEST_USER_ID || !parsed.VMMS_STAFF_ROLE_SWITCH_SITE_ID)) throw new Error('Role switching requires an explicitly configured isolated staging account and site.');
   if (process.env.VERCEL_ENV === 'production' && deploymentStage !== 'production') {
     throw new Error('The Vercel production deployment requires the production VMMS stage.');
   }

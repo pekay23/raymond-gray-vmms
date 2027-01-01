@@ -62,6 +62,8 @@ import { readPlatformFailedTransfers } from './platform-failed-transfers.js';
 import { readVehicleFinanceReport,readVehicleReceivablesDetail } from './vehicle-finance-report.js';
 import { listPartnerClaims, submitPartnerClaim, reviewPartnerClaim, settlePartnerClaim, approvePartnerAgreement, assignPartnerManager } from './partner-claims.js';
 import { acceptPlatformBooking } from './platform-booking-intake.js';
+import { registerVehicleServicesCatchmentRoutes } from './vehicle-services-catchment-routes.js';
+import { registerCatchmentRoutes } from './service-catchment-routes.js';
 import { registerVehicleServicesBookingRoutes } from './vehicle-services-booking-routes.js';
 import { platformTrackingSchema, readPlatformBookingTracking } from './platform-booking-tracking.js';
 import { listPlatformBookingTransfers } from './platform-booking-transfers.js';
@@ -69,6 +71,7 @@ import { proposeVehicleRecovery } from './vehicle-recovery.js';
 import { recordVerifiedExternalPayment } from './external-payment.js';
 import { recordG5CommercialHandover } from './vehicle-g5-handover.js';
 import { verifyBackchannelLogout, type VerifiedLogout } from './oidc-logout.js';
+import {registerStaffRealmGuard} from './staff-realm.js';
 import { completeRpLogout, rpLogoutCookieName, startRpLogout } from './oidc-rp-logout.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { registerEvAssessmentRoutes } from './ev-assessment-routes.js';
@@ -83,9 +86,9 @@ import { g2DecisionInput, readG2Decisions, recordG2Decision } from './g2-dispatc
 import {readG2ReviewQueue} from './g2-review-queue.js';
 import { readTechnicalScopeReview, recordTechnicalScopeReview, technicalScopeReviewInput } from './g2-technical-scope-review.js';
 import { payerScopeResponseInputSchema, recordPayerScopeResponse } from './work-order-scope-responses.js';
-import { assignExistingRole, endRolePlacement, readHeadOverview, readHeadSiteActivity, readSiteOrganogram } from './workforce.js';
+import { assignExistingRole, endRolePlacement, readHeadOverview, readHeadSiteActivity, readSiteOrganogram, readRoleSwitch, switchStaffRole, roleSwitchInput } from './workforce.js';
 import { changeStaffSiteAccess, listStaffSiteAccess, listStaffOffboarding, readStaffAccountAudit } from './staff-site-access.js';
-import { activateStaffAccount, listStaffAccountProvisioningRequests, requestStaffAccountProvisioning, staffAccountProvisioningRequestInputSchema } from './staff-account-admin.js';
+import { requestStaffInvitationAction,activateStaffAccount, listStaffAccountProvisioningRequests, requestStaffAccountProvisioning, staffAccountProvisioningRequestInputSchema } from './staff-account-admin.js';
 import { readMyPartnerTasks } from './partner-tasks.js';
 import { listStaffMessages, markStaffMessageRead, sendStaffMessage } from './staff-messages.js';
 import { listControlledDocuments, prepareControlledDocumentDownload } from './controlled-documents.js';
@@ -147,6 +150,7 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
   if (runtime.rolsuper||runtime.rolbypassrls||z.object({count:z.number()}).parse(owns.rows[0]).count>0) {
     throw new Error('The API must connect using a non-owner role without superuser or BYPASSRLS privileges.');
   }
+  registerStaffRealmGuard(pool,config);
   const app=providedFastify??Fastify(fastifyServerOptions(config));
   registerEvAssessmentRoutes(app,pool);
   app.addContentTypeParser('application/octet-stream',(_request,payload,done)=>done(null,payload));
@@ -160,6 +164,8 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
   // Passing a service bundle transfers its lifecycle to this app, just like the pool.
   const evidenceServices=providedEvidenceServices??createEvidenceServices(productionEvidenceDisabled ? { NODE_ENV: 'production' } : process.env);
   registerVehicleServicesBookingRoutes(app,pool,config);
+  registerCatchmentRoutes(app,pool,config);
+  registerVehicleServicesCatchmentRoutes(app,pool,config);
   app.post('/api/v1/integrations/platform/vehicle-bookings',{bodyLimit:16*1024,logLevel:'silent'},async(request,reply)=>{
     const values=[config.PLATFORM_BOOKING_KEY_ID,config.PLATFORM_BOOKING_HMAC_SECRET,
       config.PLATFORM_BOOKING_ORGANISATION_ID,config.PLATFORM_BOOKING_SITE_ID,config.PLATFORM_BOOKING_ACTOR_ID];
@@ -729,6 +735,13 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
     try { event = await (providedLogoutVerifier ?? verifyBackchannelLogout)(body.data.logout_token, config); }
     catch { return reply.code(400).send({error: {code: 'INVALID_LOGOUT_TOKEN', message: 'The logout request could not be accepted.'}}); }
     const hash = (value: string) => createHash('sha256').update(value).digest('hex');
+    if(event.realmRevocation) {
+      await pool.query('SELECT public.process_scoped_oidc_revocation($1,$2,$3,$4,$5,$6,$7)',[
+        event.issuer,event.clientId,hash(event.subject!),event.realmRevocation.realmId,
+        event.realmRevocation.version,event.realmRevocation.revokedAt,event.jtiHash,
+      ]);
+      return reply.code(200).send();
+    }
     await pool.query('SELECT public.process_oidc_logout($1,$2,$3,$4,$5,$6,$7)', [
       event.issuer, event.clientId, event.subject ? hash(event.subject) : null, event.sessionId ? hash(event.sessionId) : null,
       event.issuedAt, event.jtiHash, event.expiresAt,
@@ -1454,7 +1467,8 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
   app.get('/api/v1/sites/:siteId/staff/organogram',async request=>{
     const {siteId}=z.object({siteId:uuid}).parse(request.params);
     const {page,pageSize}=z.object({page:z.coerce.number().int().min(1).max(10000).default(1),pageSize:z.coerce.number().int().min(1).max(50).default(50)}).parse(request.query);
-    return readSiteOrganogram(pool,await authorisedScope(pool,request,siteId),request.id,page,pageSize);
+    const result=await readSiteOrganogram(pool,await authorisedScope(pool,request,siteId),request.id,page,pageSize);
+    return {...result,roleSwitchAvailable:config.VMMS_STAFF_ROLE_SWITCH_ENABLED==='true'&&config.VMMS_STAFF_ROLE_SWITCH_SITE_ID===siteId};
   });
   app.get('/api/v1/sites/:siteId/workforce/overview',async request=>{
     const {siteId}=z.object({siteId:uuid}).parse(request.params);
@@ -1464,6 +1478,26 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
     const {siteId}=z.object({siteId:uuid}).parse(request.params);
     const query=z.object({cursor:z.string().max(512).optional(),pageSize:z.coerce.number().int().min(1).max(50).default(25)}).strict().parse(request.query);
     return readHeadSiteActivity(pool,await authorisedScope(pool,request,siteId),request.id,query.cursor,query.pageSize);
+  });
+  function roleSwitchTarget(siteId:string) {
+    if(config.VMMS_STAFF_ROLE_SWITCH_ENABLED!=='true'||config.VMMS_DEPLOYMENT_STAGE==='production'
+      ||config.VMMS_STAFF_ROLE_SWITCH_SITE_ID!==siteId||!config.VMMS_STAFF_ROLE_SWITCH_TEST_USER_ID)
+      throw new ApiError(404,'NOT_FOUND','Role switching is unavailable.');
+    return config.VMMS_STAFF_ROLE_SWITCH_TEST_USER_ID;
+  }
+  app.get('/api/v1/sites/:siteId/staff/test-role-switch',async (request,reply)=>{
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    const target=roleSwitchTarget(siteId);
+    reply.header('Cache-Control','no-store');
+    return readRoleSwitch(pool,await authorisedScope(pool,request,siteId),target);
+  });
+  app.post('/api/v1/sites/:siteId/staff/test-role-switch',async request=>{
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    const target=roleSwitchTarget(siteId);
+    requireCsrf(request,config);
+    await requireRecentStaffMfa(pool,request,config);
+    return switchStaffRole(pool,await authorisedScope(pool,request,siteId,true),
+      uuid.parse(request.headers['idempotency-key']),target,roleSwitchInput.parse(request.body));
   });
   app.post('/api/v1/sites/:siteId/staff/role-placements',async request=>{
     requireCsrf(request,config);
@@ -1550,7 +1584,7 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
     const query=z.object({page:z.coerce.number().int().min(1).max(10000).default(1),pageSize:z.coerce.number().int().min(1).max(50).default(25),enrollment:z.enum(['1']).optional()}).parse(request.query);
     const result=await listStaffAccountProvisioningRequests(pool,await authorisedScope(pool,request,siteId,false,'operator-account'),request.id,query.page,query.pageSize);
     reply.header('Cache-Control','no-store');
-    return query.enrollment?result:{...result,requests:result.requests.map(({requestedRole:_requestedRole,remoteState:_remoteState,...legacy})=>legacy)};
+    return query.enrollment?result:{...result,requests:result.requests.map(({requestedRole:_requestedRole,remoteState:_remoteState,latestAction:_latestAction,...legacy})=>legacy)};
   });
   app.post('/api/v1/sites/:siteId/staff/account-provisioning-requests',async request=>{
     requireCsrf(request,config);
@@ -1558,6 +1592,13 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
     const {siteId}=z.object({siteId:uuid}).parse(request.params);
     const scope=await authorisedScope(pool,request,siteId,true,'operator-account');
     return requestStaffAccountProvisioning(pool,scope,uuid.parse(request.headers['idempotency-key']),staffAccountProvisioningRequestInputSchema.parse(request.body));
+  });
+  app.post('/api/v1/sites/:siteId/staff/account-provisioning-requests/:requestId/invitation-action',async request=>{
+    requireCsrf(request,config);
+    await requireRecentStaffMfa(pool,request,config);
+    const {siteId,requestId}=z.object({siteId:uuid,requestId:uuid}).parse(request.params);
+    return requestStaffInvitationAction(pool,await authorisedScope(pool,request,siteId,true,'operator-account'),
+      uuid.parse(request.headers['idempotency-key']),requestId,request.body);
   });
   app.post('/api/v1/sites/:siteId/staff/account-provisioning-requests/:requestId/activate',async request=>{
     requireCsrf(request,config);

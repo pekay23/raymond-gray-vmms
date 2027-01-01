@@ -2,7 +2,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { z } from 'zod';
 import { makePool } from './db.js';
 import { SharedAuthProvisioningClient } from './shared-auth-provisioning-client.js';
-import { processNextStaffAccountProvisioningRequest, reconcileNextStaffEnrollment } from './staff-account-worker.js';
+import { processNextStaffAccountProvisioningRequest, processNextStaffInvitationAction, reconcileNextStaffEnrollment } from './staff-account-worker.js';
 
 const env=z.object({
   VMMS_PROVISIONING_WORKER_ENABLED:z.literal('true'),
@@ -42,11 +42,13 @@ try {
     NOT has_table_privilege(current_user,'public.staff_account_provisioning_requests','SELECT') AS no_direct_read
     FROM pg_roles WHERE rolname=current_user`)).rows[0];
   if(!privilege?.worker||!privilege.restricted||!privilege.no_direct_read) throw new Error('A restricted worker login is required.');
+  const actionsAvailable=(await pool.query("SELECT to_regprocedure('public.claim_staff_invitation_action(integer)') IS NOT NULL AS available")).rows[0]?.available===true;
   while(!stopping) {
     try {
       const processed=await processNextStaffAccountProvisioningRequest(pool,client);
+      const action=actionsAvailable?await processNextStaffInvitationAction(pool,client):false;
       const observed=await reconcileNextStaffEnrollment(pool,client);
-      if(!processed&&!observed) await delay(5000);
+      if(!processed&&!action&&!observed) await delay(5000);
     } catch {
       console.error('Staff provisioning operation failed; retrying.');
       await delay(5000);

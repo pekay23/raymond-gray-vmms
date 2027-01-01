@@ -25,6 +25,8 @@ export type StaffAccountProvisioningResult=
 /** Adapter boundary for a private shared-identity service. Never expose it to HTTP handlers. */
 export interface StaffAccountProvisioningAdapter {
   createInvitation(input:StaffAccountProvisioningInput):Promise<StaffAccountProvisioningResult>;
+  resendInvitation?(operationId:string,actionId:string):Promise<{state:string}>;
+  cancelInvitation?(operationId:string,actionId:string):Promise<{state:string}>;
   readEnrollment?(operationId:string):Promise<{
     state:'queued'|'identity_created'|'invitation_sent'|'delivery_uncertain'|'enrolled'|'manual_review'|'expired'|'failed';
     identity?:{issuer:string;subject:string};
@@ -104,5 +106,25 @@ export async function reconcileNextStaffEnrollment(workerPool:Database,adapter:S
     if((error as {code?:string}).code!=='23505') throw error;
     await workerPool.query('SELECT public.observe_staff_enrollment($1,$2,NULL,NULL)',[id,'manual_review']);
   }
+  return true;
+}
+
+/** Replay the same durable action ID after transport loss. Never issue a new resend automatically. */
+export async function processNextStaffInvitationAction(pool:Database,adapter:StaffAccountProvisioningAdapter){
+  if(!adapter.resendInvitation||!adapter.cancelInvitation)throw new Error('Invitation action support is required.');
+  const claimed=await pool.query('SELECT * FROM public.claim_staff_invitation_action($1)',[120]);
+  if(!claimed.rows.length)return false;
+  const a=z.object({action_id:uuid,request_id:uuid,action:z.enum(['resend','cancel']),lease_token:uuid}).strict().parse(claimed.rows[0]);
+  let result:'invitation_sent'|'delivery_uncertain'|'cancelled'|'retry'|'failed';
+  try{
+    const response=await (a.action==='resend'?adapter.resendInvitation:adapter.cancelInvitation).call(adapter,a.request_id,a.action_id);
+    const allowed=a.action==='resend'?['invitation_sent','delivery_uncertain']:['cancelled'];
+    result=allowed.includes(response.state)?response.state as typeof result:'failed';
+  }catch(error){
+    result=error instanceof Error&&'status' in error&&typeof error.status==='number'&&error.status>=400&&error.status<500?'failed':'retry';
+  }
+  const completed=await pool.query('SELECT public.complete_staff_invitation_action($1,$2,$3) AS completed',
+    [a.action_id,a.lease_token,result]);
+  if(completed.rows[0]?.completed!==true)throw new Error('The invitation action lease is no longer current.');
   return true;
 }
