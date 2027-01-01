@@ -34,7 +34,7 @@ function bindings(id){
 async function smoke(){
  async function get(path,status){
   const r=await fetch('https://vmms.raymond-gray.org'+path,{redirect:'manual',cache:'no-store',signal:AbortSignal.timeout(15000)});
-  // A hosted challenge is a blocker requiring independent verification.
+  console.log('Public smoke',path,r.status);
   assert.equal(r.status,status,'Public smoke '+path);return r;
  }
  assert.equal((await (await get('/api/v1/health',200)).json()).status,'ready');
@@ -43,25 +43,26 @@ async function smoke(){
  assert.equal((await fetch('https://api.raymond-gray.org/api/v1/health',{redirect:'manual',signal:AbortSignal.timeout(15000)})).status,403);
 }
 const action=process.argv[2],bridge=process.env.BRIDGE;
+let stage='initial';
 try{
  if(action==='preflight'){
-  assert.equal(active(),oldApi);assert.equal(active(true),oldWeb);bindings(oldApi);await smoke();
+  stage='active API';assert.equal(active(),oldApi);stage='active web';assert.equal(active(true),oldWeb);stage='API bindings';bindings(oldApi);stage='public smoke';await smoke();
  }else if(action==='upload'){
-  assert.equal(active(),oldApi);assert.equal(active(true),oldWeb);
+  stage='upload versions';assert.equal(active(),oldApi);assert.equal(active(true),oldWeb);
   const out=wrangler(['versions','upload',...config,'--tag',sha.slice(0,12),'--message','VMMS 401 compatible bridge '+sha]);
   const id=out.match(/(?:Worker Version ID|Version ID):\s*([0-9a-f-]{36})/i)?.[1];assert.match(id??'',uuid);
   bindings(id);appendFileSync(process.env.GITHUB_OUTPUT,'bridge='+id+'\n');
  }else if(action==='activate'){
-  assert.equal(active(),oldApi);assert.equal(active(true),oldWeb);bindings(bridge);
+  stage='activate bridge';assert.equal(active(),oldApi);assert.equal(active(true),oldWeb);bindings(bridge);
   wrangler(['versions','deploy',bridge+'@100%',...config,'--yes','--message','VMMS 401 compatible bridge '+sha]);
   assert.equal(active(),bridge);
-  try{await smoke();}catch(e){
+  try{stage='bridge public smoke';await smoke();}catch(e){
    // Migration has not run in this step.
    wrangler(['versions','deploy',oldApi+'@100%',...config,'--yes','--message','Restore pre-migration API']);
    assert.equal(active(),oldApi);throw e;
   }
  }else if(action==='assert-bridge'){
-  assert.match(bridge??'',uuid);assert.equal(active(),bridge);assert.equal(active(true),oldWeb);bindings(bridge);await smoke();
+  assert.match(bridge??'',uuid);assert.equal(active(),bridge);assert.equal(active(true),oldWeb);bindings(bridge);stage='bridge assertion smoke';await smoke();
  }else throw Error('Unknown action');
  console.log('401 bridge verified',action);
-}catch{console.error('401 bridge stopped at',action,'Inspect deployment metadata before recovery.');process.exitCode=1;}
+}catch{console.error('401 bridge stopped at',action,'stage:',stage,'Inspect deployment metadata before recovery.');process.exitCode=1;}

@@ -23,8 +23,18 @@ schema. If postflight fails, stop and investigate metadata with the restricted
 identity before any further action. A separate approved recovery is required.
 
 The workflow is tag-triggered and uses the existing protected production
-environment. Release requires the exact verified main SHA. Public Cloudflare
-challenges stop the workflow for independent verification.
+environment. Release requires the exact verified main SHA. The first protected run 53160593831 passed the read-only production ledger
+and role check, then stopped before upload or migration. Its generic error
+did not identify the failing bridge subcheck. Stage-specific diagnostics now
+identify the step. Any failed public smoke, including a Cloudflare challenge,
+stops the release.
+
+The release also requires an exact successful hosted staging proof referenced
+by the protected VMMS_401_STAGING_PROOF_RUN_ID variable. No approved hosted
+401 proof workflow currently exists. Do not set this variable to local or
+unrelated evidence. Establish an isolated staging database and reviewed
+candidate identity, prove the exact source and record the hosted run before
+requesting protected production approval again.
 
 ## Local verification
 
