@@ -7,7 +7,6 @@ import {createRequire} from 'node:module';
 import {spawnSync} from 'node:child_process';
 import {checkEmployeeHyperdrive,config,ownerUri} from './staff-ui-proof-common.mjs';
 const pg=createRequire(new URL('../apps/api/package.json',import.meta.url))('pg');
-const project='solitary-wind-26014964',branch='br-twilight-king-bjoj02wg';
 const database='raymond_gray_vmms_employee_stage',owner='vmms_staging_owner',role='vmms_staff_ui_proof_worker';
 const worker='raymond-gray-vmms-ui-proof-stage',hyperdrive=worker;
 const account=process.env.CLOUDFLARE_ACCOUNT_ID,cfToken=process.env.CLOUDFLARE_API_TOKEN;
