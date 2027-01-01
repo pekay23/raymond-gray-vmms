@@ -16,6 +16,7 @@ assert.ok(account&&cfToken&&neonToken);
 assert.equal(process.env.VMMS_UI_PROOF_APPROVED,'isolated-synthetic-only');
 assert.equal(process.env.VMMS_UI_PROOF_CONFIRM_SHA,process.env.GITHUB_SHA);
 const cfBase='https://api.cloudflare.com/client/v4/accounts/'+account;
+let phase='worker-preflight';
 async function cf(path,method='GET',body){
  const response=await fetch(cfBase+path,{method,headers:{authorization:'Bearer '+cfToken,
   ...(body?{'content-type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
@@ -37,10 +38,13 @@ async function main(){
  let exists=false;
  try{await cf('/workers/scripts/'+worker+'/settings');exists=true;}catch(e){if(e.status!==404)throw e;}
  assert.equal(exists,false,'Worker already exists');
+ phase='hyperdrive-preflight';
  const configs=await cf('/hyperdrive/configs');
  assert.ok(Array.isArray(configs)&&!configs.some(x=>x.name===hyperdrive),'Hyperdrive already exists');
  await checkEmployeeHyperdrive();
+ phase='neon-connection';
  const uri=await ownerUri();
+ phase='database-preflight';
  const pool=new pg.Pool({connectionString:uri.toString(),connectionTimeoutMillis:15000});
  const dir=await mkdtemp(join(tmpdir(),'vmms-ui-proof-'));
  try{
@@ -48,11 +52,13 @@ async function main(){
    NOT EXISTS(SELECT 1 FROM pg_roles WHERE rolname=$3) AS no_role,
    (SELECT max(name) FROM public.schema_migrations) AS ledger`,[database,owner,role])).rows[0];
   assert.ok(pre.db&&pre.owner&&pre.no_role&&pre.ledger==='402_scoped_staff_realm_revocation.sql','Unexpected staging state');
+  phase='synthetic-migration';
   const urlFile=join(dir,'owner-uri');await writeFile(urlFile,uri.toString(),{mode:0o600});
   const migration=spawnSync(resolve('apps/api/node_modules/.bin/tsx'),['scripts/catchment-stage-migrate.mjs'],{
    env:{PATH:process.env.PATH,HOME:process.env.HOME,VMMS_CATCHMENT_STAGE_MIGRATION:'approved-synthetic-only',
     VMMS_EMPLOYEE_STAGE_OWNER_URL_FILE:urlFile},stdio:'ignore',timeout:180000});
   if(migration.status!==0)throw Error('Synthetic migration failed');
+  phase='restricted-role';
   const password=randomBytes(48).toString('base64url');
   const c=await pool.connect();
   try{
@@ -66,6 +72,7 @@ async function main(){
    assert.ok(Object.values(check).every(v=>v===true));
    await c.query('COMMIT');
   }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+  phase='hyperdrive-create';
   const hd=await cf('/hyperdrive/configs','POST',{name:hyperdrive,
    origin:{scheme:'postgresql',host:uri.hostname,port:Number(uri.port||5432),database,user:role,password},
    caching:{disabled:true}});
@@ -74,4 +81,5 @@ async function main(){
   console.log('Isolated role, migrations and cache-disabled Hyperdrive prepared. Worker remains disabled.');
  }finally{await pool.end();await rm(dir,{recursive:true,force:true});}
 }
-main().catch(()=>{console.error('Isolated staging bootstrap failed. Inspect nonsecret resource metadata before retry.');process.exitCode=1;});
+main().catch(error=>{console.error('Isolated staging bootstrap failed at '+phase+
+ (Number.isInteger(error?.status)?' (HTTP '+error.status+')':'')+'. Inspect resource metadata before retry.');process.exitCode=1;});
