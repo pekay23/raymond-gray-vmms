@@ -75,7 +75,7 @@ export function staffUiProofPath(request:Request):'api'|'asset'|'deny' {
   return ['GET','POST'].includes(request.method)?'api':'deny';
  if(rest==='staff/site-access')return request.method==='GET'?'api':'deny';
  if(rest==='staff/role-placements')return request.method==='POST'?'api':'deny';
- if(/^staff\/(role-placements\/[0-9a-f-]{36}\/end|site-access\/[0-9a-f-]{36}|account-provisioning-requests\/[0-9a-f-]{36}\/(activate|invitation-action|synthetic-proof-cancel))$/.test(rest))
+ if(/^staff\/(role-placements\/[0-9a-f-]{36}\/end|site-access\/[0-9a-f-]{36}|account-provisioning-requests\/[0-9a-f-]{36}\/(activate|invitation-action|synthetic-proof-cancel|synthetic-proof-inbox))$/.test(rest))
   return request.method==='POST'?'api':'deny';
  return 'deny';
 }

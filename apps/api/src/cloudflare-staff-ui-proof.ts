@@ -8,7 +8,7 @@ import {localMigrationLedger} from './local-migration-ledger.js';
 import {migrationChecksums} from './migration-checksums.js';
 import type {EvidenceServices} from './evidence.js';
 import {staffUiProof,staffUiProofConfig,staffUiProofPath,syntheticOidcProvider,type StaffUiProofEnv} from './staff-ui-proof-config.js';
-import {cancelStaffUiProofInvitation,processStaffUiProofInvitations} from './staff-ui-proof-invitations.js';
+import {cancelStaffUiProofInvitation,processStaffUiProofInvitations,readStaffUiProofInbox} from './staff-ui-proof-invitations.js';
 import {authorisedScope,requireCsrf,requireRecentStaffMfa} from './identity.js';
 import {uuid} from './db.js';
 
@@ -21,7 +21,7 @@ function authFetchFor(env:StaffUiProofEnv):typeof fetch {
   const url=new URL(incoming.url);
   if(url.origin!==new URL(staffUiProof.issuer).origin||
      !(url.pathname.startsWith('/api/auth/')||url.pathname==='/internal/v1/realm-memberships/check'
-      ||/^\/internal\/v1\/vmms\/invitations(?:\/[0-9a-f-]{36}(?:\/(?:resend|cancel))?)?$/.test(url.pathname))
+      ||/^\/internal\/v1\/vmms\/invitations(?:\/[0-9a-f-]{36}(?:\/(?:resend|cancel|synthetic-inbox))?)?$/.test(url.pathname))
      ||url.username||url.password)throw Error('Unapproved Auth destination.');
   const headers=new Headers(incoming.headers);
   headers.set('x-rg-staging-token',env.AUTH_STAGING_ACCESS_TOKEN!);
@@ -84,6 +84,16 @@ export default {
      const siteId=uuid.parse(request.params.siteId),id=uuid.parse(request.params.requestId);
      const scope=await authorisedScope(pool,request,siteId,true,'operator-account');
      return cancelStaffUiProofInvitation(pool,scope,id,env,authFetch);
+    });
+   app.post(
+    '/api/v1/sites/:siteId/staff/account-provisioning-requests/:requestId/synthetic-proof-inbox',
+    async (request:FastifyRequest<{Params:{siteId:string;requestId:string}}>,reply:import('fastify').FastifyReply)=>{
+     requireCsrf(request,config);
+     await requireRecentStaffMfa(pool,request,config);
+     const siteId=uuid.parse(request.params.siteId),id=uuid.parse(request.params.requestId);
+     const scope=await authorisedScope(pool,request,siteId,true,'operator-account');
+     reply.header('Cache-Control','no-store');
+     return readStaffUiProofInbox(pool,scope,id,env,authFetch);
     });
    await app.ready();
    const headers=new Headers(request.headers);
