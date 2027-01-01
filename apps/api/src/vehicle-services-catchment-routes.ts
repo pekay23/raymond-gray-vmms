@@ -47,6 +47,8 @@ function authenticate(req:FastifyRequest,config:Config,path:string){
  return {scope:service.scope,headers:h.data,body};
 }
 const scopeArgs=(s:Scope)=>[s.organisationId,s.siteId];
+type RequestLink={id:string;external_id:string;request_id:string;identity_link_id:string};
+type OwnedRequestLink=RequestLink & {party_id:string};
 async function grant(c:import('pg').PoolClient,s:Scope,cap:string){
  const m=await c.query('SELECT public.lock_membership($1,$2) AS writable',[s.actorId,s.siteId]);
  if(m.rows[0]?.writable!==true)throw new ApiError(403,'INTEGRATION_ACTOR_INACTIVE','Access unavailable.');
@@ -65,7 +67,7 @@ async function linked(c:import('pg').PoolClient,s:Scope,subject:string,vehicle?:
  return r.rows;
 }
 async function owned(c:import('pg').PoolClient,s:Scope,external:string,subject:string){
- const r=await c.query(`SELECT r.*,l.customer_subject,l.vehicle_reference,a.party_id,a.vehicle_id
+ const r=await c.query<OwnedRequestLink>(`SELECT r.*,l.customer_subject,l.vehicle_reference,a.party_id,a.vehicle_id
  FROM catchment_v2_requests r JOIN catchment_v2_identity_links l ON l.organisation_id=r.organisation_id AND l.site_id=r.site_id AND l.id=r.identity_link_id
  JOIN catchment_customer_accounts a ON a.organisation_id=l.organisation_id AND a.site_id=l.site_id AND a.id=l.account_id
  WHERE r.organisation_id=$1 AND r.site_id=$2 AND r.external_id=$3 AND l.customer_subject=$4
@@ -74,9 +76,9 @@ async function owned(c:import('pg').PoolClient,s:Scope,external:string,subject:s
  AND NOT EXISTS(SELECT 1 FROM catchment_account_revocations v
  WHERE v.organisation_id=a.organisation_id AND v.site_id=a.site_id AND v.account_id=a.id)`,[...scopeArgs(s),external,subject]);
  if(!r.rowCount)throw new ApiError(404,'NOT_FOUND','Request unavailable.');
- return r.rows[0];
+ return r.rows[0]!;
 }
-async function projection(c:import('pg').PoolClient,s:Scope,link:Record<string,any>){
+async function projection(c:import('pg').PoolClient,s:Scope,link:RequestLink){
  const q=await c.query(`SELECT q.id,q.revision,q.snapshot,c.state FROM service_catchment_cases c
  JOIN service_catchment_quotes q ON q.organisation_id=c.organisation_id AND q.site_id=c.site_id AND q.case_id=c.id
  WHERE c.organisation_id=$1 AND c.site_id=$2 AND c.request_id=$3 ORDER BY q.revision DESC LIMIT 1`,[...scopeArgs(s),link.request_id]);
@@ -149,7 +151,7 @@ async function mutate(db:Database,s:Scope,action:'submission'|'approval',deliver
   apply:async c=>{
    const existing=await c.query('SELECT body_sha256 FROM catchment_v2_deliveries WHERE organisation_id=$1 AND site_id=$2 AND delivery_id=$3',[...scopeArgs(s),delivery]);
    if(existing.rowCount)throw new ApiError(409,'DELIVERY_CONFLICT','Delivery already recorded.');
-   let link:Record<string,any>;
+   let link:RequestLink;
    if(action==='submission'){
     const b=submission.parse(input);
     const accounts=await linked(c,s,b.customerSubject,b.vehicleReference);
@@ -174,7 +176,7 @@ async function mutate(db:Database,s:Scope,action:'submission'|'approval',deliver
       VALUES($1,$2,$3,1,$7,'vehicle-services:catchment-v2',$4,$5,$6)`,
       [requestId,...scopeArgs(s),b.condition,b.vehicleReference,s.actorId,['home','workplace','mobile-service'].includes(b.service)?'routine-maintenance':'repair-maintenance']);
      await c.query('INSERT INTO catchment_v2_requests(id,organisation_id,site_id,external_id,identity_link_id,request_id,initial_revision) VALUES($1,$2,$3,$4,$5,$6,1)',[id,...scopeArgs(s),b.externalRequestId,accounts[0].id,requestId]);
-     link={id,external_id:b.externalRequestId,request_id:requestId,initial_revision:1};
+     link={id,external_id:b.externalRequestId,request_id:requestId,identity_link_id:accounts[0].id};
     }
    }else{
     const b=approval.parse(input);link=await owned(c,s,b.externalRequestId,b.customerSubject);

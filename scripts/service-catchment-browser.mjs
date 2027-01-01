@@ -9,7 +9,7 @@ const origin='http://127.0.0.1:5197';
 const site='00000000-0000-4000-8000-000000000001',id='00000000-0000-4000-8000-000000000002';
 let browser;
 try{
- for(let i=0;i<100;i++){try{if((await fetch(origin)).ok)break;}catch{} await new Promise(r=>setTimeout(r,100));}
+ for(let i=0;i<100;i++){try{if((await fetch(origin)).ok)break;}catch{/* Server is still starting. */} await new Promise(r=>setTimeout(r,100));}
  browser=await chromium.launch({headless:true,...(process.env.VMMS_BROWSER_EXECUTABLE?{executablePath:process.env.VMMS_BROWSER_EXECUTABLE}:{})});
  const page=await browser.newPage({viewport:{width:390,height:844}});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
