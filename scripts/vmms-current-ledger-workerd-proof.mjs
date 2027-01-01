@@ -21,7 +21,9 @@ try{
  await owner.query("CREATE ROLE vmms_cf_runtime LOGIN PASSWORD '"+runtimePassword+"' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS");
  await owner.query('CREATE TABLE schema_migrations(name text PRIMARY KEY,applied_at timestamptz NOT NULL DEFAULT now())');
  const dir=new URL('file://'+resolve('apps/api/migrations')+'/');
- const names=(await readdir(dir)).filter(x=>x.endsWith('.sql')).sort();
+ const allNames=(await readdir(dir)).filter(x=>x.endsWith('.sql')).sort();
+ assert.equal(allNames.at(-1),'401_service_catchment_recovery.sql');
+ const names=allNames.slice(0,-1);assert.equal(names.at(-1),'400_edge_personal_partner_hr_read.sql');
  for(const n of names){const c=await owner.connect();try{await c.query('BEGIN');await c.query(await readFile(new URL(n,dir),'utf8'));await c.query('INSERT INTO schema_migrations(name) VALUES($1)',[n]);await c.query('COMMIT')}catch(e){await c.query('ROLLBACK');throw Error('migration '+n+' failed',{cause:e})}finally{c.release()}}
  const grants=(await owner.query(grantQuery)).rows;for(const row of grants){assert.equal(row.is_grantable,false);assert.ok(!['TRUNCATE','CREATE'].includes(row.privilege_type));await owner.query(row.statement)}
  const majors=await owner.query("SELECT current_setting('server_version_num')::int/10000 AS major");assert.equal(majors.rows[0].major,17);
@@ -38,6 +40,19 @@ try{
   const r=await w.fetch('https://vmms-production-api.internal'+path,{headers:{'x-vmms-edge-to-api':fixtureAuth,'x-vmms-verified-client-ip':'192.0.2.10'}});
   assert.equal(r.status,200);const body=await r.json();assert.equal(path.endsWith('/health')?body.status:body.authenticated,path.endsWith('/health')?'ready':false);
  }
+ // The same production entry must survive the authorized additive 401 transition.
+ const next=allNames.at(-1),c=await owner.connect();
+ try{await c.query('BEGIN');await c.query(await readFile(new URL(next,dir),'utf8'));
+  await c.query('INSERT INTO schema_migrations(name) VALUES($1)',[next]);await c.query('COMMIT');
+ }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
+ for(const path of ['/api/v1/health','/api/v1/session']){
+  const r=await w.fetch('https://vmms-production-api.internal'+path,{headers:{'x-vmms-edge-to-api':fixtureAuth,'x-vmms-verified-client-ip':'192.0.2.10'}});
+  assert.equal(r.status,200);const body=await r.json();assert.equal(path.endsWith('/health')?body.status:body.authenticated,path.endsWith('/health')?'ready':false);
+ }
+ await owner.query('REVOKE INSERT ON public.catchment_v2_requests FROM vmms_cf_runtime');
+ const deniedAcl=await w.fetch('https://vmms-production-api.internal/api/v1/health',{headers:{'x-vmms-edge-to-api':fixtureAuth,'x-vmms-verified-client-ip':'192.0.2.10'}});
+ assert.equal(deniedAcl.status,503);
+ await owner.query('GRANT INSERT ON public.catchment_v2_requests TO vmms_cf_runtime');
  await owner.query("INSERT INTO schema_migrations(name) VALUES('synthetic_drift.sql')");
  const denied=await w.fetch('https://vmms-production-api.internal/api/v1/health',{headers:{'x-vmms-edge-to-api':fixtureAuth,'x-vmms-verified-client-ip':'192.0.2.10'}});
  assert.equal(denied.status,503);assert.equal((await denied.json()).error.code,'VMMS_PRODUCTION_PREFLIGHT_FAILED');
