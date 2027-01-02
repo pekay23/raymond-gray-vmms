@@ -1,4 +1,5 @@
 import {applyWorkshopHrMigrationBatch} from '../apps/api/src/workshop-hr-migration.ts';
+import {checkWorkshopHrMetadata} from '../apps/api/src/workshop-hr-preflight.ts';
 import assert from 'node:assert/strict';
 import {randomBytes} from 'node:crypto';
 import {readFile,readdir} from 'node:fs/promises';
@@ -61,6 +62,9 @@ try{
  assert.equal(tail.length,6);assert.equal(tail.at(-1),'407_intake_evidence_reference_fix.sql');
  const c2=await owner.connect();
  try{
+  const before=await checkWorkshopHrMetadata(c2,'before','fixture_owner');
+  assert.equal(before.ledgerCount,releaseNames.length);
+  await assert.rejects(checkWorkshopHrMetadata(c2,'before','wrong_owner'));
   await c2.query('BEGIN');
   for(const n of tail){await c2.query(await readFile(new URL(n,dir),'utf8'));await c2.query('INSERT INTO schema_migrations(name) VALUES($1)',[n]);}
   await c2.query('ROLLBACK');
@@ -72,6 +76,8 @@ try{
   await owner.query('DROP TRIGGER synthetic_fail_405 ON schema_migrations');
   await owner.query('DROP FUNCTION synthetic_fail_405()');
   assert.deepEqual(await applyWorkshopHrMigrationBatch(c2),tail);
+  const after=await checkWorkshopHrMetadata(c2,'after','fixture_owner');
+  assert.equal(after.ledgerCount,allNames.length);
   await assert.rejects(applyWorkshopHrMigrationBatch(c2),/exact reviewed 401 baseline/);
  }catch(e){await c2.query('ROLLBACK');throw e;}finally{c2.release();}
  for(const path of ['/api/v1/health','/api/v1/session']){
