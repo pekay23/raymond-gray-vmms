@@ -90,3 +90,37 @@ jobs:
           export VMMS_INCIDENT_MINIFLARE_PACKAGE="$RUNNER_TEMP/vmms-ledger-runtime/package.json"
           export VMMS_INCIDENT_FIXTURE_BUNDLE="$RUNNER_TEMP/api-bundle/cloudflare-production-candidate.js"
           node scripts/vmms-current-ledger-workerd-proof.mjs
+
+  workshop-hr-bridge-workerd:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: raymond_gray_vmms
+          POSTGRES_USER: fixture_owner
+          POSTGRES_PASSWORD: synthetic-vmms-incident-ci-only
+        ports: [55491:5432]
+        options: >-
+          --health-cmd "pg_isready -U fixture_owner -d raymond_gray_vmms"
+          --health-interval 3s --health-timeout 3s --health-retries 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Prove reviewed bridge and atomic migration on synthetic PostgreSQL and Workerd
+        env:
+          VMMS_P01_DISPOSABLE: 'yes'
+          VMMS_P01_PG_PORT: '55491'
+          WRANGLER_SEND_METRICS: 'false'
+          WRANGLER_HIDE_BANNER: 'true'
+        run: |
+          npm install --prefix "$RUNNER_TEMP/vmms-bridge-runtime" --ignore-scripts --no-audit --no-fund --save-exact miniflare@5.20261217.1
+          bunx wrangler deploy --dry-run --config apps/api/wrangler.workshop-hr-bridge-proof.jsonc --outdir "$RUNNER_TEMP/bridge-bundle"
+          export VMMS_INCIDENT_MINIFLARE_PACKAGE="$RUNNER_TEMP/vmms-bridge-runtime/package.json"
+          export VMMS_INCIDENT_FIXTURE_BUNDLE="$RUNNER_TEMP/bridge-bundle/cloudflare-workshop-hr-bridge.js"
+          node --import tsx scripts/vmms-workshop-hr-bridge-workerd-proof.mjs
