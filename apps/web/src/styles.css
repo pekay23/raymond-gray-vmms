@@ -228,7 +228,7 @@
     @apply absolute inset-0 z-0 block;
   }
   .sign-in-picture img {
-    @apply size-full object-contain object-bottom;
+    @apply size-full object-cover object-center;
   }
   .sign-in-image-wash {
     background: rgb(9 23 34 / 0.54);
