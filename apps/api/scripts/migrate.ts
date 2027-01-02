@@ -3,7 +3,7 @@ import { readFile,readdir } from 'node:fs/promises';
 import { config as loadEnv } from 'dotenv';
 import pg from 'pg';
 import { z } from 'zod';
-import { migrationPlan, assertReviewedManifest, assertMigrationChecksum } from '../src/migration-plan.js';
+import { migrationPlan, selectReviewedMigrationManifest, assertMigrationChecksum } from '../src/migration-plan.js';
 import { catchmentProductionLedger } from '../src/reviewed-production-ledger.js';
 import { localMigrationLedger } from '../src/local-migration-ledger.js';
 import { migrationChecksums } from '../src/migration-checksums.js';
@@ -22,10 +22,10 @@ if (migrationTarget==='production') {
   if (process.env.VMMS_MIGRATION_BRANCH_ID!=='br-ancient-fire-bjnkcr4r') throw new Error('Production migrations must target the reviewed VMMS Production branch.');
 }
 const directory=new URL('../migrations/',import.meta.url);
-const files=(await readdir(directory)).filter(name=>name.endsWith('.sql')).sort();
-assertReviewedManifest(files,migrationTarget==='production'?catchmentProductionLedger:localMigrationLedger);
+const sourceFiles=(await readdir(directory)).filter(name=>name.endsWith('.sql')).sort();
+const files=selectReviewedMigrationManifest(sourceFiles,localMigrationLedger,migrationTarget==='production'?catchmentProductionLedger:undefined);
 const contents=new Map<string,string>();
-for (const name of files) {
+for (const name of sourceFiles) {
   const sql=await readFile(new URL(name,directory),'utf8');
   assertMigrationChecksum(name,sql,migrationChecksums);
   contents.set(name,sql);

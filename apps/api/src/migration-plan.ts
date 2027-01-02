@@ -21,6 +21,17 @@ export function assertReviewedManifest(files: readonly string[], reviewed: reado
     throw new Error('Migration files differ from the reviewed release manifest.');
 }
 
+// Validate the complete source tree before selecting a separately reviewed
+// production prefix. Later local migrations must never become pending here.
+export function selectReviewedMigrationManifest(
+  files: readonly string[], local: readonly string[], approved?: readonly string[],
+): readonly string[] {
+  assertReviewedManifest(files, local);
+  if (!approved) return files;
+  assertReviewedManifest(files.slice(0, approved.length), approved);
+  return approved;
+}
+
 // This release was reviewed against the deployed Vercel baseline. Never use
 // it to bootstrap or silently upgrade an older production database.
 export function vercelProductionMigrationPlan(manifest: readonly string[], applied: readonly string[]): string[] {
