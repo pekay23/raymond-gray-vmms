@@ -1,3 +1,6 @@
+import {registerCorporateRoutes} from './corporate-routes.js';
+import {registerEnquiryRoutes} from './enquiries-routes.js';
+import {registerContinuationRoutes} from './request-continuation.js';
 import { readVehicleInvoicePreview } from './vehicle-invoice-preview.js';
 import {recordHvPolicy,readHvPolicies} from './hv-permit-policy.js';
 import {readHvPermits} from './hv-permit-records.js';
@@ -165,6 +168,9 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
   const evidenceServices=providedEvidenceServices??createEvidenceServices(productionEvidenceDisabled ? { NODE_ENV: 'production' } : process.env);
   registerVehicleServicesBookingRoutes(app,pool,config);
   registerCatchmentRoutes(app,pool,config);
+  registerCorporateRoutes(app,pool,config);
+  registerEnquiryRoutes(app,pool,config);
+  registerContinuationRoutes(app,pool,config);
   registerVehicleServicesCatchmentRoutes(app,pool,config);
   app.post('/api/v1/integrations/platform/vehicle-bookings',{bodyLimit:16*1024,logLevel:'silent'},async(request,reply)=>{
     const values=[config.PLATFORM_BOOKING_KEY_ID,config.PLATFORM_BOOKING_HMAC_SECRET,

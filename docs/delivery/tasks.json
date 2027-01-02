@@ -19098,7 +19098,32 @@
         "P03-SITE-ACCESS",
         "P03-RECENT-MFA",
         "P03-IDENTITY-CLAIM",
-        "P03-ROLE-COVERAGE"
+        "P03-ROLE-COVERAGE",
+        "BUILD-CI01",
+        "CHECK-CI01",
+        "BUILD-CI02",
+        "CHECK-CI02",
+        "BUILD-CI03",
+        "CHECK-CI03",
+        "BUILD-CI04",
+        "CHECK-CI04",
+        "BUILD-CI05",
+        "CHECK-CI05",
+        "BUILD-CI06",
+        "CHECK-CI06",
+        "BUILD-CI07",
+        "CHECK-CI07",
+        "BUILD-CI08",
+        "CHECK-CI08",
+        "BUILD-CI09",
+        "CHECK-CI09",
+        "BUILD-CI10",
+        "CHECK-CI10",
+        "BUILD-CI11",
+        "CHECK-CI11",
+        "BUILD-CI12",
+        "CHECK-CI12",
+        "CHECK-CI13"
       ],
       "requirementIds": [
         "USER-009"
@@ -19876,7 +19901,32 @@
           "P03-SITE-ACCESS",
           "P03-RECENT-MFA",
           "P03-IDENTITY-CLAIM",
-          "P03-ROLE-COVERAGE"
+          "P03-ROLE-COVERAGE",
+          "BUILD-CI01",
+          "CHECK-CI01",
+          "BUILD-CI02",
+          "CHECK-CI02",
+          "BUILD-CI03",
+          "CHECK-CI03",
+          "BUILD-CI04",
+          "CHECK-CI04",
+          "BUILD-CI05",
+          "CHECK-CI05",
+          "BUILD-CI06",
+          "CHECK-CI06",
+          "BUILD-CI07",
+          "CHECK-CI07",
+          "BUILD-CI08",
+          "CHECK-CI08",
+          "BUILD-CI09",
+          "CHECK-CI09",
+          "BUILD-CI10",
+          "CHECK-CI10",
+          "BUILD-CI11",
+          "CHECK-CI11",
+          "BUILD-CI12",
+          "CHECK-CI12",
+          "CHECK-CI13"
         ],
         "requiredRequirementIds": [
           "AT-01",
@@ -20138,7 +20188,8 @@
           "USER-045",
           "USER-046",
           "USER-047",
-          "USER-048"
+          "USER-048",
+          "USER-050"
         ],
         "acceptedTerminalStatuses": [
           "verified",
@@ -31322,18 +31373,708 @@
       },
       "blockedBy": [],
       "statusNote": "Integrated candidate and identical main tree passed full verification; production rollout and public smoke passed. Operational acceptance remains separate."
+    },
+    {
+      "id": "BUILD-CI01",
+      "title": "Inventory and transition contract",
+      "kind": "task",
+      "workType": "implementation",
+      "phase": "4-commercial",
+      "parentId": null,
+      "dependencies": [],
+      "requirementIds": [
+        "USER-050"
+      ],
+      "sourceRefs": [
+        "user-request-2027-01-02-unified-intake"
+      ],
+      "status": "in-progress",
+      "acceptance": [
+        "Inventory and transition contract meets the corresponding work package and acceptance scenarios in the implementation plan."
+      ],
+      "evidence": [
+        "docs/delivery/customer-intake-service-control-plan.md"
+      ],
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "statusNote": "Owner selected work order before quote and preferred external MTN MoMo. Remaining decisions in review register."
+    },
+    {
+      "id": "CHECK-CI01",
+      "title": "Verify Inventory and transition contract",
+      "kind": "task",
+      "workType": "verification",
+      "phase": "4-commercial",
+      "parentId": null,
+      "dependencies": [
+        "BUILD-CI01"
+      ],
+      "requirementIds": [
+        "USER-050"
+      ],
+      "sourceRefs": [
+        "user-request-2027-01-02-unified-intake"
+      ],
+      "status": "planned",
+      "acceptance": [
+        "Record positive and negative evidence against the relevant A1–A8 scenarios, including isolation and replay."
+      ],
+      "evidence": [],
+      "owner": {
+        "role": "quality-assurance",
+        "person": null
+      }
+    },
+    {
+      "id": "BUILD-CI02",
+      "title": "Scoped enquiries and references",
+      "kind": "task",
+      "workType": "implementation",
+      "phase": "4-commercial",
+      "parentId": null,
+      "dependencies": [
+        "BUILD-CI01"
+      ],
+      "requirementIds": [
+        "USER-050"
+      ],
+      "sourceRefs": [
+        "user-request-2027-01-02-unified-intake"
+      ],
+      "status": "implemented",
+      "acceptance": [
+        "Scoped enquiries and references meets the corresponding work package and acceptance scenarios in the implementation plan."
+      ],
+      "evidence": [
+        "apps/api/src/enquiries.ts",
+        "apps/api/migrations/408_customer_enquiries.sql"
+      ],
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      }
+    },
+    {
+      "id": "CHECK-CI02",
+      "title": "Verify Scoped enquiries and references",
+      "kind": "task",
+      "workType": "verification",
+      "phase": "4-commercial",
+      "parentId": null,
+      "dependencies": [
+        "BUILD-CI02"
+      ],
+      "requirementIds": [
+        "USER-050"
+      ],
+      "sourceRefs": [
+        "user-request-2027-01-02-unified-intake"
+      ],
+      "status": "planned",
+      "acceptance": [
+        "Record positive and negative evidence against the relevant A1–A8 scenarios, including isolation and replay."
+      ],
+      "evidence": [],
+      "owner": {
+        "role": "quality-assurance",
+        "person": null
+      }
+    },
+    {
+      "id": "BUILD-CI03",
+      "title": "Assisted staff intake",
+      "kind": "task",
+      "workType": "implementation",
+      "phase": "4-commercial",
+      "parentId": null,
+      "dependencies": [
+        "BUILD-CI01"
+      ],
+      "requirementIds": [
+        "USER-050"
+      ],
+      "sourceRefs": [
+        "user-request-2027-01-02-unified-intake"
+      ],
+      "status": "in-progress",
+      "acceptance": [
+        "Assisted staff intake meets the corresponding work package and acceptance scenarios in the implementation plan."
+      ],
+      "evidence": [
+        "apps/web/src/pages/enquiries.tsx"
+      ],
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "statusNote": "Staff enquiry workflow and scoped issuance tested locally. Direct inbox integration and attachment workflow remain open."
+    },
+    {
+      "id": "CHECK-CI03",
+      "title": "Verify Assisted staff intake",
+      "kind": "task",
+      "workType": "verification",
+      "phase": "4-commercial",
+      "parentId": null,
+      "dependencies": [
+        "BUILD-CI03"
+      ],
+      "requirementIds": [
+        "USER-050"
+      ],
+      "sourceRefs": [
+        "user-request-2027-01-02-unified-intake"
+      ],
+      "status": "planned",
+      "acceptance": [
+        "Record positive and negative evidence against the relevant A1–A8 scenarios, including isolation and replay."
+      ],
+      "evidence": [],
+      "owner": {
+        "role": "quality-assurance",
+        "person": null
+      }
+    },
+    {
+      "id": "BUILD-CI04",
+      "title": "Verified owner continuation",
+      "kind": "task",
+      "workType": "implementation",
+      "phase": "4-commercial",
+      "parentId": null,
+      "dependencies": [
+        "BUILD-CI01"
+      ],
+      "requirementIds": [
+        "USER-050"
+      ],
+      "sourceRefs": [
+        "user-request-2027-01-02-unified-intake"
+      ],
+      "status": "in-progress",
+      "acceptance": [
+        "Verified owner continuation meets the corresponding work package and acceptance scenarios in the implementation plan."
+      ],
+      "evidence": [
+        "apps/api/src/request-continuation.ts",
+        "apps/api/migrations/409_request_continuation.sql"
+      ],
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "statusNote": "Verified existing owner and linked work order only. Pending new-customer draft binding and assisted verification."
+    },
+    {
+      "id": "CHECK-CI04",
+      "title": "Verify Verified owner continuation",
+      "kind": "task",
+      "workType": "verification",
+      "phase": "4-commercial",
+      "parentId": null,
+      "dependencies": [
+        "BUILD-CI04"
+      ],
+      "requirementIds": [
+        "USER-050"
+      ],
+      "sourceRefs": [
+        "user-request-2027-01-02-unified-intake"
+      ],
+      "status": "planned",
+      "acceptance": [
+        "Record positive and negative evidence against the relevant A1–A8 scenarios, including isolation and replay."
+      ],
+      "evidence": [],
+      "owner": {
+        "role": "quality-assurance",
+        "person": null
+      }
+    },
+    {
+      "id": "BUILD-CI05",
+      "title": "Customer self-service integration",
+      "kind": "task",
+      "workType": "implementation",
+      "phase": "4-commercial",
+      "parentId": null,
+      "dependencies": [
+        "BUILD-CI01"
+      ],
+      "requirementIds": [
+        "USER-050"
+      ],
+      "sourceRefs": [
+        "user-request-2027-01-02-unified-intake"
+      ],
+      "status": "planned",
+      "acceptance": [
+        "Customer self-service integration meets the corresponding work package and acceptance scenarios in the implementation plan."
+      ],
+      "evidence": [],
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      }
+    },
+    {
+      "id": "CHECK-CI05",
+      "title": "Verify Customer self-service integration",
+      "kind": "task",
+      "workType": "verification",
+      "phase": "4-commercial",
+      "parentId": null,
+      "dependencies": [
+        "BUILD-CI05"
+      ],
+      "requirementIds": [
+        "USER-050"
+      ],
+      "sourceRefs": [
+        "user-request-2027-01-02-unified-intake"
+      ],
+      "status": "planned",
+      "acceptance": [
+        "Record positive and negative evidence against the relevant A1–A8 scenarios, including isolation and replay."
+      ],
+      "evidence": [],
+      "owner": {
+        "role": "quality-assurance",
+        "person": null
+      }
+    },
+    {
+      "id": "BUILD-CI06",
+      "title": "WhatsApp sandbox and delivery policy",
+      "kind": "task",
+      "workType": "implementation",
+      "phase": "4-commercial",
+      "parentId": null,
+      "dependencies": [
+        "BUILD-CI01"
+      ],
+      "requirementIds": [
+        "USER-050"
+      ],
+      "sourceRefs": [
+        "user-request-2027-01-02-unified-intake"
+      ],
+      "status": "implemented",
+      "acceptance": [
+        "WhatsApp sandbox and delivery policy meets the corresponding work package and acceptance scenarios in the implementation plan."
+      ],
+      "evidence": [
+        "apps/api/src/whatsapp-intake.ts",
+        "apps/api/src/whatsapp-webhook.ts"
+      ],
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      }
+    },
+    {
+      "id": "CHECK-CI06",
+      "title": "Verify WhatsApp sandbox and delivery policy",
+      "kind": "task",
+      "workType": "verification",
+      "phase": "4-commercial",
+      "parentId": null,
+      "dependencies": [
+        "BUILD-CI06"
+      ],
+      "requirementIds": [
+        "USER-050"
+      ],
+      "sourceRefs": [
+        "user-request-2027-01-02-unified-intake"
+      ],
+      "status": "planned",
+      "acceptance": [
+        "Record positive and negative evidence against the relevant A1–A8 scenarios, including isolation and replay."
+      ],
+      "evidence": [],
+      "owner": {
+        "role": "quality-assurance",
+        "person": null
+      }
+    },
+    {
+      "id": "BUILD-CI07",
+      "title": "Corporate and insurer account authority",
+      "kind": "task",
+      "workType": "implementation",
+      "phase": "4-commercial",
+      "parentId": null,
+      "dependencies": [
+        "BUILD-CI01"
+      ],
+      "requirementIds": [
+        "USER-050"
+      ],
+      "sourceRefs": [
+        "user-request-2027-01-02-unified-intake"
+      ],
+      "status": "in-progress",
+      "acceptance": [
+        "Corporate and insurer account authority meets the corresponding work package and acceptance scenarios in the implementation plan."
+      ],
+      "evidence": [
+        "apps/api/src/corporate-access.ts",
+        "apps/api/migrations/410_corporate_access.sql"
+      ],
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "statusNote": "Scoped corporate delegation and review implemented with local PostgreSQL tests. Fleet portal, insurer integration and execution-time spend binding remain open."
+    },
+    {
+      "id": "CHECK-CI07",
+      "title": "Verify Corporate and insurer account authority",
+      "kind": "task",
+      "workType": "verification",
+      "phase": "4-commercial",
+      "parentId": null,
+      "dependencies": [
+        "BUILD-CI07"
+      ],
+      "requirementIds": [
+        "USER-050"
+      ],
+      "sourceRefs": [
+        "user-request-2027-01-02-unified-intake"
+      ],
+      "status": "planned",
+      "acceptance": [
+        "Record positive and negative evidence against the relevant A1–A8 scenarios, including isolation and replay."
+      ],
+      "evidence": [],
+      "owner": {
+        "role": "quality-assurance",
+        "person": null
+      }
+    },
+    {
+      "id": "BUILD-CI08",
+      "title": "Approved quote and catchment controls",
+      "kind": "task",
+      "workType": "implementation",
+      "phase": "4-commercial",
+      "parentId": null,
+      "dependencies": [
+        "BUILD-CI01"
+      ],
+      "requirementIds": [
+        "USER-050"
+      ],
+      "sourceRefs": [
+        "user-request-2027-01-02-unified-intake"
+      ],
+      "status": "planned",
+      "acceptance": [
+        "Approved quote and catchment controls meets the corresponding work package and acceptance scenarios in the implementation plan."
+      ],
+      "evidence": [],
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      }
+    },
+    {
+      "id": "CHECK-CI08",
+      "title": "Verify Approved quote and catchment controls",
+      "kind": "task",
+      "workType": "verification",
+      "phase": "4-commercial",
+      "parentId": null,
+      "dependencies": [
+        "BUILD-CI08"
+      ],
+      "requirementIds": [
+        "USER-050"
+      ],
+      "sourceRefs": [
+        "user-request-2027-01-02-unified-intake"
+      ],
+      "status": "planned",
+      "acceptance": [
+        "Record positive and negative evidence against the relevant A1–A8 scenarios, including isolation and replay."
+      ],
+      "evidence": [],
+      "owner": {
+        "role": "quality-assurance",
+        "person": null
+      }
+    },
+    {
+      "id": "BUILD-CI09",
+      "title": "External payment and advance controls",
+      "kind": "task",
+      "workType": "implementation",
+      "phase": "4-commercial",
+      "parentId": null,
+      "dependencies": [
+        "BUILD-CI01"
+      ],
+      "requirementIds": [
+        "USER-050"
+      ],
+      "sourceRefs": [
+        "user-request-2027-01-02-unified-intake"
+      ],
+      "status": "in-progress",
+      "acceptance": [
+        "External payment and advance controls meets the corresponding work package and acceptance scenarios in the implementation plan."
+      ],
+      "evidence": [
+        "apps/api/src/external-payment-preference.ts",
+        "apps/web/src/vehicle-billing-workspace.tsx"
+      ],
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "statusNote": "MTN MoMo preference and bank alternative implemented. Advance clearance and actual settlement remain open."
+    },
+    {
+      "id": "CHECK-CI09",
+      "title": "Verify External payment and advance controls",
+      "kind": "task",
+      "workType": "verification",
+      "phase": "4-commercial",
+      "parentId": null,
+      "dependencies": [
+        "BUILD-CI09"
+      ],
+      "requirementIds": [
+        "USER-050"
+      ],
+      "sourceRefs": [
+        "user-request-2027-01-02-unified-intake"
+      ],
+      "status": "planned",
+      "acceptance": [
+        "Record positive and negative evidence against the relevant A1–A8 scenarios, including isolation and replay."
+      ],
+      "evidence": [],
+      "owner": {
+        "role": "quality-assurance",
+        "person": null
+      }
+    },
+    {
+      "id": "BUILD-CI10",
+      "title": "Request and work authorisation enforcement",
+      "kind": "task",
+      "workType": "implementation",
+      "phase": "4-commercial",
+      "parentId": null,
+      "dependencies": [
+        "BUILD-CI01"
+      ],
+      "requirementIds": [
+        "USER-050"
+      ],
+      "sourceRefs": [
+        "user-request-2027-01-02-unified-intake"
+      ],
+      "status": "in-progress",
+      "acceptance": [
+        "Request and work authorisation enforcement meets the corresponding work package and acceptance scenarios in the implementation plan."
+      ],
+      "evidence": [
+        "apps/api/src/g2-dispatch.ts"
+      ],
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "statusNote": "G2 requires a linked request. Full dispatch, payment clearance and all writer coverage remain open."
+    },
+    {
+      "id": "CHECK-CI10",
+      "title": "Verify Request and work authorisation enforcement",
+      "kind": "task",
+      "workType": "verification",
+      "phase": "4-commercial",
+      "parentId": null,
+      "dependencies": [
+        "BUILD-CI10"
+      ],
+      "requirementIds": [
+        "USER-050"
+      ],
+      "sourceRefs": [
+        "user-request-2027-01-02-unified-intake"
+      ],
+      "status": "planned",
+      "acceptance": [
+        "Record positive and negative evidence against the relevant A1–A8 scenarios, including isolation and replay."
+      ],
+      "evidence": [],
+      "owner": {
+        "role": "quality-assurance",
+        "person": null
+      }
+    },
+    {
+      "id": "BUILD-CI11",
+      "title": "Reconciliation and closure",
+      "kind": "task",
+      "workType": "implementation",
+      "phase": "4-commercial",
+      "parentId": null,
+      "dependencies": [
+        "BUILD-CI01"
+      ],
+      "requirementIds": [
+        "USER-050"
+      ],
+      "sourceRefs": [
+        "user-request-2027-01-02-unified-intake"
+      ],
+      "status": "planned",
+      "acceptance": [
+        "Reconciliation and closure meets the corresponding work package and acceptance scenarios in the implementation plan."
+      ],
+      "evidence": [],
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      }
+    },
+    {
+      "id": "CHECK-CI11",
+      "title": "Verify Reconciliation and closure",
+      "kind": "task",
+      "workType": "verification",
+      "phase": "4-commercial",
+      "parentId": null,
+      "dependencies": [
+        "BUILD-CI11"
+      ],
+      "requirementIds": [
+        "USER-050"
+      ],
+      "sourceRefs": [
+        "user-request-2027-01-02-unified-intake"
+      ],
+      "status": "planned",
+      "acceptance": [
+        "Record positive and negative evidence against the relevant A1–A8 scenarios, including isolation and replay."
+      ],
+      "evidence": [],
+      "owner": {
+        "role": "quality-assurance",
+        "person": null
+      }
+    },
+    {
+      "id": "BUILD-CI12",
+      "title": "Management projections and reports",
+      "kind": "task",
+      "workType": "implementation",
+      "phase": "4-commercial",
+      "parentId": null,
+      "dependencies": [
+        "BUILD-CI01"
+      ],
+      "requirementIds": [
+        "USER-050"
+      ],
+      "sourceRefs": [
+        "user-request-2027-01-02-unified-intake"
+      ],
+      "status": "in-progress",
+      "acceptance": [
+        "Management projections and reports meets the corresponding work package and acceptance scenarios in the implementation plan."
+      ],
+      "evidence": [
+        "apps/api/src/enquiry-report.ts",
+        "apps/web/src/pages/enquiries.tsx"
+      ],
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      },
+      "statusNote": "Head-only enquiry reporting tested. Financial projections, utilization and reconciliation remain open."
+    },
+    {
+      "id": "CHECK-CI12",
+      "title": "Verify Management projections and reports",
+      "kind": "task",
+      "workType": "verification",
+      "phase": "4-commercial",
+      "parentId": null,
+      "dependencies": [
+        "BUILD-CI12"
+      ],
+      "requirementIds": [
+        "USER-050"
+      ],
+      "sourceRefs": [
+        "user-request-2027-01-02-unified-intake"
+      ],
+      "status": "planned",
+      "acceptance": [
+        "Record positive and negative evidence against the relevant A1–A8 scenarios, including isolation and replay."
+      ],
+      "evidence": [],
+      "owner": {
+        "role": "quality-assurance",
+        "person": null
+      }
+    },
+    {
+      "id": "CHECK-CI13",
+      "title": "Integrated acceptance and rollout",
+      "kind": "task",
+      "workType": "verification",
+      "phase": "4-commercial",
+      "parentId": null,
+      "dependencies": [
+        "BUILD-CI01",
+        "BUILD-CI02",
+        "BUILD-CI03",
+        "BUILD-CI04",
+        "BUILD-CI05",
+        "BUILD-CI06",
+        "BUILD-CI07",
+        "BUILD-CI08",
+        "BUILD-CI09",
+        "BUILD-CI10",
+        "BUILD-CI11",
+        "BUILD-CI12"
+      ],
+      "requirementIds": [
+        "USER-050"
+      ],
+      "sourceRefs": [
+        "user-request-2027-01-02-unified-intake"
+      ],
+      "status": "planned",
+      "acceptance": [
+        "Integrated acceptance and rollout meets the corresponding work package and acceptance scenarios in the implementation plan."
+      ],
+      "evidence": [],
+      "owner": {
+        "role": "implementation-agent",
+        "person": null
+      }
     }
   ],
   "counts": {
-    "tasks": 778,
+    "tasks": 803,
     "epics": 22,
     "byStatus": {
       "configuration-required": 19,
       "deferred": 12,
-      "implemented": 14,
-      "in-progress": 142,
+      "implemented": 16,
+      "in-progress": 149,
       "not-applicable": 1,
-      "planned": 456,
+      "planned": 472,
       "verified": 134
     },
     "byPhase": {
@@ -31341,7 +32082,7 @@
       "1-foundation": 138,
       "2-core-workflow": 113,
       "3-safety-qa": 151,
-      "4-commercial": 127,
+      "4-commercial": 152,
       "4-parts-finance": 1,
       "5-governance": 37,
       "6-historical-import": 33,

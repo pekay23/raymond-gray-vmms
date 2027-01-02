@@ -17022,8 +17022,8 @@
       "kind": "user-direction",
       "module": "M02",
       "sourceRefs": [
-    "user-request-2026-11-20-service-request-types-and-inspections",
-    "management-guidance-2026-11-20-service-request-intake-and-fees"
+        "user-request-2026-11-20-service-request-types-and-inspections",
+        "management-guidance-2026-11-20-service-request-intake-and-fees"
       ],
       "sourceText": [
         {
@@ -17094,7 +17094,7 @@
         "decisionReference": "USER-038",
         "note": "Reuse the canonical request, callback and conversion model. Do not create another request/communication ledger or bypass authorization to vehicle records."
       },
-  "statusNote": "Staff-side typed intake, reported PDI/PSAI source context and request-to-work-order propagation are implemented and locally verified. Management confirmed the common request-page model, authorized vehicle prefill for clients and fees for both PSAI and Service Centre PDI regardless of who submits or records them. Account-authorized lookup, third-party identity/authority and match privacy, dedicated inspection sources/reviewers, fee rates and quote authority remain pending in REV-064/065."
+      "statusNote": "Staff-side typed intake, reported PDI/PSAI source context and request-to-work-order propagation are implemented and locally verified. Management confirmed the common request-page model, authorized vehicle prefill for clients and fees for both PSAI and Service Centre PDI regardless of who submits or records them. Account-authorized lookup, third-party identity/authority and match privacy, dedicated inspection sources/reviewers, fee rates and quote authority remain pending in REV-064/065."
     },
     {
       "id": "USER-048",
@@ -17171,6 +17171,70 @@
         "note": "Keep useful existing workshop implementation. Deferred screens and API modules are hidden or denied until separately brought into the pilot."
       },
       "statusNote": "The 20 November reprioritization keeps the staff workshop flow first while preserving mandatory payment and handover safeguards. Finance/Sales setup gates are only partially implemented and production rollout has not been verified."
+    },
+    {
+      "id": "USER-050",
+      "title": "Unified customer intake and service control",
+      "kind": "user-direction",
+      "module": "CORE",
+      "sourceRefs": [
+        "user-request-2027-01-02-unified-intake"
+      ],
+      "sourceText": [
+        {
+          "id": "user-request-2027-01-02-unified-intake",
+          "text": "Implement the customer intake, WhatsApp and service control addendum on one integration branch with agent collaboration and testing. Use MTN MoMo merchant payment as the preferred external method and bank transfer as an alternative. Create the work order before quoting. Verify WhatsApp onboarding. Consolidate management reminders for Mr Parkes through Bill."
+        }
+      ],
+      "sopMapping": {
+        "references": [
+          "SOP-001",
+          "SOP-004"
+        ],
+        "status": "draft-template-only",
+        "evidence": [],
+        "note": "Service-specific technical and commercial authority remains subject to approved policy."
+      },
+      "acceptance": [
+        "Record first contact, link repeat channels and promote once without inventing jobs.",
+        "Provide verified customer continuation and scoped corporate access.",
+        "Require recorded request and work order before quote; enforce independent scope, safety and commercial decisions before work.",
+        "Support externally verified MTN MoMo and bank transfer with approved payer and amount.",
+        "Prove all eight addendum scenarios and privacy, retry and outage controls in staging."
+      ],
+      "existingEvidence": [
+        "docs/delivery/customer-intake-service-control-plan.md",
+        "docs/decisions/customer-intake-management-reminders.md"
+      ],
+      "plannedImplementation": "Extend existing canonical records and scoped command workflows in CI01–CI13.",
+      "migration": "Add scoped enquiry and continuation records; preserve historical unknowns and old references.",
+      "serverControl": "Current authority, request linkage, independently approved scope, verified payment or approved cover and safety holds govern execution.",
+      "uatCaseIds": [],
+      "verificationCaseIds": [],
+      "configurationDependencies": [
+        "CI-D02",
+        "CI-D03",
+        "CI-D04",
+        "CI-D05",
+        "CI-D06",
+        "CI-D07",
+        "CI-D08",
+        "CI-D09",
+        "CI-D10"
+      ],
+      "evidence": [
+        "docs/delivery/customer-intake-service-control-plan.md"
+      ],
+      "owner": {
+        "role": "product-and-operations",
+        "person": null
+      },
+      "decision": {
+        "status": "resolved-for-build",
+        "reference": "user-request-2027-01-02-unified-intake"
+      },
+      "status": "in-progress",
+      "statusNote": "Synthetic intake and continuation foundations are under test. Full account, payment, reporting, provider and operational acceptance remains open."
     }
   ],
   "sourceCoverage": [
@@ -19979,38 +20043,38 @@
     }
   ],
   "counts": {
-    "requirements": 260,
+    "requirements": 261,
     "sourceBlocks": 350,
     "mappedSourceBlocks": 295,
     "contextBlocks": 55,
     "byModule": {
-      "CORE": 19,
-      "M03": 19,
-      "M08": 15,
-      "M04": 19,
-      "M05": 12,
-      "M07": 17,
-      "M06": 10,
-      "M09": 7,
-      "M10": 25,
-      "M01": 9,
-      "OPERATIONS": 31,
       "CONFIG": 10,
-      "SECURITY": 15,
-      "PLATFORMS": 13,
-      "M02": 12,
+      "CORE": 20,
+      "CUSTOMER": 1,
       "DELIVERY": 24,
       "FINANCE": 1,
-      "CUSTOMER": 1,
+      "M01": 9,
+      "M02": 12,
+      "M03": 19,
+      "M04": 19,
+      "M05": 12,
+      "M06": 10,
+      "M07": 17,
+      "M08": 15,
+      "M09": 7,
+      "M10": 25,
+      "OPERATIONS": 31,
+      "PLATFORMS": 13,
+      "SECURITY": 15,
       "WORKSHOP": 1
     },
     "byStatus": {
-      "planned": 186,
-      "in-progress": 56,
-      "verified": 6,
       "configuration-required": 10,
+      "deferred": 1,
+      "in-progress": 57,
       "not-applicable": 1,
-      "deferred": 1
+      "planned": 186,
+      "verified": 6
     }
   },
   "launchRequirementIds": [
@@ -20493,6 +20557,7 @@
     "USER-043",
     "USER-044",
     "USER-046",
-    "USER-047"
+    "USER-047",
+    "USER-050"
   ]
 }

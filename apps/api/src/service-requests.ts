@@ -22,7 +22,7 @@ export const serviceRequestInputSchema=z.object({
   callbackDueAt:z.iso.datetime({offset:true}).nullable().default(null),
 }).strict().refine(value=>value.callbackDueAt===null||value.nextAction!==null,{message:'Add a next action for the callback.',path:['nextAction']});
 const responseSchema=z.object({id:uuid,version:z.number().int().positive()});
-const readSchema=z.object({id:uuid,version:z.number().int().positive(),status:z.enum(['open','converted','closed']),requestKind:z.enum(['repair-maintenance','routine-maintenance','psai','service-centre-pdi','ev-assessment']),vehicleSource:z.enum(['showroom-stock','partner-garage','other','unknown']),shippingReference:z.string().nullable(),sourceChannel:z.string(),concern:z.string(),reportedContact:z.string().nullable(),reportedContactName:z.string().nullable(),reportedContactPhone:z.string().nullable(),reportedContactRelationship:z.enum(['vehicle-owner','driver','client-contact','sales-contact','other','unknown']),reportedVehicle:z.string().nullable(),reportedClient:z.string().nullable(),preferredDropoffWindow:z.string().nullable(),preferredCallbackWindow:z.string().nullable(),nextAction:z.string().nullable(),callbackDueAt:z.date().nullable(),assignedTo:uuid.nullable(),assignedToName:z.string().nullable(),workOrderId:uuid.nullable()});
+const readSchema=z.object({id:uuid,reference:z.string(),version:z.number().int().positive(),status:z.enum(['open','converted','closed']),requestKind:z.enum(['repair-maintenance','routine-maintenance','psai','service-centre-pdi','ev-assessment']),vehicleSource:z.enum(['showroom-stock','partner-garage','other','unknown']),shippingReference:z.string().nullable(),sourceChannel:z.string(),concern:z.string(),reportedContact:z.string().nullable(),reportedContactName:z.string().nullable(),reportedContactPhone:z.string().nullable(),reportedContactRelationship:z.enum(['vehicle-owner','driver','client-contact','sales-contact','other','unknown']),reportedVehicle:z.string().nullable(),reportedClient:z.string().nullable(),preferredDropoffWindow:z.string().nullable(),preferredCallbackWindow:z.string().nullable(),nextAction:z.string().nullable(),callbackDueAt:z.date().nullable(),assignedTo:uuid.nullable(),assignedToName:z.string().nullable(),workOrderId:uuid.nullable()});
 export const claimRequestSchema=z.object({expectedVersion:z.number().int().positive()}).strict();
 const serviceRequestReadSchema=readSchema.extend({requestKind:z.enum(['repair-maintenance','routine-maintenance','psai','service-centre-pdi','ev-assessment'])});
 export const linkRequestSchema=z.object({expectedVersion:z.number().int().positive(),workOrderId:uuid,reason:z.string().trim().min(1).max(500)}).strict();
@@ -40,6 +40,15 @@ export const contactAttemptSchema=z.object({
 }).strict().refine(value=>value.callbackDueAt===null||value.nextAction!==null,{message:'Add a next action for the callback.',path:['nextAction']});
 export const correctContactSchema=z.object({expectedVersion:z.number().int().positive(),entryId:uuid,channel:z.string().trim().min(1).max(80),outcome:z.enum(['reached','no-answer','callback-requested','other']),notes:z.string().trim().max(4000),reason:z.string().trim().min(1).max(500)}).strict();
 
+// Both direct creation and enquiry promotion use this within their command transaction.
+export async function insertServiceRequest(client:import('pg').PoolClient,scope:Scope,body:z.infer<typeof serviceRequestInputSchema>) {
+  const id=randomUUID();
+  await client.query("INSERT INTO aggregate_roots(id,organisation_id,site_id,aggregate_type) VALUES($1,$2,$3,'service-request')",[id,scope.organisationId,scope.siteId]);
+  const created=await client.query(`INSERT INTO service_requests(id,organisation_id,site_id,version,request_kind,vehicle_source,shipping_reference,source_channel,concern,reported_contact,reported_contact_name,reported_contact_phone,reported_contact_relationship,reported_vehicle,reported_client,preferred_dropoff_window,preferred_callback_window,next_action,callback_due_at,assigned_to,created_by)
+    VALUES($1,$2,$3,1,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20) RETURNING public_reference`,[id,scope.organisationId,scope.siteId,body.requestKind,body.vehicleSource,body.shippingReference,body.sourceChannel,body.concern,body.reportedContact,body.reportedContactName,body.reportedContactPhone,body.reportedContactRelationship,body.reportedVehicle,body.reportedClient,body.preferredDropoffWindow,body.preferredCallbackWindow,body.nextAction,body.callbackDueAt,body.nextAction?scope.actorId:null,scope.actorId]);
+  return {id,reference:z.string().parse(created.rows[0].public_reference)};
+}
+
 export async function createServiceRequest(pool:Database,scope:Scope,key:string,body:z.infer<typeof serviceRequestInputSchema>) {
   return runStaffCommand(pool,{
     scope,commandId:key,operation:'service-request.created',targetAggregateId:'new',payload:body,responseSchema,
@@ -49,10 +58,7 @@ export async function createServiceRequest(pool:Database,scope:Scope,key:string,
       await rejectAccountOnlyOperator(client,scope);
     },
     apply:async client=>{
-      const id=randomUUID();
-      await client.query("INSERT INTO aggregate_roots(id,organisation_id,site_id,aggregate_type) VALUES($1,$2,$3,'service-request')",[id,scope.organisationId,scope.siteId]);
-      await client.query(`INSERT INTO service_requests(id,organisation_id,site_id,version,request_kind,vehicle_source,shipping_reference,source_channel,concern,reported_contact,reported_contact_name,reported_contact_phone,reported_contact_relationship,reported_vehicle,reported_client,preferred_dropoff_window,preferred_callback_window,next_action,callback_due_at,assigned_to,created_by)
-        VALUES($1,$2,$3,1,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)`,[id,scope.organisationId,scope.siteId,body.requestKind,body.vehicleSource,body.shippingReference,body.sourceChannel,body.concern,body.reportedContact,body.reportedContactName,body.reportedContactPhone,body.reportedContactRelationship,body.reportedVehicle,body.reportedClient,body.preferredDropoffWindow,body.preferredCallbackWindow,body.nextAction,body.callbackDueAt,body.nextAction?scope.actorId:null,scope.actorId]);
+      const {id}=await insertServiceRequest(client,scope,body);
       return {aggregateId:id,aggregateType:'service-request',version:1,previous:{},next:{id,version:1,...body},reason:'Service request recorded.'};
     },
     project:async(_client,mutation)=>responseSchema.parse(mutation.next),
@@ -78,7 +84,7 @@ export async function readServiceRequest(pool:Database,scope:Scope,id:string,req
   return scoped(pool,scope,async client=>{
     await requireActiveReadMembership(client,scope);
     const shared=await requestAccess(client,scope);
-    const result=await client.query(`SELECT r.id,r.version,r.status,r.source_channel AS "sourceChannel",r.concern,
+    const result=await client.query(`SELECT r.id,r.public_reference AS reference,r.version,r.status,r.source_channel AS "sourceChannel",r.concern,
       r.request_kind AS "requestKind",r.vehicle_source AS "vehicleSource",r.shipping_reference AS "shippingReference",r.reported_contact AS "reportedContact",r.reported_contact_name AS "reportedContactName",r.reported_contact_phone AS "reportedContactPhone",r.reported_contact_relationship AS "reportedContactRelationship",r.reported_vehicle AS "reportedVehicle",r.reported_client AS "reportedClient",
       r.preferred_dropoff_window AS "preferredDropoffWindow",r.preferred_callback_window AS "preferredCallbackWindow",r.next_action AS "nextAction",r.callback_due_at AS "callbackDueAt",r.assigned_to AS "assignedTo",u.display_name AS "assignedToName",r.work_order_id AS "workOrderId" FROM service_requests r
       LEFT JOIN staff_users u ON u.id=r.assigned_to
@@ -135,6 +141,14 @@ export async function unlinkServiceRequest(pool:Database,scope:Scope,key:string,
       const current=z.object({version:z.number().int().positive(),status:z.string(),work_order_id:uuid.nullable()}).parse(found.rows[0]);
       if(current.version!==body.expectedVersion) throw new ApiError(409,'STALE_VERSION','This request changed. Refresh and try again.',current.version);
       if(current.status!=='converted'||!current.work_order_id) throw new ApiError(409,'REQUEST_NOT_LINKED','This request is not linked to a job.');
+      const roots=[scope.organisationId,scope.siteId,current.work_order_id];
+      const order=await client.query('SELECT id FROM work_orders WHERE organisation_id=$1 AND site_id=$2 AND id=$3 FOR UPDATE',roots);
+      if(!order.rowCount) throw new ApiError(404,'NOT_FOUND','The linked job was not found at this service centre.');
+      const protectedLink=await client.query(`SELECT
+        EXISTS(SELECT 1 FROM work_order_g2_decisions WHERE organisation_id=$1 AND site_id=$2 AND work_order_id=$3 AND stage='dispatch')
+        OR EXISTS(SELECT 1 FROM service_catchment_cases WHERE organisation_id=$1 AND site_id=$2 AND request_id=$4) AS protected`,
+        [...roots,id]);
+      if(protectedLink.rows[0].protected) throw new ApiError(409,'REQUEST_LINK_PROTECTED','This job has dispatch authority or a service case. Keep the request linked and refer the correction for review.');
       await client.query("UPDATE service_requests SET version=$4,status='open',work_order_id=NULL WHERE organisation_id=$1 AND site_id=$2 AND id=$3",[scope.organisationId,scope.siteId,id,current.version+1]);
       return {aggregateId:id,aggregateType:'service-request',version:current.version+1,previous:{version:current.version,status:'converted',workOrderId:current.work_order_id},next:{id,version:current.version+1,status:'open',workOrderId:null},reason:body.reason};
     },
@@ -311,7 +325,7 @@ export async function listServiceRequests(pool:Database,scope:Scope,requestId:st
     const values=[scope.organisationId,scope.siteId,scope.actorId,shared,selected];
     const count=await client.query(`SELECT count(*)::int AS total FROM service_requests r WHERE ${where}`,values);
     const total=z.object({total:z.number().int().nonnegative()}).parse(count.rows[0]).total;
-    const found=await client.query(`SELECT r.id,r.version,r.request_kind AS "requestKind",r.vehicle_source AS "vehicleSource",r.shipping_reference AS "shippingReference",r.concern,r.reported_contact AS "reportedContact",r.reported_contact_name AS "reportedContactName",r.reported_contact_phone AS "reportedContactPhone",r.reported_contact_relationship AS "reportedContactRelationship",r.reported_vehicle AS "reportedVehicle",
+    const found=await client.query(`SELECT r.id,r.public_reference AS reference,r.version,r.request_kind AS "requestKind",r.vehicle_source AS "vehicleSource",r.shipping_reference AS "shippingReference",r.concern,r.reported_contact AS "reportedContact",r.reported_contact_name AS "reportedContactName",r.reported_contact_phone AS "reportedContactPhone",r.reported_contact_relationship AS "reportedContactRelationship",r.reported_vehicle AS "reportedVehicle",
       r.reported_client AS "reportedClient",r.preferred_dropoff_window AS "preferredDropoffWindow",r.preferred_callback_window AS "preferredCallbackWindow",r.next_action AS "nextAction",r.callback_due_at AS "callbackDueAt",r.assigned_to AS "assignedTo",
       u.display_name AS "assignedToName",CASE WHEN r.assigned_to IS NULL THEN NULL ELSE (coalesce(u.active,false) AND EXISTS
         (SELECT 1 FROM memberships m WHERE m.site_id=r.site_id AND m.user_id=r.assigned_to AND m.active AND m.can_write)
@@ -322,7 +336,7 @@ export async function listServiceRequests(pool:Database,scope:Scope,requestId:st
           AND NOT EXISTS(SELECT 1 FROM staff_role_placements p WHERE p.organisation_id=r.organisation_id AND p.site_id=r.site_id AND p.staff_user_id=r.assigned_to AND p.state='active' AND p.role_code<>'vmms-operator'))) END AS "assigneeActive"
       FROM service_requests r LEFT JOIN staff_users u ON u.id=r.assigned_to WHERE ${where}
       ORDER BY r.callback_due_at ASC NULLS LAST,r.id ASC LIMIT $6 OFFSET $7`,[...values,size,(number-1)*size]);
-    const row=z.object({id:uuid,version:z.number().int().positive(),requestKind:z.enum(['repair-maintenance','routine-maintenance','psai','service-centre-pdi','ev-assessment']),vehicleSource:z.enum(['showroom-stock','partner-garage','other','unknown']),shippingReference:z.string().nullable(),concern:z.string(),reportedContact:z.string().nullable(),reportedContactName:z.string().nullable(),reportedContactPhone:z.string().nullable(),reportedContactRelationship:z.enum(['vehicle-owner','driver','client-contact','sales-contact','other','unknown']),reportedVehicle:z.string().nullable(),reportedClient:z.string().nullable(),preferredDropoffWindow:z.string().nullable(),preferredCallbackWindow:z.string().nullable(),nextAction:z.string().nullable(),callbackDueAt:z.date().nullable(),assignedTo:uuid.nullable(),assignedToName:z.string().nullable(),assigneeActive:z.boolean().nullable()});
+    const row=z.object({id:uuid,reference:z.string(),version:z.number().int().positive(),requestKind:z.enum(['repair-maintenance','routine-maintenance','psai','service-centre-pdi','ev-assessment']),vehicleSource:z.enum(['showroom-stock','partner-garage','other','unknown']),shippingReference:z.string().nullable(),concern:z.string(),reportedContact:z.string().nullable(),reportedContactName:z.string().nullable(),reportedContactPhone:z.string().nullable(),reportedContactRelationship:z.enum(['vehicle-owner','driver','client-contact','sales-contact','other','unknown']),reportedVehicle:z.string().nullable(),reportedClient:z.string().nullable(),preferredDropoffWindow:z.string().nullable(),preferredCallbackWindow:z.string().nullable(),nextAction:z.string().nullable(),callbackDueAt:z.date().nullable(),assignedTo:uuid.nullable(),assignedToName:z.string().nullable(),assigneeActive:z.boolean().nullable()});
     const items=z.array(row).parse(found.rows).map(item=>({...item,callbackDueAt:item.callbackDueAt?.toISOString()??null}));
     await recordSensitiveRead(client,scope,'service-request-read-prepared',items.length,requestId);
     return {items,page:number,pageSize:size,totalCount:total,totalPages:Math.ceil(total/size)};

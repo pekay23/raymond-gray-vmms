@@ -29,4 +29,7 @@ export const localMigrationLedger = [
   '405_staff_employment_offboarding.sql',
   '406_g5_settlement_read_audit.sql',
   '407_intake_evidence_reference_fix.sql',
+  '408_customer_enquiries.sql',
+  '409_request_continuation.sql',
+  '410_corporate_access.sql',
 ] as const;

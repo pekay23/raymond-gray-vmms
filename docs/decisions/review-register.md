@@ -107,3 +107,21 @@ reversal and replacement records. See
 The local implementation uses a separately granted Quality Inspector for
 release. Production staff grants, fitment, purchasing and financial policy
 remain separately controlled.
+
+### Unified intake and service control
+
+The owner selected work order before quote, with a draft work order carrying no authority to begin. MTN MoMo merchant payment is preferred, with bank transfer as an alternative. Both use external verification. No live destination or gateway is approved by these choices.
+
+| Decision | Owner | Remaining evidence |
+|---|---|---|
+| CI-D02 | Shared Auth and product | Verify new-customer identity and secure pending draft binding; agree Vehicle Services contract and account switching. |
+| CI-D03 | Operations and technical | Confirm field custody, service-specific safety gates, staffing, catchment and equipment. Work order before quote is settled. |
+| CI-D04 | Finance | Provide approved merchant and bank destinations securely. Define deposit, verification, allocation, refund and reversal rules. |
+| CI-D05 | Finance and commercial | Approve effective tariffs, tax, discounts, memberships, insurer/credit terms and partner settlements. |
+| CI-D06 | Account administration | Verify companies, delegated roles, limits, expiry and insurer case access. |
+| CI-D07 | RG number owner | Verify WhatsApp ownership, coexistence, provider, test number and production continuity. |
+| CI-D08 | Customer operations | Approve templates, opt-in, escalation ownership and response targets. |
+| CI-D09 | Privacy and security | Approve transcript, location and media retention, access and export. |
+| CI-D10 | QA and management | Complete eight acceptance scenarios, staging restore and release review. |
+
+The [numbered reminders for Mr Parkes](customer-intake-management-reminders.md) identify the recommended owners and actions. Keep live channels and payment destinations disabled until verified.

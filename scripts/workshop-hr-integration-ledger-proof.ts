@@ -24,7 +24,7 @@ try{
   const dir=new URL('../apps/api/migrations/',import.meta.url);
   const files=(await readdir(dir)).filter(n=>n.endsWith('.sql')).sort();
   assertReviewedManifest(files,localMigrationLedger);
-  assert.equal(files.at(-1),'407_intake_evidence_reference_fix.sql');
+  assert.equal(files.at(-1),'410_corporate_access.sql');
   assert.equal(migrationChecksums['401_service_catchment_recovery.sql'],'3c145e2430b6b706435b7b4ae46b6045ba8fa4e387651968060455ca91318277');
   for(const file of files){
    const sql=await readFile(new URL(file,dir),'utf8');

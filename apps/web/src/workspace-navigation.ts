@@ -104,6 +104,7 @@ export function workspaceCapabilities(site: Pick<Site, "roleCodes" | "canWrite">
     isSystemAdministrator,
     canOpenToday: hasStaffRole || isSystemAdministrator,
     canOpenPartsRequests: isSystemAdministrator || ["head-service-centre","parts-inventory","parts-logistics","ev-team-lead","ice-team-lead","supervisor","service-advisor","quality-inspector","warranty-customer-support"].some(role=>roles.has(role)),
+    canOpenEnquiries: customerCare,
     canOpenRequests: customerCare || roles.has("sales-representative"),
     canOpenWorkOrders: hasWorkOrderRole,
     canOpenVehicleHistory: canViewVehicleHistory,

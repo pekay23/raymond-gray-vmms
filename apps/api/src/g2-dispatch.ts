@@ -176,6 +176,13 @@ async function equipment(c:PoolClient,s:Scope,orderId:string,id:string|null) {
  if(!r.rowCount)throw new ApiError(409,'G2_EQUIPMENT_EVIDENCE_REQUIRED','Use accepted verification evidence attached to this job.');
 }
 
+/** A work order alone cannot authorise execution. Require its recorded request. */
+async function requireRecordedRequest(c:PoolClient,s:Scope,orderId:string) {
+ const result=await c.query(`SELECT id FROM public.service_requests WHERE organisation_id=$1 AND site_id=$2
+   AND work_order_id=$3 AND status='converted' LIMIT 1`,[s.organisationId,s.siteId,orderId]);
+ if(!result.rowCount)throw new ApiError(409,'SERVICE_REQUEST_REQUIRED','Link the recorded service request before authorising work.');
+}
+
 export async function recordG2Decision(db:Database,s:Scope,key:string,orderId:string,kind:"price"|"dispatch",
  body:z.infer<typeof g2DecisionInput>) {
  let authority:z.infer<typeof grantShape>;
@@ -184,6 +191,7 @@ export async function recordG2Decision(db:Database,s:Scope,key:string,orderId:st
   authorize:async(c,m)=>{if(!m.canWrite)throw new ApiError(403,'READ_ONLY','Writable membership required.');
    authority=await grant(c,s,capabilities[kind]);},
   apply:async c=>{
+   await requireRecordedRequest(c,s,orderId);
    const ctx=await context(c,s,orderId,body.scopeRevisionId,body.scopeDigest);
    if(ctx.w.version!==body.expectedVersion||ctx.w.version!==ctx.p.source_work_order_version+(kind==='price'?2:3))
     throw new ApiError(409,'STALE_VERSION','The scope changed. Prepare a new review.');
@@ -225,6 +233,7 @@ export async function recordG2Decision(db:Database,s:Scope,key:string,orderId:st
 
 /** Re-evaluate the signed dispatch and current authority at each protected action. */
 export async function assertG2Dispatch(c:PoolClient,s:Scope,orderId:string,taskId?:string,actorId?:string) {
+ await requireRecordedRequest(c,s,orderId);
  const r=await c.query(`SELECT d.*,p.scope_digest FROM public.work_order_g2_decisions d
   JOIN public.work_order_scope_revisions p ON p.organisation_id=d.organisation_id AND p.site_id=d.site_id AND p.id=d.scope_revision_id
   WHERE d.organisation_id=$1 AND d.site_id=$2 AND d.work_order_id=$3 AND d.stage='dispatch'

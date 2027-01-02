@@ -23,6 +23,7 @@ test("workspace identifies active roles and keeps customer-care shortcuts role-s
     assert.equal(workspaceCapabilities(site([role])).canRegisterVisit,false,role);
   }
   assert.equal(workspaceCapabilities(site(["service-advisor"])).canRegisterVisit,true);
+  assert.equal(workspaceCapabilities(site(["service-advisor"])).canOpenEnquiries,true);
   assert.equal(workspaceCapabilities(site(["parts-inventory","service-advisor"])).canRegisterVisit,true);
 });
 
@@ -38,6 +39,7 @@ test("sales-only staff can record service requests while Sales pages remain outs
   const capabilities = workspaceCapabilities(site(["sales-representative"]));
   assert.equal(capabilities.canOpenToday, true);
   assert.equal(capabilities.canOpenRequests, true);
+  assert.equal(capabilities.canOpenEnquiries, false);
   assert.equal(capabilities.canOpenVehicleHistory, true);
   assert.equal(capabilities.canOpenSalesDeliveries, false);
   assert.equal(capabilities.canOpenWorkOrders, false);

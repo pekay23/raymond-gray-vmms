@@ -1904,6 +1904,29 @@ test('owner invitations are identity-bound, single-use, replay-safe and revocabl
   assert.deepEqual(ownerReadEvents.rows[0],{organisation_id:orgA,site_id:siteA,owner_account_id:ownerAccountA,action:'owner-vehicle-list-read-prepared',projection_revision:1,result_count:1,request_id:ownerReadEvents.rows[0]?.request_id,created_at:ownerReadEvents.rows[0]?.created_at});
   assert.match(String(ownerReadEvents.rows[0]?.request_id),/^[0-9a-f-]{36}$/i);
   assert.ok(ownerReadEvents.rows[0]?.created_at instanceof Date);
+  {
+  const scope={organisationId:orgA,siteId:siteA,actorId:actorA};
+  const request=await createServiceRequest(runtime,scope,randomUUID(),serviceRequestInputSchema.parse({sourceChannel:'phone',concern:'Synthetic continuation'}));
+  await linkServiceRequestToWorkOrder(runtime,scope,randomUUID(),request.id,{expectedVersion:1,workOrderId:order.id,reason:'Verified synthetic visit'});
+  const issueUrl=`/api/v1/sites/${siteA}/service-requests/${request.id}/continuations`;
+  const payload={expectedVersion:2,ownerAccountId:ownerAccountA,vehicleId:order.vehicle.id,evidenceId:ownerEvidence,customerSummary:'Synthetic reviewed summary'};
+  const wrong=await app.inject({method:'POST',url:issueUrl,headers:headers(jarA),payload:{...payload,vehicleId:randomUUID()}});
+  assert.equal(wrong.statusCode,409,wrong.body);
+  const issuedLink=await app.inject({method:'POST',url:issueUrl,headers:headers(jarA),payload});
+  assert.equal(issuedLink.statusCode,200,issuedLink.body);
+  const linkToken=issuedLink.json().token as string;
+  assert.match(linkToken,/^[A-Za-z0-9_-]{43}$/);
+  const csrfJar={...ownerJar};
+  const redemption={method:'POST' as const,url:'/api/v1/owner/continue',headers:headers(csrfJar),payload:{token:linkToken}};
+  const forbidden=await app.inject({...redemption,headers:headers(jarA)});
+  assert.equal(forbidden.statusCode,401,forbidden.body);
+  const redemptions=await Promise.all([app.inject(redemption),app.inject(redemption)]);
+  assert.deepEqual(redemptions.map(r=>r.statusCode).sort(),[200,404]);
+  const opened=redemptions.find(r=>r.statusCode===200)!;
+  assert.equal(opened.json().summary,payload.customerSummary);
+  assert.equal((await admin.query('SELECT count(*)::int AS n FROM request_continuation_reads WHERE continuation_id=$1',[issuedLink.json().id])).rows[0].n,1);
+
+  }
   for (const statement of [
     'SELECT * FROM owner_vehicle_read_events',
     "INSERT INTO owner_vehicle_read_events(organisation_id,site_id,owner_account_id,action,projection_revision,result_count,request_id) VALUES('00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000003','owner-vehicle-list-read-prepared',1,0,gen_random_uuid())",
@@ -1918,7 +1941,7 @@ test('owner invitations are identity-bound, single-use, replay-safe and revocabl
     const failedOwnerRead=await app.inject({url:'/api/v1/owner/vehicles',headers:{cookie:`vmms_owner_session=${ownerJar.vmms_owner_session}`} });
     assert.equal(failedOwnerRead.statusCode,500,failedOwnerRead.body);
     assert.equal(failedOwnerRead.body.includes(order.vehicle.registration??''),false);
-    assert.equal((await admin.query('SELECT count(*)::int AS count FROM owner_vehicle_read_events WHERE owner_account_id=$1',[ownerAccountA])).rows[0]?.count,1);
+    assert.equal((await admin.query('SELECT count(*)::int AS count FROM owner_vehicle_read_events WHERE owner_account_id=$1',[ownerAccountA])).rows[0]?.count,2);
   } finally {
     await admin.query('GRANT INSERT (organisation_id,site_id,owner_account_id,action,projection_revision,result_count,request_id) ON owner_vehicle_read_events TO vmms_owner_read_audit_function_owner');
   }
@@ -2046,7 +2069,7 @@ test('owner invitations are identity-bound, single-use, replay-safe and revocabl
   const ownerListAfterRevocation=await app.inject({url:'/api/v1/owner/vehicles',headers:{cookie:`vmms_owner_session=${ownerJar.vmms_owner_session}`} });
   assert.equal(ownerListAfterRevocation.statusCode,401,ownerListAfterRevocation.body);
   assert.deepEqual(ownerListAfterRevocation.json(),{error:{code:'OWNER_SESSION_REQUIRED',message:'Your vehicle access is no longer available. Sign in again or contact your service centre.'}});
-  assert.equal((await admin.query('SELECT count(*)::int AS count FROM owner_vehicle_read_events WHERE owner_account_id=$1',[ownerAccountA])).rows[0]?.count,3);
+  assert.equal((await admin.query('SELECT count(*)::int AS count FROM owner_vehicle_read_events WHERE owner_account_id=$1',[ownerAccountA])).rows[0]?.count,4);
 });
 
 test('owner access expires at the UTC interval boundary and then records an explicit expiry revision',async()=>{
@@ -2679,12 +2702,17 @@ test('Head can assign existing site roles through an audited idempotent command'
   assert.equal(audit.rows[0]?.count,1);
   const authorityBefore=await admin.query('SELECT count(*)::int AS count FROM staff_authority_grants WHERE organisation_id=$1 AND site_id=$2 AND staff_user_id=$3',[orgA,siteA,actorA]);
 
+  const target=randomUUID();
+  await admin.query("INSERT INTO staff_users(id,username,display_name,password_hash) SELECT $1,'synthetic-role-target','Synthetic role target',password_hash FROM staff_users WHERE id=$2",[target,actorA]);
+  await admin.query('INSERT INTO memberships(user_id,site_id,can_write) VALUES($1,$2,true)',[target,siteA]);
+  const selfDenied=await app.inject({method:'POST',url:`/api/v1/sites/${siteA}/staff/role-placements`,headers:headers(jarA),payload:{staffUserId:actorA,roleCode:'service-advisor',reportsToPlacementId:null,expectedVersion:0,reason:'Synthetic self denial'}});
+  assert.equal(selfDenied.statusCode,403);
   const commandId=randomUUID();
-  const body={staffUserId:actorA,roleCode:'service-advisor',reportsToPlacementId:null,expectedVersion:0,reason:'Synthetic test role assignment.'};
+  const body={staffUserId:target,roleCode:'service-advisor',reportsToPlacementId:null,expectedVersion:0,reason:'Synthetic test role assignment.'};
   const beforeAssignment=await roleMutationLedger();
   const assigned=await app.inject({method:'POST',url:`/api/v1/sites/${siteA}/staff/role-placements`,headers:headers(jarA,commandId),payload:body});
   assert.equal(assigned.statusCode,200,assigned.body);
-  assert.equal(assigned.json().staffUserId,actorA);
+  assert.equal(assigned.json().staffUserId,target);
   assert.equal(assigned.json().role.code,'service-advisor');
   assert.equal(assigned.json().revision,1);
   const afterAssignment=await roleMutationLedger();
@@ -2773,8 +2801,8 @@ test('Head can assign existing site roles through an audited idempotent command'
   await assertNoCommandReceipt(inactiveMembershipCommandId);
   const combined=await app.inject({method:'POST',url:`/api/v1/sites/${siteA}/staff/role-placements`,headers:headers(jarA),payload:{...body,roleCode:'parts-inventory',expectedVersion:0,reason:'Synthetic combined role test.'}});
   assert.equal(combined.statusCode,200,combined.body);
-  const combinedCount=await admin.query(`SELECT count(*)::int AS count FROM staff_role_placements WHERE organisation_id=$1 AND site_id=$2 AND staff_user_id=$3 AND state='active'`,[orgA,siteA,actorA]);
-  assert.equal(combinedCount.rows[0]?.count,3);
+  const combinedCount=await admin.query(`SELECT count(*)::int AS count FROM staff_role_placements WHERE organisation_id=$1 AND site_id=$2 AND staff_user_id=$3 AND state='active'`,[orgA,siteA,target]);
+  assert.equal(combinedCount.rows[0]?.count,2);
   const secondPage=await app.inject({url:`/api/v1/sites/${siteA}/staff/organogram?page=2&pageSize=1`,headers:headers(jarA)});
   assert.equal(secondPage.statusCode,200,secondPage.body);
   assert.equal(secondPage.json().page,2);
@@ -2783,7 +2811,7 @@ test('Head can assign existing site roles through an audited idempotent command'
   assert.equal(secondPage.json().placements.length,1);
   const refreshed=await app.inject({url:`/api/v1/sites/${siteA}/staff/organogram?page=1&pageSize=50`,headers:headers(jarA)});
   assert.equal(refreshed.statusCode,200,refreshed.body);
-  const refreshedActor=refreshed.json().staff.find((person:{id:string})=>person.id===actorA);
+  const refreshedActor=refreshed.json().staff.find((person:{id:string})=>person.id===target);
   assert.ok(refreshedActor?.rolePlacements.some((placement:{roleCode:string})=>placement.roleCode==='service-advisor'));
 
   const stale=await app.inject({method:'POST',url:`/api/v1/sites/${siteA}/staff/role-placements`,headers:headers(jarA),payload:body});
@@ -2813,7 +2841,7 @@ test('Head can assign existing site roles through an audited idempotent command'
   assert.equal(concurrencyRole.statusCode,200,concurrencyRole.body);
   const concurrentUpdates=await Promise.all([
     app.inject({method:'POST',url:`/api/v1/sites/${siteA}/staff/role-placements`,headers:headers(jarA),payload:{
-      staffUserId:actorA,roleCode:'service-advisor',reportsToPlacementId:concurrencyRole.json().id,expectedVersion:assigned.json().revision,reason:'Synthetic first side of concurrent reporting cycle test.'
+      staffUserId:target,roleCode:'service-advisor',reportsToPlacementId:concurrencyRole.json().id,expectedVersion:assigned.json().revision,reason:'Synthetic first side of concurrent reporting cycle test.'
     }}),
     app.inject({method:'POST',url:`/api/v1/sites/${siteA}/staff/role-placements`,headers:headers(jarA),payload:{
       staffUserId:workforceConcurrencyUser,roleCode:'technician-engineer-trainee',reportsToPlacementId:assigned.json().id,expectedVersion:concurrencyRole.json().revision,reason:'Synthetic second side of concurrent reporting cycle test.'
@@ -2823,7 +2851,7 @@ test('Head can assign existing site roles through an audited idempotent command'
   assert.equal(concurrentUpdates.find(response=>response.statusCode===409)?.json().error.code,'REPORTING_CYCLE');
   const advisorState=await admin.query('SELECT revision FROM staff_role_placements WHERE id=$1',[assigned.json().id]);
   const resetAdvisor=await app.inject({method:'POST',url:`/api/v1/sites/${siteA}/staff/role-placements`,headers:headers(jarA),payload:{
-    staffUserId:actorA,roleCode:'service-advisor',reportsToPlacementId:null,expectedVersion:Number(advisorState.rows[0].revision),reason:'Restore synthetic test hierarchy after concurrency check.'
+    staffUserId:target,roleCode:'service-advisor',reportsToPlacementId:null,expectedVersion:Number(advisorState.rows[0].revision),reason:'Restore synthetic test hierarchy after concurrency check.'
   }});
   assert.equal(resetAdvisor.statusCode,200,resetAdvisor.body);
   const concurrencyRoleState=await admin.query('SELECT revision FROM staff_role_placements WHERE id=$1',[concurrencyRole.json().id]);
@@ -3447,7 +3475,7 @@ test('Supervisor task allocations stay scoped to the current handed-off plan and
   [randomUUID(),orgA,siteA,technicianTwo.id,qualificationRevision,actorA,[normalizedVehicleScope]]);
   const unauthorisedCompletion=await app.inject({method:'POST',url:itemOutcomePath,headers:headers(technicianSession,randomUUID()),payload:{...outcomeBody,result:'completed',reason:null}});
   assert.equal(unauthorisedCompletion.statusCode,409,unauthorisedCompletion.body);
-  assert.equal(unauthorisedCompletion.json().error.code,'G2_DISPATCH_REQUIRED');
+  assert.equal(unauthorisedCompletion.json().error.code,'SERVICE_REQUEST_REQUIRED');
   const outcomeResponse=await app.inject({method:'POST',url:itemOutcomePath,headers:headers(technicianSession,randomUUID()),payload:outcomeBody});
   assert.equal(outcomeResponse.statusCode,200,outcomeResponse.body);
   const savedOutcome=z.object({checklistVersion:z.number(),outcome:z.object({id:z.string().uuid(),actorName:z.string()})}).passthrough().parse(outcomeResponse.json());
@@ -3751,11 +3779,11 @@ test('Supervisor task allocations stay scoped to the current handed-off plan and
   const workEntryCountBeforeDeniedTechnical=await admin.query(`SELECT count(*)::int AS count FROM work_order_task_work_entries
     WHERE organisation_id=$1 AND site_id=$2 AND work_order_id=$3 AND task_id=$4`,[orgA,siteA,order.id,assignedTaskId]);
   const deniedDiagnosticTest=await app.inject({method:'POST',url:workEntriesPath,headers:headers(currentAssigneeSession),payload:{...workEntryBody,kind:'test',result:'not-reproduced',summary:'Unapproved synthetic test'}});
-  assert.equal(deniedDiagnosticTest.statusCode,409);assert.equal(deniedDiagnosticTest.json().error.code,'G2_DISPATCH_REQUIRED');
+  assert.equal(deniedDiagnosticTest.statusCode,409);assert.equal(deniedDiagnosticTest.json().error.code,'SERVICE_REQUEST_REQUIRED');
   const deniedRepairAction=await app.inject({method:'POST',url:workEntriesPath,headers:headers(currentAssigneeSession),payload:{...workEntryBody,kind:'action',result:'done',summary:'Unapproved synthetic repair'}});
-  assert.equal(deniedRepairAction.statusCode,409);assert.equal(deniedRepairAction.json().error.code,'G2_DISPATCH_REQUIRED');
+  assert.equal(deniedRepairAction.statusCode,409);assert.equal(deniedRepairAction.json().error.code,'SERVICE_REQUEST_REQUIRED');
   const deniedCompletedFollowUp=await app.inject({method:'POST',url:workEntriesPath,headers:headers(currentAssigneeSession),payload:{...workEntryBody,kind:'follow-up',result:'done',summary:'Unapproved synthetic follow-up'}});
-  assert.equal(deniedCompletedFollowUp.statusCode,409);assert.equal(deniedCompletedFollowUp.json().error.code,'G2_DISPATCH_REQUIRED');
+  assert.equal(deniedCompletedFollowUp.statusCode,409);assert.equal(deniedCompletedFollowUp.json().error.code,'SERVICE_REQUEST_REQUIRED');
   const noUnauthorizedWorkRows=await admin.query(`SELECT count(*)::int AS count FROM work_order_task_work_entries
     WHERE organisation_id=$1 AND site_id=$2 AND work_order_id=$3 AND task_id=$4`,[orgA,siteA,order.id,assignedTaskId]);
   assert.equal(noUnauthorizedWorkRows.rows[0].count,workEntryCountBeforeDeniedTechnical.rows[0].count,
@@ -5699,11 +5727,14 @@ test('P03 management placement and site access enforce current roles, versions a
   const place=async(jar:Record<string,string>,staffUserId:string,roleCode:string)=>app.inject({
     method:'POST',url:rolePath,headers:headers(jar),payload:{staffUserId,roleCode,expectedVersion:0,reason:'Synthetic P03 placement.'},
   });
-  const adminPlacement=await place(jarA,manager,'system-administrator');
-  assert.equal(adminPlacement.statusCode,200,adminPlacement.body);
+  const adminPlacementId=randomUUID();
+  await admin.query("INSERT INTO aggregate_roots(id,organisation_id,site_id,aggregate_type) VALUES($1,$2,$3,'staff-role-placement')",[adminPlacementId,orgA,siteA]);
+  await admin.query("INSERT INTO staff_role_placements(id,organisation_id,site_id,staff_user_id,role_code,created_by,updated_by) VALUES($1,$2,$3,$4,'system-administrator',$5,$5)",[adminPlacementId,orgA,siteA,manager,actorA]);
+  await admin.query("INSERT INTO staff_role_placement_history(organisation_id,site_id,placement_id,revision,staff_user_id,role_code,state,changed_by) VALUES($1,$2,$3,1,$4,'system-administrator','active',$5)",[orgA,siteA,adminPlacementId,manager,actorA]);
   const adminJar=await signIn('test-p03-admin');
   const accountPath=`/api/v1/sites/${siteA}/staff/account-provisioning-requests`;
-  const requested=await app.inject({method:'POST',url:accountPath,headers:headers(adminJar),payload:{
+  const operatorJar=await signIn('test-operator-a');
+  const requested=await app.inject({method:'POST',url:accountPath,headers:headers(operatorJar),payload:{
     email:'p03-head@example.test',displayName:'Synthetic Head Request',siteAccess:'write-enabled',requestedRole:'head-service-centre',reason:'Synthetic Head replacement.',
   }});
   assert.equal(requested.statusCode,200,requested.body);
@@ -5711,7 +5742,7 @@ test('P03 management placement and site access enforce current roles, versions a
   assert.equal(requested.json().requestedRole,'head-service-centre');
   const notHead=await app.inject({method:'POST',url:accountPath,headers:headers(adminJar),payload:{email:'other-p03@example.test',displayName:'Synthetic Other',siteAccess:'read-only',reason:'Synthetic denial.'}});
   assert.equal(notHead.statusCode,403,notHead.body);
-  const requestList=await app.inject({url:accountPath,headers:headers(adminJar)});
+  const requestList=await app.inject({url:accountPath,headers:headers(operatorJar)});
   assert.equal(requestList.statusCode,200,requestList.body);
   assert.equal((await admin.query('SELECT count(*)::int AS n FROM staff_users WHERE username=$1',['p03-head@example.test'])).rows[0]?.n,0);
 
@@ -5721,30 +5752,30 @@ test('P03 management placement and site access enforce current roles, versions a
   assert.equal(self.statusCode,403,self.body);
   const operatorRole=await place(jarA,replacement,'vmms-operator');
   assert.equal(operatorRole.statusCode,409,operatorRole.body);
-  const operatorJar=await signIn('test-operator-a');
   const denied=await place(operatorJar,manager,'head-service-centre');
   assert.equal(denied.statusCode,403,denied.body);
   const targetJar=await signIn('test-p03-head');
   const session=async(jar:Record<string,string>)=>app.inject({url:'/api/v1/session',headers:headers(jar)});
   const path=`/api/v1/sites/${siteA}/staff/site-access/${replacement}`;
   const command=randomUUID();
-  const body={expectedVersion:1,active:false,canWrite:true,reason:'Synthetic suspension.'};
+  const initialRevision=Number((await admin.query('SELECT access_revision FROM memberships WHERE user_id=$1 AND site_id=$2',[replacement,siteA])).rows[0].access_revision);
+  const body={expectedVersion:initialRevision,active:false,canWrite:true,reason:'Synthetic suspension.'};
   const change=async(key:ReturnType<typeof randomUUID>,payload:typeof body)=>app.inject({method:'POST',url:path,headers:headers(operatorJar,key),payload});
   const suspended=await change(command,body);
   assert.equal(suspended.statusCode,200,suspended.body);
-  assert.equal(suspended.json().revision,2);
+  assert.equal(suspended.json().revision,initialRevision+1);
   const replay=await change(command,body);
   assert.equal(replay.statusCode,200,replay.body);
   assert.deepEqual(replay.json(),suspended.json());
   const stale=await change(randomUUID(),body);
   assert.equal(stale.statusCode,409,stale.body);
   assert.equal((await session(targetJar)).json().authenticated,false);
-  const restored=await change(randomUUID(),{...body,expectedVersion:2,active:true,reason:'Synthetic restore.'});
+  const restored=await change(randomUUID(),{...body,expectedVersion:initialRevision+1,active:true,reason:'Synthetic restore.'});
   assert.equal(restored.statusCode,200,restored.body);
   assert.equal((await session(targetJar)).json().authenticated,false,'Old sessions must not regain access.');
   const fresh=await signIn('test-p03-head');
   assert.equal((await session(fresh)).json().authenticated,true);
-  const forbidden=await app.inject({method:'POST',url:path,headers:headers(jarA),payload:{...body,expectedVersion:3}});
+  const forbidden=await app.inject({method:'POST',url:path,headers:headers(jarA),payload:{...body,expectedVersion:initialRevision+2}});
   assert.equal(forbidden.statusCode,403,forbidden.body);
   const foreign=await app.inject({url:`/api/v1/sites/${siteB}/staff/site-access`,headers:headers(operatorJar)});
   assert.equal(foreign.statusCode,403,foreign.body);

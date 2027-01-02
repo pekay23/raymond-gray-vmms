@@ -87,7 +87,12 @@ export function VehicleBillingWorkspace() {
    field('sourceIds','Approved source IDs, separated by commas'),reason],
   issue:[field('invoiceId','Checked invoice ID'),reason],
   verify:[field('payerPartyId','Paying party ID'),currencyField(),field('amountMinor','Amount in selected currency'),
-   field('paidAt','Payment date and time with timezone (ISO 8601)'),field('methodCategory','Method','select',choices(['bank-transfer','mobile-money','cash','other-external'])),
+   field('paidAt','Payment date and time with timezone (ISO 8601)'),{
+     ...field('methodCategory','Method','select',[
+       ['mobile-money','Mobile money (MTN MoMo preferred)'],['bank-transfer','Bank transfer'],
+       ['cash','Cash'],['other-external','Other external method'],
+     ]),initial:'mobile-money',
+   },
    field('externalReference','External payment reference'),field('evidenceId','Accepted payment evidence ID')],
   allocate:[field('invoiceId','Invoice ID'),field('issuedRevisionId','Issued revision ID'),field('paymentId','Verified payment ID'),
    field('expectedVersion','Current invoice version'),field('amountMinor','Amount in invoice currency'),reason],
@@ -137,6 +142,7 @@ export function VehicleBillingWorkspace() {
    </section>}
    {mode&&fields[mode]&&<CommandForm key={mode} title="Complete financial action" path={mode==='verify'?paths[mode]!:base+paths[mode]}
     fields={fields[mode]!} build={build} onSaved={()=>setMode('')} submitDisabled={mode==='tariff'&&!(data.data.tariffScopes?.length&&data.data.tariffRates?.length)} submitLabel="Submit financial action">
+    {mode==='verify'&&<p className="text-sm text-zinc-600">MTN MoMo is preferred. Bank transfer is an alternative. Record the method actually used and confirm the payer, amount, currency and reference against the provider or bank record. A screenshot alone is insufficient.</p>}
     {mode==='tariff'&&<p className="text-sm text-zinc-600">{!data.data.tariffScopes?.length?'No current payer-approved scopes with estimates are available. ':''}The approved attendance fee must match the current payer-approved estimate. Additional labour and diagnostic charges require their separate evidence-reviewed proposals.</p>}
    </CommandForm>}
 

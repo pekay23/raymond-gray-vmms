@@ -40,6 +40,7 @@ export type SensitiveReadAction =
   | 'staff-account-requests-read-prepared'
   | 'staff-site-access-read-prepared'
   | 'staff-account-audit-read-prepared'
+  | 'customer-enquiry-read-prepared'
   | 'service-request-read-prepared'
   | 'vehicle-sales-history-read-prepared'
   | 'vehicle-service-history-read-prepared'

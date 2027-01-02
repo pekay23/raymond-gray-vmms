@@ -33,7 +33,8 @@ try{
  if(ledger.error)throw ledger.error;
  if(ledger.status!==0)throw Error('Synthetic ledger proof failed');
  const cases=[
-  {file:'foundation.test.ts',pattern:'intake observations|G1 evidence guidance|approved employment end',extra:{VMMS_TEST_OFFBOARDING_RESTRICTED:'yes'}},
+  {file:'enquiries.test.ts',pattern:undefined,extra:{}},
+  {file:'foundation.test.ts',pattern:'intake observations|G1 evidence guidance|approved employment end|owner invitations are identity-bound',extra:{VMMS_TEST_OFFBOARDING_RESTRICTED:'yes'}},
   {file:'vehicle-billing-postgres.test.ts',pattern:'approved source through checked invoice',extra:{VMMS_TEST_G5_CF_RESTRICTED:'yes'}},
   {file:'service-catchment-postgres.test.ts',pattern:undefined,extra:{}},
  ];

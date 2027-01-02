@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { siteDisplayName } from "./site-route";
 import { SiteClock } from "./site-clock";
 import { VehiclePayrollWorkspace } from './vehicle-payroll-workspace';
@@ -106,7 +107,23 @@ export function useStaff() {
   return value;
 }
 
+// Retain the opaque link only in this tab during the shared sign-in redirect.
+function captureRequestContinuation() {
+  const fragment = new URLSearchParams(window.location.hash.slice(1));
+  const token = fragment.get("request-continuation");
+  if (token === null) return;
+  window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}`);
+  if (/^[A-Za-z0-9_-]{43}$/.test(token)) {
+    try { sessionStorage.setItem("vmms-request-continuation", JSON.stringify({token, expires: Date.now() + 15 * 60_000})); } catch { /* Storage unavailable. */ }
+  }
+}
+
 export function App() {
+  useLayoutEffect(() => {
+    captureRequestContinuation();
+    window.addEventListener("hashchange", captureRequestContinuation);
+    return () => window.removeEventListener("hashchange", captureRequestContinuation);
+  }, []);
   const client = useQueryClient();
   const location = useLocation();
   const signedOutRoute = location.pathname === "/signed-out";
@@ -615,6 +632,37 @@ function SignIn({ initialAudience }: { initialAudience: SignInAudience }) {
   );
 }
 
+function OwnerContinuation() {
+  const [result, setResult] = useState<{reference:string;service:string;summary:string}|null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+  const [token, setToken] = useState(() => {
+    try {
+      const item = JSON.parse(sessionStorage.getItem("vmms-request-continuation") ?? "null") as {token:string;expires:number}|null;
+      return item && item.expires > Date.now() ? item.token : null;
+    } catch { return null; }
+  });
+  if (!token && !result) return null;
+  async function open() {
+    if (!token) return;
+    setBusy(true); setError(null);
+    try {
+      const data = await request("/owner/continue", z.object({reference:z.string(),service:z.string(),summary:z.string()}), {method:"POST",body:{token}});
+      setResult(data);
+      try { sessionStorage.removeItem("vmms-request-continuation"); } catch { /* Tab storage unavailable. */ }
+      setToken(null);
+    } catch (e) { setError(e); } finally { setBusy(false); }
+  }
+  return <section className="mt-6 border-l-2 border-emerald-700 pl-4" aria-label="Request continuation">
+    <h3 className="font-semibold">Your request link</h3>
+    {result ? <div role="status"><p>{result.reference} · {result.service}</p><p>{result.summary}</p></div>
+      : <><p className="text-sm">Open the reviewed request summary for this account.</p>
+        <button className="button button-primary" disabled={busy} onClick={() => { void open(); }}>{busy ? "Opening…" : "Open request summary"}</button></>}
+    {error ? <p role="alert">This link could not be opened. Contact the service centre for a new link.</p> : null}
+    {!result && <button className="button" onClick={() => { try { sessionStorage.removeItem("vmms-request-continuation"); } catch {} setToken(null); }}>Discard link</button>}
+  </section>;
+}
+
 function OwnerPortal() {
   const client = useQueryClient();
   const online = useOnline();
@@ -665,6 +713,7 @@ function OwnerPortal() {
         <section className="w-full max-w-xl">
           <p className="text-sm text-zinc-500">Vehicle owner access</p>
           <h2 className="mt-2 text-3xl font-semibold text-zinc-950">Your account is connected</h2>
+          <OwnerContinuation />
           <section className="mt-6 border-l-2 border-emerald-700 pl-4" aria-labelledby="owner-vehicles-title">
             <h3 id="owner-vehicles-title" className="text-sm font-semibold text-zinc-900">Vehicles linked to your account</h3>
             <p className="mt-2 text-sm leading-6 text-zinc-600">Only vehicles approved for your account appear here. Service updates and documents are not available yet.</p>

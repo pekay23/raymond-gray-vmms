@@ -104,6 +104,8 @@ The source manifest contains SHA-256 hashes. `scripts/extract-specifications.py`
 | Vehicle identity and history | [Identity attributes and scoped service history](architecture/vehicle-identity-and-history.md) |
 | Optional camera VIN scan | [VIN barcode scan](architecture/vin-barcode-scan.md) |
 | Versioned historical import templates | [Template package v1](import/historical/v1/README.md) |
+| Unified intake implementation and verification | [Integration evidence](verification/unified-intake-integration.md) |
+| Management reminders for Mr Parkes | [Numbered decisions](decisions/customer-intake-management-reminders.md) |
 | Delivery sequence and completion gates | [Implementation plan](delivery/implementation-plan.md) |
 | Owner-prioritized workshop operations pilot and agent build plan | [Operational workshop pilot plan](delivery/operational-workshop-pilot-agent-plan.md); live task status remains in [task data](delivery/tasks.json) and the generated [tracker](delivery/implementation-tracker.md) |
 | Documentation, traceability and graph workflow verification | [Source of truth and tracker check](verification/source-of-truth-and-tracker-2026-11-14.md) |
