@@ -1,3 +1,4 @@
+import {proveReusableLifecycle} from './staff-ui-reusable-lifecycle-proof.js';
 import {proveStaffUiDatabase} from './staff-ui-proof-postgres.js';
 import assert from 'node:assert/strict';
 import {createHash,createHmac,randomUUID} from 'node:crypto';
@@ -110,6 +111,7 @@ try{
  assert.ok(Object.values(acl).every(Boolean));
  await mf?.dispose();
  await owner.query("UPDATE schema_migrations SET sha256=$1 WHERE name='404_staff_role_access_reauthentication.sql'",[migrationChecksums['404_staff_role_access_reauthentication.sql']]);
- await proveStaffUiDatabase(owner,base+'/raymond_gray_vmms_employee_stage');
+ if(process.env.VMMS_REUSABLE_LOCAL_PROOF==='yes')await proveReusableLifecycle(owner,base+'/raymond_gray_vmms_employee_stage');
+ else await proveStaffUiDatabase(owner,base+'/raymond_gray_vmms_employee_stage');
  console.log('PASS restricted staging PostgreSQL'+(worker?' and Workerd':'')+': full checksummed ledger, exact ACLs, signed requests, replay/conflict, path/subject denial, unapproved zone, revocation');
 }finally{await owner.end();}

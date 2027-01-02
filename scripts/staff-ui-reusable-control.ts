@@ -44,6 +44,9 @@ BEGIN
   duration_minutes integer NOT NULL, recorded_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   principal name NOT NULL DEFAULT current_user);
  REVOKE ALL ON public.vmms_ui_pilot_control_audit FROM PUBLIC,${role};
+ CREATE TABLE public.vmms_ui_fixture_receipts(operation_id uuid PRIMARY KEY,
+  action text NOT NULL CHECK(action IN ('seed','retire')),event_id uuid NOT NULL);
+ REVOKE ALL ON public.vmms_ui_fixture_receipts FROM PUBLIC,${role};
  created:=true;
  END IF;
  `:''}

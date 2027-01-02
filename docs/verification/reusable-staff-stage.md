@@ -26,8 +26,9 @@ to alter this exact role and see all its sessions. Fail closed if it does not.
 
 1. Separately approve one disabled bootstrap and finite retention. Existing
    bootstrap creates a password directly in CI and transfers it only to
-   Hyperdrive. Adapt that bootstrap to create the role NOLOGIN and initialize
-   this audit in the same guarded provisioning transaction. The existing
+   Hyperdrive. The new provision fragment initializes the audit and reviewed grants in the
+   same owner transaction after creation of the marked NOLOGIN role. The
+   existing hosted bootstrap has not been adapted to call it. The existing
    bootstrap is not a reusable provisioner. Remove the owner URI after verified
    provisioning or cleanup. Never send a password through a connector.
 2. Pin the new Hyperdrive ID and verify exact CI. Auth needs independently
@@ -40,9 +41,9 @@ to alter this exact role and see all its sessions. Fail closed if it does not.
    unsigned metadata or broaden tokens.
 3. For each separately approved proof, seed only the reserved synthetic fixture
    under the existing owner checks, then open the restricted role and activate
-   the UI for at most 20 minutes. The existing TypeScript fixture runner still
-   requires an owner connection. A connector-compatible fixed SQL equivalent
-   with identical checks and audit remains to be implemented and reviewed.
+   the UI for at most 20 minutes. The fixed SQL builder supports seed and retire through the owner connector
+   in a single transaction. Review connector support for multi-statement
+   transactions and session identity before use.
    Preserve independent Auth grants and MFA. No automatic grant or extension.
 4. Close UI and Auth gates, stop cron, reconcile invitations and revoke Auth
    membership. Close role login, remove bindings, and check zero connections.
@@ -51,12 +52,13 @@ to alter this exact role and see all its sessions. Fail closed if it does not.
    drain leaves the role closed and requires owner intervention.
 5. At retention expiry, separately approve deletion of the exact Worker and
    Hyperdrive, then revoke only the reviewed grants and drop the role after
-   zero-session verification. Retain audit and applied migrations. The
-   existing retirement scripts are not an automatic reusable decommissioner.
+   zero-session verification. Retain audit and applied migrations. The guarded SQL decommissioner revokes the reviewed grants and drops the
+   role after a drain check. It requires independently verified prior cloud
+   removal and is not an automatic hosted cleanup mechanism.
 
-No hosted activation is ready until the missing provisioner, connector
-fixture path, signed evidence transport and coordinated rollback are reviewed
-and tested. Verify actual Cloudflare and Neon cost/headroom and connection
+No hosted activation is ready until the protected bootstrap integration,
+connector transaction semantics, signed evidence transport and coordinated
+rollback are reviewed and tested. Verify actual Cloudflare and Neon cost/headroom and connection
 behavior before retention. Included Hyperdrive configuration capacity does
 not guarantee zero database compute cost. If idle connections or cost cannot
 be bounded, use the existing finite one-time bootstrap/retire procedure.
@@ -68,3 +70,24 @@ scripts/staff-ui-reusable-control.test.ts scripts/staff-ui-reusable-postgres-pro
 The PostgreSQL test creates and removes its own loopback cluster. It exercises
 owner control with a synthetic ledger and role, not the hosted Worker or full
 staff fixture lifecycle. No live credentials are read.
+
+The full disposable migration replay also exercises the provision fragment,
+two seed/retire cycles, idempotent receipts, checksum denial and SQL
+decommission. Run `node scripts/catchment-stage-postgres-proof.mjs --reusable
+--workerd` with `VMMS_PG_BIN` set to the PostgreSQL binary directory.
+The Workerd portion tests the existing catchment receiver, not a hosted staff UI.
+
+## Narrow next approval
+
+Review the SQL and existing bootstrap integration first. If approved, permit
+only one disabled isolated baseline in the exact staging database, Worker and
+cache-disabled Hyperdrive, with a fixed retention deadline and owner-controlled
+decommission. Confirm provider cost and independent read-only metadata evidence
+before provisioning. No standing owner URI, broad token, real identity or
+production change. Each activation requires separate approval, a fresh
+independently verified metadata contract and a maximum 20-minute UI window.
+If read-only connector evidence cannot be independently authenticated and
+bound to the exact operation, keep the gates closed. An existing trusted
+read-only connector can supply evidence to a human reviewer, but its unsigned
+output alone cannot satisfy automated Auth verification. No signer or Auth
+repository changes are included.

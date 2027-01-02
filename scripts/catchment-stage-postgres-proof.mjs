@@ -27,7 +27,7 @@ try{
  execFileSync(bin('pg_ctl'),['-D',dir,'-l',join(dir,'server.log'),'-o','-h 127.0.0.1 -p '+port,'-w','start'],{stdio:'ignore'});
  started=true;
  const result=spawnSync(resolve('apps/api/node_modules/.bin/tsx'),['scripts/catchment-stage-postgres-fixture.ts'],{
-  env:{PATH:process.env.PATH,HOME:process.env.HOME,NODE_ENV:'test',VMMS_STAGE_PROOF_PORT:String(port),...(bundle?{VMMS_STAGE_PROOF_BUNDLE:bundle}:{})},
+  env:{PATH:process.env.PATH,HOME:process.env.HOME,NODE_ENV:'test',...(process.argv.includes('--reusable')?{VMMS_REUSABLE_LOCAL_PROOF:'yes'}:{}),VMMS_STAGE_PROOF_PORT:String(port),...(bundle?{VMMS_STAGE_PROOF_BUNDLE:bundle}:{})},
   stdio:'inherit',timeout:180000});
  if(result.error)throw result.error;
  process.exitCode=result.status??1;

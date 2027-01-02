@@ -41,7 +41,7 @@ test('owner control enforces exact ledger, bounded login, drain and replay',asyn
    try{await c.query(reusableControlSql(action,id,minutes));}
    catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}
   };
-  const init=randomUUID();await run('initialize',init);await run('initialize',init);
+  const init=randomUUID();await run('initialize',init); await run('initialize',init);
   const open=randomUUID();await run('open',open,2);
   const before=(await pool.query("SELECT rolvaliduntil FROM pg_roles WHERE rolname='vmms_staff_ui_proof_worker'")).rows[0].rolvaliduntil;
   await run('open',open,2);
