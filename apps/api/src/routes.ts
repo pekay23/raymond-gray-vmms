@@ -1,3 +1,4 @@
+import {readCommercialDraft,saveCommercialDraft} from './finance-commercial-drafts.js';
 import {registerCorporateRoutes} from './corporate-routes.js';
 import {registerEnquiryRoutes} from './enquiries-routes.js';
 import {registerContinuationRoutes} from './request-continuation.js';
@@ -168,6 +169,16 @@ export async function createApp(config:Config,pool:Database=makePool(config.DATA
   const evidenceServices=providedEvidenceServices??createEvidenceServices(productionEvidenceDisabled ? { NODE_ENV: 'production' } : process.env);
   registerVehicleServicesBookingRoutes(app,pool,config);
   registerCatchmentRoutes(app,pool,config);
+  app.get('/api/v1/sites/:siteId/finance/commercial-draft',async(request,reply)=>{
+    reply.header('Cache-Control','no-store');
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    return {draft:await readCommercialDraft(pool,await authorisedScope(pool,request,siteId,false))};
+  });
+  app.post('/api/v1/sites/:siteId/finance/commercial-draft',async(request,reply)=>{
+    reply.header('Cache-Control','no-store');requireCsrf(request,config);
+    const {siteId}=z.object({siteId:uuid}).parse(request.params);
+    return saveCommercialDraft(pool,await authorisedScope(pool,request,siteId,true),uuid.parse(request.headers['idempotency-key']),request.body);
+  });
   registerCorporateRoutes(app,pool,config);
   registerEnquiryRoutes(app,pool,config);
   registerContinuationRoutes(app,pool,config);

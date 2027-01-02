@@ -17,9 +17,9 @@ The product goal remains open until the specification, approved rollout scope, o
 | Tasks including epics | configuration-required | 19 |
 | Tasks including epics | deferred | 12 |
 | Tasks including epics | implemented | 16 |
-| Tasks including epics | in-progress | 149 |
+| Tasks including epics | in-progress | 150 |
 | Tasks including epics | not-applicable | 1 |
-| Tasks including epics | planned | 472 |
+| Tasks including epics | planned | 471 |
 | Tasks including epics | verified | 134 |
 
 ## Next delivery: Single-site workshop operations pilot
@@ -703,9 +703,9 @@ Deferred after the workshop operations pilot:
 | CHECK-CI06 | Verify WhatsApp sandbox and delivery policy | planned | BUILD-CI06 |  |
 | BUILD-CI07 | Corporate and insurer account authority | in-progress | BUILD-CI01 | apps/api/src/corporate-access.ts, apps/api/migrations/410_corporate_access.sql |
 | CHECK-CI07 | Verify Corporate and insurer account authority | planned | BUILD-CI07 |  |
-| BUILD-CI08 | Approved quote and catchment controls | planned | BUILD-CI01 |  |
+| BUILD-CI08 | Approved quote and catchment controls | in-progress | BUILD-CI01 | apps/api/src/finance-commercial-drafts.ts, apps/web/src/finance-commercial-drafts.tsx |
 | CHECK-CI08 | Verify Approved quote and catchment controls | planned | BUILD-CI08 |  |
-| BUILD-CI09 | External payment and advance controls | in-progress | BUILD-CI01 | apps/api/src/external-payment-preference.ts, apps/web/src/vehicle-billing-workspace.tsx |
+| BUILD-CI09 | External payment and advance controls | in-progress | BUILD-CI01 | apps/api/src/external-payment-preference.ts, apps/web/src/vehicle-billing-workspace.tsx, apps/api/src/finance-commercial-drafts.ts |
 | CHECK-CI09 | Verify External payment and advance controls | planned | BUILD-CI09 |  |
 | BUILD-CI10 | Request and work authorisation enforcement | in-progress | BUILD-CI01 | apps/api/src/g2-dispatch.ts |
 | CHECK-CI10 | Verify Request and work authorisation enforcement | planned | BUILD-CI10 |  |

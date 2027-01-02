@@ -1,3 +1,4 @@
+import {readCommercialDraft,saveCommercialDraft} from '../src/finance-commercial-drafts.js';
 import {corporateCommand} from '../src/corporate-access.js';
 import assert from 'node:assert/strict';
 import {createHash,randomBytes,randomUUID as key} from 'node:crypto';
@@ -263,6 +264,27 @@ else {
     await corporateCommand(runtime,scope,key(),{operation:'revoke',accountId:verified.accountId,expectedVersion:4,delegationId:granted.delegationId,reason:'Synthetic revocation'});
     const revoked=await corporateCommand(runtime,scope,key(),{...review,expectedVersion:5});
     assert.equal(revoked.assessment,'outside-delegation');
+  });
+
+  test('Finance commercial drafts remain editable, scoped, versioned and inactive',async()=>{
+    const content={momoPayId:'SYNTHETIC',momoMerchantNumber:null,momoMerchantName:'Synthetic merchant',
+      bankName:'Synthetic bank',bankAccountName:'Synthetic account',bankAccountNumber:'1234567890',
+      currency:'GHS',taxBps:null,discountBps:null,tariffs:[{service:'Synthetic service',baseMinor:'12000',perKmMinor:null,attendanceMinor:null}]};
+    await assert.rejects(readCommercialDraft(runtime,scope),{code:'FINANCE_GRANT_REQUIRED'});
+    await owner.query(`INSERT INTO staff_authority_grants(id,organisation_id,site_id,staff_user_id,capability,grant_revision,granted_by,basis_reference,valid_from)
+      VALUES($1,$2,$3,$4,'finance.policy.approve',1,$4,'Synthetic',clock_timestamp()-interval '1 day')`,[key(),org,site,actor]);
+    assert.equal(await readCommercialDraft(runtime,scope),null);
+    const command=key(),body={expectedRevision:0,reason:'Synthetic proposal',content};
+    const saved=await saveCommercialDraft(runtime,scope,command,body);
+    assert.deepEqual(await saveCommercialDraft(runtime,scope,command,body),saved);
+    await assert.rejects(saveCommercialDraft(runtime,scope,key(),body),{code:'STALE_VERSION'});
+    await assert.rejects(readCommercialDraft(runtime,{...scope,actorId:colleague}),{code:'FINANCE_GRANT_REQUIRED'});
+    const changed=await saveCommercialDraft(runtime,scope,key(),{...body,expectedRevision:1,content:{...content,bankAccountNumber:'9876543210',taxBps:125,discountBps:50}});
+    assert.equal(changed.revision,2);
+    assert.equal((await readCommercialDraft(runtime,scope)).content.bankAccountNumber,'9876543210');
+    const audit=await owner.query('SELECT new_state FROM domain_events WHERE aggregate_id=$1',[changed.id]);
+    assert.equal(JSON.stringify(audit.rows).includes('9876543210'),false);
+    assert.equal((await owner.query('SELECT count(*) FROM finance_commercial_drafts WHERE site_id=$1',[site])).rows[0].count,'2');
   });
 
 }

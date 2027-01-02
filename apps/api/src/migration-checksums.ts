@@ -205,4 +205,5 @@ export const migrationChecksums: Readonly<Record<string,string>> = {
   '408_customer_enquiries.sql': '382ba233f1492e7d6ca9ecea79db8b617042b8a7a4731dc7f34c4ee5269e4e1b',
   '409_request_continuation.sql': 'eef4974abb2789602fd8902651697256967eb42cee9d451f975a4377734ba622',
   '410_corporate_access.sql': 'd80cf030c06a8b5febc0b568239ac5e1443b0c9c4b36d72c37ada269bce690bd',
+  '411_finance_commercial_drafts.sql': 'e2958dcc1ef0f8123344f8cfa81f7cae036a7d1b14d3fb304de33bf7a2d03b4c',
 };

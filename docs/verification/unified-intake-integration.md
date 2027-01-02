@@ -39,3 +39,11 @@ Review the exact source and migration diff, full test results and scoped databas
 - Local Chrome and PostgreSQL enquiry proof passed at four viewport widths, including staff issuance, reporting, payment preference and accessibility checks.
 - API and web typechecks, production builds, documentation checks and traceability tests passed. The web build reported a chunk-size warning.
 - Production deployment, real payment, live WhatsApp, new-customer binding, full financial clearance and staff acceptance remain pending.
+
+## Editable commercial configuration
+
+The Billing workspace exposes Payment destinations, tariffs, taxes and discounts to staff with the current Finance policy approval grant. Staff can enter MTN Pay ID or merchant SIM number, merchant name, bank name, account name and account number, currency, service tariff lines, tax and discount basis points. Unknown values can remain blank. Each save creates an immutable revision with a reason and grant snapshot. Concurrent edits require a reload. Bank and merchant details are restricted to the scoped Finance reader and are excluded from general audit payloads.
+
+These are proposals pending confirmation. Saving does not change issued invoices, effective tariffs, customer payment instructions or verified payment records. Approved tariff and tax rules still follow the existing effective policy workflows. A destination publication and customer delivery workflow remain to be implemented before live instructions can be sent.
+
+The restricted PostgreSQL proof exercises editing, replay, stale revisions, Finance access and audit redaction.

@@ -1,3 +1,4 @@
+import {FinanceCommercialDrafts} from './finance-commercial-drafts';
 import { useState } from 'react';
 import { useQuery,useQueryClient } from '@tanstack/react-query';
 import { useParams } from "react-router-dom";
@@ -146,6 +147,7 @@ export function VehicleBillingWorkspace() {
     {mode==='tariff'&&<p className="text-sm text-zinc-600">{!data.data.tariffScopes?.length?'No current payer-approved scopes with estimates are available. ':''}The approved attendance fee must match the current payer-approved estimate. Additional labour and diagnostic charges require their separate evidence-reviewed proposals.</p>}
    </CommandForm>}
 
+   {can('finance.policy.approve')&&<FinanceCommercialDrafts siteId={site.id}/>}
    {['finance.report.read','finance.invoice.read','invoice.check'].every(can)&&sources.length>0&&
     <section className="panel mt-4 space-y-2 p-5"><h2 className="section-title">Invoice previews</h2>
      <p className="text-sm">Review approved charges before checking an invoice. Previews cannot be issued.</p>

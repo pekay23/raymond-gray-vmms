@@ -31772,15 +31772,19 @@
       "sourceRefs": [
         "user-request-2027-01-02-unified-intake"
       ],
-      "status": "planned",
+      "status": "in-progress",
       "acceptance": [
         "Approved quote and catchment controls meets the corresponding work package and acceptance scenarios in the implementation plan."
       ],
-      "evidence": [],
+      "evidence": [
+        "apps/api/src/finance-commercial-drafts.ts",
+        "apps/web/src/finance-commercial-drafts.tsx"
+      ],
       "owner": {
         "role": "implementation-agent",
         "person": null
-      }
+      },
+      "statusNote": "Manual tariff, tax and discount proposals are versioned and editable. Effective price policies require separate approval."
     },
     {
       "id": "CHECK-CI08",
@@ -31830,13 +31834,14 @@
       ],
       "evidence": [
         "apps/api/src/external-payment-preference.ts",
-        "apps/web/src/vehicle-billing-workspace.tsx"
+        "apps/web/src/vehicle-billing-workspace.tsx",
+        "apps/api/src/finance-commercial-drafts.ts"
       ],
       "owner": {
         "role": "implementation-agent",
         "person": null
       },
-      "statusNote": "MTN MoMo preference and bank alternative implemented. Advance clearance and actual settlement remain open."
+      "statusNote": "MTN MoMo preference and bank alternative implemented. Advance clearance and actual settlement remain open. Finance can now revise merchant and bank details in audited drafts."
     },
     {
       "id": "CHECK-CI09",
@@ -32072,9 +32077,9 @@
       "configuration-required": 19,
       "deferred": 12,
       "implemented": 16,
-      "in-progress": 149,
+      "in-progress": 150,
       "not-applicable": 1,
-      "planned": 472,
+      "planned": 471,
       "verified": 134
     },
     "byPhase": {

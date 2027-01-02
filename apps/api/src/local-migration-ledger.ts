@@ -32,4 +32,5 @@ export const localMigrationLedger = [
   '408_customer_enquiries.sql',
   '409_request_continuation.sql',
   '410_corporate_access.sql',
+  '411_finance_commercial_drafts.sql',
 ] as const;
