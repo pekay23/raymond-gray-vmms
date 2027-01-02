@@ -25,7 +25,7 @@ const plugin={
 const server=await createServer({root:'apps/web',plugins:[plugin],server:{host:'127.0.0.1',port:0},logLevel:'error'});
 await server.listen();
 const origin='http://127.0.0.1:'+server.httpServer.address().port;
-const browser=await chromium.launch({headless:true});
+const browser=await chromium.launch({headless:true,...(process.env.VMMS_BROWSER_CHANNEL==='chromium'?{}:{channel:'chrome'})});
 try{
   for(const viewport of [{width:390,height:844},{width:1440,height:900}]){
     const context=await browser.newContext({viewport});
