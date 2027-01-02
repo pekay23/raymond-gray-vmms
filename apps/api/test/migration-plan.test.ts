@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {readdir,readFile} from 'node:fs/promises';
-import {migrationPlan,assertReviewedManifest,assertMigrationChecksum,vercelProductionMigrationPlan,assertProductionMigrationPrincipal} from '../src/migration-plan.js';
+import {migrationPlan,selectReviewedMigrationManifest,assertReviewedManifest,assertMigrationChecksum,vercelProductionMigrationPlan,assertProductionMigrationPrincipal} from '../src/migration-plan.js';
 import {migrationChecksums} from '../src/migration-checksums.js';
 import {productionLedger} from '../src/cloudflare-production-ledger.js';
 import {localMigrationLedger} from '../src/local-migration-ledger.js';
@@ -53,4 +53,14 @@ test('offboarding is excluded from approved catchment production ledger',()=>{
 test('intake evidence fix remains outside approved catchment ledger',()=>{
   assert.equal(catchmentProductionLedger.at(-1),'401_service_catchment_recovery.sql');
   assert.equal((catchmentProductionLedger as readonly string[]).includes('407_intake_evidence_reference_fix.sql'),false);
+});
+
+test('production selection validates all source files and stops at the approved 401 prefix',()=>{
+  const selected=selectReviewedMigrationManifest(localMigrationLedger,localMigrationLedger,catchmentProductionLedger);
+  assert.equal(selected.at(-1),'401_service_catchment_recovery.sql');
+  assert.deepEqual(migrationPlan(selected,selected.slice(0,-1)),['401_service_catchment_recovery.sql']);
+  assert.throws(()=>migrationPlan(selected,localMigrationLedger));
+  assert.deepEqual(selectReviewedMigrationManifest(localMigrationLedger,localMigrationLedger),localMigrationLedger);
+  assert.throws(()=>selectReviewedMigrationManifest(localMigrationLedger.slice(0,-1),localMigrationLedger,catchmentProductionLedger));
+  assert.throws(()=>selectReviewedMigrationManifest(localMigrationLedger,localMigrationLedger,['001_wrong.sql']));
 });
