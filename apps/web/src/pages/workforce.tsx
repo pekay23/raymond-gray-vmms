@@ -13,6 +13,7 @@ const placementSchema=z.object({
   reportsToPlacementId:z.string().uuid().nullable(),reportsToName:z.string().nullable(),revision:z.number().int().positive(),state:z.enum(["active","ended"]),
 });
 const organogramSchema=z.object({
+  roleSwitchAvailable:z.boolean().optional().default(false),
   roles:z.array(roleSchema),placements:z.array(placementSchema),
   staff:z.array(z.object({
     id:z.string().uuid(),displayName:z.string(),username:z.string(),roleCodes:z.array(z.string()),
@@ -23,6 +24,45 @@ const organogramSchema=z.object({
 });
 type Placement=z.infer<typeof placementSchema>;
 const resultSchema=placementSchema;
+
+const switchRoleSchema=z.object({staffUserId:z.string().uuid(),displayName:z.string(),placementId:z.string().uuid(),revision:z.number().int().positive(),roleCode:z.enum(["head-service-centre","system-administrator"])});
+
+function TestRoleSwitch({siteId}:{siteId:string}) {
+  const client=useQueryClient(),toast=useToast(),online=useOnline();
+  const [reason,setReason]=useState(""),[error,setError]=useState<unknown>(null);
+  const attempt=useRef<{key:string;body:string}|null>(null);
+  const target=useQuery({queryKey:["staff-test-role-switch",siteId],queryFn:()=>request(`${sitePath(siteId)}/staff/test-role-switch`,switchRoleSchema),retry:false});
+  const change=useMutation({
+    mutationFn:()=>{
+      if(!target.data)throw new Error("Refresh the test account first.");
+      const body={expectedPlacementId:target.data.placementId,expectedVersion:target.data.revision,
+        toRole:target.data.roleCode==="head-service-centre"?"system-administrator":"head-service-centre",reason:reason.trim()};
+      const serialized=JSON.stringify(body);
+      if(!attempt.current||attempt.current.body!==serialized)attempt.current={key:crypto.randomUUID(),body:serialized};
+      return request(`${sitePath(siteId)}/staff/test-role-switch`,switchRoleSchema,{method:"POST",commandId:attempt.current.key,body});
+    },
+    onSuccess:async result=>{
+      attempt.current=null;setReason("");setError(null);toast(`Role changed for ${result.displayName}. Fresh sign-in is required.`);
+      await Promise.all([client.invalidateQueries({queryKey:["staff-test-role-switch",siteId]}),client.invalidateQueries({queryKey:["staff-organogram",siteId]})]);
+    },
+    onError:async err=>{setError(err);if(err instanceof ApiError&&err.status===409){attempt.current=null;await target.refetch();}},
+  });
+  if(target.isLoading)return <Loading/>;
+  if(target.isError)return <Failure error={target.error} retry={()=>void target.refetch()}/>;
+  if(!target.data)return null;
+  const current=target.data;
+  const next=current.roleCode==="head-service-centre"?"System Administrator":"Head of Service Centre";
+  return <section className="panel mb-7" aria-labelledby="test-role-switch-title">
+    <div className="panel-heading"><div><h2 className="section-title" id="test-role-switch-title">Staging test account role</h2>
+      <p className="mt-1 text-sm text-zinc-500">An independent manager can change the designated test account. Its site sessions will require a fresh sign-in.</p></div></div>
+    <form className="grid gap-4 p-5" onSubmit={event=>{event.preventDefault();if(reason.trim()&&window.confirm(`Switch ${current.displayName} to ${next}?`)){setError(null);change.mutate();}}}>
+      <p className="text-sm">{current.displayName} · {current.roleCode==="head-service-centre"?"Head of Service Centre":"System Administrator"}</p>
+      <label className="flex flex-col gap-1 text-sm font-medium">Reason<input required maxLength={500} value={reason} onChange={event=>setReason(event.target.value)}/></label>
+      {error!==null&&<FormError error={error}/>}
+      <div><Button type="submit" disabled={!online||change.isPending||!reason.trim()}>Switch to {next}</Button></div>
+    </form>
+  </section>;
+}
 
 export function Workforce() {
   const {site,session}=useStaff();
@@ -166,6 +206,7 @@ export function Workforce() {
       </ul>
     </details>
 
+    {data.roleSwitchAvailable&&canManageRoles&&site.roleCodes.includes("system-administrator")&&<TestRoleSwitch siteId={site.id}/>}
     {!canManageRoles&&<p className="mb-5 border-l-2 border-l-amber-600 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="status">Your site access is read-only. You can review staff roles, but you cannot change them with this account.</p>}
     {canManageRoles&&<section ref={assignmentSection} className="panel mb-7" aria-labelledby="assign-role-title">
       <div className="panel-heading">

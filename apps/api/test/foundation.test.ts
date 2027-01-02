@@ -1,3 +1,4 @@
+import {readHeadSiteActivity} from '../src/workforce.js';
 import { readCatalogue,saveCatalogue,catalogueInput } from '../src/parts-catalogue.js';
 import assert from 'node:assert/strict';
 import { before,after,test } from 'node:test';
@@ -48,6 +49,7 @@ const password='Synthetic-test-account-7392';
 const origin='http://127.0.0.1:5173';
 const config:Config={DATABASE_URL:testRuntimeUrl.toString(),SESSION_SECRET:'test-session-secret-must-be-at-least-32-characters',WEB_ORIGIN:origin,OIDC_ISSUER:'http://localhost:8080/realms/raymond-gray-dev',OIDC_CLIENT_ID:'vmms-web-dev',OIDC_REQUIRE_MFA_ASSURANCE:false,OIDC_CALLBACK_URL:'http://127.0.0.1:4100/api/v1/auth/oidc/callback',OIDC_LOGOUT_CALLBACK_URL:'http://127.0.0.1:4100/api/v1/auth/oidc/logout/callback',TRUSTED_PROXY_CIDRS:['127.0.0.1'],PORT:4100,HOST:'127.0.0.1',NODE_ENV:'test',STAFF_MESSAGES_ENABLED:true};
 let app:Awaited<ReturnType<typeof createApp>>;
+let createdOffboardingRestrictedRole=false;
 let jarA:Record<string,string>={},jarB:Record<string,string>={},otherSiteJar:Record<string,string>={};
 let learningReviewerJar:Record<string,string>={};
 let operatorPlacementId:string;
@@ -146,6 +148,12 @@ async function create(jar:Record<string,string>,siteId:string,vin:string,key=ran
 }
 
 before(async()=>{
+  if(process.env.VMMS_TEST_OFFBOARDING_RESTRICTED==='yes') {
+    assert.equal(new URL(ownerUrl).hostname,'127.0.0.1');
+    assert.equal(new URL(runtimeUrl).hostname,'127.0.0.1');
+    await owner.query('CREATE ROLE vmms_cf_runtime LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS');
+    createdOffboardingRestrictedRole=true;
+  }
   if (!(await owner.query("SELECT 1 FROM pg_roles WHERE rolname='vmms_runtime'")).rows.length) {
     await owner.query("CREATE ROLE vmms_runtime LOGIN PASSWORD 'vmms_runtime_local_development_only' NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOBYPASSRLS");
   }
@@ -153,6 +161,13 @@ before(async()=>{
   const migrations=new URL('../migrations/',import.meta.url);
   for(const migration of (await readdir(migrations)).filter(file=>file.endsWith('.sql')).sort()) {
     await admin.query(await readFile(new URL(migration,migrations),'utf8'));
+  }
+  if(process.env.VMMS_TEST_OFFBOARDING_RESTRICTED==='yes') {
+    // Inspect the actual migration grants, without copying runtime privileges.
+    const privileges=await admin.query(`SELECT has_function_privilege('vmms_cf_runtime',
+      'public.lock_vehicle_hr_grant(text)','EXECUTE') AS hr,
+      has_function_privilege('vmms_cf_runtime','public.current_scoped_site_timezone()','EXECUTE') AS timezone`);
+    assert.deepEqual(privileges.rows[0],{hr:false,timezone:false});
   }
   await admin.query('INSERT INTO organisations(id,name) VALUES($1,$2),($3,$4)',[orgA,'Synthetic A',orgB,'Synthetic B']);
   await admin.query('INSERT INTO sites(id,organisation_id,code,name) VALUES($1,$2,$3,$4),($5,$2,$6,$7),($8,$9,$10,$11)',[siteA,orgA,'A','Site A',siteA2,'A2','Site A2',siteB,orgB,'B','Site B']);
@@ -764,6 +779,7 @@ after(async()=>{
   if (app) await app.close(); else await runtime.end();
   await admin.end();
   await owner.query(`DROP DATABASE IF EXISTS ${name}`);
+  if(createdOffboardingRestrictedRole) await owner.query('DROP ROLE vmms_cf_runtime');
   await owner.end();
 });
 
@@ -2399,6 +2415,50 @@ test('intake observations are attributed, correctable, idempotent, and do not pa
   await assert.rejects(scoped(runtime,{actorId:actorA,organisationId:orgA,siteId:siteA},client=>client.query('UPDATE intake_facts SET correction_reason=$1 WHERE id=$2',['forged',first.intakeFacts[0]?.id])),error=>error instanceof Error&&'code' in error&&error.code==='42501');
 });
 
+test('G1 evidence guidance checks the latest clean scan and ignores corrected observations',async()=>{
+  const created=await create(jarA,siteA,'WVWZZZ1JZXW000097');
+  assert.equal(created.statusCode,200,created.body);
+  let order=detailSchema.parse(created.json());
+  const evidenceId=randomUUID(),sha='d'.repeat(64);
+  await admin.query(`INSERT INTO evidence_records(id,organisation_id,site_id,scan_state,sha256,media_type,size_bytes,created_by,purpose_kind,target_id,display_name,declared_media_type,quarantine_key,accepted_key)
+    VALUES($1,$2,$3,'accepted',$4,'application/pdf',128,$5,'work-order',$6,'Synthetic intake.pdf','application/pdf',$7,$8)`,
+    [evidenceId,orgA,siteA,sha,actorA,order.id,`quarantine/${evidenceId}`,`accepted/${evidenceId}`]);
+  const scan=async(attempt:number,verdict:string)=>admin.query(`INSERT INTO evidence_scan_attempts
+    (id,organisation_id,site_id,evidence_id,attempt_no,verdict,scanned_sha256,engine,engine_version,detail_code,scanned_at)
+    VALUES($1,$2,$3,$4,$5,$6,$7,'synthetic-test','1','synthetic',now())`,
+    [randomUUID(),orgA,siteA,evidenceId,attempt,verdict,sha]);
+  await scan(1,'clean');
+  await admin.query('INSERT INTO work_order_evidence_links(organisation_id,site_id,work_order_id,evidence_id,attached_by) VALUES($1,$2,$3,$4,$5)',
+    [orgA,siteA,order.id,evidenceId,actorA]);
+  const path=`/api/v1/sites/${siteA}/work-orders/${order.id}`;
+  const fact={kind:'condition-observation',area:'Synthetic door',description:'Synthetic condition',evidenceIds:[evidenceId]};
+  const recorded=await app.inject({method:'POST',url:path+'/intake-facts',headers:headers(jarA),
+    payload:{expectedVersion:order.version,fact}});
+  assert.equal(recorded.statusCode,200,recorded.body);
+  order=detailSchema.parse(recorded.json());
+  assert.ok(!order.gates[0]!.missing.some(m=>m.includes('no longer verified clean')));
+  const direct=(ids:string[])=>scoped(runtime,{organisationId:orgA,siteId:siteA,actorId:actorA},c=>
+    c.query('SELECT * FROM public.record_intake_fact($1,$2,$3::jsonb,NULL,NULL)',
+      [order.id,order.version,JSON.stringify({...fact,evidenceIds:ids})]));
+  for(const ids of [[randomUUID()],[evidenceId,evidenceId]]) {
+    await assert.rejects(()=>direct(ids),error=>(error as {code?:string}).code==='23514');
+  }
+  await scan(2,'error');
+  await assert.rejects(()=>direct([evidenceId]),error=>(error as {code?:string}).code==='23514');
+  const refreshed=await app.inject({url:path,headers:headers(jarA)});
+  assert.equal(refreshed.statusCode,200,refreshed.body);
+  order=detailSchema.parse(refreshed.json());
+  assert.equal(order.gates[0]!.state,'pending');
+  assert.ok(order.gates[0]!.missing.some(m=>m.includes('no longer verified clean')));
+  const corrected=await app.inject({method:'POST',url:path+'/intake-facts',headers:headers(jarA),
+    payload:{expectedVersion:order.version,fact:{...fact,evidenceIds:[]},supersedesFactId:order.intakeFacts[0]!.id,
+      correctionReason:'Remove unverified evidence from the current observation'}});
+  assert.equal(corrected.statusCode,200,corrected.body);
+  const current=detailSchema.parse(corrected.json());
+  assert.equal(current.gates[0]!.state,'pending');
+  assert.ok(!current.gates[0]!.missing.some(m=>m.includes('no longer verified clean')));
+});
+
 test('membership lock function is narrowly scoped and grants no membership mutation rights',async()=>{
   const unscoped=await runtime.query('SELECT public.lock_membership($1,$2) AS allowed',[actorA,siteA]);
   assert.equal(unscoped.rows[0].allowed,null);
@@ -2619,12 +2679,15 @@ test('Head can assign existing site roles through an audited idempotent command'
   assert.equal(audit.rows[0]?.count,1);
   const authorityBefore=await admin.query('SELECT count(*)::int AS count FROM staff_authority_grants WHERE organisation_id=$1 AND site_id=$2 AND staff_user_id=$3',[orgA,siteA,actorA]);
 
+  const advisorTarget=randomUUID();
+  await admin.query(`INSERT INTO staff_users(id,username,display_name,password_hash) SELECT $1,'test-role-advisor','Synthetic Role Advisor',password_hash FROM staff_users WHERE id=$2`,[advisorTarget,actorA]);
+  await admin.query('INSERT INTO memberships(user_id,site_id,can_write) VALUES($1,$2,true)',[advisorTarget,siteA]);
   const commandId=randomUUID();
-  const body={staffUserId:actorA,roleCode:'service-advisor',reportsToPlacementId:null,expectedVersion:0,reason:'Synthetic test role assignment.'};
+  const body={staffUserId:advisorTarget,roleCode:'service-advisor',reportsToPlacementId:null,expectedVersion:0,reason:'Synthetic test role assignment.'};
   const beforeAssignment=await roleMutationLedger();
   const assigned=await app.inject({method:'POST',url:`/api/v1/sites/${siteA}/staff/role-placements`,headers:headers(jarA,commandId),payload:body});
   assert.equal(assigned.statusCode,200,assigned.body);
-  assert.equal(assigned.json().staffUserId,actorA);
+  assert.equal(assigned.json().staffUserId,advisorTarget);
   assert.equal(assigned.json().role.code,'service-advisor');
   assert.equal(assigned.json().revision,1);
   const afterAssignment=await roleMutationLedger();
@@ -2713,8 +2776,8 @@ test('Head can assign existing site roles through an audited idempotent command'
   await assertNoCommandReceipt(inactiveMembershipCommandId);
   const combined=await app.inject({method:'POST',url:`/api/v1/sites/${siteA}/staff/role-placements`,headers:headers(jarA),payload:{...body,roleCode:'parts-inventory',expectedVersion:0,reason:'Synthetic combined role test.'}});
   assert.equal(combined.statusCode,200,combined.body);
-  const combinedCount=await admin.query(`SELECT count(*)::int AS count FROM staff_role_placements WHERE organisation_id=$1 AND site_id=$2 AND staff_user_id=$3 AND state='active'`,[orgA,siteA,actorA]);
-  assert.equal(combinedCount.rows[0]?.count,3);
+  const combinedCount=await admin.query(`SELECT count(*)::int AS count FROM staff_role_placements WHERE organisation_id=$1 AND site_id=$2 AND staff_user_id=$3 AND state='active'`,[orgA,siteA,advisorTarget]);
+  assert.equal(combinedCount.rows[0]?.count,2);
   const secondPage=await app.inject({url:`/api/v1/sites/${siteA}/staff/organogram?page=2&pageSize=1`,headers:headers(jarA)});
   assert.equal(secondPage.statusCode,200,secondPage.body);
   assert.equal(secondPage.json().page,2);
@@ -2723,7 +2786,7 @@ test('Head can assign existing site roles through an audited idempotent command'
   assert.equal(secondPage.json().placements.length,1);
   const refreshed=await app.inject({url:`/api/v1/sites/${siteA}/staff/organogram?page=1&pageSize=50`,headers:headers(jarA)});
   assert.equal(refreshed.statusCode,200,refreshed.body);
-  const refreshedActor=refreshed.json().staff.find((person:{id:string})=>person.id===actorA);
+  const refreshedActor=refreshed.json().staff.find((person:{id:string})=>person.id===advisorTarget);
   assert.ok(refreshedActor?.rolePlacements.some((placement:{roleCode:string})=>placement.roleCode==='service-advisor'));
 
   const stale=await app.inject({method:'POST',url:`/api/v1/sites/${siteA}/staff/role-placements`,headers:headers(jarA),payload:body});
@@ -2753,7 +2816,7 @@ test('Head can assign existing site roles through an audited idempotent command'
   assert.equal(concurrencyRole.statusCode,200,concurrencyRole.body);
   const concurrentUpdates=await Promise.all([
     app.inject({method:'POST',url:`/api/v1/sites/${siteA}/staff/role-placements`,headers:headers(jarA),payload:{
-      staffUserId:actorA,roleCode:'service-advisor',reportsToPlacementId:concurrencyRole.json().id,expectedVersion:assigned.json().revision,reason:'Synthetic first side of concurrent reporting cycle test.'
+      staffUserId:advisorTarget,roleCode:'service-advisor',reportsToPlacementId:concurrencyRole.json().id,expectedVersion:assigned.json().revision,reason:'Synthetic first side of concurrent reporting cycle test.'
     }}),
     app.inject({method:'POST',url:`/api/v1/sites/${siteA}/staff/role-placements`,headers:headers(jarA),payload:{
       staffUserId:workforceConcurrencyUser,roleCode:'technician-engineer-trainee',reportsToPlacementId:assigned.json().id,expectedVersion:concurrencyRole.json().revision,reason:'Synthetic second side of concurrent reporting cycle test.'
@@ -2763,7 +2826,7 @@ test('Head can assign existing site roles through an audited idempotent command'
   assert.equal(concurrentUpdates.find(response=>response.statusCode===409)?.json().error.code,'REPORTING_CYCLE');
   const advisorState=await admin.query('SELECT revision FROM staff_role_placements WHERE id=$1',[assigned.json().id]);
   const resetAdvisor=await app.inject({method:'POST',url:`/api/v1/sites/${siteA}/staff/role-placements`,headers:headers(jarA),payload:{
-    staffUserId:actorA,roleCode:'service-advisor',reportsToPlacementId:null,expectedVersion:Number(advisorState.rows[0].revision),reason:'Restore synthetic test hierarchy after concurrency check.'
+    staffUserId:advisorTarget,roleCode:'service-advisor',reportsToPlacementId:null,expectedVersion:Number(advisorState.rows[0].revision),reason:'Restore synthetic test hierarchy after concurrency check.'
   }});
   assert.equal(resetAdvisor.statusCode,200,resetAdvisor.body);
   const concurrencyRoleState=await admin.query('SELECT revision FROM staff_role_placements WHERE id=$1',[concurrencyRole.json().id]);
@@ -5639,8 +5702,17 @@ test('P03 management placement and site access enforce current roles, versions a
   const place=async(jar:Record<string,string>,staffUserId:string,roleCode:string)=>app.inject({
     method:'POST',url:rolePath,headers:headers(jar),payload:{staffUserId,roleCode,expectedVersion:0,reason:'Synthetic P03 placement.'},
   });
-  const adminPlacement=await place(jarA,manager,'system-administrator');
-  assert.equal(adminPlacement.statusCode,200,adminPlacement.body);
+  // Seed an independently authorised administrator in this synthetic fixture.
+  // A Head cannot grant administrator access.
+  const administratorPlacement=randomUUID();
+  await admin.query(`INSERT INTO aggregate_roots(id,organisation_id,site_id,aggregate_type) VALUES($1,$2,$3,'staff-role-placement')`,[administratorPlacement,orgA,siteA]);
+  await admin.query(`INSERT INTO staff_role_placements(id,organisation_id,site_id,staff_user_id,role_code,created_by,updated_by)
+    VALUES($1,$2,$3,$4,'system-administrator',$4,$4)`,[administratorPlacement,orgA,siteA,manager]);
+  await admin.query(`INSERT INTO staff_role_placement_history(organisation_id,site_id,placement_id,revision,staff_user_id,role_code,state,changed_by)
+    VALUES($1,$2,$3,1,$4,'system-administrator','active',$4)`,[orgA,siteA,administratorPlacement,manager]);
+  const deniedAdminPlacement=await place(jarA,manager,'system-administrator');
+  assert.equal(deniedAdminPlacement.statusCode,403,deniedAdminPlacement.body);
+  assert.equal(deniedAdminPlacement.json().error.code,'ADMINISTRATOR_REQUIRED');
   const adminJar=await signIn('test-p03-admin');
   const accountPath=`/api/v1/sites/${siteA}/staff/account-provisioning-requests`;
   const requested=await app.inject({method:'POST',url:accountPath,headers:headers(adminJar),payload:{
@@ -5668,23 +5740,26 @@ test('P03 management placement and site access enforce current roles, versions a
   const session=async(jar:Record<string,string>)=>app.inject({url:'/api/v1/session',headers:headers(jar)});
   const path=`/api/v1/sites/${siteA}/staff/site-access/${replacement}`;
   const command=randomUUID();
-  const body={expectedVersion:1,active:false,canWrite:true,reason:'Synthetic suspension.'};
+  const accessList=await app.inject({url:`/api/v1/sites/${siteA}/staff/site-access`,headers:headers(operatorJar)});
+  assert.equal(accessList.statusCode,200,accessList.body);
+  const accessRevision=accessList.json().items.find((item:{id:string})=>item.id===replacement).revision as number;
+  const body={expectedVersion:accessRevision,active:false,canWrite:true,reason:'Synthetic suspension.'};
   const change=async(key:ReturnType<typeof randomUUID>,payload:typeof body)=>app.inject({method:'POST',url:path,headers:headers(operatorJar,key),payload});
   const suspended=await change(command,body);
   assert.equal(suspended.statusCode,200,suspended.body);
-  assert.equal(suspended.json().revision,2);
+  assert.equal(suspended.json().revision,accessRevision+1);
   const replay=await change(command,body);
   assert.equal(replay.statusCode,200,replay.body);
   assert.deepEqual(replay.json(),suspended.json());
   const stale=await change(randomUUID(),body);
   assert.equal(stale.statusCode,409,stale.body);
   assert.equal((await session(targetJar)).json().authenticated,false);
-  const restored=await change(randomUUID(),{...body,expectedVersion:2,active:true,reason:'Synthetic restore.'});
+  const restored=await change(randomUUID(),{...body,expectedVersion:accessRevision+1,active:true,reason:'Synthetic restore.'});
   assert.equal(restored.statusCode,200,restored.body);
   assert.equal((await session(targetJar)).json().authenticated,false,'Old sessions must not regain access.');
   const fresh=await signIn('test-p03-head');
   assert.equal((await session(fresh)).json().authenticated,true);
-  const forbidden=await app.inject({method:'POST',url:path,headers:headers(jarA),payload:{...body,expectedVersion:3}});
+  const forbidden=await app.inject({method:'POST',url:path,headers:headers(jarA),payload:{...body,expectedVersion:accessRevision+2}});
   assert.equal(forbidden.statusCode,403,forbidden.body);
   const foreign=await app.inject({url:`/api/v1/sites/${siteB}/staff/site-access`,headers:headers(operatorJar)});
   assert.equal(foreign.statusCode,403,foreign.body);
@@ -6108,4 +6183,194 @@ test('parts inventory preserves quarantine, independent release, serial uniquene
  assert(replacement.id!==serial.id);
  await reject(()=>receiveParts(runtime,scope,randomUUID(),{...serialBody,replacesId:serial.id}),409);
  await assert.rejects(()=>scoped(runtime,scope,c=>c.query('DELETE FROM parts_stock_movements WHERE receipt_id=$1',[receipt.id])));
+});
+
+test('approved employment end requires independent HR review and an authorised Operator to suspend access',async()=>{
+  const target=randomUUID();
+  await admin.query(`INSERT INTO staff_users(id,username,display_name,password_hash)
+    SELECT $1,'test-offboarding-target','Synthetic Offboarding Target',password_hash FROM staff_users WHERE id=$2`,[target,actorA]);
+  await admin.query('INSERT INTO memberships(user_id,site_id,can_write) VALUES($1,$2,true)',[target,siteA]);
+  await admin.query('INSERT INTO memberships(user_id,site_id,can_write) VALUES($1,$2,true)',[target,siteA2]);
+  const grant=async(user:string,cap:string)=>{
+    const revision=await admin.query(`SELECT coalesce(max(grant_revision),0)+1 AS revision FROM staff_authority_grants
+      WHERE organisation_id=$1 AND site_id=$2 AND staff_user_id=$3 AND capability=$4`,[orgA,siteA,user,cap]);
+    await admin.query(`INSERT INTO staff_authority_grants(id,organisation_id,site_id,staff_user_id,capability,grant_revision,
+      granted_by,basis_reference,valid_from) VALUES($1,$2,$3,$4,$5,$6,$7,'Synthetic test authority',now()-interval '1 minute')`,
+    [randomUUID(),orgA,siteA,user,cap,revision.rows[0].revision,actorA]);
+  };
+  await grant(actorA,'hr.record.prepare');
+  await grant(workerA,'hr.record.approve');
+  const operator=await signIn('test-operator-a'),reviewer=await signIn('test-worker-a'),employee=await signIn('test-offboarding-target');
+  const base=`/api/v1/sites/${siteA}`;
+  const queue=()=>app.inject({url:base+'/staff/offboarding',headers:headers(operator)});
+  const denied=await queue();
+  assert.equal(denied.statusCode,403,denied.body);
+  const created=await app.inject({method:'POST',url:base+'/vehicle-hr/requests',headers:headers(jarA),payload:{
+    kind:'profile',subjectId:target,content:{employmentClass:'permanent',employmentStart:'2020-01-01',
+      employmentEnd:'2020-12-31',payrollStart:null,displayJobTitle:null,expectedRevision:0},reason:'Synthetic employment end',
+  }});
+  assert.equal(created.statusCode,201,created.body);
+  const profileId=created.json().id as string;
+  const decision=await app.inject({method:'POST',url:base+'/vehicle-hr/requests/'+profileId+'/decision',
+    headers:headers(reviewer),payload:{decision:'approved',reason:'Independent synthetic review'}});
+  assert.equal(decision.statusCode,201,decision.body);
+  assert.equal((await queue()).statusCode,403,'Operator role alone cannot read HR records.');
+  await grant(operatorA,'hr.record.read');
+  const listed=await queue();
+  assert.equal(listed.statusCode,200,listed.body);
+  assert.ok(listed.json().items.some((item:{profileId:string})=>item.profileId===profileId));
+  if(process.env.VMMS_TEST_OFFBOARDING_RESTRICTED==='yes') {
+    // Exercise the same narrow entry points as the deployed restricted runtime,
+    // without copying grants from vmms_runtime.
+    const restrictedUrl=new URL(testRuntimeUrl);restrictedUrl.username='vmms_cf_runtime';restrictedUrl.password='';
+    const restricted=makePool(restrictedUrl.toString());
+    try {
+      const privileges=await admin.query(`SELECT
+        has_function_privilege('vmms_cf_runtime','public.staff_offboarding_candidates()','EXECUTE') AS candidates,
+        has_function_privilege('vmms_cf_runtime','public.suspend_staff_employment_access(uuid,integer,uuid)','EXECUTE') AS suspend,
+        has_function_privilege('vmms_cf_runtime','public.lock_vehicle_hr_grant(text)','EXECUTE') AS hr,
+        has_function_privilege('vmms_cf_runtime','public.current_scoped_site_timezone()','EXECUTE') AS timezone,
+        has_table_privilege('vmms_cf_runtime','public.vehicle_employee_profiles','SELECT') AS profiles`);
+      assert.deepEqual(privileges.rows[0],{candidates:true,suspend:true,hr:false,timezone:false,profiles:true});
+      const scope={organisationId:orgA,siteId:siteA,actorId:operatorA};
+      const candidates=await scoped(restricted,scope,c=>c.query('SELECT * FROM public.staff_offboarding_candidates()'));
+      assert.ok(candidates.rows.some(row=>row.profile_id===profileId));
+      // Later reviewed audit grants can make the RLS subquery executable.
+      // Either a permission denial or an empty result must protect this profile.
+      try {
+        const denied=await scoped(restricted,{...scope,actorId:reader},c=>
+          c.query('SELECT id FROM public.vehicle_employee_profiles WHERE id=$1',[profileId]));
+        assert.equal(denied.rowCount,0);
+      } catch(error) {assert.equal((error as {code?:string}).code,'42501');}
+
+      await assert.rejects(()=>scoped(restricted,{...scope,actorId:workerA},c=>c.query('SELECT * FROM public.staff_offboarding_candidates()')),
+        e=>(e as {code?:string}).code==='42501');
+      const client=await restricted.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query(`SELECT set_config('app.organisation_id',$1,true),set_config('app.site_id',$2,true),
+          set_config('app.actor_id',$3,true)`,[orgA,siteA,operatorA]);
+        await client.query('SELECT public.suspend_staff_employment_access($1,$2,$3)',[target,1,profileId]);
+        await client.query('ROLLBACK');
+      } catch(error) {await client.query('ROLLBACK');throw error;} finally {client.release();}
+    } finally {await restricted.end();}
+  }
+
+  const path=base+'/staff/site-access/'+target, key=randomUUID();
+  const body={expectedVersion:1,active:false,canWrite:true,offboardingProfileId:profileId,reason:'Synthetic offboarding'};
+  const post=(payload:typeof body,id=randomUUID(),jar=operator)=>app.inject({method:'POST',url:path,headers:headers(jar,id),payload});
+  const invalid=await post({...body,offboardingProfileId:randomUUID()});
+  assert.equal(invalid.statusCode,409,invalid.body);
+  const forbidden=await post(body,randomUUID(),reviewer);
+  assert.equal(forbidden.statusCode,403,forbidden.body);
+  // A later approved profile supersedes the earlier employment end.
+  const revise=async(expectedRevision:number,employmentEnd:string|null)=>{
+    const request=await app.inject({method:'POST',url:base+'/vehicle-hr/requests',headers:headers(jarA),payload:{
+      kind:'profile',subjectId:target,content:{employmentClass:'permanent',employmentStart:'2020-01-01',
+        employmentEnd,payrollStart:null,displayJobTitle:null,expectedRevision},reason:'Synthetic profile revision',
+    }});
+    assert.equal(request.statusCode,201,request.body);
+    const id=request.json().id as string;
+    const approval=await app.inject({method:'POST',url:base+'/vehicle-hr/requests/'+id+'/decision',
+      headers:headers(reviewer),payload:{decision:'approved',reason:'Independent synthetic revision'}});
+    assert.equal(approval.statusCode,201,approval.body);
+    return id;
+  };
+  await revise(1,null);
+  assert.equal((await post(body)).statusCode,409,'Superseded employment end must not suspend access.');
+  const currentProfile=await revise(2,'2020-12-31');
+  const currentBody={...body,offboardingProfileId:currentProfile};
+  await admin.query(`UPDATE staff_authority_grants SET revoked_at=clock_timestamp(),revoked_by=$1,
+    revocation_reason='Synthetic revocation' WHERE organisation_id=$2 AND site_id=$3 AND staff_user_id=$4
+    AND capability='hr.record.read'`,[actorA,orgA,siteA,operatorA]);
+  assert.equal((await queue()).statusCode,403,'Revoked HR authority must deny reading.');
+  assert.equal((await post(currentBody)).statusCode,403,'Revoked HR authority must deny suspension.');
+  await grant(operatorA,'hr.record.read');
+
+  // Exercise real HTTP session assurance with a stale and then fresh signed-identity fixture.
+  await admin.query('INSERT INTO staff_identities(issuer,subject,staff_user_id) VALUES($1,$2,$3)',
+    [config.OIDC_ISSUER,'synthetic-offboarding-operator',operatorA]);
+  let age=600;
+  const provider:OidcProvider={...testOidcProvider,async exchangeAuthorizationCode(input){
+    const verified=await testOidcProvider.exchangeAuthorizationCode(input);
+    return {...verified,subject:'synthetic-offboarding-operator',sessionId:randomUUID(),mfaAt:Math.floor(Date.now()/1000)-age};
+  }};
+  const secure=await createApp({...config,OIDC_REQUIRE_MFA_ASSURANCE:true},makePool(testRuntimeUrl.toString()),provider);
+  try {
+    const login=async()=>{
+      const jar:Record<string,string>={};
+      const start=await secure.inject({url:'/api/v1/auth/oidc/start'});
+      assert.equal(start.statusCode,302,start.body);
+      const state=new URL(start.headers.location!).searchParams.get('state');assert.ok(state);
+      updateCookies(jar,start.headers['set-cookie']);
+      const done=await secure.inject({url:`/api/v1/auth/oidc/callback?state=${encodeURIComponent(state)}&code=synthetic-code`,
+        headers:{cookie:Object.entries(jar).map(([k,v])=>`${k}=${v}`).join('; ')}});
+      assert.equal(done.statusCode,302,done.body);updateCookies(jar,done.headers['set-cookie']);return jar;
+    };
+    const attempt=async()=>secure.inject({method:'POST',url:path,headers:headers(await login(),key),payload:currentBody});
+    const stale=await attempt();assert.equal(stale.statusCode,403,stale.body);
+    assert.equal(stale.json().error.code,'RECENT_MFA_REQUIRED');
+    age=0;
+    const fresh=await attempt();assert.equal(fresh.statusCode,200,fresh.body);
+  } finally {await secure.close();}
+  const suspended=await post(currentBody,key);
+  assert.equal(suspended.statusCode,200,suspended.body);
+  const replay=await post(currentBody,key);
+  assert.equal(replay.statusCode,200,replay.body);
+  assert.deepEqual(replay.json(),suspended.json());
+  const session=(await app.inject({url:'/api/v1/session',headers:headers(employee)})).json();
+  assert.equal(session.authenticated,true,'Other site sessions must survive.');
+  assert.deepEqual(session.sites.map((s:{id:string})=>s.id),[siteA2]);
+  await scoped(runtime,{organisationId:orgA,siteId:siteA,actorId:target},async c=>{
+    assert.equal((await c.query('SELECT public.lock_membership($1,$2) AS can_write',[target,siteA])).rows[0].can_write,null);
+  });
+  const audit=await admin.query(`SELECT id,previous_state FROM domain_events WHERE organisation_id=$1 AND site_id=$2
+    AND event_type='staff-account.offboarding-suspended' AND previous_state->>'offboardingProfileId'=$3`,[orgA,siteA,currentProfile]);
+  assert.equal(audit.rowCount,1);
+  const auditId=audit.rows[0].id;
+  assert.equal(audit.rows[0].previous_state.offboardingProfileId,currentProfile);
+  // General account activity shows the access change without exposing the HR cause.
+  const activity=await app.inject({url:base+'/staff/account-audit',headers:headers(operator)});
+  assert.equal(activity.statusCode,200,activity.body);
+  assert.equal(activity.json().items.find((item:{id:string})=>item.id===auditId)?.eventType,'staff-account.site-access-changed');
+  assert.ok(!activity.json().items.some((item:{eventType:string})=>item.eventType==='staff-account.offboarding-suspended'));
+  assert.ok(activity.json().items.every((item:object)=>Object.keys(item).sort().join(',')==='actorName,createdAt,eventType,id,version'));
+  const deniedActivity=await app.inject({url:base+'/staff/account-audit',headers:headers(reviewer)});
+  assert.equal(deniedActivity.statusCode,403);
+  const activityUrl=new URL(testRuntimeUrl);
+  if(process.env.VMMS_TEST_OFFBOARDING_RESTRICTED==='yes'){
+    // The restricted offboarding fixture starts with a deliberately narrow
+    // role. Mirror only the existing runtime permissions needed by this read,
+    // as the Workerd baseline fixture does, without changing any migration.
+    const columns:Record<string,string[]>={
+      staff_users:['id','display_name','active'],staff_role_placements:['organisation_id','site_id','staff_user_id','role_code','state'],
+      staff_role_profiles:['code','active'],memberships:['user_id','site_id','active'],
+      domain_events:['id','organisation_id','site_id','actor_id','event_type','created_at','aggregate_type','aggregate_id','aggregate_version'],
+      work_orders:['id','organisation_id','site_id','reference'],
+    };
+    for(const [table,names] of Object.entries(columns))for(const name of names){
+      const permitted=await admin.query("SELECT has_column_privilege($1,$2,$3,'SELECT') AS ok",
+        ['vmms_runtime','public.'+table,name]);
+      assert.equal(permitted.rows[0].ok,true,table+'.'+name);
+      await admin.query('GRANT SELECT ("'+name+'") ON public."'+table+'" TO vmms_cf_runtime');
+    }
+    const lock=await admin.query("SELECT has_function_privilege('vmms_runtime','public.lock_membership(uuid,uuid)','EXECUTE') AS ok");
+    assert.equal(lock.rows[0].ok,true);
+    await admin.query('GRANT EXECUTE ON FUNCTION public.lock_membership(uuid,uuid) TO vmms_cf_runtime');
+    activityUrl.username='vmms_cf_runtime';activityUrl.password='';
+  }
+  const activityPool=makePool(activityUrl.toString());
+  let headActivity:Awaited<ReturnType<typeof readHeadSiteActivity>>;
+  try{headActivity=await readHeadSiteActivity(activityPool,{organisationId:orgA,siteId:siteA,actorId:actorA},randomUUID(),undefined,50);}
+  finally{await activityPool.end();}
+  assert.equal(headActivity.items.find(item=>item.id===auditId)?.eventType,'staff-account.site-access-changed');
+  assert.ok(!headActivity.items.some(item=>item.eventType==='staff-account.offboarding-suspended'),
+    'General site activity must not disclose the HR offboarding event type.');
+  // Simulate a later independently authorised restoration. Old sessions must
+  // remain invalid for this site even if its membership becomes active again.
+  await admin.query('UPDATE memberships SET active=true WHERE user_id=$1 AND site_id=$2',[target,siteA]);
+  const oldSession=(await app.inject({url:'/api/v1/session',headers:headers(employee)})).json();
+  assert.deepEqual(oldSession.sites.map((s:{id:string})=>s.id),[siteA2]);
+  const newSession=(await app.inject({url:'/api/v1/session',headers:headers(await signIn('test-offboarding-target'))})).json();
+  assert.deepEqual(new Set(newSession.sites.map((s:{id:string})=>s.id)),new Set([siteA,siteA2]));
 });

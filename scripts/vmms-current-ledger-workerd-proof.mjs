@@ -22,8 +22,13 @@ try{
  await owner.query('CREATE TABLE schema_migrations(name text PRIMARY KEY,applied_at timestamptz NOT NULL DEFAULT now())');
  const dir=new URL('file://'+resolve('apps/api/migrations')+'/');
  const allNames=(await readdir(dir)).filter(x=>x.endsWith('.sql')).sort();
- assert.equal(allNames.at(-1),'401_service_catchment_recovery.sql');
- const names=allNames.slice(0,-1);assert.equal(names.at(-1),'400_edge_personal_partner_hr_read.sql');
+ // This bridge proves the frozen production 400 → 401 transition.
+ // Later local migrations belong to separately approved releases.
+ const boundary=allNames.indexOf('401_service_catchment_recovery.sql');
+ assert.ok(boundary>0);
+ const releaseNames=allNames.slice(0,boundary+1);
+ assert.equal(releaseNames.at(-2),'400_edge_personal_partner_hr_read.sql');
+ const names=releaseNames.slice(0,-1);
  for(const n of names){const c=await owner.connect();try{await c.query('BEGIN');await c.query(await readFile(new URL(n,dir),'utf8'));await c.query('INSERT INTO schema_migrations(name) VALUES($1)',[n]);await c.query('COMMIT')}catch(e){await c.query('ROLLBACK');throw Error('migration '+n+' failed',{cause:e})}finally{c.release()}}
  const grants=(await owner.query(grantQuery)).rows;for(const row of grants){assert.equal(row.is_grantable,false);assert.ok(!['TRUNCATE','CREATE'].includes(row.privilege_type));await owner.query(row.statement)}
  const majors=await owner.query("SELECT current_setting('server_version_num')::int/10000 AS major");assert.equal(majors.rows[0].major,17);
@@ -41,7 +46,7 @@ try{
   assert.equal(r.status,200);const body=await r.json();assert.equal(path.endsWith('/health')?body.status:body.authenticated,path.endsWith('/health')?'ready':false);
  }
  // The same production entry must survive the authorized additive 401 transition.
- const next=allNames.at(-1),c=await owner.connect();
+ const next=releaseNames.at(-1),c=await owner.connect();
  try{await c.query('BEGIN');await c.query(await readFile(new URL(next,dir),'utf8'));
   await c.query('INSERT INTO schema_migrations(name) VALUES($1)',[next]);await c.query('COMMIT');
  }catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}

@@ -115,6 +115,17 @@ export async function proposeVehicleBillingSource(pool:Database,scope:Scope,comm
     [scope.organisationId,scope.siteId,input.workOrderId]);
    if(!work.rowCount) throw new ApiError(404,'WORK_ORDER_NOT_FOUND','The work order is not available.');
    await requireIssuedPart(client,scope,input.workOrderId,input.kind,input.sourceRecordId);
+   const catchment=await client.query(`SELECT x.snapshot,c.work_order_id,c.payer_party_id,c.state,a.evidence_id
+    FROM catchment_actuals x JOIN service_catchment_cases c ON c.organisation_id=x.organisation_id AND c.site_id=x.site_id AND c.id=x.case_id
+    LEFT JOIN catchment_actual_approvals a ON a.organisation_id=x.organisation_id AND a.site_id=x.site_id AND a.actual_id=x.id
+    WHERE x.organisation_id=$1 AND x.site_id=$2 AND x.id=$3`,[scope.organisationId,scope.siteId,input.sourceRecordId]);
+   if(catchment.rowCount){
+    const row=catchment.rows[0];
+    if(input.kind!=='approved-external'||row.state!=='completed'||!row.evidence_id||row.work_order_id!==input.workOrderId||
+      row.snapshot.price.currency!==input.currency||row.snapshot.price.totalMinor!==input.amountMinor||
+      row.evidence_id!==input.payerApprovalEvidenceId)
+     throw new ApiError(409,'CATCHMENT_SOURCE_MISMATCH','Use the completed approved recovery actuals and payer evidence.');
+   }
    await requireEvidence(client,scope,input.evidenceId,input.workOrderId);
    await requireEvidence(client,scope,input.payerApprovalEvidenceId,input.workOrderId);
    await client.query(`INSERT INTO public.aggregate_roots(id,organisation_id,site_id,aggregate_type)
@@ -268,8 +279,7 @@ export async function checkVehicleInvoice(pool:Database,scope:Scope,commandId:st
   apply:async client=>{
    const work=await client.query(`SELECT client_party_id FROM public.work_orders
      WHERE organisation_id=$1 AND site_id=$2 AND id=$3`,[scope.organisationId,scope.siteId,input.workOrderId]);
-   if(!work.rowCount||work.rows[0].client_party_id!==input.payerPartyId)
-    throw new ApiError(409,'PAYER_UNCONFIRMED','A current paying client is required.');
+   if(!work.rowCount)throw new ApiError(409,'WORK_ORDER_NOT_FOUND','Work order unavailable.');
    const policy=await client.query(`SELECT * FROM public.vehicle_billing_policies
      WHERE organisation_id=$1 AND site_id=$2 AND id=$3
        AND effective_from<=clock_timestamp() AND (effective_until IS NULL OR effective_until>clock_timestamp())`,
@@ -281,6 +291,14 @@ export async function checkVehicleInvoice(pool:Database,scope:Scope,commandId:st
      ORDER BY id`,[scope.organisationId,scope.siteId,input.workOrderId,input.sourceIds]);
    if(source.rowCount!==new Set(input.sourceIds).size||source.rowCount!==input.sourceIds.length)
     throw new ApiError(409,'CHARGE_SOURCE_MISSING','Every charge must have a distinct approved source.');
+   const recovery=await client.query(`SELECT x.id,c.payer_party_id,c.state FROM catchment_actuals x
+     JOIN service_catchment_cases c ON c.organisation_id=x.organisation_id AND c.site_id=x.site_id AND c.id=x.case_id
+     WHERE x.organisation_id=$1 AND x.site_id=$2 AND x.id=ANY($3::uuid[])`,
+     [scope.organisationId,scope.siteId,source.rows.map(r=>r.source_record_id)]);
+   const matched=new Map(recovery.rows.map(r=>[r.id,r]));
+   if(recovery.rows.some(r=>r.payer_party_id!==input.payerPartyId||r.state!=='completed')||
+      (work.rows[0].client_party_id!==input.payerPartyId&&source.rows.some(r=>!matched.has(r.source_record_id))))
+    throw new ApiError(409,'PAYER_UNCONFIRMED','The payer must match the approved charge sources.');
    let total=0n;
    await requireIssuedParts(client,scope,input.workOrderId,source.rows.map(row=>({kind:row.source_kind,sourceId:row.source_record_id})));
    for(const row of source.rows){

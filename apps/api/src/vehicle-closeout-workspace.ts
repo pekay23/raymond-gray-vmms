@@ -3,7 +3,8 @@ import {ApiError} from './errors.js';
 import {vehicleTaskClass} from './vehicle-task-class.js';
 import {requireWorkOrderReadAccess} from './work-order-access.js';
 import {assertG2Dispatch} from './g2-dispatch.js';
-import {readG5Settlement} from './vehicle-g5-settlement.js';
+import {readG5InvoiceBalance,readG5Settlement} from './vehicle-g5-settlement.js';
+import {recordSensitiveRead} from './sensitive-read-audit.js';
 
 export async function readVehicleCloseoutWorkspace(pool:Database,scope:Scope,orderId:string,requestId:string) {
   await requireWorkOrderReadAccess(pool,scope);
@@ -42,7 +43,13 @@ export async function readVehicleCloseoutWorkspace(pool:Database,scope:Scope,ord
       [scope.organisationId,scope.siteId,orderId]);
     const releaseId=release.rows[0]?.id??null;
     const canReviewHandover=canWrite&&authority.handover;
+    // Displaying financial amounts requires a separate current invoice-read grant.
+    const financialRead=canReviewHandover?await client.query(
+      "SELECT public.lock_vehicle_operation_grant('finance.invoice.read') IS NOT NULL AS allowed"):null;
+    const canReviewSettlement=financialRead?.rows[0]?.allowed===true;
     let invoices:{id:string;number:string}[]=[],handoverReady=false;
+    const settlementReview:{invoiceId:string;number:string;balance:Awaited<ReturnType<typeof readG5InvoiceBalance>>}[]=[];
+    let settlementReviewLimited=false;
     const handoverBlockers:{code:string;message:string}[]=[];
     const block=(code:string,message:string)=>handoverBlockers.push({code,message});
     if(canReviewHandover){
@@ -60,10 +67,19 @@ export async function readVehicleCloseoutWorkspace(pool:Database,scope:Scope,ord
           AND NOT EXISTS (SELECT 1 FROM public.work_order_hold_resolutions r WHERE r.organisation_id=h.organisation_id
           AND r.site_id=h.site_id AND r.work_order_id=h.work_order_id AND r.hold_id=h.id) LIMIT 1`,[scope.organisationId,scope.siteId,orderId]);
         if(holds.rowCount)block('SAFETY_HOLD_OPEN','Resolve safety holds before commercial handover.');
-        const issued=await client.query(`SELECT id,number_text FROM public.vehicle_invoice_revisions
+        const issued=await client.query(`SELECT id,number_text,total_minor,currency_code,payer_party_id FROM public.vehicle_invoice_revisions
           WHERE organisation_id=$1 AND site_id=$2 AND work_order_id=$3 AND state='issued' ORDER BY number_text`,
           [scope.organisationId,scope.siteId,orderId]);
         invoices=issued.rows.map(r=>({id:r.id,number:r.number_text}));
+        if(canReviewSettlement){
+          settlementReviewLimited=issued.rows.length>20;
+          for(const row of issued.rows.slice(0,20)){
+            settlementReview.push({invoiceId:row.id,number:row.number_text,
+              balance:await readG5InvoiceBalance(client,scope,row.id,row,work.rows[0].client_party_id)});
+          }
+          // The financial projection is returned only after its audit commits.
+          await recordSensitiveRead(client,scope,'vehicle-g5-settlement-read-prepared',settlementReview.length,requestId);
+        }
         if(!invoices.length)block('ISSUED_INVOICE_REQUIRED','An issued invoice is required.');
         else {
           try { await readG5Settlement(client,scope,orderId,invoices[0]!.id,work.rows[0].client_party_id); }
@@ -80,6 +96,7 @@ export async function readVehicleCloseoutWorkspace(pool:Database,scope:Scope,ord
       VALUES(gen_random_uuid(),$1,$2,$3,$4,'detail-read-prepared',1,$5,$6)`,
       [scope.organisationId,scope.siteId,orderId,scope.actorId,version,requestId]);
     return {version,taskClass,policy,effectiveG2Available,canComplete:canWrite&&authority.completion,canRelease:canWrite&&authority.release,
-      canInspect:canWrite&&authority.inspection,canPostInspect:canWrite&&authority.post,releaseId,canReviewHandover, handoverBlockers,canHandover:handoverReady,invoices};
+      canInspect:canWrite&&authority.inspection,canPostInspect:canWrite&&authority.post,releaseId,canReviewHandover,
+      canReviewSettlement,settlementReview,settlementReviewLimited,handoverBlockers,canHandover:handoverReady,invoices};
   });
 }

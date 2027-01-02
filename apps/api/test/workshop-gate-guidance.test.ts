@@ -38,3 +38,24 @@ test('declined repair and open holds direct staff to permissible next steps',()=
   assert.match(gates[3]!.missing[0]!,/2 open safety holds/);
   assert.ok(gates.every(g=>g.state==='pending'));
 });
+
+test('closeout gates require current decisions and never clear through an open hold',()=>{
+  const signed={...base,currentTechnicalCompletion:true,currentTechnicalRelease:true,currentCommercialHandover:true};
+  const complete=projectWorkshopGateGuidance(signed);
+  assert.deepEqual(complete.slice(2).map(g=>[g.state,g.missing]),[['complete',[]],['complete',[]],['complete',[]]]);
+  const held=projectWorkshopGateGuidance({...signed,openHoldCount:1});
+  assert.ok(held.slice(2).every(g=>g.state==='pending'));
+  const noRelease=projectWorkshopGateGuidance({...base,currentCommercialHandover:true});
+  assert.equal(noRelease[4]!.state,'pending','A handover alone cannot establish current release.');
+  const stale=projectWorkshopGateGuidance(base);
+  assert.ok(stale.slice(2).every(g=>g.state==='pending'));
+});
+
+test('historical decisions explain why reopened work remains pending',()=>{
+  const gates=projectWorkshopGateGuidance({...base,priorTechnicalCompletion:true,priorTechnicalRelease:true,
+    priorCommercialHandover:true,openHoldCount:1});
+  assert.match(gates[2]!.missing.join(' '),/earlier technical completion/);
+  assert.match(gates[3]!.missing.join(' '),/earlier technical release/);
+  assert.match(gates[4]!.missing.join(' '),/earlier handover/);
+  assert.ok(gates.slice(2).every(g=>g.state==='pending'));
+});

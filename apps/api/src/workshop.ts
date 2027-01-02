@@ -21,14 +21,21 @@ FROM work_orders w LEFT JOIN parties p ON p.id=w.client_party_id AND p.organisat
 
 /**
  * Guidance describes recorded observations and outstanding decisions. A note or
- * payer response cannot establish a gate. The existing gate contract remains
- * pending until an authoritative gate decision is available.
+ * payer response cannot establish a gate. Completion requires current
+ * authoritative decisions, and open holds block the closeout gates.
  */
 export function projectWorkshopGateGuidance(input:{
   intakeFacts:{id:string;supersedesFactId:string|null;fact:{kind:string}}[];
   openHoldCount:number;
   currentWorkPlan:boolean;
   currentSupervisorHandoff:boolean;
+  currentTechnicalCompletion?:boolean;
+  currentTechnicalRelease?:boolean;
+  currentCommercialHandover?:boolean;
+  unverifiedIntakeEvidenceCount?:number;
+  priorTechnicalCompletion?:boolean;
+  priorTechnicalRelease?:boolean;
+  priorCommercialHandover?:boolean;
   g2Authorized?:boolean;
   latestScopeResponses:{kind:'diagnosis'|'repair';decision:'approved'|'declined'|null}[];
 }) {
@@ -44,7 +51,8 @@ export function projectWorkshopGateGuidance(input:{
   return [
     {code:'G1',label:'Reception',state:'pending' as const,missing:[
       kinds.has('custody-observation')?'Verify custody acknowledgement against the recorded observation':'Record and verify custody acknowledgement',
-      kinds.has('condition-observation')?'Verify condition photographs and intake evidence':'Record condition observations and required photographs',
+      kinds.has('condition-observation')?'Verify condition observations and evidence against the approved policy':'Record condition observations and link evidence required by approved policy',
+      ...(input.unverifiedIntakeEvidenceCount?[`${input.unverifiedIntakeEvidenceCount} linked intake evidence file(s) are no longer verified clean for this work order; review the links`]:[]),
       kinds.has('safety-observation')?'Verify safety triage and any escalation':'Record and verify safety triage',
     ]},
     {code:'G2',label:'Authorised scope',state:input.g2Authorized?'complete' as const:'pending' as const,missing:input.g2Authorized?[]:[
@@ -52,18 +60,23 @@ export function projectWorkshopGateGuidance(input:{
       consentGuidance('repair','Repair approval'),
       'Confirm effective technical authorisation separately for each scope',
     ]},
-    {code:'G3',label:'Technical completion',state:'pending' as const,missing:[
+    {code:'G3',label:'Technical completion',state:input.currentTechnicalCompletion&&input.openHoldCount===0?'complete' as const:'pending' as const,missing:input.currentTechnicalCompletion&&input.openHoldCount===0?[]:[
+      ...(input.openHoldCount>0?['Resolve open safety holds before technical completion']:[]),
+      ...(input.priorTechnicalCompletion?['The earlier technical completion is no longer current; review the changed work']:[]),
       ...(!input.currentWorkPlan?['Prepare a current work plan']:[]),
       ...(!input.currentSupervisorHandoff?['Hand the current plan to a Supervisor']:[]),
       'Verify current technician privileges, instructions and execution evidence',
       'Obtain the authorised technical completion declaration',
     ]},
-    {code:'G4',label:'Quality and technical release',state:'pending' as const,missing:[
+    {code:'G4',label:'Quality and technical release',state:input.currentTechnicalRelease&&input.openHoldCount===0?'complete' as const:'pending' as const,missing:input.currentTechnicalRelease&&input.openHoldCount===0?[]:[
       ...(input.openHoldCount>0?[`Resolve ${input.openHoldCount} open safety hold${input.openHoldCount===1?'':'s'}`]:[]),
+      ...(input.priorTechnicalRelease?['The earlier technical release is no longer current; review the changed work']:[]),
       'Confirm independent inspection where required',
       'Obtain named technical release for the current work order',
     ]},
-    {code:'G5',label:'Commercial closure',state:'pending' as const,missing:[
+    {code:'G5',label:'Commercial closure',state:input.currentCommercialHandover&&input.currentTechnicalRelease&&input.openHoldCount===0?'complete' as const:'pending' as const,missing:input.currentCommercialHandover&&input.currentTechnicalRelease&&input.openHoldCount===0?[]:[
+      ...(input.openHoldCount>0?['Resolve open safety holds before commercial closure']:[]),
+      ...(input.priorCommercialHandover?['The earlier handover is not current for this work-order version; review the reopened work']:[]),
       'Confirm current technical release',
       'Resolve approved payer and commercial disposition',
       'Record handover acknowledgement',
@@ -255,7 +268,44 @@ export async function detail(client: PoolClient, id: string): Promise<WorkOrderD
     nullif(current_setting('app.organisation_id',true),'')::uuid AS "organisationId",
     nullif(current_setting('app.site_id',true),'')::uuid AS "siteId",
     nullif(current_setting('app.actor_id',true),'')::uuid AS "actorId"`)).rows[0]);
-  const closeoutDecisions=await client.query(`SELECT
+  const closeoutDecisions=await client.query(`WITH current_handover AS (
+    SELECT h.technical_release_id FROM public.vehicle_g5_handover_decisions h
+    JOIN public.domain_events e ON e.organisation_id=h.organisation_id AND e.site_id=h.site_id
+      AND e.aggregate_id=h.work_order_id AND e.aggregate_type='work-order'
+      AND e.event_type='vehicle.g5-commercial-handover' AND e.aggregate_version=$4
+      AND e.actor_id=h.decided_by
+    JOIN public.vehicle_post_release_inspections i ON i.organisation_id=h.organisation_id
+      AND i.site_id=h.site_id AND i.work_order_id=h.work_order_id AND i.release_id=h.technical_release_id
+      AND i.outcome='passed' AND i.work_order_version=$4-2
+    WHERE h.organisation_id=$1 AND h.site_id=$2 AND h.work_order_id=$3
+  ), current_release AS (
+    SELECT r.id,r.completion_id FROM public.vehicle_technical_release_decisions r
+    WHERE r.organisation_id=$1 AND r.site_id=$2 AND r.work_order_id=$3
+      AND r.collection_zone_reference IS NOT NULL AND (
+        r.work_order_version+1=$4 OR EXISTS (
+          SELECT 1 FROM public.vehicle_post_release_inspections i
+          WHERE i.organisation_id=r.organisation_id AND i.site_id=r.site_id AND i.work_order_id=r.work_order_id
+            AND i.release_id=r.id AND i.outcome='passed' AND i.work_order_version+1=$4)
+        OR EXISTS (SELECT 1 FROM current_handover h WHERE h.technical_release_id=r.id))
+  ) SELECT
+    EXISTS(SELECT 1 FROM public.vehicle_technical_completion_decisions c
+      WHERE c.organisation_id=$1 AND c.site_id=$2 AND c.work_order_id=$3
+        AND (c.work_order_version+1=$4 OR EXISTS(SELECT 1 FROM current_release r WHERE r.completion_id=c.id)
+          OR (c.work_order_version+2=$4 AND EXISTS (
+            SELECT 1 FROM public.vehicle_inspection_decisions i WHERE i.organisation_id=c.organisation_id
+              AND i.site_id=c.site_id AND i.work_order_id=c.work_order_id AND i.policy_id=c.policy_id
+              AND i.work_order_version=c.work_order_version+1 AND i.outcome='passed')))) AS "gateCompleted",
+    EXISTS(SELECT 1 FROM current_release) AS "gateReleased",
+    EXISTS(SELECT 1 FROM current_handover) AS "gateHandedOver",
+    (EXISTS(SELECT 1 FROM public.vehicle_post_release_inspections i
+      JOIN current_release r ON r.id=i.release_id
+      WHERE i.organisation_id=$1 AND i.site_id=$2 AND i.work_order_id=$3
+        AND i.outcome='passed' AND i.work_order_version+1=$4)
+      OR EXISTS(SELECT 1 FROM current_handover)) AS "gateInspected",
+    EXISTS(SELECT 1 FROM public.vehicle_technical_completion_decisions c
+      WHERE c.organisation_id=$1 AND c.site_id=$2 AND c.work_order_id=$3) AS "hadCompletion",
+    EXISTS(SELECT 1 FROM public.vehicle_g5_handover_decisions h
+      WHERE h.organisation_id=$1 AND h.site_id=$2 AND h.work_order_id=$3) AS "hadHandover",
     EXISTS(SELECT 1 FROM public.vehicle_technical_release_decisions r
       WHERE r.organisation_id=$1 AND r.site_id=$2 AND r.work_order_id=$3) AS "hasTechnicalRelease",
     EXISTS(SELECT 1 FROM public.vehicle_technical_completion_decisions c
@@ -268,9 +318,12 @@ export async function detail(client: PoolClient, id: string): Promise<WorkOrderD
     EXISTS(SELECT 1 FROM public.vehicle_post_release_inspections h WHERE h.organisation_id=$1 AND h.site_id=$2
       AND h.work_order_id=$3 AND h.outcome='passed' AND h.work_order_version+1=$4) AS inspected`,
     [sessionScope.organisationId,sessionScope.siteId,id,summary.version]);
+  const holdClear=summary.openHoldCount===0;
   const closeoutPath=projectWorkOrderCloseoutPath({workflowContext,operationsReviewIsCurrent:operationsReview?.isCurrent===true,
-    supervisorHandoffIsCurrent:supervisorHandoff?.isCurrent===true,technicalComplete:closeoutDecisions.rows[0]?.completed||closeoutDecisions.rows[0]?.released,
-    technicalReleased:closeoutDecisions.rows[0]?.released,headInspected:closeoutDecisions.rows[0]?.inspected});
+    supervisorHandoffIsCurrent:supervisorHandoff?.isCurrent===true,
+    technicalComplete:holdClear&&closeoutDecisions.rows[0]?.gateCompleted===true,
+    technicalReleased:holdClear&&closeoutDecisions.rows[0]?.gateReleased===true,
+    headInspected:holdClear&&closeoutDecisions.rows[0]?.gateInspected===true});
   const completionReadiness=await readWorkOrderCompletionReadiness(client,sessionScope,id,extra.serviceKind,
     workPlan?.isCurrent===true?workPlan.id:null,supervisorHandoff?.isCurrent===true,summary.openHoldCount,
     {powertrain:extra.powertrainClass,model:extra.vehicle.model},supervisorHandoff?.supervisorUserId??null);
@@ -286,10 +339,34 @@ export async function detail(client: PoolClient, id: string): Promise<WorkOrderD
   const latestScopeResponses=z.array(z.object({
     kind:z.enum(['diagnosis','repair']),decision:z.enum(['approved','declined']).nullable(),
   })).parse(scopeResponse.rows);
+  const parsedIntakeFacts=detailSchema.shape.intakeFacts.parse(intakeFacts.rows);
+  const supersededIntakeFacts=new Set(parsedIntakeFacts.map(f=>f.supersedesFactId).filter(Boolean));
+  const currentEvidenceIds=[...new Set(parsedIntakeFacts.filter(f=>!supersededIntakeFacts.has(f.id))
+    .flatMap(f=>f.fact.evidenceIds))];
+  let unverifiedIntakeEvidenceCount=0;
+  if(currentEvidenceIds.length) {
+    const clean=await client.query(`SELECT e.id FROM public.evidence_records e
+      JOIN public.work_order_evidence_links l ON l.organisation_id=e.organisation_id AND l.site_id=e.site_id
+        AND l.evidence_id=e.id AND l.work_order_id=$3
+      JOIN LATERAL (SELECT a.verdict,a.scanned_sha256 FROM public.evidence_scan_attempts a
+        WHERE a.organisation_id=e.organisation_id AND a.site_id=e.site_id AND a.evidence_id=e.id
+        ORDER BY a.attempt_no DESC LIMIT 1) latest ON true
+      WHERE e.organisation_id=$1 AND e.site_id=$2 AND e.id=ANY($4::uuid[])
+        AND e.purpose_kind='work-order' AND e.target_id=$3 AND e.scan_state='accepted'
+        AND e.accepted_key IS NOT NULL AND latest.verdict='clean' AND latest.scanned_sha256=e.sha256`,
+      [sessionScope.organisationId,sessionScope.siteId,id,currentEvidenceIds]);
+    unverifiedIntakeEvidenceCount=currentEvidenceIds.length-clean.rowCount!;
+  }
   const gates=projectWorkshopGateGuidance({
-    intakeFacts:detailSchema.shape.intakeFacts.parse(intakeFacts.rows),
+    intakeFacts:parsedIntakeFacts,unverifiedIntakeEvidenceCount,
     openHoldCount:summary.openHoldCount,currentWorkPlan:completionReadiness.currentWorkPlan,
     currentSupervisorHandoff:completionReadiness.currentSupervisorHandoff,latestScopeResponses,
+    currentTechnicalCompletion:closeoutDecisions.rows[0]?.gateCompleted===true,
+    currentTechnicalRelease:closeoutDecisions.rows[0]?.gateReleased===true,
+    currentCommercialHandover:closeoutDecisions.rows[0]?.gateHandedOver===true,
+    priorTechnicalCompletion:closeoutDecisions.rows[0]?.hadCompletion===true,
+    priorTechnicalRelease:closeoutDecisions.rows[0]?.hasTechnicalRelease===true,
+    priorCommercialHandover:closeoutDecisions.rows[0]?.hadHandover===true,
     g2Authorized:!completionReadiness.blockers.some(b=>b.code==='effective-g2-scope-unavailable'),
   });
   return detailSchema.parse({...summary,...extra,canReviewOperations,canResolveHolds,hasTechnicalRelease:closeoutDecisions.rows[0]?.hasTechnicalRelease,operationsReview,teamLeadAssignment,supervisorHandoff,workPlan,canPrepareWorkPlan,workPlanBlockReason,workflowContext,closeoutPath,completionReadiness,vehicleHistory:historyItems,complaints:complaints.rows,tasks:tasks.rows,holds:holds.rows,evidence:evidence.rows,diagnosticFindings:diagnosticFindings.rows,intakeFacts:intakeFacts.rows,history:history.rows,gates});

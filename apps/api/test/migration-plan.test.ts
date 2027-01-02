@@ -5,6 +5,7 @@ import {migrationPlan,assertReviewedManifest,assertMigrationChecksum,vercelProdu
 import {migrationChecksums} from '../src/migration-checksums.js';
 import {productionLedger} from '../src/cloudflare-production-ledger.js';
 import {localMigrationLedger} from '../src/local-migration-ledger.js';
+import {catchmentProductionLedger} from '../src/reviewed-production-ledger.js';
 
 test('reviewed manifest matches files and accepts numbering gaps and duplicate prefixes',async()=>{
   const files=(await readdir(new URL('../migrations/',import.meta.url))).filter(x=>x.endsWith('.sql')).sort();
@@ -37,4 +38,19 @@ test('Vercel production migrations require the released baseline and a separate 
   for(const principal of ['', 'vmms_runtime','vmms_cf_runtime'])
     assert.throws(()=>assertProductionMigrationPrincipal(principal));
   assert.doesNotThrow(()=>assertProductionMigrationPrincipal('fixture_owner'));
+});
+
+test('G5 settlement audit remains outside the approved production migration ledger',()=>{
+  assert.equal(catchmentProductionLedger.at(-1),'401_service_catchment_recovery.sql');
+  assert.throws(()=>assertReviewedManifest(localMigrationLedger,catchmentProductionLedger));
+});
+
+test('offboarding is excluded from approved catchment production ledger',()=>{
+  assert.equal(catchmentProductionLedger.at(-1),'401_service_catchment_recovery.sql');
+  assert.equal((catchmentProductionLedger as readonly string[]).includes('405_staff_employment_offboarding.sql'),false);
+});
+
+test('intake evidence fix remains outside approved catchment ledger',()=>{
+  assert.equal(catchmentProductionLedger.at(-1),'401_service_catchment_recovery.sql');
+  assert.equal((catchmentProductionLedger as readonly string[]).includes('407_intake_evidence_reference_fix.sql'),false);
 });
