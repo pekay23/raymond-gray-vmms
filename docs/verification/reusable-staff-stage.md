@@ -91,3 +91,53 @@ bound to the exact operation, keep the gates closed. An existing trusted
 read-only connector can supply evidence to a human reviewer, but its unsigned
 output alone cannot satisfy automated Auth verification. No signer or Auth
 repository changes are included.
+
+## Disabled bootstrap integration
+
+The separate manual workflow `vmms-reusable-stage-bootstrap.yml` is restricted
+to `codex/reusable-employee-stage`, the named actor, an exact confirmed SHA and
+a successful credential-free `verify` job for that SHA. It uses the
+`vmms-reusable-stage` environment. That environment must be independently
+configured with required reviewers and protected secrets before use. Its
+existence in source does not establish hosted protection.
+
+The database entrypoint creates the marked role NOLOGIN and initializes the
+audit and restricted grants in one transaction. The protected bootstrap
+passes the random password directly to the Hyperdrive API in memory. The
+Worker configuration disables workers.dev, previews, cron and the UI gate.
+If Hyperdrive rejects a NOLOGIN origin, bootstrap stops after one attempt.
+There is no LOGIN fallback. The provider's acceptance of NOLOGIN has not been
+verified. A partial failure may leave a closed role or Hyperdrive; inspect
+exact metadata and use separately authorized guarded cleanup. Do not rerun
+bootstrap over existing resources. Remove the owner URI from protected
+custody after verified provisioning or cleanup. Existing finite mode is intact.
+
+## Connector and evidence contract
+
+`reusableConnectorCommand(action, operationId, minutes)` returns the exact
+project, branch, database, role and individually valid `sql_statements` for
+`run_sql_transaction`. It emits no BEGIN or COMMIT. Use a fresh UUID for
+each operation and reuse it only for an identical replay. Open permits
+1–20 minutes. Seed, retire, close and check-drained take zero minutes.
+The last statement returns the durable receipt. Require exactly one matching
+operation ID and action using `requireReusableReceipt`. Reject truncated,
+missing or failed results. A receipt proves the recorded SQL operation only.
+Do not interpret it as evidence of a Cloudflare gate or Auth approval.
+
+For the first proposed pilot, retain Auth's existing direct Hyperdrive
+metadata validation. A separately approved account-scoped Hyperdrive Read
+only token could have a maximum 48-hour lifetime in protected Auth staging
+custody, with early revocation and secret deletion after verified cleanup.
+No token is created here. Confirm actual provider scope and expiry, and
+retain it through Auth retirement. An independent read-only connector can
+verify exact metadata for a human review, but its unsigned output cannot
+replace Auth's authenticated check.
+
+Review order is disabled bootstrap, verify exact resource metadata, pin Auth
+and run exact CI, protected read-only preflight, independent audited Auth
+pregrant, separately approved bounded activation, close UI/Auth, drain and
+revoke, retire fixtures and verify zero connections. Final decommission
+requires independently verified Cloudflare removal before the guarded SQL
+role deletion. Provider-only checks include actual NOLOGIN Hyperdrive
+creation, pool draining, token policy, environment review settings, capacity
+and cost. None were exercised by local tests.
