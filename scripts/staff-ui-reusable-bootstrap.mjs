@@ -1,5 +1,6 @@
 // Protected, disabled-only bootstrap. Never run as part of normal CI.
-// No temporary LOGIN is permitted. Provider rejection leaves the role closed.
+// A single explicitly approved bounded LOGIN validates the provider origin.
+// Always close and check for sessions; never retry a rejected provider request.
 import assert from 'node:assert/strict';
 import {randomBytes} from 'node:crypto';
 import {createRequire} from 'node:module';
@@ -30,7 +31,7 @@ async function main(){
   phase='disabled-owner-transaction';
   await prepareDisabledDatabase(pool,pg,password);
   phase='hyperdrive-create';
-  // Some providers may reject a NOLOGIN origin. Never retry with LOGIN.
+  // Origin validation needs the explicitly approved bounded login. Never retry.
   const hd=await validateBootstrapOrigin(pool,(body,signal)=>cf('/hyperdrive/configs','POST',body,signal),
    {scheme:'postgresql',host:uri.hostname,port:Number(uri.port||5432),database:names.database,user:names.role,password});
   phase='disabled-config';
