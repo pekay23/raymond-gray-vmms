@@ -1,0 +1,79 @@
+name: Reusable synthetic stage window
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        type: choice
+        options: [disable, enable]
+        default: disable
+      confirm_sha:
+        type: string
+        required: true
+      hyperdrive_id:
+        type: string
+        required: true
+      open_receipt:
+        type: string
+        required: false
+      owner_receipt_verified:
+        type: boolean
+        default: false
+      auth_ready:
+        type: boolean
+        default: false
+      minutes:
+        type: number
+        default: 10
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: vmms-ui-proof-control
+  cancel-in-progress: false
+jobs:
+  window:
+    if: github.ref == 'refs/heads/codex/reusable-employee-stage' && github.actor == 'pekay23'
+    environment: vmms-reusable-stage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      VMMS_UI_PROOF_APPROVED: isolated-synthetic-only
+      VMMS_UI_PROOF_CONFIRM_SHA: ${{ inputs.confirm_sha }}
+      VMMS_REUSABLE_ACTION: ${{ inputs.action }}
+      VMMS_REUSABLE_HD_ID: ${{ inputs.hyperdrive_id }}
+      VMMS_REUSABLE_OPEN_RECEIPT: ${{ inputs.open_receipt }}
+      VMMS_REUSABLE_OWNER_RECEIPT_VERIFIED: ${{ inputs.owner_receipt_verified }}
+      VMMS_REUSABLE_AUTH_READY: ${{ inputs.auth_ready }}
+      VMMS_REUSABLE_MINUTES: ${{ inputs.minutes }}
+      VMMS_UI_PROOF_CONFIG_FILE: /tmp/vmms-reusable-window.json
+      WRANGLER_SEND_METRICS: 'false'
+      WRANGLER_HIDE_BANNER: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+      - name: Require exact verified source
+        run: |
+          test "$VMMS_UI_PROOF_CONFIRM_SHA" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          if test "$VMMS_REUSABLE_ACTION" = enable; then
+            gh api "repos/$GITHUB_REPOSITORY/actions/workflows/vmms-current-verification.yml/runs?head_sha=$GITHUB_SHA&per_page=100" |
+              jq -r --arg sha "$GITHUB_SHA" '.workflow_runs[]|select(.head_sha==$sha and .status=="completed" and .conclusion=="success" and .event=="workflow_dispatch" and .head_branch=="codex/reusable-employee-stage")|.id' > "$RUNNER_TEMP/verify-ids"
+            verified=false
+            while read -r id; do
+              if gh run view "$id" --json jobs | jq -e '.jobs | any(.name=="verify" and .conclusion=="success")' >/dev/null; then verified=true; break; fi
+            done < "$RUNNER_TEMP/verify-ids"
+            test "$verified" = true
+          else
+            test "$VMMS_REUSABLE_ACTION" = disable
+          fi
+      - run: bun install --frozen-lockfile
+      - run: bun run --filter @vmms/web build
+      - run: node scripts/staff-ui-reusable-window.mjs
+      - name: Apply reviewed staging gate only
+        run: bunx wrangler deploy --config "$VMMS_UI_PROOF_CONFIG_FILE"

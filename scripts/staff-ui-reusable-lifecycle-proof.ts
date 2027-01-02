@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {reusableDecommissionSql} from './staff-ui-reusable-provision.js';
-import {prepareDisabledDatabase} from './staff-ui-reusable-database.mjs';
+import {prepareDisabledDatabase,validateBootstrapOrigin} from './staff-ui-reusable-database.mjs';
 import {createRequire} from 'node:module';
 import {reusableConnectorCommand,requireReusableReceipt} from './staff-ui-reusable-connector.js';
 import type {Pool} from 'pg';
@@ -17,6 +17,27 @@ export async function proveReusableLifecycle(owner:Pool,base:string){
  const pg=createRequire(new URL('../apps/api/package.json',import.meta.url))('pg');
  await prepareDisabledDatabase(owner,pg,'synthetic-local-only-'.repeat(4));
  await assert.rejects(prepareDisabledDatabase(owner,pg,'synthetic-local-only-'.repeat(4)));
+ const origin=new URL(base);origin.username='vmms_staff_ui_proof_worker';
+ const disabled=async()=>assert.equal((await owner.query("SELECT NOT rolcanlogin AS closed FROM pg_roles WHERE rolname='vmms_staff_ui_proof_worker'")).rows[0].closed,true);
+ const validId='a'.repeat(32);
+ await validateBootstrapOrigin(owner,async()=>{
+  const probe=new pg.Client({connectionString:origin.toString()});await probe.connect();await probe.end();return {id:validId};
+ },{});
+ await disabled();
+ await assert.rejects(validateBootstrapOrigin(owner,async()=>{throw Error('synthetic provider failure');},{}));
+ await disabled();
+ await assert.rejects(validateBootstrapOrigin(owner,async(_body:unknown,signal:AbortSignal)=>{
+  await new Promise((_,reject)=>signal.addEventListener('abort',()=>reject(Error('synthetic timeout')),{once:true}));
+  return {id:validId};
+ },{},{timeoutMs:20,drainMs:1000}));
+ await disabled();
+ const held=new pg.Client({connectionString:origin.toString()});
+ try{
+  await assert.rejects(validateBootstrapOrigin(owner,async()=>{
+   await held.connect();return {id:validId};
+  },{},{timeoutMs:1000,drainMs:0}));
+  await disabled();
+ }finally{await held.end();}
  const connector=async(action:'seed'|'retire'|'open'|'close'|'check-drained',id:string,minutes=0)=>{
   const cmd=reusableConnectorCommand(action,id,minutes);
   const client=await owner.connect();

@@ -6,6 +6,11 @@ on:
         description: Exact reviewed commit
         required: true
         type: string
+      approve_temporary_login:
+        description: Approve one restricted origin login for at most one minute
+        required: true
+        type: boolean
+        default: false
 permissions:
   contents: read
   actions: read
@@ -14,7 +19,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   disabled-bootstrap:
-    if: github.ref == 'refs/heads/codex/reusable-employee-stage' && github.actor == 'pekay23'
+    if: github.ref == 'refs/heads/codex/reusable-employee-stage' && github.actor == 'pekay23' && inputs.approve_temporary_login
     environment: vmms-reusable-stage
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -23,6 +28,7 @@ jobs:
       VMMS_UI_PROOF_CONFIRM_SHA: ${{ inputs.confirm_sha }}
       VMMS_UI_PROOF_APPROVED: isolated-synthetic-only
       VMMS_REUSABLE_DISABLED_ONLY: 'yes'
+      VMMS_REUSABLE_TEMP_LOGIN_APPROVED: 'yes'
       VMMS_UI_STAGE_OWNER_URI: ${{ secrets.VMMS_UI_STAGE_OWNER_URI }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

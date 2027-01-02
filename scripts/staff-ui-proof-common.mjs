@@ -13,10 +13,10 @@ export function approved(){
  assert.equal(process.env.VMMS_UI_PROOF_APPROVED,'isolated-synthetic-only');
  assert.equal(process.env.VMMS_UI_PROOF_CONFIRM_SHA,process.env.GITHUB_SHA);
 }
-export async function cf(path,method='GET',body){
+export async function cf(path,method='GET',body,signal){
  assert.ok(process.env.CLOUDFLARE_ACCOUNT_ID&&process.env.CLOUDFLARE_API_TOKEN);
  const r=await fetch('https://api.cloudflare.com/client/v4/accounts/'+process.env.CLOUDFLARE_ACCOUNT_ID+path,
-  {method,headers:{authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN,...(body?{'content-type':'application/json'}:{})},
+  {method,...(signal?{signal}:{}),headers:{authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN,...(body?{'content-type':'application/json'}:{})},
    ...(body?{body:JSON.stringify(body)}:{})});
  if(!r.ok)throw Object.assign(Error('Cloudflare operation failed'),{status:r.status});
  const json=await r.json();if(json.success!==true)throw Error('Cloudflare operation rejected');return json.result;

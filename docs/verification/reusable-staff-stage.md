@@ -141,3 +141,36 @@ requires independently verified Cloudflare removal before the guarded SQL
 role deletion. Provider-only checks include actual NOLOGIN Hyperdrive
 creation, pool draining, token policy, environment review settings, capacity
 and cost. None were exercised by local tests.
+
+## Provider validation window and UI dispatch
+
+Cloudflare validates origin login during Hyperdrive creation. The separately
+approved bootstrap now opens only the restricted role for one minute, with
+a 30-second request timeout and a finally-path close. It checks zero sessions
+for up to ten seconds before permitting Worker upload. A failed drain stops
+upload. No automatic session termination or pool restart is performed. A
+provider-held pool can prevent completion. The owner must then review and
+approve an exact-role drain or provider pool action. Password expiry limits
+new password authentication if the runner dies, but does not close sessions
+or guarantee NOLOGIN. Verify and close the role independently after an
+interrupted run. A successful provider call followed by cleanup failure can
+leave an orphaned Hyperdrive requiring guarded retirement.
+
+The separate `vmms-reusable-stage-window.yml` dispatch supports enable and
+disable on the reusable branch only. Enable requires exact verified SHA,
+Hyperdrive ID, a 1–20 minute duration, Auth readiness and independent owner
+verification of the open receipt. These inputs are reviewer assertions and
+are not machine-verifiable proof of Auth or owner approval. The protected
+environment must enforce independent review. The owner must verify the
+receipt and its freshness against the exact database before enabling.
+Disable can run on the confirmed SHA for emergency gate closure. After
+disabling, close the role, verify drain, reconcile Auth and retire the fixture
+using the owner connector. The window workflow never receives an owner URI.
+Its configuration alone does not establish a protected environment.
+
+Required owner approvals are disabled bootstrap including the temporary
+one-minute login, then a separately bounded synthetic activation after Auth
+preflight and audited grant. Confirm included capacity and pool behavior
+before each. The proposed 48-hour Hyperdrive Read token needs separate
+approval and early revocation after cleanup. No provider calls or hosted
+operations were performed in local testing.

@@ -5,13 +5,14 @@ import {randomBytes} from 'node:crypto';
 import {createRequire} from 'node:module';
 import {writeFile} from 'node:fs/promises';
 import {approved,cf,names,ownerUri,checkEmployeeHyperdrive,config} from './staff-ui-proof-common.mjs';
-import {prepareDisabledDatabase,createDisabledHyperdrive} from './staff-ui-reusable-database.mjs';
+import {prepareDisabledDatabase,validateBootstrapOrigin} from './staff-ui-reusable-database.mjs';
 const pg=createRequire(new URL('../apps/api/package.json',import.meta.url))('pg');
 let phase='approval';
 async function main(){
  approved();
  assert.equal(process.env.GITHUB_REF,'refs/heads/codex/reusable-employee-stage');
  assert.equal(process.env.VMMS_REUSABLE_DISABLED_ONLY,'yes');
+ assert.equal(process.env.VMMS_REUSABLE_TEMP_LOGIN_APPROVED,'yes');
  assert.match(process.env.GITHUB_SHA??'',/^[a-f0-9]{40}$/);
  phase='cloud-preflight';
  let absent=false;
@@ -30,7 +31,7 @@ async function main(){
   await prepareDisabledDatabase(pool,pg,password);
   phase='hyperdrive-create';
   // Some providers may reject a NOLOGIN origin. Never retry with LOGIN.
-  const hd=await createDisabledHyperdrive(body=>cf('/hyperdrive/configs','POST',body),
+  const hd=await validateBootstrapOrigin(pool,(body,signal)=>cf('/hyperdrive/configs','POST',body,signal),
    {scheme:'postgresql',host:uri.hostname,port:Number(uri.port||5432),database:names.database,user:names.role,password});
   phase='disabled-config';
   const cfg={...config(hd,false),workers_dev:false,preview_urls:false,triggers:{crons:[]}};
