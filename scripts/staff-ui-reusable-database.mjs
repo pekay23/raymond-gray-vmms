@@ -7,7 +7,7 @@ import {reusableControlSql} from './staff-ui-reusable-control.ts';
 const role='vmms_staff_ui_proof_worker';
 const marker='vmms-ui-proof-bootstrap:061b76af99c70ef5c7d6d860704d33b60ac7a00a';
 export async function createDisabledHyperdrive(create,origin){
- // Exactly one attempt. A provider rejection must never trigger LOGIN fallback.
+ // Exactly one provider attempt within the separately bounded validation window.
  const hd=await create({name:'raymond-gray-vmms-ui-proof-stage',origin,caching:{disabled:true}});
  assert.match(hd.id,/^[a-f0-9]{32}$/i);
  return hd;

@@ -1,4 +1,5 @@
 // Only converts the fixed, locally generated owner SQL. No connector calls.
+import {names} from './staff-ui-proof-common.mjs';
 import {reusableControlSql,type ControlAction} from './staff-ui-reusable-control.js';
 import {reusableFixtureSql} from './staff-ui-reusable-fixture.js';
 export function reusableConnectorCommand(
@@ -18,8 +19,8 @@ export function reusableConnectorCommand(
  const block=sql.slice(start,end+('END '+tag+';').length);
  if(sql.slice(end+('END '+tag+';').length).trim()!=='COMMIT;')throw Error('Unexpected transaction suffix');
  // Pass directly as sql_statements to run_sql_transaction. Do not wrap in BEGIN/COMMIT.
- return {project_id:'solitary-wind-26014964',branch_id:'br-twilight-king-bjoj02wg',
-  database_name:'raymond_gray_vmms_employee_stage',role_name:'vmms_staging_owner',
+ return {project_id:names.project,branch_id:names.branch,
+  database_name:names.database,role_name:names.owner,
   sql_statements:[...prefix,block,receiptSql(action,operationId)]};
 }
 export function requireReusableReceipt(

@@ -15,9 +15,6 @@ on:
       open_receipt:
         type: string
         required: false
-      owner_receipt_verified:
-        type: boolean
-        default: false
       auth_ready:
         type: boolean
         default: false
@@ -45,7 +42,7 @@ jobs:
       VMMS_REUSABLE_ACTION: ${{ inputs.action }}
       VMMS_REUSABLE_HD_ID: ${{ inputs.hyperdrive_id }}
       VMMS_REUSABLE_OPEN_RECEIPT: ${{ inputs.open_receipt }}
-      VMMS_REUSABLE_OWNER_RECEIPT_VERIFIED: ${{ inputs.owner_receipt_verified }}
+      VMMS_REUSABLE_VERIFIED_RECEIPT: ${{ vars.VMMS_REUSABLE_VERIFIED_RECEIPT }}
       VMMS_REUSABLE_AUTH_READY: ${{ inputs.auth_ready }}
       VMMS_REUSABLE_MINUTES: ${{ inputs.minutes }}
       VMMS_UI_PROOF_CONFIG_FILE: /tmp/vmms-reusable-window.json
